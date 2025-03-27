@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Brikpanel - Admin Panel Dashboard for WooCommerce
  * Description: Beautiful and modern admin panel dashboard for WooCommerce
- * Version: 1.1.5
+ * Version: 1.1.6
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel-admin-panel-dashboard-for-woocommerce
@@ -249,10 +249,8 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
 }
 add_action('admin_enqueue_scripts', 'brik82ad_enqueue_files_justwoo');
 
-
-register_activation_hook(__FILE__, 'brik82ad_plugin_activate');
+// İlk etkinleşmede metaboxların dizilimi
 function brik82ad_plugin_activate() {
-
     // 1) Görünür olmasını istediğiniz metabox ID'leri
     $allowed_boxes = array(
         'brik82ad_metabox_visitor_count',
@@ -275,15 +273,66 @@ function brik82ad_plugin_activate() {
         'dashboard_primary',
         'dashboard_site_health',
         'dashboard_recent_comments',
+    
         // WooCommerce
         'woocommerce_dashboard_status',
         'woocommerce_dashboard_recent_reviews',
-        // Diğer eklentiler/temalar varsa onların ID’lerini de ekleyin
-        // 'yoast_db_widget',
-        // 'rank_math_dashboard_widget',
-        // 'elementor_dashboard_overview',
-        // vb...
+    
+        // SEO Eklentileri
+        'yoast_db_widget',                 // Yoast SEO
+        'rank_math_dashboard_widget',     // Rank Math SEO
+        'aioseo_dashboard_widget',        // All in One SEO Pack
+    
+        // Güvenlik Eklentileri
+        'itsec_dashboard_widget',         // iThemes Security
+        'wordfence_activity_report_widget', // Wordfence Security
+    
+        // Performans & Önbellek Eklentileri
+        'w3tc_dashboard_widget',          // W3 Total Cache
+        'sg_cachepress_dashboard_widget', // SiteGround Optimizer
+        'wp_rocket_dashboard_widget',     // WP Rocket
+        'litespeed_dashboard_widget',     // LiteSpeed Cache
+    
+        // Sayfa Oluşturucular
+        'e-dashboard-overview',   // Elementor
+        'siteorigin_panels_overview_widget', // SiteOrigin Page Builder
+    
+        // Backup & Migration
+        'updraft_dashboard_widget',       // UpdraftPlus
+        'duplicator_news_widget',         // Duplicator
+    
+        // Güvenlik & Bakım
+        'mainwp_child_dashboard_widget',  // MainWP
+        'wpvivid_backup_widget',          // WPvivid Backup
+    
+        // İstatistik / Analytics
+        'monsterinsights_dashboard_widget',  // MonsterInsights (Google Analytics)
+        'exactmetrics_reports_widget',       // ExactMetrics
+        'jetpack_dashboard_widget',          // Jetpack
+    
+        // E-Posta / Pazarlama
+        'mc4wp_news_widget',             // Mailchimp for WP
+        'newsletter_widget',            // Newsletter Plugin
+    
+        // Form Eklentileri
+        'wpforms_dashboard_widget',       // WPForms
+        'gravityforms_dashboard_widget',  // Gravity Forms
+        'ninja_forms_dashboard_widget',   // Ninja Forms
+        'forminator_dashboard_widget',    // Forminator
+    
+        // Çeviri
+        'wpml_dashboard_widget',          // WPML
+        'polylang_dashboard_widget',      // Polylang
+    
+        // Diğer Popüler Eklentiler
+        'wordfence_dashboard_widget',     // Wordfence
+        'shortpixel_dashboard_widget',    // ShortPixel
+        'aioseo_news_widget',             // All in One SEO News
+        'bbpress_dashboard_widget',       // bbPress
+        'buddyboss_dashboard_widget',     // BuddyBoss
+        'give_dashboard_widget',          // GiveWP (bağış eklentisi)
     );
+    
 
     // 3) Gizlenecek metabox listesi = ($known_wp_boxes) - ($allowed_boxes)
     $hidden = array_diff($known_wp_boxes, $allowed_boxes);
@@ -294,3 +343,4 @@ function brik82ad_plugin_activate() {
         update_user_option($user->ID, 'metaboxhidden_dashboard', array_values($hidden), true);
     }
 }
+register_activation_hook(__FILE__, 'brik82ad_plugin_activate');

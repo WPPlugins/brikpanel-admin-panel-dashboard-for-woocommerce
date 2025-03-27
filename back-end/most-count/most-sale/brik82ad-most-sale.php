@@ -6,7 +6,10 @@ function brik82ad_custom_dashboard_metabox_most_sale() {
     wp_add_dashboard_widget(
         'brik82ad_metabox_most_sale',
         'Most Sale Products',
-        'brik82ad_most_sale_callback'
+        'brik82ad_most_sale_callback',
+        'null',
+        'null',
+        'side'
     );
 }
 add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox_most_sale');

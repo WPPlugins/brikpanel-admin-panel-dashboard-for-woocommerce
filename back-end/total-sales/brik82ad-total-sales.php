@@ -7,7 +7,10 @@ function brik82ad_custom_dashboard_metabox() {
     wp_add_dashboard_widget(
         'brik82ad_total_sales_metabox', 
         'Total Sales', 
-        'brik82ad_total_sales'
+        'brik82ad_total_sales',
+        'null',
+        'null',
+        'normal'
     );
 }
 add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox');

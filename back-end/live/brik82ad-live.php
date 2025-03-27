@@ -6,7 +6,10 @@ function brik82ad_custom_dashboard_metabox_live_visitors() {
     wp_add_dashboard_widget(
         'brik82ad_metabox_live_visitors',
         'Live Visitors (Real-Time)',
-        'brik82ad_live_visitors_callback'
+        'brik82ad_live_visitors_callback',
+        'null',
+        'null',
+        'column4'
     );
 }
 add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox_live_visitors');

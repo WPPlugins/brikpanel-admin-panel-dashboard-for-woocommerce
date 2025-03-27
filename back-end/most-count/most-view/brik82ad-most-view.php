@@ -5,7 +5,10 @@ function brik82ad_custom_dashboard_metabox_most_view() {
     wp_add_dashboard_widget(
         'brik82ad_metabox_most_view',
         'Most Viewed Pages',
-        'brik82ad_most_view_callback'
+        'brik82ad_most_view_callback',
+        'null',
+        'null',
+        'column4'
     );
 }
 add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox_most_view');

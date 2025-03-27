@@ -5,7 +5,10 @@ function brik82ad_custom_dashboard_metabox_visitor_count() {
     wp_add_dashboard_widget(
         'brik82ad_metabox_visitor_count',
         'Conversion Journey',
-        'brik82ad_conversion_count_callback'
+        'brik82ad_conversion_count_callback',
+        'null',
+        'null',
+        'side',
     );
 }
 add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox_visitor_count');

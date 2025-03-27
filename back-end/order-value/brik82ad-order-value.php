@@ -5,7 +5,10 @@ function brik82ad_custom_dashboard_metabox_order_value() {
     wp_add_dashboard_widget(
         'brik82ad_order_value_metabox',
         'Average Order Value',
-        'brik82ad_order_value'
+        'brik82ad_order_value',
+        'null',
+        'null',
+        'column3'
     );
 }
 add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox_order_value');
