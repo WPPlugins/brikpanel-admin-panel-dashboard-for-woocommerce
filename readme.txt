@@ -5,7 +5,7 @@ Tags: WooCommerce, Admin Panel, Dashboard, WooCommerce Dashboard, WooCommerce Ad
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.2
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,9 +54,10 @@ Yes! BrikPanel is fully responsive, allowing you to manage your WooCommerce stor
 
 == Screenshots ==
 
-1. **Enhanced WooCommerce Admin Panel** – A clean and modern interface for better management.
-2. **Order Tracking & Sales Metrics** – Easily track orders and revenue.
-3. **Premium Features Locked** – Preview premium features and upgrade for full access.
+1. **Enhanced WooCommerce Admin Panel** – A clean and modern interface for better management.(The free version has only 2 metrics)
+2. **Real-time order search** – A tool to find the product you want immediately, also with a shortcut
+3. **Modern orders page**
+4. **Modern settings page**
 
 == Changelog ==
 

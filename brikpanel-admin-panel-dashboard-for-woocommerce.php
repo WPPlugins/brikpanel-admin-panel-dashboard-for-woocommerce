@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Brikpanel - Admin Panel Dashboard for WooCommerce
  * Description: Beautiful and modern admin panel dashboard for WooCommerce
- * Version: 1.1.7
+ * Version: 1.1.8
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel-admin-panel-dashboard-for-woocommerce
