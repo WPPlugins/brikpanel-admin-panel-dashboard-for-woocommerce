@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Brikpanel - Admin Panel Dashboard for WooCommerce
  * Description: Beautiful and modern admin panel dashboard for WooCommerce
- * Version: 1.1.9
+ * Version: 1.2.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel-admin-panel-dashboard-for-woocommerce
@@ -92,7 +92,7 @@ function brik82ad_enqueue_dashboard_scripts( $hook ) {
         'brik82ad_total_sales_scripts',
         BRIK82AD_URL . 'back-end/total-sales/brik82ad-total-sales.js',
         [],
-        '1.1.9',
+        '1.2.0',
         true
     );
     wp_localize_script('brik82ad_total_sales_scripts', 'brik82adData', array(
@@ -105,7 +105,7 @@ function brik82ad_enqueue_dashboard_scripts( $hook ) {
         'brik82ad_order_value_scripts',
         BRIK82AD_URL . 'back-end/order-value/brik82ad-order-value.js',
         [],
-        '1.1.9',
+        '1.2.0',
         true
     );
     wp_localize_script('brik82ad_order_value_scripts', 'brik82adData', array(
@@ -123,7 +123,7 @@ function brik82ad_enqueue_files_all() {
         'brik82ad_search_scripts',
         BRIK82AD_URL . 'front-end/search/brik82ad-search.js',
         [],
-        '1.1.9',
+        '1.2.0',
         true
     );
     wp_localize_script('brik82ad_search_scripts', 'brik82adSearchData', array(
@@ -136,7 +136,7 @@ function brik82ad_enqueue_files_all() {
         'brik82ad_ding_scripts',
         BRIK82AD_URL . 'front-end/sound/brik82ad-sound.js',
         [],
-        '1.1.9',
+        '1.2.0',
         true
     );
 
@@ -145,21 +145,21 @@ function brik82ad_enqueue_files_all() {
         'brik82ad_navigation_styles',
         BRIK82AD_URL . 'front-end/navigation/brik82ad-navigation.css',
         [],
-        '1.1.9'
+        '1.2.0'
     );
 
     wp_enqueue_style(
         'brik82ad_search_styles',
         BRIK82AD_URL . 'front-end/search/brik82ad-search.css',
         [],
-        '1.1.9'
+        '1.2.0'
     );
 
     wp_enqueue_style(
         'brik82ad_back_end_styles',
         BRIK82AD_URL . 'back-end/brik82ad-back-end.css',
         [],
-        '1.1.9'
+        '1.2.0'
     );
 }
 add_action('admin_enqueue_scripts', 'brik82ad_enqueue_files_all');
@@ -177,20 +177,20 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
             'brik82ad_orders_scripts',
             BRIK82AD_URL . 'front-end/orders/brik82ad-orders.js',
             ['jquery', 'wc-enhanced-select'],
-            '1.1.9',
+            '1.2.0',
             true
         );
         wp_enqueue_style(
             'brik82ad_order_styles',
             BRIK82AD_URL . 'front-end/order/brik82ad-order.css',
             [],
-            '1.1.9'
+            '1.2.0'
         );
         wp_enqueue_style(
             'brik82ad_orders_styles',
             BRIK82AD_URL . 'front-end/orders/brik82ad-orders.css',
             [],
-            '1.1.9'
+            '1.2.0'
         );
     }
 
@@ -200,7 +200,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
             'brik82ad_products_styles',
             BRIK82AD_URL . 'front-end/products/brik82ad-products.css',
             [],
-            '1.1.9'
+            '1.2.0'
         );
     }
 
@@ -210,14 +210,14 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
             'brik82ad_settings_scripts',
             BRIK82AD_URL . 'front-end/settings/brik82ad-settings.js',
             ['jquery', 'wc-enhanced-select'],
-            '1.1.9',
+            '1.2.0',
             true
         );
         wp_enqueue_style(
             'brik82ad_settings_styles',
             BRIK82AD_URL . 'front-end/settings/brik82ad-settings.css',
             [],
-            '1.1.9'
+            '1.2.0'
         );
     }
 
@@ -226,7 +226,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
         'brik82ad_navigation_scripts',
         BRIK82AD_URL . 'front-end/navigation/brik82ad-navigation.js',
         [],
-        '1.1.9',
+        '1.2.0',
         true
     );
 
@@ -235,7 +235,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
         'brik82ad_flatpickr_styles',
         BRIK82AD_URL . 'back-end/flatpickr/flatpickr.min.css',
         [],
-        '1.1.9'
+        '1.2.0'
     );
 
     // flatpickr için js
@@ -243,7 +243,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
         'brik82ad_flatpickr_scripts',
         BRIK82AD_URL . 'back-end/flatpickr/flatpickr.js',
         [],
-        '1.1.9',
+        '1.2.0',
         true
     );
 }
@@ -345,3 +345,17 @@ function brik82ad_plugin_activate() {
     }
 }
 register_activation_hook(__FILE__, 'brik82ad_plugin_activate');
+
+
+function brikpanel_hpos_required_notice() {
+    $hpos_enabled = get_option( 'woocommerce_custom_orders_table_enabled' );
+
+    if ( $hpos_enabled !== 'yes' ) {
+        echo '<div class="notice notice-error" style="border-left-color: #cc0000; padding: 15px;">
+            <strong>BrikPanel Warning:</strong> WooCommerce High-Performance Order Storage (HPOS) is currently <strong>disabled</strong>.
+            <br>To ensure full compatibility, please <a href="' . admin_url('admin.php?page=wc-settings&tab=advanced&section=features') . '" target="_blank">enable HPOS</a> in the WooCommerce settings.
+        </div>';
+    }
+}
+add_action( 'admin_notices', 'brikpanel_hpos_required_notice' );
+
