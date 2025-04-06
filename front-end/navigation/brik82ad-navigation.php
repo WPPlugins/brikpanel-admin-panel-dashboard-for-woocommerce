@@ -48,9 +48,9 @@ function brik82ad_get_navigation_items( $submenu_as_parent = true ) {
 
 	// Eğer Admin Menu Editor eklentisi aktifse, özel menüleri yükle.
 	if ( is_plugin_active( 'admin-menu-editor/menu-editor.php' ) ) {
-		global $brik82ad_wp_menu_editor;
-		if ( isset( $brik82ad_wp_menu_editor ) && $brik82ad_wp_menu_editor->load_custom_menu() ) {
-			$brik82ad_wp_menu_editor->replace_wp_menu();
+		global $wp_menu_editor;
+		if ( isset( $wp_menu_editor ) && $wp_menu_editor->load_custom_menu() ) {
+			$wp_menu_editor->replace_wp_menu();
 		}
 	}
 
@@ -663,9 +663,9 @@ if (!empty($sub_item[4])) {
 	}
 
 	if ( is_plugin_active( 'admin-menu-editor/menu-editor.php' ) ) {
-		global $brik82ad_wp_menu_editor;
-		if ( isset( $brik82ad_wp_menu_editor ) && $brik82ad_wp_menu_editor->load_custom_menu() ) {
-			$brik82ad_wp_menu_editor->restore_wp_menu();
+		global $wp_menu_editor;
+		if ( isset( $wp_menu_editor ) && $wp_menu_editor->load_custom_menu() ) {
+			$wp_menu_editor->restore_wp_menu();
 		}
 	}
 
