@@ -5,7 +5,7 @@ Tags: WooCommerce, Admin Panel, Dashboard, WooCommerce Dashboard, WooCommerce Ad
 Requires at least: 5.0
 Tested up to: 6.7
 Requires PHP: 7.2
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,7 +61,7 @@ Yes! BrikPanel is fully responsive, allowing you to manage your WooCommerce stor
 
 == Changelog ==
 
-= 1.2.1 =
+= 1.2.2 =
 - Admin menu editor compatibility fixed
 
 = 1.2.0 =
