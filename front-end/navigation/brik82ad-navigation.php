@@ -59,11 +59,11 @@ function brik82ad_get_navigation_items( $submenu_as_parent = true ) {
 	// Admin Menu Editor yoksa "More" isimli sahte menü öğesi ekleniyor (WooCommerce alt menüleri oraya taşınabiliyor).
 	if ( ! is_plugin_active( 'admin-menu-editor/menu-editor.php' ) ) {
 		$menu[] = array(
-			'More',
+			__('More', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
 			'manage_woocommerce',
 			'woocommerce-more',
-			'More',
-		);
+			__('More', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
+		);	
 
 		foreach ( $menu as $key => $item ) {
 			if ( $item[2] !== 'woocommerce' ) {
@@ -271,7 +271,7 @@ if (
 		// Bazı özel başlıklar (örn: Edit Posts / Pages) için heading ekliyoruz (isteğe bağlı).
 		$heading = '';
 		if ( ! is_plugin_active( 'admin-menu-editor/menu-editor.php' ) ) {
-			$heading = $item[2] === 'edit.php' ? '<span class="brik82ad-menu-heading">Site management</span>' : '';
+			$heading = $item[2] === 'edit.php' ? '<span class="brik82ad-menu-heading">' . __( 'Site management', 'brikpanel-admin-panel-dashboard-for-woocommerce' ) . '</span>' : '';
 		}
 
 		$html .= "

@@ -6,7 +6,7 @@ if( ! defined( 'ABSPATH' ) ) {
 function brik82ad_custom_dashboard_metabox() {
     wp_add_dashboard_widget(
         'brik82ad_total_sales_metabox', 
-        'Total Sales', 
+        __( 'Total Sales', 'brikpanel-admin-panel-dashboard-for-woocommerce' ), 
         'brik82ad_total_sales',
         'null',
         'null',
@@ -17,44 +17,42 @@ add_action('wp_dashboard_setup', 'brik82ad_custom_dashboard_metabox');
 
 function brik82ad_total_sales() {
     ?>
-
     <div id="brik82adRadioFilter" name="brik82adRadioFilter" class="brik82adRadioFilter">
         <label class="filter">
             <input type="radio" name="filter" value="today" checked>
-            <span class="name">Today</span>
+            <span class="name"><?php _e( 'Today', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
         <label class="filter">
             <input type="radio" name="filter" value="yesterday">
-            <span class="name">Yesterday</span>
+            <span class="name"><?php _e( 'Yesterday', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
         <label class="filter">
             <input type="radio" name="filter" value="7days">
-            <span class="name">Last 7 Days</span>
+            <span class="name"><?php _e( 'Last 7 Days', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
         <label class="filter">
             <input type="radio" name="filter" value="30days">
-            <span class="name">Last 30 Days</span>
+            <span class="name"><?php _e( 'Last 30 Days', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
         <label class="filter">
             <input type="radio" name="filter" value="90days">
-            <span class="name">Last 90 Days</span>
+            <span class="name"><?php _e( 'Last 90 Days', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
         <label class="filter">
             <input type="radio" name="filter" value="365days">
-            <span class="name">Last 365 Days</span>
+            <span class="name"><?php _e( 'Last 365 Days', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
         <label class="filter">
             <input type="radio" name="filter" value="custom">
-            <span class="name">Custom</span>
+            <span class="name"><?php _e( 'Custom', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></span>
         </label>
     </div>
 
     <p id="brik82adAjaxValue" style="display: inline-block;"></p>
     <div class="container">
-        <input type="text" id="brik82adDateSelect" placeholder="Select Date" style="display: none;">
-        <button id="brik82adSendButton" style="display: none;">Send</button>
+        <input type="text" id="brik82adDateSelect" placeholder="<?php esc_attr_e( 'Select Date', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?>" style="display: none;">
+        <button id="brik82adSendButton" style="display: none;"><?php _e( 'Send', 'brikpanel-admin-panel-dashboard-for-woocommerce' ); ?></button>
     </div>
-
     <?php
 }
 

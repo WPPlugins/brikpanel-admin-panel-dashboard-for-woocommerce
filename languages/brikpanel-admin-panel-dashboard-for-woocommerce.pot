@@ -1,0 +1,115 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Brikpanel - Admin Panel Dashboard for WooCommerce\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-05-02 10:56+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: \n"
+"Language: \n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.7.2; wp-6.8\n"
+"X-Domain: brikpanel-admin-panel-dashboard-for-woocommerce"
+
+#: back-end/order-value/brik82ad-order-value.php:7
+msgid "Average Order Value"
+msgstr ""
+
+#. Description of the plugin
+msgid "Beautiful and modern admin panel dashboard for WooCommerce"
+msgstr ""
+
+#. Name of the plugin
+msgid "Brikpanel - Admin Panel Dashboard for WooCommerce"
+msgstr ""
+
+#. Author of the plugin
+msgid "Brksoft"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:45
+#: back-end/total-sales/brik82ad-total-sales.php:47
+msgid "Custom"
+msgstr ""
+
+#. Author URI of the plugin
+msgid "https://brksoft.com/"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:33
+#: back-end/total-sales/brik82ad-total-sales.php:35
+msgid "Last 30 Days"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:41
+#: back-end/total-sales/brik82ad-total-sales.php:43
+msgid "Last 365 Days"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:29
+#: back-end/total-sales/brik82ad-total-sales.php:31
+msgid "Last 7 Days"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:37
+#: back-end/total-sales/brik82ad-total-sales.php:39
+msgid "Last 90 Days"
+msgstr ""
+
+#: front-end/navigation/brik82ad-navigation.php:62
+#: front-end/navigation/brik82ad-navigation.php:65
+msgid "More"
+msgstr ""
+
+#: front-end/search/brik82ad-search.php:51
+msgid "Orders"
+msgstr ""
+
+#: front-end/search/brik82ad-search.php:60
+msgid "Recent orders"
+msgstr ""
+
+#: front-end/search/brik82ad-search.php:30
+#: front-end/search/brik82ad-search.php:38
+#: front-end/search/brik82ad-search.php:47
+msgid "Search orders"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:51
+#: back-end/total-sales/brik82ad-total-sales.php:53
+msgid "Select Date"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:52
+#: back-end/total-sales/brik82ad-total-sales.php:54
+msgid "Send"
+msgstr ""
+
+#: front-end/navigation/brik82ad-navigation.php:274
+msgid "Site management"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:21
+#: back-end/total-sales/brik82ad-total-sales.php:23
+msgid "Today"
+msgstr ""
+
+#: back-end/total-sales/brik82ad-total-sales.php:9
+msgid "Total Sales"
+msgstr ""
+
+#: back-end/order-value/brik82ad-order-value.php:25
+#: back-end/total-sales/brik82ad-total-sales.php:27
+msgid "Yesterday"
+msgstr ""
+
+#: front-end/search/brik82ad-search.php:54
+msgid ""
+"You can search orders by customer name, email, phone, order ID, or product "
+"SKUs within an order."
+msgstr ""
