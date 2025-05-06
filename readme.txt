@@ -1,11 +1,11 @@
 = Brikpanel - Admin Panel Dashboard for WooCommerce =
 
 Contributors: brksoft  
-Tags: WooCommerce, Dashboard, Admin Panel, Shopify Alternative, WooCommerce Analytics, WooCommerce UX  
+Tags: WooCommerce, Admin Panel, Dashboard, WooCommerce Dashboard, WooCommerce Admin Panel
 Requires at least: 5.0  
 Tested up to: 6.7  
 Requires PHP: 7.2  
-Stable tag: 1.2.4  
+Stable tag: 1.2.5  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
 
