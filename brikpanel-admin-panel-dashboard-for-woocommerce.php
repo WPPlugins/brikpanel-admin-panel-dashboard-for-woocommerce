@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Brikpanel - Admin Panel Dashboard for WooCommerce
  * Description: Beautiful and modern admin panel dashboard for WooCommerce
- * Version: 1.2.3
+ * Version: 1.2.4
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel-admin-panel-dashboard-for-woocommerce
@@ -93,7 +93,7 @@ function brik82ad_enqueue_dashboard_scripts( $hook ) {
         'brik82ad_total_sales_scripts',
         BRIK82AD_URL . 'back-end/total-sales/brik82ad-total-sales.js',
         [],
-        '1.2.3',
+        '1.2.4',
         true
     );
     wp_localize_script('brik82ad_total_sales_scripts', 'brik82adData', array(
@@ -106,7 +106,7 @@ function brik82ad_enqueue_dashboard_scripts( $hook ) {
         'brik82ad_order_value_scripts',
         BRIK82AD_URL . 'back-end/order-value/brik82ad-order-value.js',
         [],
-        '1.2.3',
+        '1.2.4',
         true
     );
     wp_localize_script('brik82ad_order_value_scripts', 'brik82adData', array(
@@ -124,7 +124,7 @@ function brik82ad_enqueue_files_all() {
         'brik82ad_search_scripts',
         BRIK82AD_URL . 'front-end/search/brik82ad-search.js',
         [],
-        '1.2.3',
+        '1.2.4',
         true
     );
     wp_localize_script('brik82ad_search_scripts', 'brik82adSearchData', array(
@@ -137,7 +137,7 @@ function brik82ad_enqueue_files_all() {
         'brik82ad_ding_scripts',
         BRIK82AD_URL . 'front-end/sound/brik82ad-sound.js',
         [],
-        '1.2.3',
+        '1.2.4',
         true
     );
 
@@ -146,21 +146,21 @@ function brik82ad_enqueue_files_all() {
         'brik82ad_navigation_styles',
         BRIK82AD_URL . 'front-end/navigation/brik82ad-navigation.css',
         [],
-        '1.2.3'
+        '1.2.4'
     );
 
     wp_enqueue_style(
         'brik82ad_search_styles',
         BRIK82AD_URL . 'front-end/search/brik82ad-search.css',
         [],
-        '1.2.3'
+        '1.2.4'
     );
 
     wp_enqueue_style(
         'brik82ad_back_end_styles',
         BRIK82AD_URL . 'back-end/brik82ad-back-end.css',
         [],
-        '1.2.3'
+        '1.2.4'
     );
 }
 add_action('admin_enqueue_scripts', 'brik82ad_enqueue_files_all');
@@ -178,20 +178,20 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
             'brik82ad_orders_scripts',
             BRIK82AD_URL . 'front-end/orders/brik82ad-orders.js',
             ['jquery', 'wc-enhanced-select'],
-            '1.2.3',
+            '1.2.4',
             true
         );
         wp_enqueue_style(
             'brik82ad_order_styles',
             BRIK82AD_URL . 'front-end/order/brik82ad-order.css',
             [],
-            '1.2.3'
+            '1.2.4'
         );
         wp_enqueue_style(
             'brik82ad_orders_styles',
             BRIK82AD_URL . 'front-end/orders/brik82ad-orders.css',
             [],
-            '1.2.3'
+            '1.2.4'
         );
     }
 
@@ -201,7 +201,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
             'brik82ad_products_styles',
             BRIK82AD_URL . 'front-end/products/brik82ad-products.css',
             [],
-            '1.2.3'
+            '1.2.4'
         );
     }
 
@@ -211,14 +211,14 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
             'brik82ad_settings_scripts',
             BRIK82AD_URL . 'front-end/settings/brik82ad-settings.js',
             ['jquery', 'wc-enhanced-select'],
-            '1.2.3',
+            '1.2.4',
             true
         );
         wp_enqueue_style(
             'brik82ad_settings_styles',
             BRIK82AD_URL . 'front-end/settings/brik82ad-settings.css',
             [],
-            '1.2.3'
+            '1.2.4'
         );
     }
 
@@ -227,7 +227,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
         'brik82ad_navigation_scripts',
         BRIK82AD_URL . 'front-end/navigation/brik82ad-navigation.js',
         [],
-        '1.2.3',
+        '1.2.4',
         true
     );
 
@@ -236,7 +236,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
         'brik82ad_flatpickr_styles',
         BRIK82AD_URL . 'back-end/flatpickr/flatpickr.min.css',
         [],
-        '1.2.3'
+        '1.2.4'
     );
 
     // flatpickr için js
@@ -244,7 +244,7 @@ function brik82ad_enqueue_files_justwoo( $hook ) {
         'brik82ad_flatpickr_scripts',
         BRIK82AD_URL . 'back-end/flatpickr/flatpickr.js',
         [],
-        '1.2.3',
+        '1.2.4',
         true
     );
 }
@@ -281,10 +281,15 @@ function brik82ad_plugin_activate() {
         'woocommerce_dashboard_recent_reviews',
     
         // SEO Eklentileri
-        'yoast_db_widget',                 // Yoast SEO
+        'yith_dashboard_products_news', // YITH WooCommerce
+        'yith_dashboard_blog_news',   // YITH WooCommerce
+        'wpseo-dashboard-overview',                 // Yoast SEO
+        'wpseo-wincher-dashboard-overview' ,        // Yoast SEO
         'rank_math_dashboard_widget',     // Rank Math SEO
-        'aioseo_dashboard_widget',        // All in One SEO Pack
-    
+        'aioseo-rss-feed',        // All in One SEO Pack
+        'aioseo-overview',       // All in One SEO Pack
+        'aioseo-seo-setup', // All in One SEO Pack
+        'vg_sheet_editor_usage_stats', // WP Sheet Editor
         // Güvenlik Eklentileri
         'itsec_dashboard_widget',         // iThemes Security
         'wordfence_activity_report_widget', // Wordfence Security
@@ -308,7 +313,7 @@ function brik82ad_plugin_activate() {
         'wpvivid_backup_widget',          // WPvivid Backup
     
         // İstatistik / Analytics
-        'monsterinsights_dashboard_widget',  // MonsterInsights (Google Analytics)
+        'monsterinsights_reports_widget',  // MonsterInsights (Google Analytics)
         'exactmetrics_reports_widget',       // ExactMetrics
         'jetpack_dashboard_widget',          // Jetpack
     
@@ -317,10 +322,11 @@ function brik82ad_plugin_activate() {
         'newsletter_widget',            // Newsletter Plugin
     
         // Form Eklentileri
-        'wpforms_dashboard_widget',       // WPForms
+        'wpforms_reports_widget_lite',       // WPForms
         'gravityforms_dashboard_widget',  // Gravity Forms
         'ninja_forms_dashboard_widget',   // Ninja Forms
         'forminator_dashboard_widget',    // Forminator
+        'wp_mail_smtp_reports_widget_lite', // WP Mail SMTP
     
         // Çeviri
         'wpml_dashboard_widget',          // WPML

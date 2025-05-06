@@ -1,63 +1,68 @@
 = Brikpanel - Admin Panel Dashboard for WooCommerce =
 
-Contributors: brksoft
-Tags: WooCommerce, Admin Panel, Dashboard, WooCommerce Dashboard, WooCommerce Admin Panel
-Requires at least: 5.0
-Tested up to: 6.7
-Requires PHP: 7.2
-Stable tag: 1.2.3
-License: GPLv2 or later
-License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Contributors: brksoft  
+Tags: WooCommerce, Dashboard, Admin Panel, Shopify Alternative, WooCommerce Analytics, WooCommerce UX  
+Requires at least: 5.0  
+Tested up to: 6.7  
+Requires PHP: 7.2  
+Stable tag: 1.2.4  
+License: GPLv2 or later  
+License URI: https://www.gnu.org/licenses/gpl-2.0.html  
 
-Brikpanel is a modern WooCommerce admin panel dashboard that enhances your store management experience with real-time insights and powerful analytics.
+Brikpanel gives your WooCommerce dashboard a Shopify-like speed, clarity, and real-time analytics – without switching platforms.
 
 == Description ==
 
-**BrikPanel** transforms your default WooCommerce admin panel into a sleek, powerful, and easy-to-use dashboard. Designed for store owners who want a better way to track sales, manage orders, and analyze store performance, BrikPanel makes WooCommerce management easier and more efficient.
+**Brikpanel** transforms the default WooCommerce admin into a cleaner, faster, and more intuitive dashboard.
 
-🚀 **Key Features:**
-- User-friendly WooCommerce dashboard with an enhanced UI
-- Quick access to essential store metrics
-- Fully responsive design for desktop and mobile
-- Real-time order tracking
-- Easy navigation with a modern sidebar
+Built for store owners who want better control over their store’s performance, Brikpanel improves how you manage orders, track live metrics, and get work done faster – all inside your WordPress admin.
 
-🔒 **Premium Features (Available in [BrikPanel Premium](https://brksoft.com/brikpanel/)):**
-- 🛍️ **Conversion Journey**: Track how customers navigate through your store before making a purchase.
-- 👀 **Most Viewed Pages**: Identify which pages attract the most visitors.
-- 🛒 **Most Add To Cart Products**: See which products are frequently added to the cart.
-- 📊 **Live Visitors (Real-Time)**: Monitor real-time website traffic directly in your dashboard.
-- 💰 **Most Sale Products**: Find out which products generate the most revenue.
+🚀 **Free Version Includes:**
+- Clean and fast WooCommerce dashboard
+- Modern sidebar and layout
+- Mobile-friendly interface
+- Quick order search with keyboard shortcut
+- Visual redesign of core admin pages
 
-Each premium feature is locked in the free version and clicking on it redirects users to the [BrikPanel Premium purchase page](https://brksoft.com/brikpanel/).
+⚡️ **Pro Features (Upgrade at [brksoft.com](https://brksoft.com/brikpanel/)):**
+- 🛍️ Conversion Journey – See how users behave before purchase  
+- 👀 Most Viewed Pages – Know which pages attract the most attention  
+- 🛒 Most Added to Cart Products – Identify top carted items  
+- 📊 Live Visitors – Real-time traffic insight  
+- 💰 Best Selling Products – View your top earners at a glance  
+
+🔐 Pro features are visible but locked in the free version. Clicking will guide users to the upgrade page.
 
 == Installation ==
 
-1. Download the plugin from the WordPress Plugin Repository.
-2. Upload the plugin to your WordPress site via **Plugins > Add New > Upload Plugin** or install directly from the WordPress dashboard.
-3. Activate the plugin through the **Plugins** menu.
-4. Navigate to the WooCommerce dashboard and start using BrikPanel.
+1. Download from WordPress.org or upload the zip file.
+2. Install via Plugins > Add New > Upload Plugin.
+3. Activate via the Plugins screen.
+4. Visit your WooCommerce dashboard – Brikpanel will be ready!
 
 == Frequently Asked Questions ==
 
-= What is BrikPanel? =
-BrikPanel is a WooCommerce admin dashboard plugin that enhances store management with a sleek and powerful interface.
+= What does Brikpanel do? =  
+It replaces the standard WooCommerce admin interface with a faster, more intuitive dashboard experience.
 
-= How do I unlock the premium features? =
-Premium features are available in the [BrikPanel Premium version](https://brksoft.com/brikpanel/). You can upgrade anytime to access advanced analytics and real-time insights.
+= Is Brikpanel free? =  
+Yes! You can use the redesigned admin panel and order tools for free. Advanced metrics are available in the Pro version.
 
-= Does BrikPanel affect website performance? =
-No, BrikPanel is optimized for speed and efficiency, ensuring a smooth user experience without slowing down your site.
+= How do I unlock Pro features? =  
+Upgrade anytime via [https://brksoft.com/brikpanel/](https://brksoft.com/brikpanel/) to unlock all real-time analytics and conversion tracking tools.
 
-= Is BrikPanel mobile-friendly? =
-Yes! BrikPanel is fully responsive, allowing you to manage your WooCommerce store from any device.
+= Does it affect site performance? =  
+No. Brikpanel runs entirely in the admin panel and is optimized for speed.
+
+= Is it mobile-friendly? =  
+Absolutely. All pages are responsive and optimized for touch use.
 
 == Screenshots ==
 
-1. **Enhanced WooCommerce Admin Panel** – A clean and modern interface for better management.(The free version has only 2 metrics)
-2. **Real-time order search** – A tool to find the product you want immediately, also with a shortcut
-3. **Modern orders page**
-4. **Modern settings page**
+1. **Clean Dashboard Interface** – Fast-loading and modern design (Free version includes only 2 metrics)
+2. **Quick Order Search** – Find products instantly, with keyboard shortcut
+3. **Redesigned Orders Page** – More visual and filterable
+4. **Minimal Settings Page** – Simple and streamlined
 
 == Changelog ==
 
@@ -70,11 +75,11 @@ Yes! BrikPanel is fully responsive, allowing you to manage your WooCommerce stor
 = 1.2.0 =
 - Added WooCommerce compatibility up to version 9.4
 - Improved UI design
-- Enhanced navigation for a smoother user experience
-- Fixed minor bugs
+- Enhanced navigation
+- Minor bug fixes
 
-== Upgrade to BrikPanel Premium ==
+== Upgrade to Brikpanel Pro ==
 
-Unlock the full power of BrikPanel by upgrading to [BrikPanel Premium](https://brksoft.com/brikpanel/). Gain access to powerful analytics, real-time data, and better store insights!
+Unlock advanced analytics, real-time visitor data, and revenue-driving insights.
 
-🔥 **Upgrade Now**: [https://brksoft.com/brikpanel/](https://brksoft.com/brikpanel/)
+🔥 Upgrade Now: [https://brksoft.com/brikpanel/](https://brksoft.com/brikpanel/)
