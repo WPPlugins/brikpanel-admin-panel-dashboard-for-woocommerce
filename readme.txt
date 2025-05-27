@@ -2,13 +2,12 @@
 Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, sales report
 Requires at least: 6.0
-Tested up to: 6.5
-Stable tag: 1.2.7
+Tested up to: 6.8.1
+Stable tag: 1.2.8
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-== Short Description ==
-Modern **WooCommerce dashboard plugin** that replaces the standard WordPress admin panel with a Shopify-style interface, live sales reports, order management widgets and real-time analytics.
+Modern WooCommerce dashboard plugin with Shopify-style UI, sales reports, and real-time store analytics.
 
 == Description ==
 **Brikpanel is the ultimate WooCommerce admin dashboard plugin** for store owners, agencies and developers who need speed, clarity and data-driven insights.
@@ -75,7 +74,7 @@ No – Brikpanel only loads inside `/wp-admin` and is built with vanilla JS (no 
 
 == Changelog ==
 
-= 1.2.7 =
+= 1.2.6 =
 - Add category issue fixed. 
 
 = 1.2.3 =
