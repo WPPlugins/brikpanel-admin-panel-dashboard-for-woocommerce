@@ -3,6 +3,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Eğer hpos (High-Performance Order Storage) aktif değilse, WooCommerce menüsünü özelleştirmek için CSS ekle
+add_action('admin_head', function() {
+    // HPOS aktif değilse ana WooCommerce başlığı ve ikonunu gizle
+    if (get_option('woocommerce_custom_orders_table_enabled') !== 'yes') { ?>
+        <style>
+            /* WooCommerce ana başlığı ve ikonunu gizle */
+            #toplevel_page_woocommerce > .brik82ad-menu-icon-title-chevron-container > .brik82ad-menu-icon-title-container {
+                display: none !important;
+            }
+        </style>
+    <?php }
+});
+
+
+
 /**
  * Menü sıralamasını elle değiştirmemizi sağlar.
  */
@@ -12,15 +27,13 @@ add_filter( 'custom_menu_order', '__return_true' );
  * "Dashboard" (index.php) menüsünü en üste taşı.
  */
 function brik82ad_move_dashboard_to_top( $menu_order ) {
-    $dashboard_index = array_search( 'index.php', $menu_order );
+	$dashboard_index = array_search( 'index.php', $menu_order );
+	if ( $dashboard_index !== false ) {
+		unset( $menu_order[ $dashboard_index ] );
+		array_unshift( $menu_order, 'index.php' );
+	}
 
-    if ( $dashboard_index !== false ) {
-        unset( $menu_order[ $dashboard_index ] );
-        array_unshift( $menu_order, 'index.php' );
-    }
-	
-
-    return $menu_order;
+	return $menu_order;
 }
 add_filter( 'menu_order', 'brik82ad_move_dashboard_to_top', 999 );
 
@@ -28,15 +41,13 @@ add_filter( 'menu_order', 'brik82ad_move_dashboard_to_top', 999 );
  * Admin paneline özel menü yapısını yerleştiren fonksiyon.
  */
 function brik82ad_render_navigation() {
-    $items = brik82ad_get_navigation_items();
+	$items = brik82ad_get_navigation_items();
 	echo '<nav id="brik82ad-navigation">';
 	echo '    <ul>';
 	echo        wp_kses_post($items);
 	echo '    </ul>';
 	echo '</nav>';
-	
 }
-
 add_action( 'admin_footer', 'brik82ad_render_navigation' );
 
 /**
@@ -58,83 +69,101 @@ function brik82ad_get_navigation_items( $submenu_as_parent = true ) {
 
 	// Admin Menu Editor yoksa "More" isimli sahte menü öğesi ekleniyor (WooCommerce alt menüleri oraya taşınabiliyor).
 	if ( ! is_plugin_active( 'admin-menu-editor/menu-editor.php' ) ) {
+		
+		// Gereksiz ve fazla woocommerce altındaki menüleri göndermek için more menüsünü ekliyoruz.
 		$menu[] = array(
-			__('More', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
-			'manage_woocommerce',
-			'woocommerce-more',
-			__('More', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
-		);	
+			__('More', 'brikpanel-admin-panel-dashboard-for-woocommerce'), // Menü başlığı
+			'manage_woocommerce', // Yetki
+			'woocommerce-more', // Slug
+		);
 
+		/*
+        2- $item[2] demek menünün ikinci itemi demek değil, bunu başta yanlış anlamıştım, işin aslı şu:
+        WordPress’te $menu dizisinin her bir elemanı bir dizidir ve sırasıyla şu bilgileri tutar:
+	        • $item[0] → Menüde görünen isim
+	        • $item[1] → Yetki (capability)
+	        • $item[2] → Slug veya bağlantı (örn. “woocommerce”)
+	        • $item[3] → Menü açıklaması/tooltip (opsiyonel)
+	        • $item[4] → İkon (opsiyonel)
+        Yani 2, menü dizisindeki slug’ın dizi içindeki yeridir.
+
+        Yani aslında foreachle aldığımız menunun her bir itemi değil, menünün her bir iteminin her bir özelliği,
+		bu herbiritemin her biri array yani aslında.
+		*/
 		foreach ( $menu as $key => $item ) {
+			// Eğer menü öğesi WooCommerce değilse, atla. demin de anlattığım gibi, $item[2] menülerin slugını kontrol eder.
 			if ( $item[2] !== 'woocommerce' ) {
 				continue;
 			}
 
-// Bu kısım “$menu as $key => $item” döngüsü içerisinde, WooCommerce menüsünü bulduktan sonra yaptığınız işlemde.
-$submenu_items = ! empty( $submenu[ $item[2] ] ) ? $submenu[ $item[2] ] : array();
+			// WooCommerce menüsünü bulduktan sonra yaptığınız işlem.
+			if ( ! empty( $submenu[ $item[2] ] ) ) {
+    			$submenu_items = $submenu[ $item[2] ];
+			} else {
+    			$submenu_items = array();
+			}
 
-// Taşınacaklar
-$to_move = array(
-    'wc-settings',
-    'wc-reports',
-    'wc-status',
-    'wc-admin&path=/extensions',
-);
+			// Taşınacaklar
+			$to_move = array(
+				'wc-settings',
+				'wc-reports',
+				'wc-status',
+				'wc-admin&path=/extensions',
+			);
 
-// İstemediğiniz sluglar
-$skip_slugs = array(
-    'wc-orders',
-    'edit.php?post_type=shop_order',
-    'wc-orders--shop_subscription',
-    'wc-admin&path=/customers'
-);
+			// İstemediğiniz sluglar
+			$skip_slugs = array(
+				'wc-orders',
+				'edit.php?post_type=shop_order',
+				'wc-orders--shop_subscription',
+				'wc-admin&path=/customers'
+			);
 
-foreach ( $submenu_items as $sub_key => $sub_item ) {
-    $slug = $sub_item[2];
-    // Alt menü ögesini geçici değişkende tutalım
-    $temp = $submenu_items[ $sub_key ];
+			foreach ( $submenu_items as $sub_key => $sub_item ) {
+				// Alt menü öğesinin slug'ını alalım
+				$slug = $sub_item[2];
+				// Alt menü ögesini geçici değişkende tutalım
+				$temp = $submenu_items[ $sub_key ];
 
-    // 1) Skip slug’larsa
-    if ( in_array( $slug, $skip_slugs ) ) {
-        // Orijinal menüden çıkar
-        // "More" altına da eklemiyoruz
-        continue;
-    }
+				// 1) Skip slug’larsa
+				if ( in_array( $slug, $skip_slugs ) ) {
+					// Orijinal menüden çıkar
+					// "More" altına da eklemiyoruz
+					continue;
+				}
 
-    // Alt menü slug'ını "admin.php?page=" formatına dönüştür:
-    // Örneğin "wc-settings" -> "admin.php?page=wc-settings"
-    $temp[2] = 'admin.php?page=' . $temp[2];
+				// Alt menü slug'ını "admin.php?page=" formatına dönüştür:
+				// Örneğin "wc-settings" -> "admin.php?page=wc-settings"
+				$temp[2] = 'admin.php?page=' . $temp[2];
 
-    // Eğer slug $to_move listesinde varsa (wc-settings, wc-reports vb.)
-    if ( in_array( $slug, $to_move ) ) {
+				// Eğer slug $to_move listesinde varsa (wc-settings, wc-reports vb.)
+				if ( in_array( $slug, $to_move ) ) {
+					if ( $temp[2] === 'admin.php?page=wc-settings' ) {
+						array_push( $menu, $temp );
+					} else {
+						// "More" altına ekle
+						$submenu['woocommerce-more'][] = $temp;
+					}
+					// Orijinal menüden çıkar
+					unset( $submenu_items[ $sub_key ] );
+					continue;
+				}
 
-		if ( $temp[2] === 'admin.php?page=wc-settings' ) {
-            array_push( $menu, $temp );
-        } else {
-            // "More" altına ekle
-            $submenu['woocommerce-more'][] = $temp;
-        }
-        // Orijinal menüden çıkar
-        unset( $submenu_items[ $sub_key ] );
-        continue;
-	}
+				// 3) Yeni bir Woo alt menüsü (ne skip ne to_move)
+				// -> otomatik olarak “More” altına ekle
+				$submenu['woocommerce-more'][] = $temp;
 
-	// 3) Yeni bir Woo alt menüsü (ne skip ne to_move)
-    // -> otomatik olarak “More” altına ekle
-    $submenu['woocommerce-more'][] = $temp;
+				// Orijinal menüden çıkar
+				unset( $submenu_items[ $sub_key ] );
+			}
 
-    // Orijinal menüden çıkar
-    unset( $submenu_items[ $sub_key ] );
-}
-
-    // Döngü bittiğinde, orijinal Woo alt menüsünü güncelleyin
-    $submenu['woocommerce'] = $submenu_items;
-
-	}
+			// Döngü bittiğinde, orijinal Woo alt menüsünü güncelleyin
+			$submenu['woocommerce'] = $submenu_items;
+		}
 		$menu = brik82ad_move_item_after( $menu, 'woocommerce-more', 'woocommerce-marketing' );
-        $menu = brik82ad_move_item_after( $menu, 'admin.php?page=wc-settings', 'woocommerce-marketing' );
-        $menu = brik82ad_move_item_after( $menu, 'admin.php?page=wc-settings&tab=checkout', 'edit.php?post_type=product' );
-        $menu = brik82ad_move_item_after( $menu, 'wf_woocommerce_packing_list', 'edit.php?post_type=product' );
+		$menu = brik82ad_move_item_after( $menu, 'admin.php?page=wc-settings', 'woocommerce-marketing' );
+		$menu = brik82ad_move_item_after( $menu, 'admin.php?page=wc-settings&tab=checkout', 'edit.php?post_type=product' );
+		$menu = brik82ad_move_item_after( $menu, 'wf_woocommerce_packing_list', 'edit.php?post_type=product' );
 	}
 
 	$first = true;
@@ -158,65 +187,65 @@ foreach ( $submenu_items as $sub_key => $sub_item ) {
 			$class[] = 'wp-has-submenu';
 		}
 
-// Güvenli hale getirilen path, page ve tab değerleri
-$path = isset($_GET['path']) ? sanitize_text_field(wp_unslash($_GET['path'])) : '';
-$page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
-$tab  = isset($_GET['tab']) ? sanitize_text_field(wp_unslash($_GET['tab'])) : '';
+		// Güvenli hale getirilen path, page ve tab değerleri
+		$path = isset($_GET['path']) ? sanitize_text_field(wp_unslash($_GET['path'])) : '';
+		$page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
+		$tab  = isset($_GET['tab']) ? sanitize_text_field(wp_unslash($_GET['tab'])) : '';
 
-// WooCommerce sayfaları için özel kontroller
-$viewing_add_product_page = $item[2] === 'edit.php?post_type=product' && strpos($path, '/add-product') !== false;
-$viewing_payments_page = $item[2] === 'wc-admin&path=/payments/overview' && strpos($path, '/payments') !== false;
-$viewing_analytics_page = $item[2] === 'wc-admin&path=/analytics/overview' && strpos($path, '/analytics') !== false;
-$viewing_marketing_page = $item[2] === 'woocommerce-marketing' && strpos($path, '/marketing') !== false;
-$viewing_more_page =
-    strpos($item[2], 'woocommerce-more') !== false &&
-    (
-        strpos($page, 'wc-reports') !== false ||
-        strpos($page, 'wc-status') !== false ||
-        strpos($path, '/extensions') !== false
-    );
+		// WooCommerce sayfaları için özel kontroller
+		$viewing_add_product_page = $item[2] === 'edit.php?post_type=product' && strpos($path, '/add-product') !== false;
+		$viewing_payments_page = $item[2] === 'wc-admin&path=/payments/overview' && strpos($path, '/payments') !== false;
+		$viewing_analytics_page = $item[2] === 'wc-admin&path=/analytics/overview' && strpos($path, '/analytics') !== false;
+		$viewing_marketing_page = $item[2] === 'woocommerce-marketing' && strpos($path, '/marketing') !== false;
+		$viewing_more_page =
+			strpos($item[2], 'woocommerce-more') !== false &&
+			(
+				strpos($page, 'wc-reports') !== false ||
+				strpos($page, 'wc-status') !== false ||
+				strpos($path, '/extensions') !== false
+			);
 
-// Menü aktiflik durumu
-if (
-    ($parent_file && $item[2] === $parent_file) ||
-    (empty($typenow) && $self === $item[2]) ||
-    $viewing_add_product_page ||
-    $viewing_payments_page ||
-    $viewing_analytics_page ||
-    $viewing_marketing_page ||
-    $viewing_more_page
-) {
-    if (!empty($submenu_items)) {
-        $class[] = 'brik82ad-has-open-submenu';
-    } else {
-        $class[] = 'brik82ad-current';
-        $aria_attributes .= 'aria-current="page"';
-    }
-} else {
-    $class[] = 'wp-not-current-submenu';
+		// Menü aktiflik durumu
+		if (
+			($parent_file && $item[2] === $parent_file) ||
+			(empty($typenow) && $self === $item[2]) ||
+			$viewing_add_product_page ||
+			$viewing_payments_page ||
+			$viewing_analytics_page ||
+			$viewing_marketing_page ||
+			$viewing_more_page
+		) {
+			if (!empty($submenu_items)) {
+				$class[] = 'brik82ad-has-open-submenu';
+			} else {
+				$class[] = 'brik82ad-current';
+				$aria_attributes .= 'aria-current="page"';
+			}
+		} else {
+			$class[] = 'wp-not-current-submenu';
 
-    if ($item[2] === 'wc-admin&path=/wc-pay-welcome-page' && strpos($path, '/wc-pay') !== false) {
-        $class[] = 'brik82ad-current';
-    }
-    if ($item[2] === 'wc-admin&path=/payments/connect' && strpos($path, '/payments/connect') !== false) {
-        $class[] = 'brik82ad-current';
-    }
-    if ($item[2] === 'wc-admin&path=/payments/overview' && strpos($path, '/payments/overview') !== false) {
-        $class[] = 'brik82ad-current';
-    }
+			if ($item[2] === 'wc-admin&path=/wc-pay-welcome-page' && strpos($path, '/wc-pay') !== false) {
+				$class[] = 'brik82ad-current';
+			}
+			if ($item[2] === 'wc-admin&path=/payments/connect' && strpos($path, '/payments/connect') !== false) {
+				$class[] = 'brik82ad-current';
+			}
+			if ($item[2] === 'wc-admin&path=/payments/overview' && strpos($path, '/payments/overview') !== false) {
+				$class[] = 'brik82ad-current';
+			}
 
-    if (strpos($item[2], 'wc-settings') !== false && $page === 'wc-settings') {
-        if (strpos($item[2], 'tab=checkout') !== false && $tab === 'checkout') {
-            $class[] = 'brik82ad-current';
-        } else if (strpos($item[2], 'tab=checkout') === false && $tab !== 'checkout') {
-            $class[] = 'brik82ad-current';
-        }
-    }
+			if (strpos($item[2], 'wc-settings') !== false && $page === 'wc-settings') {
+				if (strpos($item[2], 'tab=checkout') !== false && $tab === 'checkout') {
+					$class[] = 'brik82ad-current';
+				} else if (strpos($item[2], 'tab=checkout') === false && $tab !== 'checkout') {
+					$class[] = 'brik82ad-current';
+				}
+			}
 
-    if (!empty($submenu_items)) {
-        $aria_attributes .= ' data-ariahaspopup';
-    }
-}
+			if (!empty($submenu_items)) {
+				$aria_attributes .= ' data-ariahaspopup';
+			}
+		}
 
 		if ( ! empty( $item[4] ) ) {
 			$class[] = esc_attr( $item[4] );
@@ -433,7 +462,7 @@ if (
 				// --- WooCommerce Home (wc-admin) alt menüsünü kaldır ---
 				// ---------------------------------------------------
 				if ( $sub_item[2] === 'wc-admin' ) {
-					continue; 
+					continue;
 				}
 				// ---------------------------------------------------
 
@@ -460,100 +489,99 @@ if (
 					$menu_file = substr( $menu_file, 0, $pos );
 				}
 
-                // Güvenli hale getirilen GET değişkenleri
-$path = isset($_GET['path']) ? sanitize_text_field(wp_unslash($_GET['path'])) : '';
-$page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
+				// Güvenli hale getirilen GET değişkenleri
+				$path = isset($_GET['path']) ? sanitize_text_field(wp_unslash($_GET['path'])) : '';
+				$page = isset($_GET['page']) ? sanitize_text_field(wp_unslash($_GET['page'])) : '';
 
-// Alt menüde hangi sayfa açıksa aktif göstermek için kontroller
-if (isset($submenu_file)) {
-    if ($submenu_file === $sub_item[2]) {
-        $class[] = 'brik82ad-current';
-        $aria_attributes .= ' aria-current="page"';
-    }
-} elseif (
-    (!isset($plugin_page) && $self === $sub_item[2])
-    || (
-        isset($plugin_page) && $plugin_page === $sub_item[2]
-        && ($item[2] === (!empty($typenow) ? $self . '?post_type=' . $typenow : 'nothing') 
-            || $item[2] === $self 
-            || !file_exists($menu_file))
-    )
-) {
-    if (
-        empty($path)
-        || (
-            strpos($path, '/customers') === false
-            && strpos($path, '/add-product') === false
-            && strpos($path, '/extensions') === false
-            && strpos($path, '/wc-pay') === false
-            && strpos($path, '/payments') === false
-            && strpos($path, '/analytics') === false
-            && strpos($path, '/marketing') === false
-        )
-    ) {
-        $class[] = 'brik82ad-current';
-        $aria_attributes .= ' aria-current="page"';
-    }
-}
+				// Alt menüde hangi sayfa açıksa aktif göstermek için kontroller
+				if (isset($submenu_file)) {
+					if ($submenu_file === $sub_item[2]) {
+						$class[] = 'brik82ad-current';
+						$aria_attributes .= ' aria-current="page"';
+					}
+				} elseif (
+					(!isset($plugin_page) && $self === $sub_item[2])
+					|| (
+						isset($plugin_page) && $plugin_page === $sub_item[2]
+						&& ($item[2] === (!empty($typenow) ? $self . '?post_type=' . $typenow : 'nothing')
+							|| $item[2] === $self
+							|| !file_exists($menu_file))
+					)
+				) {
+					if (
+						empty($path)
+						|| (
+							strpos($path, '/customers') === false
+							&& strpos($path, '/add-product') === false
+							&& strpos($path, '/extensions') === false
+							&& strpos($path, '/wc-pay') === false
+							&& strpos($path, '/payments') === false
+							&& strpos($path, '/analytics') === false
+							&& strpos($path, '/marketing') === false
+						)
+					) {
+						$class[] = 'brik82ad-current';
+						$aria_attributes .= ' aria-current="page"';
+					}
+				}
 
-// Belirli sayfalarda menüyü aktif göster
-if ($sub_item[2] === 'wc-admin&path=/customers' && $path === '/customers') {
-    $class[] = 'brik82ad-current';
-}
-if ($sub_item[2] === 'admin.php?page=wc-admin&path=/add-product' && $path === '/add-product') {
-    $class[] = 'brik82ad-current';
-}
-if ($sub_item[2] === 'wc-admin&path=/extensions' && $path === '/extensions') {
-    $class[] = 'brik82ad-current';
-}
+				// Belirli sayfalarda menüyü aktif göster
+				if ($sub_item[2] === 'wc-admin&path=/customers' && $path === '/customers') {
+					$class[] = 'brik82ad-current';
+				}
+				if ($sub_item[2] === 'admin.php?page=wc-admin&path=/add-product' && $path === '/add-product') {
+					$class[] = 'brik82ad-current';
+				}
+				if ($sub_item[2] === 'wc-admin&path=/extensions' && $path === '/extensions') {
+					$class[] = 'brik82ad-current';
+				}
 
-// WooCommerce raporlar ve durum sayfaları
-if (strpos($sub_item[2], 'wc-reports') !== false && $page === 'wc-reports') {
-    $class[] = 'brik82ad-current';
-}
-if (strpos($sub_item[2], 'wc-status') !== false && $page === 'wc-status') {
-    $class[] = 'brik82ad-current';
-}
-if (strpos($sub_item[2], '/extensions') !== false && $path === '/extensions') {
-    $class[] = 'brik82ad-current';
-}
+				// WooCommerce raporlar ve durum sayfaları
+				if (strpos($sub_item[2], 'wc-reports') !== false && $page === 'wc-reports') {
+					$class[] = 'brik82ad-current';
+				}
+				if (strpos($sub_item[2], 'wc-status') !== false && $page === 'wc-status') {
+					$class[] = 'brik82ad-current';
+				}
+				if (strpos($sub_item[2], '/extensions') !== false && $path === '/extensions') {
+					$class[] = 'brik82ad-current';
+				}
 
-// WooCommerce Analytics bölümü
-$analytics_base = 'wc-admin&path=/analytics/';
-$analytics_sections = array(
-    'overview',
-    'products',
-    'revenue',
-    'orders',
-    'variations',
-    'categories',
-    'coupons',
-    'taxes',
-    'downloads',
-    'stock',
-    'settings',
-);
+				// WooCommerce Analytics bölümü
+				$analytics_base = 'wc-admin&path=/analytics/';
+				$analytics_sections = array(
+					'overview',
+					'products',
+					'revenue',
+					'orders',
+					'variations',
+					'categories',
+					'coupons',
+					'taxes',
+					'downloads',
+					'stock',
+					'settings',
+				);
 
-$analytics_slugs = array();
-foreach ($analytics_sections as $section) {
-    $analytics_slugs[$analytics_base . $section] = '/analytics/' . $section;
-}
+				$analytics_slugs = array();
+				foreach ($analytics_sections as $section) {
+					$analytics_slugs[$analytics_base . $section] = '/analytics/' . $section;
+				}
 
-if (isset($analytics_slugs[$sub_item[2]]) && $path === $analytics_slugs[$sub_item[2]]) {
-    $class[] = 'brik82ad-current';
-}
+				if (isset($analytics_slugs[$sub_item[2]]) && $path === $analytics_slugs[$sub_item[2]]) {
+					$class[] = 'brik82ad-current';
+				}
 
-// WooCommerce Marketing sayfası
-if ($sub_item[2] === 'admin.php?page=wc-admin&path=/marketing' && $path === '/marketing') {
-    $class[] = 'brik82ad-current';
-    $class[] = 'brik82ad-has-open-submenu';
-}
+				// WooCommerce Marketing sayfası
+				if ($sub_item[2] === 'admin.php?page=wc-admin&path=/marketing' && $path === '/marketing') {
+					$class[] = 'brik82ad-current';
+					$class[] = 'brik82ad-has-open-submenu';
+				}
 
-// Submenu için ek class'lar
-if (!empty($sub_item[4])) {
-    $class[] = esc_attr($sub_item[4]);
-}
-
+				// Submenu için ek class'lar
+				if (!empty($sub_item[4])) {
+					$class[] = esc_attr($sub_item[4]);
+				}
 
 				$class = $class ? ' class="' . implode( ' ', $class ) . '"' : '';
 
@@ -754,3 +782,5 @@ function brik82ad_move_item_after( $array, $item_to_move, $after_item_value ) {
 
 	return array_values( $array );
 }
+
+

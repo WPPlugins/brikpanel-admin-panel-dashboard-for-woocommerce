@@ -3,13 +3,15 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, sales report
 Requires at least: 6.0
 Tested up to: 6.8.1
-Stable tag: 1.2.8
+Stable tag: 1.2.9
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
 Modern WooCommerce dashboard plugin with Shopify-style UI, sales reports, and real-time store analytics.
 
 == Description ==
+https://www.youtube.com/watch?v=to2e53VXhAY
+
 **Brikpanel is the ultimate WooCommerce admin dashboard plugin** for store owners, agencies and developers who need speed, clarity and data-driven insights.
 
 * Tired of a cluttered WordPress admin?
@@ -54,16 +56,16 @@ Brikpanel delivers a clean, mobile-friendly **WooCommerce admin panel** packed w
 == Frequently Asked Questions ==
 
 = Can I customize the WooCommerce dashboard widgets? =
-Yes. Enable/disable any widget under **Brikpanel → Widgets** or drag-and-drop their order via Screen Options.
+Yes. You can hide widgets on the Dashboard by using the screen options button in the upper right corner.
 
-= Does Brikpanel conflict with other WooCommerce admin plugins? =
-Brikpanel uses isolated CSS/JS namespaces and is fully compatible with UiPress, Adminify, Dashify and most **WooCommerce admin plugins**.
+= Will it work compatibly with the Admin Menu Editor plugin? =
+Yes, it works in full compatibility.
 
 = Is Brikpanel a theme or a plugin? =
 Plugin. It works with any theme and page-builder.
 
 = Will it slow down my site? =
-No – Brikpanel only loads inside `/wp-admin` and is built with vanilla JS (no jQuery).
+Not at all. Brikpanel is lightweight and optimized for speed. It enhances your admin panel experience without affecting your front-end store performance. Your WooCommerce shop stays fast, while your dashboard becomes even faster.
 
 == Screenshots ==
 
@@ -73,6 +75,9 @@ No – Brikpanel only loads inside `/wp-admin` and is built with vanilla JS (no 
 4. **Minimal Settings Page** – Simple and streamlined
 
 == Changelog ==
+
+= 1.2.9 =
+- Resolved conflict issues on sites without HPOS compatibility.
 
 = 1.2.6 =
 - Add category issue fixed. 

@@ -13,7 +13,7 @@ function brik82ad_customize_admin_bar($wp_admin_bar) {
     // 🛒 "Siparişler" Menüsü (Özel SVG İkonlu)
     $wp_admin_bar->add_node([
         'id'     => 'brik82ad_orders',
-        'title'  => 'Orders',
+        'title'  => __('Orders', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
         'parent' => 'site-name',
         'href'   => admin_url('edit.php?post_type=shop_order')
     ]);
@@ -21,7 +21,7 @@ function brik82ad_customize_admin_bar($wp_admin_bar) {
     // "Ürünler" Menüsü
     $wp_admin_bar->add_node([
         'id'     => 'brik82ad_products',
-        'title'  => 'Products',
+        'title'  => __('Products', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
         'parent' => 'site-name',
         'href'   => admin_url('edit.php?post_type=product')
     ]);
@@ -29,9 +29,10 @@ function brik82ad_customize_admin_bar($wp_admin_bar) {
     // 📊 "Analiz" Menüsü
     $wp_admin_bar->add_node([
         'id'     => 'brik82ad_analytics',
-        'title'  => 'Analytics',
+        'title'  => __('Analytics', 'brikpanel-admin-panel-dashboard-for-woocommerce'),
         'parent' => 'site-name',
         'href'   => admin_url('admin.php?page=wc-admin&path=/analytics/overview')
     ]);
+
 }
 add_action('admin_bar_menu', 'brik82ad_customize_admin_bar', 100);
