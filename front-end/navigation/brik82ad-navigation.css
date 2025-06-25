@@ -10,6 +10,19 @@
 	background-color: #ebebeb;
 	width: 240px;
 }
+
+li.wp-has-submenu.wp-not-current-submenu.menu-top.toplevel_page_revslider.menu-top-first.menu-top-last {
+  background-color: #ebebeb !important;
+}
+
+div.brik82ad-menu-icon-title-container.toplevel_page_revslider {
+  background-color: #ebebeb !important;
+}
+a.wp-has-submenu.wp-not-current-submenu.menu-top.toplevel_page_revslider.menu-top-first.menu-top-last {
+  background-color: #ebebeb !important;
+}
+
+
 /* Instead of going to an icon-only menu at this size, we make it show the mobile version. */
 @media screen and (max-width: 960px) {
 	.auto-fold #adminmenuback,
