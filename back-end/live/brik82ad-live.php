@@ -1,5 +1,5 @@
-
 <?php
+
 if (!defined('ABSPATH')) exit;
 
 function brik82ad_custom_dashboard_metabox_live_visitors() {

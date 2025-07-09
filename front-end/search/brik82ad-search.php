@@ -112,11 +112,15 @@ class Brik82ad_Pro_Search {
 			// Nonce kontrolü
 	if (
 		!isset($_GET['security']) ||
-		!wp_verify_nonce($_GET['security'], 'brik82ad_nonce')
+		!wp_verify_nonce(
+			sanitize_text_field( wp_unslash( $_GET['security'] ) ),
+			'brik82ad_nonce'
+		)
 	) {
 		wp_send_json_error(['message' => 'Güvenlik doğrulaması başarısız.']);
-		wp_die();
+		return;
 	}
+
 
 	// Yetki kontrolü
 	if (!current_user_can('manage_woocommerce')) {

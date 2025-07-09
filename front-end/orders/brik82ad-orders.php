@@ -11,9 +11,9 @@ $is_hpos = get_option('woocommerce_custom_orders_table_enabled') === 'yes';
 if ($is_hpos) {
     // HPOS ekranı için (wc-orders)
     add_filter('manage_woocommerce_page_wc-orders_columns', function ($columns) {
-        $columns['delivery_type']  = __('Delivery Type', 'brikpanel-admin-panel-dashboard-for-woocommerce');
-        $columns['order_items']    = __('Items', 'brikpanel-admin-panel-dashboard-for-woocommerce');
-        $columns['tax_total']      = __('Tax Total', 'brikpanel-admin-panel-dashboard-for-woocommerce');
+        $columns['delivery_type']  = esc_html__( 'Delivery Type', 'brikpanel-admin-panel-dashboard-for-woocommerce' );
+        $columns['order_items']    = esc_html__( 'Items', 'brikpanel-admin-panel-dashboard-for-woocommerce' );
+        $columns['tax_total']      = esc_html__( 'Tax Total', 'brikpanel-admin-panel-dashboard-for-woocommerce' );
         return $columns;
     }, 20);
 
@@ -21,9 +21,11 @@ if ($is_hpos) {
         switch ($column) {
             case 'delivery_type':
                 $shipping_method = $order->get_shipping_method();
-                echo stripos($shipping_method, 'pickup') !== false
-                    ? __('Store Pickup', 'brikpanel-admin-panel-dashboard-for-woocommerce')
-                    : __('Shipping', 'brikpanel-admin-panel-dashboard-for-woocommerce');
+                echo esc_html(
+                    stripos($shipping_method, 'pickup') !== false
+                        ? __( 'Store Pickup', 'brikpanel-admin-panel-dashboard-for-woocommerce' )
+                        : __( 'Shipping', 'brikpanel-admin-panel-dashboard-for-woocommerce' )
+                );
                 break;
 
             case 'order_items':
@@ -40,9 +42,9 @@ if ($is_hpos) {
 } else {
     // Klasik Woo sipariş ekranı için (edit.php?post_type=shop_order)
     add_filter('manage_edit-shop_order_columns', function ($columns) {
-        $columns['delivery_type']  = __('Delivery Type', 'brikpanel-admin-panel-dashboard-for-woocommerce');
-        $columns['order_items']    = __('Items', 'brikpanel-admin-panel-dashboard-for-woocommerce');
-        $columns['tax_total']      = __('Tax Total', 'brikpanel-admin-panel-dashboard-for-woocommerce');
+        $columns['delivery_type']  = esc_html__( 'Delivery Type', 'brikpanel-admin-panel-dashboard-for-woocommerce' );
+        $columns['order_items']    = esc_html__( 'Items', 'brikpanel-admin-panel-dashboard-for-woocommerce' );
+        $columns['tax_total']      = esc_html__( 'Tax Total', 'brikpanel-admin-panel-dashboard-for-woocommerce' );
         return $columns;
     }, 20);
 
@@ -52,9 +54,11 @@ if ($is_hpos) {
         switch ($column) {
             case 'delivery_type':
                 $shipping_method = $order->get_shipping_method();
-                echo stripos($shipping_method, 'pickup') !== false
-                    ? __('Store Pickup', 'brikpanel-admin-panel-dashboard-for-woocommerce')
-                    : __('Shipping', 'brikpanel-admin-panel-dashboard-for-woocommerce');
+                echo esc_html(
+                    stripos($shipping_method, 'pickup') !== false
+                        ? __( 'Store Pickup', 'brikpanel-admin-panel-dashboard-for-woocommerce' )
+                        : __( 'Shipping', 'brikpanel-admin-panel-dashboard-for-woocommerce' )
+                );
                 break;
 
             case 'order_items':
