@@ -1,9 +1,9 @@
-=== Brikpanel – Dashboard Theme | Custom Admin Panel, Reports & Analytics for WooCommerce ===
+=== Brikpanel – Custom Admin Panel for WooCommerce ===
 Contributors: brksoft
-Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, sales report
+Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, custom admin panel
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -73,6 +73,9 @@ Not at all. Brikpanel is lightweight and optimized for speed. It enhances your a
 3. **Redesigned Orders Page** – More visual and filterable
 
 == Changelog ==
+
+= 1.3.3 =
+- Change plugin name.
 
 = 1.3.2 =
 - Fix plugin problems.
