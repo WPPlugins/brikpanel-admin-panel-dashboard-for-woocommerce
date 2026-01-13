@@ -5,7 +5,7 @@
  * Handles loading of front-end and back-end files
  * 
  * @package BrikPanel
- * @since 1.4.2
+ * @since 1.4.3
  */
 
 if (!defined('ABSPATH')) {

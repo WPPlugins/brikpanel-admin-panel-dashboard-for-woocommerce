@@ -5,7 +5,7 @@
  * Checks for new versions and displays admin notice
  * 
  * @package BrikPanel
- * @since 1.4.2
+ * @since 1.4.3
  */
 
 if (!defined('ABSPATH')) {
