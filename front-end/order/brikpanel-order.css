@@ -1,0 +1,492 @@
+/* -------- Order items -------- */
+
+#woocommerce-order-items {
+	border: none !important;
+	background-color: transparent;
+	box-shadow: none !important;
+}
+
+.wc-order-totals-items table {
+	min-width: 230px;
+}
+
+.woocommerce_order_items {
+	background: transparent !important;
+	border-collapse: separate;
+	border-radius: 0.75rem;
+	border-spacing: 0;
+	margin-bottom: 1rem;
+}
+
+#order_line_items tr:last-child td:first-child {
+	border-bottom-left-radius: 0.75rem;
+}
+
+#order_line_items tr:last-child td:last-child {
+	border-bottom-right-radius: 0.75rem;
+}
+
+#order_line_items tr:last-child td {
+	border: none !important;
+}
+
+#order_fee_line_items tr:first-child td:first-child,
+#order_shipping_line_items tr:first-child td:first-child,
+#order_refunds tr:first-child td:first-child {
+	border-top-left-radius: 0.75rem;
+}
+
+#order_fee_line_items tr:first-child td:last-child,
+#order_shipping_line_items tr:first-child td:last-child,
+#order_refunds tr:first-child td:last-child {
+	border-top-right-radius: 0.75rem;
+}
+
+#order_fee_line_items tr:last-child td:first-child,
+#order_shipping_line_items tr:last-child td:first-child,
+#order_refunds tr:last-child td:first-child {
+	border-bottom-left-radius: 0.75rem;
+}
+
+#order_fee_line_items tr:last-child td:last-child,
+#order_shipping_line_items tr:last-child td:last-child,
+#order_refunds tr:last-child td:last-child {
+	border-bottom-right-radius: 0.75rem;
+}
+
+#order_fee_line_items tr:first-child td {
+	border-top: 1px solid #f8f8f8 !important;
+}
+
+.woocommerce_order_items tbody:not(:last-child)::after {
+	content: '';
+	display: table-row;
+	height: 1rem;
+}
+
+#woocommerce-order-items .inside,
+.woocommerce_order_items_wrapper {
+	border-radius: 0.75rem !important;
+	background-color: transparent !important;
+}
+
+.woocommerce_order_items thead th {
+	background-color: transparent !important;
+	color: #303030 !important;
+	font-weight: 600 !important;
+}
+
+.woocommerce_order_items tr:not(:last-of-type) {
+	border-bottom: 0.5px solid rgba(200, 200, 200, 0.5);
+}
+
+#order_line_items,
+#order_fee_line_items,
+#order_shipping_line_items,
+#order_refunds,
+#wc-order-totals-items {
+	border-radius: 1rem;
+}
+
+#order_line_items tr,
+#order_fee_line_items tr,
+#order_shipping_line_items tr,
+#order_refunds tr,
+#wc-order-totals-items tr {
+	position: relative;
+}
+
+.wc-order-item-name {
+	text-decoration: none;
+	font-weight: 550;
+	font-size: 13.5px;
+}
+
+#order_line_items tr td,
+#order_fee_line_items tr td,
+#order_shipping_line_items tr td,
+#order_refunds tr td {
+	background-color: white;
+}
+
+.wc-order-edit-line-item {
+	position: relative;
+	width: 1.5rem !important;
+	padding: 0 !important;
+}
+
+.wc-order-edit-line-item-actions {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	width: fit-content !important;
+	gap: .5rem;
+	inset: 0;
+	left: -0.4rem;
+}
+
+.edit-order-item,
+.delete-order-item,
+.delete_refund {
+	display: block !important;
+	padding-bottom: 0 !important;
+	width: 24px !important;
+	height: 24px !important;
+	border-radius: 12px;
+	background-color: rgba(255, 255, 255, 0.5);
+	border: 0.5px solid rgba(200, 200, 200, 0.5);
+	box-shadow: var(--shadow);
+	line-height: 24px !important;
+	margin-left: 0 !important;
+}
+
+.edit-order-item::before,
+.delete-order-item::before,
+.delete_refund::before {
+	display: block;
+	font-size: 20px !important;
+	line-height: 24px !important;
+}
+
+.woocommerce_order_items thead {
+	background-color: #f7f7f7;
+}
+
+.woocommerce_order_items td {
+	border-top: none !important;
+}
+
+.woocommerce_order_items .thumb {
+	padding-left: 1.5rem !important;
+}
+
+.woocommerce_order_items .line_cost {
+	padding-right: 1.5rem !important;
+}
+
+.wc-order-totals-items {
+	border-top: 1px solid #e9e9e9;
+	border-right: 1px solid #e9e9e9;
+	border-left: 1px solid #e9e9e9;
+	border-radius: 1rem 1rem 0 0;
+	background-color: white !important;
+}
+
+.wc-order-bulk-actions {
+	border-bottom: 1px solid #e9e9e9;
+	border-right: 1px solid #e9e9e9;
+	border-left: 1px solid #e9e9e9;
+}
+
+.wc-order-bulk-actions,
+.wc-order-add-item {
+	border-radius: 0 0 1rem 1rem;
+	background-color: white !important;
+}
+
+.wc-order-refund-items {
+	border-radius: 1rem;
+	background-color: white !important;
+}
+
+/* -------- Screen option and help buttons -------- */
+
+#screen-meta-links {
+	display: flex;
+	float: none;
+	justify-content: flex-end;
+}
+
+/* -------- Downloadable product permissions -------- */
+
+button.grant_access {
+	margin-top: 0.5rem !important;
+}
+
+/* -------- Custom fields -------- */
+
+#postcustomstuff {
+	margin-top: 0.9rem;
+}
+
+#postcustomstuff table {
+	border-radius: 0.75rem;
+	padding: 0.35rem;
+}
+
+#postcustomstuff thead th {
+	background-color: initial;
+	text-align: left;
+}
+
+#postcustomstuff textarea {
+	height: 1.875rem;
+	padding-top: 0.25rem;
+	border-radius: 0.5rem;
+}
+
+/* Non-HPOS, extra IDs are to override the default WC styles without using !important, as then resizing doesn’t work. */
+#post #postcustom #postcustomstuff #the-list textarea {
+	height: 1.875rem;
+}
+
+@media screen and (max-width: 782px) {
+	#postcustomstuff textarea {
+		/* This is to match the larger inputs that WordPress uses on smaller screens. */
+		height: 2.475rem !important;
+	}
+}
+
+#postcustomstuff > p:has(strong) {
+	margin-bottom: 0.5em;
+}
+
+#postcustomstuff .submit:not(.add-custom-field) {
+	display: flex;
+	gap: 5px;
+	margin-top: 0;
+	margin-bottom: 0.6rem;
+	margin-left: 8px;
+	padding: 0 !important;
+}
+
+#side-sortables #postcustomstuff .submit {
+	gap: 0;
+	margin-left: 0;
+}
+
+#side-sortables #postcustomstuff #newmeta-button {
+	margin: 3px;
+}
+
+.add-custom-field {
+	margin-bottom: 0 !important;
+	margin-left: 0 !important;
+	padding: 8px 0 0 0 !important;
+}
+
+#side-sortables #postcustomstuff .add-custom-field {
+	padding-top: 3px !important;
+}
+
+#post #postcustomstuff table,
+#post #postcustomstuff thead,
+#post #postcustomstuff tbody {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+}
+
+#post #postcustomstuff thead tr {
+	display: flex;
+	width: 100%;
+}
+
+#post #postcustomstuff thead .left {
+	padding-right: 0 !important;
+	box-sizing: border-box;
+}
+
+#post #postcustomstuff tbody tr {
+	display: flex;
+	margin-bottom: 0.5rem;
+}
+
+#post #postcustomstuff tbody tr td {
+	display: flex;
+}
+
+#post #postcustomstuff tbody tr .left {
+	width: 38%;
+	padding-right: 0 !important;
+	flex-direction: column;
+}
+
+#post #newmeta-button {
+	margin-top: 0;
+	width: fit-content;
+}
+
+#post #side-sortables #postcustomstuff input[type="submit"] {
+	margin-top: 3px !important;
+}
+
+/* -------- Timeline -------- */
+
+div.add_note {
+	background-color: #fff;
+	border: 1px solid #e9e9e9 !important;
+	border-radius: 0.75rem;
+	box-shadow: var(--soft-light-bevel);
+	padding: 1rem !important;
+}
+
+div.add_note p {
+	text-align: right;
+}
+
+textarea#add_order_note {
+	height: initial !important;
+	border: 4;
+	border-color: #000;
+	border-radius: 10px;
+}
+
+textarea#add_order_note:focus {
+	border: 0;
+}
+
+label[for="add_order_note"] {
+	position: absolute;
+	top: -9999px;
+	left: -9999px;
+}
+
+.grow-wrap {
+	/* easy way to plop the elements on top of each other and have them both sized based on the tallest one's height */
+	display: grid;
+}
+
+.grow-wrap::after {
+	/* Note the weird space! Needed to preventy jumpy behavior */
+	content: attr(data-replicated-value) " ";
+
+	/* This is how textarea text behaves */
+	white-space: pre-wrap;
+
+	/* Hidden from view, clicks, and screen readers */
+	visibility: hidden;
+}
+
+.grow-wrap>textarea {
+	/* You could leave this, but after a user resizes, then it ruins the auto sizing */
+	resize: none;
+
+	/* Firefox shows scrollbar on growth, you can hide like this. */
+	overflow: hidden;
+}
+
+.grow-wrap>textarea,
+.grow-wrap::after {
+	/* Identical styling required!! */
+	border: 1px solid black;
+	padding: 0.5rem;
+	font: inherit;
+
+	/* Place on top of each other */
+	grid-area: 1 / 1 / 2 / 2;
+}
+
+.order_notes .note {
+	display: flex;
+	justify-content: space-between;
+}
+
+.order_notes .note:first-child {
+	margin-top: 3rem;
+}
+
+.order_notes .meta {
+	color: #616161 !important;
+	display: flex;
+	flex-direction: column;
+	text-align: right;
+}
+
+.order_notes .meta .exact-date {
+	border: 0 !important;
+	text-decoration: none !important;
+}
+
+ul.order_notes li .note_content {
+	background-color: #f1f1f1 !important;
+	font-weight: 550;
+}
+
+ul.order_notes li .note_content p {
+	margin-left: -1.428rem !important;
+	padding-left: 2rem !important;
+}
+
+ul.order_notes li .note_content p::before {
+	content: '\2022';
+	color: #000;
+	font-size: 46px;
+	position: absolute;
+	left: -21.5px;
+	top: 24%;
+	transform: translateY(-50%);
+}
+
+.order_notes {
+	background-color: #f1f1f1;
+	margin-top: 2px;
+	border-left: 3px solid #e3e3e3;
+	margin-left: 1.5rem;
+}
+
+#woocommerce-order-notes .postbox-header {
+	background-color: #f1f1f1;
+	border-bottom: 0;
+}
+
+#woocommerce-order-notes.postbox {
+	background-color: #f1f1f1 !important;
+}
+
+#woocommerce-order-notes {
+	border: 0;
+	box-shadow: none;
+}
+
+/* -------- WooCommerce Subscriptions -------- */
+
+.woocommerce_subscriptions_related_orders table {
+	border-radius: 0.75rem;
+}
+
+/* Make the price edit fields in RD Order Modifier for WooCommerce look like the
+standard WooCommerce ones. */
+
+.item_cost_incl .split-input {
+	display: inline-block;
+	background: #fff;
+	border: 1px solid #ddd;
+	box-shadow: inset 0 1px 2px rgba(0,0,0,.07);
+	margin: 1px 0;
+	min-width: 80px;
+	overflow: hidden;
+	line-height: 1em;
+	text-align: right;
+}
+
+.item_cost_incl .input:first-child {
+	border-bottom: 1px dashed #ddd;
+	background: #fff;
+}
+
+.item_cost_incl .input input {
+	width: 100%;
+	box-sizing: border-box;
+	border: 0;
+	box-shadow: none;
+	margin: 0;
+	padding: 0 6px 4px;
+	color: #555;
+	background: 0 0;
+	vertical-align: middle;
+	text-align: right;
+}
+
+.item_cost_incl label {
+	font-size: .75em;
+	padding: 4px 6px 0;
+	color: #555;
+	display: block;
+}
+
+.item_cost_incl .input:first-child input,
+.item_cost_incl .input:first-child label {
+	color: #ccc !important;
+}

@@ -1,0 +1,315 @@
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Custom Admin Panel / Dashboard Theme for WooCommerce\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-12-04 10:35+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: \n"
+"Language: \n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Loco https://localise.biz/\n"
+"X-Loco-Version: 2.8.0; wp-6.8.3; php-8.2.27\n"
+"X-Domain: brikpanel"
+
+#: back-end/order-rates/brikpanel-order-rates.php:196
+#, php-format
+msgid "%s%% cancelled orders"
+msgstr ""
+
+#: back-end/order-rates/brikpanel-order-rates.php:194
+#, php-format
+msgid "%s%% failed orders"
+msgstr ""
+
+#: back-end/order-rates/brikpanel-order-rates.php:195
+#, php-format
+msgid "%s%% refunded orders"
+msgstr ""
+
+#: back-end/order-rates/brikpanel-order-rates.php:193
+#, php-format
+msgid "%s%% successful orders"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:22
+msgid "Activate"
+msgstr ""
+
+#: front-end/brikpanel-site-submenu.php:32
+msgid "Analytics"
+msgstr ""
+
+#: back-end/order-value/brikpanel-order-value.php:10
+msgid "Average Order Value"
+msgstr ""
+
+#. Description of the plugin
+msgid ""
+"Beautiful and modern admin panel dashboard for WooCommerce plugin premium "
+"version."
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:9
+msgid "Brikpanel"
+msgstr ""
+
+#. Author of the plugin
+msgid "Brksoft"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:25
+msgid "Change the Orders screen to Shopify view"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:20
+msgid "Conversion Journey | Started: "
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:38
+#: back-end/order-rates/brikpanel-order-rates.php:28
+#: back-end/order-value/brikpanel-order-value.php:28
+#: back-end/product-sales/brikpanel-product-sales.php:28
+#: back-end/total-sales/brikpanel-total-sales.php:30
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:69
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:27
+#: back-end/most-count/most-view/brikpanel-most-view.php:119
+msgid "Custom"
+msgstr ""
+
+#. Name of the plugin
+msgid "Custom Admin Panel / Dashboard Theme for WooCommerce"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:70
+msgid "Customer"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:69
+msgid "Date"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:113
+msgid "Fulfilled"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:73
+msgid "Fulfillment Status"
+msgstr ""
+
+#. Author URI of the plugin
+msgid "https://brksoft.com/"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:62
+#: front-end/orders/brikpanel-orders.php:77
+msgid "Items"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:72
+msgid "Items Count"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:35
+#: back-end/order-rates/brikpanel-order-rates.php:25
+#: back-end/order-value/brikpanel-order-value.php:25
+#: back-end/product-sales/brikpanel-product-sales.php:25
+#: back-end/total-sales/brikpanel-total-sales.php:27
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:66
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:24
+#: back-end/most-count/most-view/brikpanel-most-view.php:116
+msgid "Last 30 Days"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:37
+#: back-end/order-rates/brikpanel-order-rates.php:27
+#: back-end/order-value/brikpanel-order-value.php:27
+#: back-end/product-sales/brikpanel-product-sales.php:27
+#: back-end/total-sales/brikpanel-total-sales.php:29
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:68
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:26
+#: back-end/most-count/most-view/brikpanel-most-view.php:118
+msgid "Last 365 Days"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:34
+#: back-end/order-rates/brikpanel-order-rates.php:24
+#: back-end/order-value/brikpanel-order-value.php:24
+#: back-end/product-sales/brikpanel-product-sales.php:24
+#: back-end/total-sales/brikpanel-total-sales.php:26
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:65
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:23
+#: back-end/most-count/most-view/brikpanel-most-view.php:115
+msgid "Last 7 Days"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:36
+#: back-end/order-rates/brikpanel-order-rates.php:26
+#: back-end/order-value/brikpanel-order-value.php:26
+#: back-end/product-sales/brikpanel-product-sales.php:26
+#: back-end/total-sales/brikpanel-total-sales.php:28
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:67
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:25
+#: back-end/most-count/most-view/brikpanel-most-view.php:117
+msgid "Last 90 Days"
+msgstr ""
+
+#: back-end/live/brikpanel-live.php:187
+msgid "Live Visitors (Real-Time)"
+msgstr ""
+
+#: front-end/navigation/brikpanel-navigation.php:126
+#: front-end/navigation/brikpanel-navigation.php:129
+msgid "More"
+msgstr ""
+
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:50
+msgid "Most Add To Cart Products"
+msgstr ""
+
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:10
+msgid "Most Sale Products"
+msgstr ""
+
+#: back-end/most-count/most-view/brikpanel-most-view.php:100
+msgid "Most Viewed Pages"
+msgstr ""
+
+#: back-end/order-rates/brikpanel-order-rates.php:173
+msgid "No orders found for this period."
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:68
+msgid "Order"
+msgstr ""
+
+#: back-end/order-rates/brikpanel-order-rates.php:13
+msgid "Order Rates"
+msgstr ""
+
+#: front-end/brikpanel-site-submenu.php:16
+#: front-end/search/brikpanel-search.php:51
+msgid "Orders"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:128
+msgid "Paid"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:61
+#: front-end/orders/brikpanel-orders.php:75
+msgid "Payment Method"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:74
+msgid "Payment Status"
+msgstr ""
+
+#: back-end/product-sales/brikpanel-product-sales.php:13
+msgid "Product Sales"
+msgstr ""
+
+#: front-end/brikpanel-site-submenu.php:24
+msgid "Products"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:76
+msgid "Province"
+msgstr ""
+
+#: front-end/search/brikpanel-search.php:60
+msgid "Recent orders"
+msgstr ""
+
+#: front-end/search/brikpanel-search.php:30
+#: front-end/search/brikpanel-search.php:38
+#: front-end/search/brikpanel-search.php:47
+msgid "Search orders"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:43
+#: back-end/order-rates/brikpanel-order-rates.php:34
+#: back-end/order-value/brikpanel-order-value.php:32
+#: back-end/product-sales/brikpanel-product-sales.php:32
+#: back-end/total-sales/brikpanel-total-sales.php:34
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:75
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:33
+#: back-end/most-count/most-view/brikpanel-most-view.php:125
+msgid "Select Date"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:44
+#: back-end/order-rates/brikpanel-order-rates.php:35
+#: back-end/order-value/brikpanel-order-value.php:33
+#: back-end/product-sales/brikpanel-product-sales.php:33
+#: back-end/total-sales/brikpanel-total-sales.php:35
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:76
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:34
+#: back-end/most-count/most-view/brikpanel-most-view.php:126
+msgid "Send"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:17
+msgid "Shopify Style Order Table"
+msgstr ""
+
+#: front-end/navigation/brikpanel-navigation.php:338
+msgid "Site management"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:63
+msgid "Tax Total"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:32
+#: back-end/order-rates/brikpanel-order-rates.php:22
+#: back-end/order-value/brikpanel-order-value.php:22
+#: back-end/product-sales/brikpanel-product-sales.php:22
+#: back-end/total-sales/brikpanel-total-sales.php:24
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:63
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:21
+#: back-end/most-count/most-view/brikpanel-most-view.php:113
+msgid "Today"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:71
+msgid "Total"
+msgstr ""
+
+#: back-end/total-sales/brikpanel-total-sales.php:12
+msgid "Total Sales"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:114
+msgid "Unfulfilled"
+msgstr ""
+
+#: front-end/orders/brikpanel-orders.php:128
+msgid "Unpaid"
+msgstr ""
+
+#: back-end/conversion-count/brikpanel-conversion-count.php:33
+#: back-end/order-rates/brikpanel-order-rates.php:23
+#: back-end/order-value/brikpanel-order-value.php:23
+#: back-end/product-sales/brikpanel-product-sales.php:23
+#: back-end/total-sales/brikpanel-total-sales.php:25
+#: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:64
+#: back-end/most-count/most-sale/brikpanel-most-sale.php:22
+#: back-end/most-count/most-view/brikpanel-most-view.php:114
+msgid "Yesterday"
+msgstr ""
+
+#: front-end/search/brikpanel-search.php:54
+msgid ""
+"You can search orders by customer name, email, phone, order ID, or product "
+"SKUs within an order."
+msgstr ""
+
+#: front-end/sound/brikpanel-sound.php:57
+#, php-format
+msgid "🎉 Congratulations, you have a new order of %s."
+msgstr ""

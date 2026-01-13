@@ -1,17 +1,15 @@
-=== Brikpanel – Custom Admin Panel for WooCommerce ===
+=== Brikpanel: WooCommerce Admin Dashboard Theme ===
 Contributors: brksoft
-Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, custom admin panel
+Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, sales report
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 1.3.3
-License: GPL-2.0+
+Stable tag: 1.4.2
+License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Modern WooCommerce dashboard plugin with Shopify-style UI, sales reports, and real-time store analytics.
+Modern WooCommerce dashboard plugin, sales reports, and real-time store analytics.
 
 == Description ==
-https://www.youtube.com/watch?v=to2e53VXhAY
-
 **Brikpanel is the ultimate WooCommerce admin dashboard plugin** for store owners, agencies and developers who need speed, clarity and data-driven insights.
 
 * Tired of a cluttered WordPress admin?
@@ -29,14 +27,12 @@ Brikpanel delivers a clean, mobile-friendly **WooCommerce admin panel** packed w
 
 ---
 
-== FREE FEATURES ==
+== FEATURES ==
 * 📊 **Clean WooCommerce Dashboard** – declutters menus & widgets.
 * 🖥️ **Responsive Admin Layout** – works on desktop, tablet, mobile.
 * 🔍 **Blazing-Fast Order Search** (⌘/Ctrl + K).
 * ⚡ **Modern Sidebar & Icons** – focus on store tasks.
 * 🌐 **Translation-Ready** (.pot included).
-
-== PRO FEATURES ==
 * 🛍️ **Conversion Journey** – see how users behave before purchase.
 * 👀 **Most Viewed Pages** – discover high-traffic content.
 * 🛒 **Most Added-to-Cart Products** – boost top performers.
@@ -44,13 +40,12 @@ Brikpanel delivers a clean, mobile-friendly **WooCommerce admin panel** packed w
 * 💰 **Best-Selling Products Report** – instant revenue snapshot.
 * 📈 **Custom WooCommerce Reports** – export daily sales, product, cart & customer data.
 
-> Pro widgets are visible but locked in the free version. One-click upgrade inside the plugin or visit **https://brksoft.com/brikpanel/**
-
 ---
 
 == Installation ==
 1. Upload the plugin files to `/wp-content/plugins/brikpanel` or install via **Plugins → Add New → Upload**.  
 2. Activate through the **Plugins** menu.  
+3. Navigate to **Brikpanel → Settings** and enable the modules you need.  
 
 == Frequently Asked Questions ==
 
@@ -68,22 +63,29 @@ Not at all. Brikpanel is lightweight and optimized for speed. It enhances your a
 
 == Screenshots ==
 
-1. **Clean Dashboard Interface** – Fast-loading and modern design (Free version includes only 2 metrics)
+1. **Clean Dashboard Interface** – Fast-loading and modern design
 2. **Quick Order Search** – Find products instantly, with keyboard shortcut
 3. **Redesigned Orders Page** – More visual and filterable
+4. **Minimal Settings Page** – Simple and streamlined
 
 == Changelog ==
 
+= 1.4.2 =
+- License system removed
+
+= 1.4.1 =
+- Yesterday problem fix
+
+= 1.3.5 =
+- Order rates problem fix
+
+= 1.3.4 =
+- Add new widgets
+
 = 1.3.3 =
-- Change plugin name.
+- Order count problem fix
 
 = 1.3.2 =
-- Fix plugin problems.
-
-= 1.3.1 =
-- Fix plugin name problem.
-
-= 1.3.0 =
 - Fix Slider Revolution color problem.
 
 = 1.2.9 =
@@ -103,9 +105,3 @@ Not at all. Brikpanel is lightweight and optimized for speed. It enhances your a
 - Improved UI design
 - Enhanced navigation
 - Minor bug fixes
-
-== Upgrade to Brikpanel Pro ==
-
-Unlock advanced analytics, real-time visitor data, and revenue-driving insights.
-
-🔥 Upgrade Now: [https://brksoft.com/brikpanel/](https://brksoft.com/brikpanel/)
