@@ -5,7 +5,7 @@
  * Handles all script and style enqueueing
  * 
  * @package BrikPanel
- * @since 1.4.3
+ * @since 1.4.5
  */
 
 if (!defined('ABSPATH')) {

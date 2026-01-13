@@ -2,8 +2,8 @@
 Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, sales report
 Requires at least: 6.0
-Tested up to: 6.8
-Stable tag: 1.4.3
+Tested up to: 6.9
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -73,7 +73,7 @@ Not at all. Brikpanel is lightweight and optimized for speed. It enhances your a
 
 == Changelog ==
 
-= 1.4.3 =
+= 1.4.5 =
 - License system removed
 
 = 1.4.1 =

@@ -170,7 +170,7 @@ msgstr "Daha Fazla"
 
 #: back-end/most-count/most-add-to-cart/brikpanel-most-add-to-cart.php:50
 msgid "Most Add To Cart Products"
-msgstr "Çoğu Sepete Ekle Ürünler"
+msgstr "En Çok Sepete Eklenen Ürünler"
 
 #: back-end/most-count/most-sale/brikpanel-most-sale.php:10
 msgid "Most Sale Products"

@@ -1,6 +1,6 @@
 *** Brikpanel: WooCommerce Admin Dashboard Theme Changelog ***
 
-2025.06.19 - version 1.4.3
+2025.06.19 - version 1.4.5
  * Fix    - License removed
 
 2025.06.19 - version 1.4.1
