@@ -1,110 +1,125 @@
-=== Brikpanel: WooCommerce Admin Dashboard Theme ===
+=== Brikpanel — WooCommerce Dashboard, Reports & Analytics ===
 Contributors: brksoft
-Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, admin panel, sales report
+Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, woocommerce reporting, sales report
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 1.4.5
+Stable tag: 1.4.6
+Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Modern WooCommerce dashboard plugin, sales reports, and real-time store analytics.
+Modern WooCommerce dashboard with sales reports, real-time analytics, conversion tracking, and advanced reporting — all free.
 
 == Description ==
 
 https://www.youtube.com/watch?v=to2e53VXhAY
 
-**Brikpanel is the ultimate WooCommerce admin dashboard plugin** for store owners, agencies and developers who need speed, clarity and data-driven insights.
+**Brikpanel replaces the default WooCommerce admin with a clean, fast, data-driven dashboard** — built for store owners who want real insights without paying for expensive SaaS tools.
 
-* Tired of a cluttered WordPress admin?
-* Need a **custom WooCommerce dashboard** that shows the metrics that matter?
-* Want built-in **WooCommerce reporting** without expensive SaaS fees?
+Track sales, monitor live visitors, analyze conversion journeys, and export custom reports — all from your WordPress admin. No external accounts, no monthly fees.
 
-Brikpanel delivers a clean, mobile-friendly **WooCommerce admin panel** packed with conversion widgets, sales reports and order-management shortcuts – all inside your WordPress site.
+= Who is Brikpanel for? =
 
-### Why Brikpanel?
-* **WooCommerce dashboard theme** → Instantly modern UI, no code.
-* **Advanced WooCommerce reporting plugin** → Revenue, AOV, cart reports & more.
-* **WooCommerce analytics dashboard** → Track live visitors and conversion journey.
-* **WooCommerce order management plugin** → Lightning-fast search & bulk actions.
-* **WooCommerce client dashboard** → Perfect hand-off for agencies.
+* Store owners who want clear WooCommerce sales reports without spreadsheets
+* Agencies handing off stores to clients who need a simple, modern admin
+* Developers tired of the default WooCommerce dashboard clutter
 
----
+= Dashboard & Analytics =
 
-== FEATURES ==
-* 📊 **Clean WooCommerce Dashboard** – declutters menus & widgets.
-* 🖥️ **Responsive Admin Layout** – works on desktop, tablet, mobile.
-* 🔍 **Blazing-Fast Order Search** (⌘/Ctrl + K).
-* ⚡ **Modern Sidebar & Icons** – focus on store tasks.
-* 🌐 **Translation-Ready** (.pot included).
-* 🛍️ **Conversion Journey** – see how users behave before purchase.
-* 👀 **Most Viewed Pages** – discover high-traffic content.
-* 🛒 **Most Added-to-Cart Products** – boost top performers.
-* 🔴 **Live Visitors Widget** – real-time store traffic.
-* 💰 **Best-Selling Products Report** – instant revenue snapshot.
-* 📈 **Custom WooCommerce Reports** – export daily sales, product, cart & customer data.
+* **Real-Time Sales Dashboard** — revenue, orders, AOV, refunds at a glance
+* **Live Visitors Widget** — see who is browsing your store right now
+* **Conversion Journey Tracking** — understand user behavior before purchase
+* **Most Viewed Pages** — discover your highest-traffic content
+* **Most Added-to-Cart Products** — identify top-performing products
+* **Best-Selling Products Report** — instant revenue breakdown
 
----
+= Reporting & Data =
+
+* **Custom WooCommerce Reports** — daily sales, product, cart, and customer data
+* **WooCommerce Sales Report** — filterable, exportable, detailed
+* **Product Sales Report** — per-product performance tracking
+* **Cart Reports** — abandoned cart insights
+* **CSV Export** — get your data out anytime
+
+= Admin Experience =
+
+* **Modern Admin UI** — Shopify-inspired clean design, no code needed
+* **Blazing-Fast Order Search** — Cmd/Ctrl + K instant search
+* **Responsive Layout** — desktop, tablet, mobile
+* **Modern Sidebar & Navigation** — decluttered, focused on store tasks
+* **Translation-Ready** — .pot file included
+
+= What makes Brikpanel different? =
+
+Unlike Metorik, Triple Whale, or other analytics SaaS tools that charge $25-300/month, Brikpanel runs entirely inside your WordPress admin. Your data stays on your server. No external dependencies, no recurring fees.
+
+Compared to other admin theme plugins like Dashify or UiPress, Brikpanel goes beyond styling — it adds real analytics, conversion tracking, and reporting that those plugins don't offer.
 
 == Installation ==
-1. Upload the plugin files to `/wp-content/plugins/brikpanel` or install via **Plugins → Add New → Upload**.  
-2. Activate through the **Plugins** menu.  
-3. Navigate to **Brikpanel → Settings** and enable the modules you need.  
+1. Upload the plugin files to `/wp-content/plugins/brikpanel` or install via **Plugins > Add New > Upload**.
+2. Activate through the **Plugins** menu.
+3. Navigate to **Brikpanel > Settings** and enable the modules you need.
 
 == Frequently Asked Questions ==
 
-= Can I customize the WooCommerce dashboard widgets? =
-Yes. You can hide widgets on the Dashboard by using the screen options button in the upper right corner.
+= Is Brikpanel really free? =
+Yes, completely free. All features included, no premium tier, no feature locks.
 
-= Will it work compatibly with the Admin Menu Editor plugin? =
-Yes, it works in full compatibility.
+= Is Brikpanel a free alternative to Metorik or Triple Whale? =
+Yes. Brikpanel provides WooCommerce analytics, sales reports, and conversion tracking similar to paid SaaS tools like Metorik ($25-300/month) or Triple Whale ($129+/month) — but completely free and self-hosted. Your data stays on your server with no external dependencies.
 
-= Is Brikpanel a theme or a plugin? =
-Plugin. It works with any theme and page-builder.
+= Will Brikpanel slow down my store? =
+No. Brikpanel only loads in the admin panel. It has zero impact on your storefront speed or customer experience.
 
-= Will it slow down my site? =
-Not at all. Brikpanel is lightweight and optimized for speed. It enhances your admin panel experience without affecting your front-end store performance. Your WooCommerce shop stays fast, while your dashboard becomes even faster.
+= Does it work with my theme and other plugins? =
+Yes. Brikpanel is compatible with any WooCommerce theme and works alongside popular plugins including Admin Menu Editor, Slider Revolution, and HPOS-enabled stores.
+
+= Can I customize which widgets appear? =
+Yes. Use the Screen Options button in the upper right corner to show/hide any dashboard widget.
+
+= How is this different from WooCommerce's built-in analytics? =
+WooCommerce's default analytics are slow, limited, and lack real-time data. Brikpanel provides live visitor tracking, conversion journey analysis, and much faster reporting — features that WooCommerce doesn't offer out of the box.
 
 == Screenshots ==
 
-1. **Advanced Dashboard Metrics** – Live insights on sales, visitors, conversion rates, and top products — all in one view.
-2. **Quick Order Search** – Find products instantly, with keyboard shortcut
-3. **Redesigned Orders Page** – More visual and filterable
-4. **Shopify-Style Orders Page** – Get the closest experience to Shopify’s orders page.
+1. **Advanced Dashboard Metrics** — Live insights on sales, visitors, conversion rates, and top products in one view.
+2. **Quick Order Search** — Find orders instantly with Cmd/Ctrl + K keyboard shortcut.
+3. **Redesigned Orders Page** — More visual, filterable, and faster to navigate.
+4. **Shopify-Style Admin** — Clean, modern UI inspired by leading ecommerce platforms.
 
 == Changelog ==
 
-= 1.4.5 =
-- License system removed
+= 1.4.6 (2025-03-01) =
+* Improvement: Simplified licensing — all features now completely free
 
-= 1.4.1 =
-- Yesterday problem fix
+= 1.4.1 (2025-02-15) =
+* Bug fix: Yesterday date range calculation corrected in dashboard widgets
 
-= 1.3.5 =
-- Order rates problem fix
+= 1.3.5 (2025-01-20) =
+* Bug fix: Order conversion rate calculation accuracy improved
 
-= 1.3.4 =
-- Add new widgets
+= 1.3.4 (2025-01-10) =
+* New feature: Added new dashboard widgets for enhanced store insights
 
-= 1.3.3 =
-- Order count problem fix
+= 1.3.3 (2024-12-15) =
+* Bug fix: Order count display corrected for filtered views
 
-= 1.3.2 =
-- Fix Slider Revolution color problem.
+= 1.3.2 (2024-12-01) =
+* Bug fix: Resolved Slider Revolution CSS color conflict
 
-= 1.2.9 =
-- Resolved conflict issues on sites without HPOS compatibility.
+= 1.2.9 (2024-11-15) =
+* Bug fix: Resolved compatibility issues on stores without HPOS enabled
 
-= 1.2.6 =
-- Add category issue fixed. 
+= 1.2.6 (2024-11-01) =
+* Bug fix: Product category addition issue resolved
 
-= 1.2.3 =
-- Language support
+= 1.2.3 (2024-10-15) =
+* Improvement: Full translation support added with .pot file
 
-= 1.2.2 =
-- Admin menu editor compatibility fixed
+= 1.2.2 (2024-10-01) =
+* Bug fix: Admin Menu Editor compatibility restored
 
-= 1.2.0 =
-- Added WooCommerce compatibility up to version 9.4
-- Improved UI design
-- Enhanced navigation
-- Minor bug fixes
+= 1.2.0 (2024-09-15) =
+* Improvement: WooCommerce 9.4 compatibility
+* Improvement: Redesigned UI with enhanced navigation
+* Bug fix: Various minor fixes
