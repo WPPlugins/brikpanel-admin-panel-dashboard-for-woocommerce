@@ -193,6 +193,10 @@ function brikpanel_ajax_most_view() {
     $response_data = [];
 
     if (!empty($results)) {
+        // Prime the post cache in a single query instead of N separate queries.
+        $page_ids = wp_list_pluck( $results, 'page_id' );
+        _prime_post_caches( $page_ids, false, false );
+
         foreach ($results as $row) {
             $title = get_the_title($row->page_id);
             if ($title) {

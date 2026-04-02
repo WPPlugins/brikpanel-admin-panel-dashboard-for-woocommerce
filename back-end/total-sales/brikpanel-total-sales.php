@@ -42,6 +42,12 @@ function brikpanel_total_sales_metabox_content() {
  * GÜNCELLENDİ: Sadece 'wc-processing' ve 'wc-completed' durumlarını toplar.
  */
 function brikpanel_get_total_revenue( $start_date_gmt = null, $end_date_gmt = null ) {
+    $cache_key = 'brikpanel_rev_' . md5( $start_date_gmt . $end_date_gmt );
+    $cached    = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        return (float) $cached;
+    }
+
     global $wpdb;
 
     // Sadece bu durumları dahil et
@@ -87,8 +93,9 @@ function brikpanel_get_total_revenue( $start_date_gmt = null, $end_date_gmt = nu
     }
 
     $total_revenue = $wpdb->get_var($wpdb->prepare($query_sql, $query_args));
-    
-    return is_null($total_revenue) ? 0.0 : (float) $total_revenue;
+    $result = is_null($total_revenue) ? 0.0 : (float) $total_revenue;
+    set_transient( $cache_key, $result, 60 );
+    return $result;
 }
 
 

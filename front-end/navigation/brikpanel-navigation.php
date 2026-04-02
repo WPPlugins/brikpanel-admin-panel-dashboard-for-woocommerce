@@ -76,8 +76,8 @@ function brikpanel_render_navigation() {
 
             if (toggleButton && itemsContainer) {
                 
-                // Sayfa yüklendiğinde hafızadaki tercihi uygula
-                if (localStorage.getItem("brikpanelSiteManagementCollapsed") === "true") {
+                // Sayfa yüklendiğinde hafızadaki tercihi uygula (varsayılan: kapalı)
+                if (localStorage.getItem("brikpanelSiteManagementCollapsed") !== "false") {
                     itemsContainer.style.display = "none";
                     toggleButton.classList.add("collapsed");
                 }
@@ -746,6 +746,7 @@ function brikpanel_move_woocommerce_to_top( $menu_order ) {
 
 	$new_positions = array(
 		'woocommerce',
+		'brikmarket',
 		'edit.php?post_type=product',
 		'wc-admin&path=/wc-pay-welcome-page',
 		'wc-admin&path=/payments/connect',

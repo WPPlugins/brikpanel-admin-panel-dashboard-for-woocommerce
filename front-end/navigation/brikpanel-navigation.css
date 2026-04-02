@@ -1,3 +1,12 @@
+:root {
+	--brikpanel-text: #303030;
+	--brikpanel-bg-sidebar: #ebebeb;
+	--brikpanel-bg-hover: #f1f1f1;
+	--brikpanel-bg-active: #fafafa;
+	--brikpanel-border: #e3e3e3;
+	--brikpanel-sidebar-width: 240px;
+}
+
 /* Brikpanel açma kapama butonu */
 .brikpanel-site-management-toggle {
     cursor: pointer;
@@ -17,12 +26,12 @@
 	display: none;
 }
 #adminmenuback {
-	background-color: #ebebeb;
-	width: 240px;
+	background-color: var(--brikpanel-bg-sidebar);
+	width: var(--brikpanel-sidebar-width);
 }
 #adminmenuwrap {
-	background-color: #ebebeb;
-	width: 240px;
+	background-color: var(--brikpanel-bg-sidebar);
+	width: var(--brikpanel-sidebar-width);
 }
 /* Instead of going to an icon-only menu at this size, we make it show the mobile version. */
 @media screen and (max-width: 960px) {
@@ -67,7 +76,7 @@
 }
 #wpcontent,
 #wpfooter {
-	margin-left: 240px;
+	margin-left: var(--brikpanel-sidebar-width);
 }
 
 /* Page editor */
@@ -80,16 +89,16 @@
 @media (min-width: 961px) {
 	.auto-fold .interface-interface-skeleton {
 		/* Our admin navigation menu is wider. */
-		left: 240px;
+		left: var(--brikpanel-sidebar-width);
 	}
 }
 
 /* Compatibility for https://wordpress.org/plugins/instagram-feed/ */
 .sb-customizer-sidebar {
-	left: 240px;
+	left: var(--brikpanel-sidebar-width);
 }
 .sbi-csz-header-insider {
-	width: calc(100% - 240px);
+	width: calc(100% - var(--brikpanel-sidebar-width));
 }
 #toplevel_page_sb-instagram-feed .toplevel_page_sb-instagram-feed .wp-menu-image::before {
 	margin-top: -1px;
@@ -154,7 +163,7 @@
 	align-items: center;
 	gap: 0.5rem;
 	border-radius: 0.5rem;
-	color: #303030 !important;
+	color: var(--brikpanel-text) !important;
 	text-decoration: none;
 	z-index: 0;
 }
@@ -173,7 +182,7 @@
 	:not(#toplevel_page_woocommerce),
 	#toplevel_page_woocommerce.admin-menu-editor-active
 ) {
-	background-color: #f1f1f1;
+	background-color: var(--brikpanel-bg-hover);
 }
 #brikpanel-navigation:has(.brikpanel-menu-chevron:hover) ul li:not(.brikpanel-current) {
 	background-color: inherit !important;
@@ -182,7 +191,7 @@
 	box-shadow: none;
 }
 #brikpanel-navigation a:focus::after {
-	background-color: #f1f1f1;
+	background-color: var(--brikpanel-bg-hover);
 	z-index: -1;
 	border-radius: 0.5rem;
 }
@@ -211,7 +220,7 @@ WooCommerce submenu which we move out of a submenu visually. */
 }
 .brikpanel-current {
 	font-weight: 600;
-	background-color: #fafafa;
+	background-color: var(--brikpanel-bg-active);
 	border-radius: 0.5rem;
 }
 .brikpanel-submenu {
@@ -247,7 +256,7 @@ WooCommerce submenu which we move out of a submenu visually. */
 }
 #brikpanel-navigation div.wp-menu-image::before {
 	padding: 0;
-	color: #303030;
+	color: var(--brikpanel-text);
 }
 #brikpanel-navigation .wp-menu-image,
 #brikpanel-navigation .wp-menu-image img {

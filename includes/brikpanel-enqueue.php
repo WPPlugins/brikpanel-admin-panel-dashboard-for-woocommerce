@@ -33,6 +33,23 @@ function brikpanel_enqueue_dashboard_scripts($hook) {
     ];
 
     // -----------------------------------------
+    // Dashboard-only styles
+    // -----------------------------------------
+    wp_enqueue_style(
+        'brikpanel_flatpickr_styles',
+        BRIKPANEL_URL . 'assets/css/flatpickr.min.css',
+        [],
+        BRIKPANEL_VERSION
+    );
+
+    wp_enqueue_style(
+        'brikpanel_back_end_styles',
+        BRIKPANEL_URL . 'back-end/brikpanel-back-end.css',
+        [],
+        BRIKPANEL_VERSION
+    );
+
+    // -----------------------------------------
     // Third-party libraries
     // -----------------------------------------
     wp_enqueue_script(
@@ -153,6 +170,10 @@ function brikpanel_enqueue_global_assets() {
         BRIKPANEL_VERSION,
         true
     );
+    wp_localize_script('brikpanel_search_scripts', 'brikpanelSearchAjax', [
+        'ajax_url' => admin_url('admin-ajax.php'),
+        'nonce'    => wp_create_nonce('brikpanel_search_action'),
+    ]);
 
     wp_enqueue_style(
         'brikpanel_navigation_styles',
@@ -168,22 +189,6 @@ function brikpanel_enqueue_global_assets() {
         BRIKPANEL_VERSION
     );
 
-    // -----------------------------------------
-    // PREMIUM - license required
-    // -----------------------------------------
-    wp_enqueue_style(
-        'brikpanel_flatpickr_styles',
-        BRIKPANEL_URL . 'assets/css/flatpickr.min.css',
-        [],
-        BRIKPANEL_VERSION
-    );
-
-    wp_enqueue_style(
-        'brikpanel_back_end_styles',
-        BRIKPANEL_URL . 'back-end/brikpanel-back-end.css',
-        [],
-        BRIKPANEL_VERSION
-    );
 }
 add_action('admin_enqueue_scripts', 'brikpanel_enqueue_global_assets');
 
@@ -194,7 +199,10 @@ function brikpanel_enqueue_woo_assets($hook) {
     
     // Detect WooCommerce orders pages
     $is_hpos_orders = ($hook === 'woocommerce_page_wc-orders');
-    $is_legacy_orders = (isset($_GET['post_type']) && $_GET['post_type'] === 'shop_order' && $hook === 'edit.php');
+    $is_legacy_orders = (isset($_GET['post_type']) && sanitize_key($_GET['post_type']) === 'shop_order' && $hook === 'edit.php');
+
+    // Detect order edit page
+    $is_order_edit = ($is_hpos_orders && isset($_GET['action']) && sanitize_key($_GET['action']) === 'edit');
 
     // Orders page assets (PREMIUM)
     if (($is_hpos_orders || $is_legacy_orders)) {
@@ -209,20 +217,39 @@ function brikpanel_enqueue_woo_assets($hook) {
         wp_enqueue_style(
             'brikpanel_order_styles',
             BRIKPANEL_URL . 'front-end/order/brikpanel-order.css',
-            [],
+            ['woocommerce_admin_styles'],
             BRIKPANEL_VERSION
         );
+
 
         wp_enqueue_style(
             'brikpanel_orders_styles',
             BRIKPANEL_URL . 'front-end/orders/brikpanel-orders.css',
-            [],
+            ['woocommerce_admin_styles'],
             BRIKPANEL_VERSION
         );
+
+        wp_localize_script( 'brikpanel_orders_scripts', 'brikpanelOrdersOverview', [
+            'ajax_url' => admin_url( 'admin-ajax.php' ),
+            'nonce'    => wp_create_nonce( 'brikpanel_nonce_action' ),
+            'i18n'     => [
+                'last_30_days' => __( 'Last 30 days', 'brikpanel' ),
+                'orders'       => __( 'Orders', 'brikpanel' ),
+                'completed'    => __( 'Completed', 'brikpanel' ),
+                'refunded'     => __( 'Refunded', 'brikpanel' ),
+                'cancelled'    => __( 'Cancelled', 'brikpanel' ),
+                'revenue'      => __( 'Revenue', 'brikpanel' ),
+                'marketplaces' => __( 'Marketplaces', 'brikpanel' ),
+                'products'     => __( 'products', 'brikpanel' ),
+                'orders_low'   => __( 'orders', 'brikpanel' ),
+                'show_all'     => __( 'Show all', 'brikpanel' ),
+                'show_less'    => __( 'Show less', 'brikpanel' ),
+            ],
+        ] );
     }
 
     // Products page assets (FREE)
-    if ('edit.php' === $hook && isset($_GET['post_type']) && 'product' === $_GET['post_type']) {
+    if ('edit.php' === $hook && isset($_GET['post_type']) && 'product' === sanitize_key($_GET['post_type'])) {
         wp_enqueue_style(
             'brikpanel_products_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products.css',
@@ -231,4 +258,24 @@ function brikpanel_enqueue_woo_assets($hook) {
         );
     }
 }
-add_action('admin_enqueue_scripts', 'brikpanel_enqueue_woo_assets');
+add_action('admin_enqueue_scripts', 'brikpanel_enqueue_woo_assets', 99);
+
+// =============================================================================
+// BODY CLASS FOR MODERN ORDER EDIT
+// =============================================================================
+function brikpanel_admin_body_class( $classes ) {
+    $screen = get_current_screen();
+    if ( ! $screen ) return $classes;
+
+    $is_order_edit = (
+        $screen->id === 'woocommerce_page_wc-orders'
+        && isset( $_GET['action'] ) && sanitize_key( $_GET['action'] ) === 'edit'
+    );
+
+    if ( $is_order_edit && get_option( 'brikpanel_modern_order_edit', 'yes' ) !== 'no' ) {
+        $classes .= ' brikpanel-modern-edit';
+    }
+
+    return $classes;
+}
+add_filter( 'admin_body_class', 'brikpanel_admin_body_class' );

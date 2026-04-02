@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: Brikpanel: WooCommerce Admin Dashboard Theme
+ * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 1.4.6
+ * Version: 1.5.1
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '1.4.6');
+define('BRIKPANEL_VERSION', '1.5.1');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -56,6 +56,7 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
     require_once BRIKPANEL_PATH . 'front-end/search/brikpanel-search.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.php';
+    require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
 
     // Back-end files
     require_once BRIKPANEL_PATH . 'back-end/total-sales/brikpanel-total-sales.php';
@@ -105,7 +106,8 @@ function brikpanel_create_table() {
         visitor_count INT DEFAULT 0,
         product_count INT DEFAULT 0,
         add_to_cart_count INT DEFAULT 0,
-        checkout_count INT DEFAULT 0
+        checkout_count INT DEFAULT 0,
+        KEY idx_date (date_column)
     ) $charset_collate;";
 
     $sql_cart_tracking = "CREATE TABLE $cart_tracking_table (
@@ -113,7 +115,9 @@ function brikpanel_create_table() {
         product_id BIGINT(20) UNSIGNED NOT NULL,
         cart_count INT DEFAULT 0,
         date_column DATETIME DEFAULT CURRENT_TIMESTAMP,
-        KEY product_id (product_id)
+        KEY product_id (product_id),
+        KEY idx_date (date_column),
+        KEY idx_product_date (product_id, date_column)
     ) $charset_collate;";
 
     $sql_visited_pages = "CREATE TABLE $visited_pages_table (
@@ -121,7 +125,9 @@ function brikpanel_create_table() {
         page_id BIGINT(20) UNSIGNED NOT NULL,
         visit_count INT DEFAULT 0,
         date_column DATETIME DEFAULT CURRENT_TIMESTAMP,
-        KEY page_id (page_id)
+        KEY page_id (page_id),
+        KEY idx_date (date_column),
+        KEY idx_page_date (page_id, date_column)
     ) $charset_collate;";
 
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -197,10 +203,10 @@ function brik82ad_plugin_activate() {
         'give_dashboard_widget',
     );
 
-    $hidden = array_diff($known_wp_boxes, $allowed_boxes);
-    $users = get_users();
-    foreach ($users as $user) {
-        update_user_option($user->ID, 'metaboxhidden_dashboard', array_values($hidden), true);
+    $hidden = array_values( array_diff($known_wp_boxes, $allowed_boxes) );
+    $user_ids = get_users( array( 'fields' => 'ID' ) );
+    foreach ($user_ids as $user_id) {
+        update_user_option($user_id, 'metaboxhidden_dashboard', $hidden, true);
     }
 }
 register_activation_hook(__FILE__, 'brik82ad_plugin_activate');

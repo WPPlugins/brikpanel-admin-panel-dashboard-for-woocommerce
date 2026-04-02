@@ -198,10 +198,20 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Auto refresh every 30 seconds
-    setInterval(() => {
+    // Pause polling when tab is hidden to save resources.
+    let pollInterval = null;
+
+    function pollTick() {
         let selectedRadio = document.querySelector('input[name="filterOrderRates"]:checked');
         if (!selectedRadio || selectedRadio.value === 'custom') return;
-        
         fetchOrderRates(selectedRadio.value);
-    }, 30000);
+    }
+
+    function startPolling() { if (!pollInterval) pollInterval = setInterval(pollTick, 30000); }
+    function stopPolling()  { if (pollInterval) { clearInterval(pollInterval); pollInterval = null; } }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { stopPolling(); } else { pollTick(); startPolling(); }
+    });
+    startPolling();
 });

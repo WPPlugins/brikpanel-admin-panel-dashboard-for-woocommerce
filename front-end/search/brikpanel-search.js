@@ -75,9 +75,21 @@ const brikpanelSearch = {
 			document.querySelector('.brikpanel-search-modal .result-list').innerHTML = '<p class="hint-text">You can search orders by customer name, email, phone, order ID, or product SKUs within an order.</p>';
 			return;
 		}
-		const url = window['ajaxurl'] ? ajaxurl : brikpanel_ajaxurl;
-		const response = await fetch(`${url}?action=brikpanel_search&query=${event.target.value}`);
-		document.querySelector('.brikpanel-search-modal .result-list').innerHTML = await response.text();
+		try {
+			const fd = new FormData();
+			fd.append('action', 'brikpanel_search');
+			fd.append('query', query);
+			fd.append('security', brikpanelSearchAjax.nonce);
+			const response = await fetch(brikpanelSearchAjax.ajax_url, {
+				method: 'POST',
+				credentials: 'same-origin',
+				body: fd,
+			});
+			if (!response.ok) return;
+			document.querySelector('.brikpanel-search-modal .result-list').innerHTML = await response.text();
+		} catch (e) {
+			console.error('BrikPanel search error:', e);
+		}
 	},
 
 	debounce: function (func, wait) {

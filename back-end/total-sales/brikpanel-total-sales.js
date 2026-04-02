@@ -112,20 +112,44 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // --- Automatically update according to selected filter every 30 seconds ---
-    setInterval(() => {
-        // Get whichever is selected
+    // Pause polling when tab is hidden to save resources.
+    let pollInterval = null;
+
+    function pollTick() {
         let selectedRadio = document.querySelector('input[name="filter"]:checked');
         if (!selectedRadio) return;
 
         if (selectedRadio.value === 'custom') {
-            // If custom is selected, check if two dates exist, if so repeat request
             if (selectDates.length === 2) {
                 fetchData('custom');
             }
         } else {
-            // For other filters, fetch directly
             fetchData(selectedRadio.value);
         }
-    }, 30000); // 30,000 ms = 30 seconds
+    }
+
+    function startPolling() {
+        if (!pollInterval) {
+            pollInterval = setInterval(pollTick, 30000);
+        }
+    }
+
+    function stopPolling() {
+        if (pollInterval) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+        }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            stopPolling();
+        } else {
+            pollTick();
+            startPolling();
+        }
+    });
+
+    startPolling();
 
 });

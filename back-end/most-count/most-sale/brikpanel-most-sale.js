@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     resetChartData();
                 }
             })
-            .catch(() => {});
+            .catch(e => console.error('BrikPanel most-sale error:', e));
     }
 
     // 📅 When date filter changes
@@ -134,19 +134,26 @@ document.addEventListener('DOMContentLoaded', function () {
     fetchData("today");
 
     // After page load and other event definitions, add at the bottom:
-    setInterval(() => {
-        // Get the current selected filter value
-        let selectedFilter = document.querySelector('input[name="filterMostSale"]:checked').value;
+    // Pause polling when tab is hidden to save resources.
+    let pollInterval = null;
 
-        // If custom is selected, use start and end dates for the request
+    function pollTick() {
+        let el = document.querySelector('input[name="filterMostSale"]:checked');
+        if (!el) return;
+        let selectedFilter = el.value;
         if (selectedFilter === "custom") {
-          if (selectDates.length === 2) {
-              fetchData("custom", selectDates[0], selectDates[1]);
-          }
+          if (selectDates.length === 2) fetchData("custom", selectDates[0], selectDates[1]);
         } else {
-          // Filters other than custom (today, yesterday, etc.)
           fetchData(selectedFilter);
         }
-    }, 30000); // 30,000 ms = 30 seconds
+    }
+
+    function startPolling() { if (!pollInterval) pollInterval = setInterval(pollTick, 30000); }
+    function stopPolling()  { if (pollInterval) { clearInterval(pollInterval); pollInterval = null; } }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { stopPolling(); } else { pollTick(); startPolling(); }
+    });
+    startPolling();
 
 });

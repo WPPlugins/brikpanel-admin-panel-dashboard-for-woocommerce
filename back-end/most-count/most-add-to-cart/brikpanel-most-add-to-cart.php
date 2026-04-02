@@ -143,10 +143,17 @@ function brikpanel_ajax_most_add_to_cart() {
     ));
 
     $response_data = [];
-    
+
     if (!empty($results)) {
+        $product_ids = wp_list_pluck( $results, 'product_id' );
+        $products = wc_get_products( array( 'include' => $product_ids, 'limit' => -1 ) );
+        $products_map = array();
+        foreach ( $products as $p ) {
+            $products_map[ $p->get_id() ] = $p;
+        }
+
         foreach ($results as $row) {
-            $product = wc_get_product($row->product_id);
+            $product = isset( $products_map[ $row->product_id ] ) ? $products_map[ $row->product_id ] : null;
             if ($product) {
                 $response_data[] = [
                     'product_name' => $product->get_name(),

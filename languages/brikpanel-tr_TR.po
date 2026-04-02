@@ -230,7 +230,7 @@ msgstr "Son siparişler"
 #: front-end/search/brikpanel-search.php:38
 #: front-end/search/brikpanel-search.php:47
 msgid "Search orders"
-msgstr "Arama emirleri"
+msgstr "Sipariş Ara"
 
 #: back-end/conversion-count/brikpanel-conversion-count.php:43
 #: back-end/order-rates/brikpanel-order-rates.php:34

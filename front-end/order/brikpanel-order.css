@@ -490,3 +490,534 @@ standard WooCommerce ones. */
 .item_cost_incl .input:first-child label {
 	color: #ccc !important;
 }
+
+/* =================================================================
+   MODERN ORDER EDIT — scoped under .brikpanel-modern-edit
+   ================================================================= */
+
+@keyframes brik-fade-up {
+	from { opacity: 0; transform: translateY(6px); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- Hide unnecessary WP metaboxes ---- */
+.brikpanel-modern-edit #order_custom,
+.brikpanel-modern-edit #woocommerce-order-downloads,
+.brikpanel-modern-edit #woocommerce-order-source-data,
+.brikpanel-modern-edit #woocommerce-customer-history {
+	display: none !important;
+}
+
+/* ---- Hide WooCommerce footer ---- */
+.brikpanel-modern-edit .woocommerce-rating-link,
+.brikpanel-modern-edit #wpfooter {
+	display: none !important;
+}
+
+/* ---- Page background ---- */
+.brikpanel-modern-edit {
+	background: #f3f4f6 !important;
+}
+
+/* ---- Page-level layout ---- */
+.brikpanel-modern-edit .wrap {
+	max-width: 1400px;
+}
+
+.brikpanel-modern-edit .wrap > h1:first-of-type,
+.brikpanel-modern-edit .wrap > .wp-heading-inline {
+	font-size: 1rem;
+	font-weight: 600;
+	color: #303030;
+	padding: 0;
+}
+
+.brikpanel-modern-edit #poststuff {
+	padding-top: 0;
+}
+
+.brikpanel-modern-edit #post-body-content {
+	margin-bottom: 0;
+}
+
+/* ==== ALL POSTBOXES ==== */
+.brikpanel-modern-edit .postbox {
+	background: #fff !important;
+	border: 1px solid #e1e3e7 !important;
+	border-radius: .625rem !important;
+	box-shadow: 0 1px 2px rgba(0,0,0,.03) !important;
+	overflow: hidden;
+	animation: brik-fade-up .2s ease both;
+}
+
+.brikpanel-modern-edit .postbox .postbox-header {
+	background: linear-gradient(180deg, #fafbfc, #f5f6f8) !important;
+	border-bottom: 1px solid #eaecef !important;
+	padding: .375rem .75rem !important;
+}
+
+.brikpanel-modern-edit .postbox .postbox-header .hndle {
+	font-size: 11.5px;
+	font-weight: 600;
+	color: #303030;
+}
+
+.brikpanel-modern-edit .postbox .inside {
+	padding: .625rem .75rem !important;
+	font-size: 12.5px;
+}
+
+/* Hide drag/toggle handles */
+.brikpanel-modern-edit .postbox .postbox-header .handle-order-higher,
+.brikpanel-modern-edit .postbox .postbox-header .handle-order-lower,
+.brikpanel-modern-edit .postbox .postbox-header .handlediv {
+	display: none !important;
+}
+
+/* ==== SIDEBAR — tight spacing ==== */
+.brikpanel-modern-edit #side-sortables .postbox {
+	margin-bottom: .5rem;
+}
+
+/* ==== MAIN CONTENT ==== */
+.brikpanel-modern-edit #normal-sortables .postbox {
+	margin-bottom: .625rem;
+}
+
+/* ---- Order data card ---- */
+.brikpanel-modern-edit #woocommerce-order-data {
+	border: 1px solid #d8dbe0 !important;
+	box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.03) !important;
+	margin-bottom: .625rem;
+	animation-delay: .03s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-data .postbox-header {
+	background: linear-gradient(180deg, #fff, #f9fafb) !important;
+	border-bottom: 1px solid #eaecef !important;
+	padding: .375rem .875rem !important;
+}
+
+.brikpanel-modern-edit #woocommerce-order-data .postbox-header .hndle {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.brikpanel-modern-edit #woocommerce-order-data .inside {
+	padding: .75rem .875rem !important;
+}
+
+.brikpanel-modern-edit .order_data_column_container {
+	gap: 1rem;
+}
+
+/* Order data column headers (General, Billing, Shipping) */
+.brikpanel-modern-edit .order_data_column > h3,
+.brikpanel-modern-edit .order_data_column > h4 {
+	font-size: 10.5px !important;
+	font-weight: 600 !important;
+	text-transform: uppercase;
+	letter-spacing: .05em;
+	color: #8a8f98;
+	border-bottom: 1px solid #f0f1f3;
+	padding-bottom: .25rem;
+	margin-bottom: .375rem;
+}
+
+/* Address text */
+.brikpanel-modern-edit .order_data_column .address {
+	padding: .25rem 0;
+	line-height: 1.5;
+	color: #374151;
+	font-size: 12px;
+}
+
+.brikpanel-modern-edit .order_data_column .edit_address {
+	padding: .25rem 0;
+}
+
+.brikpanel-modern-edit a.edit_address {
+	font-size: 11px;
+	color: #8a8f98 !important;
+	text-decoration: none !important;
+	transition: color .15s;
+}
+
+.brikpanel-modern-edit a.edit_address:hover {
+	color: #303030 !important;
+}
+
+/* ---- Order items card ---- */
+.brikpanel-modern-edit #woocommerce-order-items {
+	background: transparent !important;
+	border: none !important;
+	box-shadow: none !important;
+	margin-bottom: .625rem;
+	animation-delay: .06s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-items .inside {
+	border: 1px solid #e1e3e7;
+	box-shadow: 0 1px 2px rgba(0,0,0,.03);
+	border-radius: .625rem;
+	overflow: hidden;
+	padding: 0 !important;
+}
+
+/* Items table header */
+.brikpanel-modern-edit .woocommerce_order_items thead {
+	background: linear-gradient(180deg, #f8f9fa, #f2f3f5) !important;
+}
+
+.brikpanel-modern-edit .woocommerce_order_items thead th {
+	font-size: 10px !important;
+	font-weight: 600 !important;
+	text-transform: uppercase !important;
+	letter-spacing: .06em !important;
+	color: #8a8f98 !important;
+	padding: .375rem .75rem !important;
+}
+
+/* Item row hover */
+.brikpanel-modern-edit #order_line_items tr,
+.brikpanel-modern-edit #order_fee_line_items tr,
+.brikpanel-modern-edit #order_shipping_line_items tr {
+	transition: background .15s;
+}
+
+.brikpanel-modern-edit #order_line_items tr:hover td,
+.brikpanel-modern-edit #order_fee_line_items tr:hover td,
+.brikpanel-modern-edit #order_shipping_line_items tr:hover td {
+	background: #f8f9fb !important;
+}
+
+/* Product thumbnail */
+.brikpanel-modern-edit .woocommerce_order_items .thumb a img,
+.brikpanel-modern-edit .woocommerce_order_items .thumb img {
+	border-radius: .375rem !important;
+	border: 1px solid #e8eaed !important;
+}
+
+/* Totals bar */
+.brikpanel-modern-edit .wc-order-totals-items {
+	background: #f8f9fa !important;
+	border-color: #eaecef !important;
+}
+
+.brikpanel-modern-edit .wc-order-totals-items .wc-order-totals .total {
+	font-weight: 650 !important;
+}
+
+/* Bulk action & add item bar */
+.brikpanel-modern-edit .wc-order-bulk-actions,
+.brikpanel-modern-edit .wc-order-add-item {
+	background: #f8f9fa !important;
+	border-color: #eaecef !important;
+}
+
+/* "This order is no longer editable" notice */
+.brikpanel-modern-edit .wc-order-bulk-actions .description {
+	color: #8a8f98 !important;
+	font-size: 11.5px;
+}
+
+/* ---- Order actions card ---- */
+.brikpanel-modern-edit #woocommerce-order-actions {
+	animation-delay: .06s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions select {
+	border-radius: .375rem;
+	border: 1px solid #d4d6db;
+	font-size: 11.5px;
+	padding: .25rem .375rem;
+	background: linear-gradient(180deg, #fff, #fafbfc);
+	width: 100%;
+	transition: border-color .15s, box-shadow .15s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions select:focus {
+	border-color: #888;
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(0,0,0,.05);
+}
+
+/* ---- Marketplace sidebar boxes ---- */
+.brikpanel-modern-edit [id^="brikmarket_"] .inside {
+	font-size: 11.5px;
+	color: #4b5563;
+	line-height: 1.5;
+}
+
+.brikpanel-modern-edit [id^="brikmarket_"] .inside p {
+	margin: .125rem 0;
+}
+
+/* "This is not an X order" — de-emphasize */
+.brikpanel-modern-edit [id^="brikmarket_"] .inside p:only-child {
+	color: #b0b5be;
+	font-size: 11px;
+	font-style: italic;
+	margin: 0;
+}
+
+.brikpanel-modern-edit [id^="brikmarket_"] .inside strong,
+.brikpanel-modern-edit [id^="brikmarket_"] .inside b {
+	font-weight: 600;
+	color: #303030;
+}
+
+/* ---- Order notes ---- */
+.brikpanel-modern-edit #woocommerce-order-notes {
+	border: none !important;
+	box-shadow: none !important;
+	background: transparent !important;
+	animation-delay: .09s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-notes .postbox-header {
+	background: transparent !important;
+	border-bottom: none !important;
+	padding-left: 0 !important;
+}
+
+.brikpanel-modern-edit .order_notes {
+	background-color: transparent;
+	border-left: 2px solid #e1e3e7;
+	margin-left: .625rem;
+	padding-left: 0;
+}
+
+.brikpanel-modern-edit ul.order_notes li {
+	margin-bottom: .375rem;
+}
+
+.brikpanel-modern-edit ul.order_notes li .note_content {
+	background: #fff !important;
+	border-radius: .375rem;
+	border: 1px solid #e1e3e7;
+	box-shadow: 0 1px 1px rgba(0,0,0,.02);
+	padding: .4rem .625rem !important;
+}
+
+.brikpanel-modern-edit ul.order_notes li .note_content p {
+	font-size: 11.5px;
+	line-height: 1.45;
+	color: #374151;
+	margin-left: 0 !important;
+	padding-left: .5rem !important;
+}
+
+.brikpanel-modern-edit ul.order_notes li .note_content p::before {
+	content: '' !important;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #3AA3FF;
+	position: absolute;
+	left: -16px;
+	top: 50%;
+	transform: translateY(-50%);
+	font-size: 0 !important;
+}
+
+.brikpanel-modern-edit ul.order_notes li.system-note .note_content p::before {
+	background: #d1d5db;
+}
+
+.brikpanel-modern-edit .order_notes .note:first-child {
+	margin-top: .625rem;
+}
+
+.brikpanel-modern-edit .order_notes .meta {
+	color: #b0b5be !important;
+	font-size: 10px;
+	gap: .0625rem;
+}
+
+.brikpanel-modern-edit .order_notes .meta .exact-date {
+	color: #b0b5be;
+}
+
+.brikpanel-modern-edit .order_notes .meta .delete_note {
+	color: #ef4444 !important;
+	font-size: 10px;
+	opacity: .5;
+	transition: opacity .15s;
+}
+
+.brikpanel-modern-edit .order_notes .meta .delete_note:hover {
+	opacity: 1;
+}
+
+/* Add note area */
+.brikpanel-modern-edit div.add_note {
+	background-color: #fff;
+	border: 1px solid #e1e3e7 !important;
+	border-radius: .5rem;
+	box-shadow: 0 1px 1px rgba(0,0,0,.02);
+	padding: .625rem !important;
+}
+
+.brikpanel-modern-edit textarea#add_order_note {
+	border: 1px solid #d4d6db;
+	border-radius: .375rem;
+	padding: .375rem .5rem;
+	font-size: 12px;
+	background: #fff;
+	transition: border-color .18s, box-shadow .18s;
+}
+
+.brikpanel-modern-edit textarea#add_order_note:focus {
+	border-color: #888;
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(0,0,0,.05);
+}
+
+.brikpanel-modern-edit div.add_note .button {
+	border-radius: .375rem !important;
+	font-size: 11.5px !important;
+	font-weight: 550 !important;
+	transition: all .15s !important;
+}
+
+/* ==== INPUTS & SELECTS ==== */
+.brikpanel-modern-edit #woocommerce-order-data input[type="text"],
+.brikpanel-modern-edit #woocommerce-order-data input[type="email"],
+.brikpanel-modern-edit #woocommerce-order-data input[type="tel"],
+.brikpanel-modern-edit #woocommerce-order-data select {
+	border-radius: .375rem;
+	border: 1px solid #d4d6db;
+	padding: .25rem .375rem;
+	font-size: 12px;
+	background: #fff;
+	transition: border-color .18s, box-shadow .18s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-data input[type="text"]:focus,
+.brikpanel-modern-edit #woocommerce-order-data input[type="email"]:focus,
+.brikpanel-modern-edit #woocommerce-order-data input[type="tel"]:focus,
+.brikpanel-modern-edit #woocommerce-order-data select:focus {
+	border-color: #888;
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(0,0,0,.05);
+}
+
+/* ==== UPDATE BUTTON — dark metallic ==== */
+.brikpanel-modern-edit .save_order.button-primary {
+	background: linear-gradient(180deg, #3a3a3a, #252525) !important;
+	border: 1px solid #1a1a1a !important;
+	border-radius: .375rem !important;
+	color: #fff !important;
+	font-weight: 600 !important;
+	font-size: 12px !important;
+	padding: .375rem 1rem !important;
+	box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 1px 3px rgba(0,0,0,.18) !important;
+	transition: all .18s ease !important;
+	cursor: pointer;
+}
+
+.brikpanel-modern-edit .save_order.button-primary:hover {
+	background: linear-gradient(180deg, #444, #2e2e2e) !important;
+	box-shadow: 0 1px 0 rgba(255,255,255,.1) inset, 0 4px 10px rgba(0,0,0,.22) !important;
+	transform: translateY(-1px);
+}
+
+.brikpanel-modern-edit .save_order.button-primary:active {
+	transform: translateY(0) !important;
+	box-shadow: 0 1px 2px rgba(0,0,0,.25) inset !important;
+}
+
+/* ==== REFUND BUTTON ==== */
+.brikpanel-modern-edit .refund-items {
+	background: #fff !important;
+	border: 1px solid #d4d6db !important;
+	border-radius: .375rem !important;
+	color: #374151 !important;
+	font-weight: 550 !important;
+	font-size: 11.5px !important;
+	padding: .25rem .625rem !important;
+	box-shadow: 0 1px 1px rgba(0,0,0,.03) !important;
+	transition: all .15s ease !important;
+}
+
+.brikpanel-modern-edit .refund-items:hover {
+	background: #f9fafb !important;
+	border-color: #b0b3b8 !important;
+	transform: translateY(-1px);
+	box-shadow: 0 2px 6px rgba(0,0,0,.08) !important;
+}
+
+/* ==== SECONDARY BUTTONS ==== */
+.brikpanel-modern-edit button.add-line-item,
+.brikpanel-modern-edit button.add_custom_item {
+	border-radius: .4rem !important;
+	transition: all .15s ease !important;
+}
+
+.brikpanel-modern-edit button.add-line-item:hover,
+.brikpanel-modern-edit button.add_custom_item:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 2px 6px rgba(0,0,0,.08) !important;
+}
+
+/* ==== Ship Order button (BrikMarket) ==== */
+.brikpanel-modern-edit [id^="brikmarket_"] .button,
+.brikpanel-modern-edit [id^="brikmarket_"] input[type="submit"] {
+	background: linear-gradient(180deg, #fff, #f8f9fa) !important;
+	border: 1px solid #d4d6db !important;
+	border-radius: .375rem !important;
+	color: #303030 !important;
+	font-weight: 550 !important;
+	font-size: 11.5px !important;
+	padding: .25rem .625rem !important;
+	box-shadow: 0 1px 1px rgba(0,0,0,.03) !important;
+	transition: all .15s !important;
+	cursor: pointer;
+}
+
+.brikpanel-modern-edit [id^="brikmarket_"] .button:hover,
+.brikpanel-modern-edit [id^="brikmarket_"] input[type="submit"]:hover {
+	background: linear-gradient(180deg, #f8f9fa, #f1f2f4) !important;
+	border-color: #b0b3b8 !important;
+	transform: translateY(-1px);
+	box-shadow: 0 2px 6px rgba(0,0,0,.08) !important;
+}
+
+/* ==== STATUS BADGE ==== */
+.brikpanel-modern-edit .order-status {
+	border-radius: 2rem !important;
+	font-size: 10px !important;
+	font-weight: 600 !important;
+	letter-spacing: .02em !important;
+	padding: .125rem .5rem !important;
+}
+
+/* ==== SCREEN OPTIONS — subtle ==== */
+.brikpanel-modern-edit #screen-meta-links {
+	opacity: .3;
+	transition: opacity .2s;
+}
+
+.brikpanel-modern-edit #screen-meta-links:hover {
+	opacity: 1;
+}
+
+/* ==== MISC ==== */
+.brikpanel-modern-edit #misc-publishing-actions,
+.brikpanel-modern-edit #minor-publishing-actions {
+	padding: .5rem;
+}
+
+.brikpanel-modern-edit .edit-order-item,
+.brikpanel-modern-edit .delete-order-item,
+.brikpanel-modern-edit .delete_refund {
+	transition: background .15s, box-shadow .15s, transform .1s !important;
+}
+
+.brikpanel-modern-edit .edit-order-item:hover,
+.brikpanel-modern-edit .delete-order-item:hover {
+	background: rgba(255,255,255,.95) !important;
+	box-shadow: 0 2px 8px rgba(0,0,0,.1) !important;
+	transform: scale(1.08);
+}

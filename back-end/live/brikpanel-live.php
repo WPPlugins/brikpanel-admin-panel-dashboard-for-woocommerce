@@ -3,6 +3,12 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// Seconds after which a visitor with no ping is considered inactive.
+// Ping interval is 30s, so 75s = 2.5x tolerance.
+if ( ! defined( 'BRIKPANEL_VISITOR_TIMEOUT' ) ) {
+    define( 'BRIKPANEL_VISITOR_TIMEOUT', 75 );
+}
+
 /* ----------------------------------------------------------
  * 1) Ziyaretçi ID (Cookie)
  * ---------------------------------------------------------- */
@@ -56,7 +62,7 @@ function brikpanel_track_live_visitor() {
         // Ziyaretçi hala buradaysa GÜNCELLE
         $visitors[ $visitor_id ] = [
             'id'            => $visitor_id,
-            'ip_address'    => filter_var( $_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP ) ?: 'Unknown',
+            'ip_address'    => substr( md5( $_SERVER['REMOTE_ADDR'] ?? '' ), 0, 10 ),
             'page_url'      => $page_url,
             'has_cart_item' => $has_cart_item,
             'last_active'   => time(),
@@ -67,7 +73,7 @@ function brikpanel_track_live_visitor() {
     // Önceki kodda 120 saniyeydi. 
     // Şimdi 25 saniye yapıyoruz (Ping her 10 sn geliyor, 2.5 katı tolerans yeterli).
     // Böylece sekme kapanmasa bile internet kopsa 25sn sonra silinir.
-    $limit_time = time() - 25; 
+    $limit_time = time() - BRIKPANEL_VISITOR_TIMEOUT; 
     
     foreach ( $visitors as $vid => $data ) {
         if ( isset($data['last_active']) && $data['last_active'] < $limit_time ) {
@@ -97,7 +103,7 @@ function brikpanel_get_live_data() {
     }
 
     // Gösterirken de 25 saniyeden eski olanları filtrele
-    $limit_time = time() - 25;
+    $limit_time = time() - BRIKPANEL_VISITOR_TIMEOUT;
     $active_visitors = [];
     
     foreach ( $visitors as $vid => $data ) {
@@ -149,11 +155,11 @@ function brikpanel_live_visitor_tracker_js() {
                 if (navigator.sendBeacon) {
                     navigator.sendBeacon(endpoint, data);
                 } else {
-                    // Fallback (Eski tarayıcılar için senkron istek - nadiren gerekir)
-                    const xhr = new XMLHttpRequest();
-                    xhr.open("POST", endpoint, false); // false = senkron
-                    xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-                    xhr.send(data.toString());
+                    fetch(endpoint, {
+                        method: 'POST',
+                        body: data,
+                        keepalive: true,
+                    }).catch(() => {});
                 }
             }
 
@@ -170,7 +176,7 @@ function brikpanel_live_visitor_tracker_js() {
 
             // Başlat
             pingTracker();
-            setInterval(pingTracker, 10000);
+            setInterval(pingTracker, 30000);
         });
     </script>
     <?php
@@ -287,7 +293,7 @@ function brikpanel_live_visitors_callback() {
                                     callbacks: {
                                         label: function(context) {
                                             const v = visitors[context.dataIndex];
-                                            return 'IP: ' + v.ip_address + (v.has_cart_item === 'Yes' ? ' (Cart)' : '');
+                                            return 'Visitor: ' + v.ip_address + (v.has_cart_item === 'Yes' ? ' (Cart)' : '');
                                         }
                                     }
                                 }

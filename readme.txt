@@ -1,9 +1,9 @@
-=== Brikpanel — WooCommerce Dashboard, Reports & Analytics ===
+=== BrikPanel — WooCommerce Dashboard, Reports & Analytics ===
 Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce reports, woocommerce analytics, woocommerce reporting, sales report
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 1.4.6
+Stable tag: 1.5.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -14,11 +14,11 @@ Modern WooCommerce dashboard with sales reports, real-time analytics, conversion
 
 https://www.youtube.com/watch?v=to2e53VXhAY
 
-**Brikpanel replaces the default WooCommerce admin with a clean, fast, data-driven dashboard** — built for store owners who want real insights without paying for expensive SaaS tools.
+**BrikPanel replaces the default WooCommerce admin with a clean, fast, data-driven dashboard** — built for store owners who want real insights without paying for expensive SaaS tools.
 
 Track sales, monitor live visitors, analyze conversion journeys, and export custom reports — all from your WordPress admin. No external accounts, no monthly fees.
 
-= Who is Brikpanel for? =
+= Who is BrikPanel for? =
 
 * Store owners who want clear WooCommerce sales reports without spreadsheets
 * Agencies handing off stores to clients who need a simple, modern admin
@@ -49,36 +49,36 @@ Track sales, monitor live visitors, analyze conversion journeys, and export cust
 * **Modern Sidebar & Navigation** — decluttered, focused on store tasks
 * **Translation-Ready** — .pot file included
 
-= What makes Brikpanel different? =
+= What makes BrikPanel different? =
 
-Unlike Metorik, Triple Whale, or other analytics SaaS tools that charge $25-300/month, Brikpanel runs entirely inside your WordPress admin. Your data stays on your server. No external dependencies, no recurring fees.
+Unlike Metorik, Triple Whale, or other analytics SaaS tools that charge $25-300/month, BrikPanel runs entirely inside your WordPress admin. Your data stays on your server. No external dependencies, no recurring fees.
 
-Compared to other admin theme plugins like Dashify or UiPress, Brikpanel goes beyond styling — it adds real analytics, conversion tracking, and reporting that those plugins don't offer.
+Compared to other admin theme plugins like Dashify or UiPress, BrikPanel goes beyond styling — it adds real analytics, conversion tracking, and reporting that those plugins don't offer.
 
 == Installation ==
 1. Upload the plugin files to `/wp-content/plugins/brikpanel` or install via **Plugins > Add New > Upload**.
 2. Activate through the **Plugins** menu.
-3. Navigate to **Brikpanel > Settings** and enable the modules you need.
+3. Navigate to **BrikPanel > Settings** and enable the modules you need.
 
 == Frequently Asked Questions ==
 
-= Is Brikpanel really free? =
+= Is BrikPanel really free? =
 Yes, completely free. All features included, no premium tier, no feature locks.
 
-= Is Brikpanel a free alternative to Metorik or Triple Whale? =
-Yes. Brikpanel provides WooCommerce analytics, sales reports, and conversion tracking similar to paid SaaS tools like Metorik ($25-300/month) or Triple Whale ($129+/month) — but completely free and self-hosted. Your data stays on your server with no external dependencies.
+= Is BrikPanel a free alternative to Metorik or Triple Whale? =
+Yes. BrikPanel provides WooCommerce analytics, sales reports, and conversion tracking similar to paid SaaS tools like Metorik ($25-300/month) or Triple Whale ($129+/month) — but completely free and self-hosted. Your data stays on your server with no external dependencies.
 
-= Will Brikpanel slow down my store? =
-No. Brikpanel only loads in the admin panel. It has zero impact on your storefront speed or customer experience.
+= Will BrikPanel slow down my store? =
+No. BrikPanel only loads in the admin panel. It has zero impact on your storefront speed or customer experience.
 
 = Does it work with my theme and other plugins? =
-Yes. Brikpanel is compatible with any WooCommerce theme and works alongside popular plugins including Admin Menu Editor, Slider Revolution, and HPOS-enabled stores.
+Yes. BrikPanel is compatible with any WooCommerce theme and works alongside popular plugins including Admin Menu Editor, Slider Revolution, and HPOS-enabled stores.
 
 = Can I customize which widgets appear? =
 Yes. Use the Screen Options button in the upper right corner to show/hide any dashboard widget.
 
 = How is this different from WooCommerce's built-in analytics? =
-WooCommerce's default analytics are slow, limited, and lack real-time data. Brikpanel provides live visitor tracking, conversion journey analysis, and much faster reporting — features that WooCommerce doesn't offer out of the box.
+WooCommerce's default analytics are slow, limited, and lack real-time data. BrikPanel provides live visitor tracking, conversion journey analysis, and much faster reporting — features that WooCommerce doesn't offer out of the box.
 
 == Screenshots ==
 
@@ -89,7 +89,7 @@ WooCommerce's default analytics are slow, limited, and lack real-time data. Brik
 
 == Changelog ==
 
-= 1.4.6 (2025-03-01) =
+= 1.5.1 (2025-03-01) =
 * Improvement: Simplified licensing — all features now completely free
 
 = 1.4.1 (2025-02-15) =

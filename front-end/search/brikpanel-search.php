@@ -12,6 +12,18 @@ class Brikpanel_Pro_Search {
 		add_action( 'wp_ajax_brikpanel_search', array( $this, 'handle_search_query' ) );
 	}
 
+	/**
+	 * Verify that the request has a valid nonce and the user has the required capability.
+	 */
+	private function verify_request() {
+		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_key( $_POST['security'] ), 'brikpanel_search_action' ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid nonce.' ) );
+		}
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( array( 'message' => 'Unauthorized.' ) );
+		}
+	}
+
 
 
 	public function add_search_to_admin_bar( WP_Admin_Bar $admin_bar ) {
@@ -109,96 +121,20 @@ class Brikpanel_Pro_Search {
 	
 
 	public function handle_search_query() {
+		$this->verify_request();
+
 		$query = '';
 
-		if ( isset($_GET['query']) ) {
-			$query = sanitize_text_field(wp_unslash($_GET['query']));
+		if ( isset($_POST['query']) ) {
+			$query = sanitize_text_field(wp_unslash($_POST['query']));
 		}
 		$no_results_found_html = '<p class="hint-text">No results found</p>';
 
-		$orders = array();
+		$order_ids = $this->search_order_ids( $query );
+		$orders    = array();
 
-		if ( is_numeric( $query ) ) {
-			$order = wc_get_order( intval( $query ) );
-			if ( $order && ! $order instanceof WC_Order_Refund ) {
-				$orders[] = $order;
-			}
-		}
-
-		$orders = array_unique(
-			array_merge(
-				$orders,
-				wc_get_orders(
-					array(
-						'meta_key' => '_order_number',
-						'meta_value' => $query,
-					)
-				),
-				wc_get_orders(
-					array(
-						// Email or customer ID
-						'customer' => $query,
-					)
-				),
-				wc_get_orders(
-					array(
-						'billing_phone' => $query,
-					)
-				),
-				wc_get_orders(
-					array(
-						'billing_first_name' => $query,
-					)
-				),
-				wc_get_orders(
-					array(
-						'billing_last_name' => $query,
-					)
-				),
-				wc_get_orders(
-					array(
-						'shipping_first_name' => $query,
-					)
-				),
-				wc_get_orders(
-					array(
-						'shipping_last_name' => $query,
-					)
-				)
-			)
-		);
-
-		if ( count( explode( ' ', $query ) ) === 2 ) {
-			$parts  = explode( ' ', $query );
-			$orders = array_unique(
-				array_merge(
-					$orders,
-					wc_get_orders(
-						array(
-							'billing_first_name' => $parts[0],
-							'billing_last_name'  => $parts[1],
-						)
-					),
-					wc_get_orders(
-						array(
-							'shipping_first_name' => $parts[0],
-							'shipping_last_name'  => $parts[1],
-						)
-					),
-					wc_get_orders(
-						array(
-							'billing_last_name'  => $parts[0],
-							'billing_first_name' => $parts[1],
-						)
-					),
-					wc_get_orders(
-						array(
-							'shipping_last_name'  => $parts[0],
-							'shipping_first_name' => $parts[1],
-						)
-					)
-				)
-			);
+		if ( ! empty( $order_ids ) ) {
+			$orders = wc_get_orders( array( 'post__in' => $order_ids, 'limit' => 20 ) );
 		}
 
 		$orders = array_merge(
@@ -217,6 +153,96 @@ class Brikpanel_Pro_Search {
 	}
 
 	/**
+	 * Search order IDs by customer info, order number, email, phone — single SQL query.
+	 *
+	 * @param string $query The search term.
+	 * @return array Order IDs.
+	 */
+	private function search_order_ids( $query ) {
+		if ( empty( $query ) ) {
+			return array();
+		}
+
+		global $wpdb;
+		$is_hpos = 'yes' === get_option( 'woocommerce_custom_orders_table_enabled' );
+
+		if ( $is_hpos ) {
+			$orders_table = $wpdb->prefix . 'wc_orders';
+			$meta_table   = $wpdb->prefix . 'wc_orders_meta';
+			$addresses    = $wpdb->prefix . 'wc_order_addresses';
+
+			$sql = "SELECT DISTINCT o.id FROM {$orders_table} o
+				LEFT JOIN {$addresses} ba ON o.id = ba.order_id AND ba.address_type = 'billing'
+				LEFT JOIN {$addresses} sa ON o.id = sa.order_id AND sa.address_type = 'shipping'
+				LEFT JOIN {$meta_table} om ON o.id = om.order_id AND om.meta_key = '_order_number'
+				WHERE o.type = 'shop_order' AND (
+					o.id = %s
+					OR om.meta_value = %s
+					OR ba.email = %s
+					OR ba.phone = %s
+					OR ba.first_name = %s
+					OR ba.last_name = %s
+					OR sa.first_name = %s
+					OR sa.last_name = %s";
+
+			$args = array( $query, $query, $query, $query, $query, $query, $query, $query );
+
+			if ( count( explode( ' ', $query ) ) === 2 ) {
+				$parts = explode( ' ', $query );
+				$sql .= "
+					OR (ba.first_name = %s AND ba.last_name = %s)
+					OR (ba.first_name = %s AND ba.last_name = %s)
+					OR (sa.first_name = %s AND sa.last_name = %s)
+					OR (sa.first_name = %s AND sa.last_name = %s)";
+				$args = array_merge( $args, array(
+					$parts[0], $parts[1], $parts[1], $parts[0],
+					$parts[0], $parts[1], $parts[1], $parts[0],
+				) );
+			}
+
+			$sql .= ") LIMIT 20";
+		} else {
+			$sql = "SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+				LEFT JOIN {$wpdb->postmeta} pm_on ON p.ID = pm_on.post_id AND pm_on.meta_key = '_order_number'
+				LEFT JOIN {$wpdb->postmeta} pm_bf ON p.ID = pm_bf.post_id AND pm_bf.meta_key = '_billing_first_name'
+				LEFT JOIN {$wpdb->postmeta} pm_bl ON p.ID = pm_bl.post_id AND pm_bl.meta_key = '_billing_last_name'
+				LEFT JOIN {$wpdb->postmeta} pm_be ON p.ID = pm_be.post_id AND pm_be.meta_key = '_billing_email'
+				LEFT JOIN {$wpdb->postmeta} pm_bp ON p.ID = pm_bp.post_id AND pm_bp.meta_key = '_billing_phone'
+				LEFT JOIN {$wpdb->postmeta} pm_sf ON p.ID = pm_sf.post_id AND pm_sf.meta_key = '_shipping_first_name'
+				LEFT JOIN {$wpdb->postmeta} pm_sl ON p.ID = pm_sl.post_id AND pm_sl.meta_key = '_shipping_last_name'
+				WHERE p.post_type = 'shop_order' AND (
+					p.ID = %s
+					OR pm_on.meta_value = %s
+					OR pm_be.meta_value = %s
+					OR pm_bp.meta_value = %s
+					OR pm_bf.meta_value = %s
+					OR pm_bl.meta_value = %s
+					OR pm_sf.meta_value = %s
+					OR pm_sl.meta_value = %s";
+
+			$args = array( $query, $query, $query, $query, $query, $query, $query, $query );
+
+			if ( count( explode( ' ', $query ) ) === 2 ) {
+				$parts = explode( ' ', $query );
+				$sql .= "
+					OR (pm_bf.meta_value = %s AND pm_bl.meta_value = %s)
+					OR (pm_bf.meta_value = %s AND pm_bl.meta_value = %s)
+					OR (pm_sf.meta_value = %s AND pm_sl.meta_value = %s)
+					OR (pm_sf.meta_value = %s AND pm_sl.meta_value = %s)";
+				$args = array_merge( $args, array(
+					$parts[0], $parts[1], $parts[1], $parts[0],
+					$parts[0], $parts[1], $parts[1], $parts[0],
+				) );
+			}
+
+			$sql .= ") LIMIT 20";
+		}
+
+		$results = $wpdb->get_col( $wpdb->prepare( $sql, $args ) );
+		return array_map( 'absint', $results );
+	}
+
+	/**
 	 * Get WooCommerce orders by product SKU using SQL, excluding refunds and including product info.
 	 *
 	 * @param string $sku - The product SKU to search for.
@@ -227,18 +253,22 @@ class Brikpanel_Pro_Search {
 
 		$is_hpos = 'yes' === get_option('woocommerce_custom_orders_table_enabled');
 
+		$orders_table      = $wpdb->prefix . 'wc_orders';
+		$order_items_table = $wpdb->prefix . 'woocommerce_order_items';
+		$order_itemmeta    = $wpdb->prefix . 'woocommerce_order_itemmeta';
+
 		if ( $is_hpos ) {
 			$results = $wpdb->get_results(
 				$wpdb->prepare(
 					"
 					SELECT DISTINCT orders.ID as order_id, COALESCE(variations.ID, products.ID) as product_id
-					FROM {$wpdb->wc_orders} AS orders
-					JOIN {$wpdb->woocommerce_order_items} AS order_items
+					FROM {$orders_table} AS orders
+					JOIN {$order_items_table} AS order_items
 						ON orders.ID = order_items.order_id
-					JOIN {$wpdb->woocommerce_order_itemmeta} AS order_item_meta_product
+					JOIN {$order_itemmeta} AS order_item_meta_product
 						ON order_items.order_item_id = order_item_meta_product.order_item_id
 						AND order_item_meta_product.meta_key = '_product_id'
-					LEFT JOIN {$wpdb->woocommerce_order_itemmeta} AS order_item_meta_variation
+					LEFT JOIN {$order_itemmeta} AS order_item_meta_variation
 						ON order_items.order_item_id = order_item_meta_variation.order_item_id
 						AND order_item_meta_variation.meta_key = '_variation_id'
 					JOIN {$wpdb->posts} AS products
@@ -265,12 +295,12 @@ class Brikpanel_Pro_Search {
 					"
 					SELECT DISTINCT orders.ID as order_id, COALESCE(variations.ID, products.ID) as product_id
 					FROM {$wpdb->posts} AS orders
-					JOIN {$wpdb->woocommerce_order_items} AS order_items
+					JOIN {$order_items_table} AS order_items
 						ON orders.ID = order_items.order_id
-					JOIN {$wpdb->woocommerce_order_itemmeta} AS order_item_meta_product
+					JOIN {$order_itemmeta} AS order_item_meta_product
 						ON order_items.order_item_id = order_item_meta_product.order_item_id
 						AND order_item_meta_product.meta_key = '_product_id'
-					LEFT JOIN {$wpdb->woocommerce_order_itemmeta} AS order_item_meta_variation
+					LEFT JOIN {$order_itemmeta} AS order_item_meta_variation
 						ON order_items.order_item_id = order_item_meta_variation.order_item_id
 						AND order_item_meta_variation.meta_key = '_variation_id'
 					JOIN {$wpdb->posts} AS products
@@ -297,11 +327,25 @@ class Brikpanel_Pro_Search {
 			return array();
 		}
 
+		// Batch-load orders and products to avoid N+1 queries.
+		$order_ids   = array_unique( wp_list_pluck( $results, 'order_id' ) );
+		$product_ids = array_unique( wp_list_pluck( $results, 'product_id' ) );
+
+		$orders_map = array();
+		foreach ( wc_get_orders( array( 'post__in' => $order_ids, 'limit' => -1 ) ) as $o ) {
+			$orders_map[ $o->get_id() ] = $o;
+		}
+
+		$products_map = array();
+		foreach ( wc_get_products( array( 'include' => $product_ids, 'limit' => -1 ) ) as $p ) {
+			$products_map[ $p->get_id() ] = $p;
+		}
+
 		$orders_with_products = array();
 
 		foreach ( $results as $result ) {
-			$order   = wc_get_order( $result->order_id );
-			$product = wc_get_product( $result->product_id );
+			$order   = isset( $orders_map[ $result->order_id ] ) ? $orders_map[ $result->order_id ] : null;
+			$product = isset( $products_map[ $result->product_id ] ) ? $products_map[ $result->product_id ] : null;
 
 			if ( $order && ! is_a( $order, 'WC_Order_Refund' ) && $product ) {
 				$orders_with_products[] = array(

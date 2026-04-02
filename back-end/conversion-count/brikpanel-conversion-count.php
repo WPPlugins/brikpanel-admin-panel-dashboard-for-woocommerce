@@ -114,28 +114,33 @@ add_action('wp_footer', 'brikpanel_visitor_view_script', 20);
  * @return int Toplam ziyaretçi sayısı.
  */
 function brikpanel_get_visitor_count($start_date = null, $end_date = null) {
+    $cache_key = 'brikpanel_vc_' . md5( $start_date . $end_date );
+    $cached    = get_transient( $cache_key );
+    if ( false !== $cached ) {
+        return (int) $cached;
+    }
+
     global $wpdb;
     $table_name = $wpdb->prefix . "brikpanel_visitors";
-    
-    $query = "SELECT SUM(visitor_count) FROM {$table_name} WHERE 1=1";
-    $query_args = array();
 
     if ($start_date && $end_date) {
-        $query .= " AND date_column BETWEEN %s AND %s";
-        $query_args[] = $start_date;
-        $query_args[] = $end_date;
+        $total_visitors = $wpdb->get_var($wpdb->prepare(
+            "SELECT SUM(visitor_count) FROM {$table_name} WHERE date_column BETWEEN %s AND %s",
+            $start_date,
+            $end_date
+        ));
     } elseif ($start_date) {
-        $query .= " AND date_column = %s";
-        $query_args[] = $start_date;
-    }
-
-    if (!empty($query_args)) {
-        $total_visitors = $wpdb->get_var($wpdb->prepare($query, $query_args));
+        $total_visitors = $wpdb->get_var($wpdb->prepare(
+            "SELECT SUM(visitor_count) FROM {$table_name} WHERE date_column = %s",
+            $start_date
+        ));
     } else {
-        $total_visitors = $wpdb->get_var($query);
+        $total_visitors = $wpdb->get_var("SELECT SUM(visitor_count) FROM {$table_name}");
     }
 
-    return is_null($total_visitors) ? 0 : (int) $total_visitors;
+    $result = is_null($total_visitors) ? 0 : (int) $total_visitors;
+    set_transient( $cache_key, $result, 60 );
+    return $result;
 }
 
 /**

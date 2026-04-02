@@ -38,6 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	try {
 		brikpanelTableScroll();
 		brikpanelPageHeader();
+		brikpanelOrdersOverviewSection();
 		brikpanelTableHeader();
 		brikpanelOrderSearch();
 		brikpanelFilters();
@@ -53,6 +54,132 @@ document.addEventListener('DOMContentLoaded', () => {
 		showBrikpanel();
 	}
 });
+
+/**
+ * Orders overview section: 30-day summary + marketplace stats (if BrikMarket active).
+ */
+function brikpanelOrdersOverviewSection() {
+	if (typeof brikpanelOrdersOverview === 'undefined') return;
+
+	const $wrapper = makeElement('div', { class: 'brikpanel-overview' });
+
+	// Skeleton / loading state
+	const $summaryCard = makeElement('div', { class: 'brikpanel-overview-summary' });
+	$summaryCard.innerHTML = `
+		<div class="brikpanel-overview-title">
+			<span class="brikpanel-overview-dot"></span>
+			<span class="brikpanel-overview-title-text"></span>
+		</div>
+		<div class="brikpanel-overview-stats">
+			<div class="brikpanel-stat skeleton"><span class="brikpanel-stat-value">—</span><span class="brikpanel-stat-label">&nbsp;</span></div>
+			<div class="brikpanel-stat skeleton"><span class="brikpanel-stat-value">—</span><span class="brikpanel-stat-label">&nbsp;</span></div>
+			<div class="brikpanel-stat skeleton"><span class="brikpanel-stat-value">—</span><span class="brikpanel-stat-label">&nbsp;</span></div>
+			<div class="brikpanel-stat skeleton"><span class="brikpanel-stat-value">—</span><span class="brikpanel-stat-label">&nbsp;</span></div>
+			<div class="brikpanel-stat skeleton"><span class="brikpanel-stat-value">—</span><span class="brikpanel-stat-label">&nbsp;</span></div>
+		</div>
+	`;
+	$wrapper.append($summaryCard);
+
+	// Insert after page header
+	const $pageTop = document.querySelector('.brikpanel-page-top');
+	if ($pageTop) {
+		$pageTop.insertAdjacentElement('afterend', $wrapper);
+	}
+
+	// Fetch data
+	const body = new FormData();
+	body.append('action', 'brikpanel_orders_overview');
+	body.append('_ajax_nonce', brikpanelOrdersOverview.nonce);
+
+	fetch(brikpanelOrdersOverview.ajax_url, { method: 'POST', body })
+		.then(r => r.json())
+		.then(response => {
+			if (!response.success) return;
+			const { summary, marketplaces } = response.data;
+
+			// Populate 30-day summary
+			const i18n = brikpanelOrdersOverview.i18n;
+			$summaryCard.innerHTML = '';
+
+			const $title = makeElement('div', { class: 'brikpanel-overview-title' });
+			$title.innerHTML = `<span class="brikpanel-overview-dot"></span><span class="brikpanel-overview-title-text">${i18n.last_30_days}</span>`;
+			$summaryCard.append($title);
+
+			const $stats = makeElement('div', { class: 'brikpanel-overview-stats' });
+
+			const stats = [
+				{ value: summary.total, label: i18n.orders, cls: '' },
+				{ value: summary.completed, label: i18n.completed, cls: 'completed' },
+				{ value: summary.refunded, label: i18n.refunded, cls: 'refunded' },
+				{ value: summary.cancelled, label: i18n.cancelled, cls: 'cancelled' },
+				{ value: summary.revenue_formatted, label: i18n.revenue, cls: 'revenue' },
+			];
+
+			stats.forEach(s => {
+				const $stat = makeElement('div', { class: `brikpanel-stat ${s.cls}` });
+				$stat.innerHTML = `<span class="brikpanel-stat-value">${s.value}</span><span class="brikpanel-stat-label">${s.label}</span>`;
+				$stats.append($stat);
+			});
+
+			$summaryCard.append($stats);
+
+			// Marketplace section (only if data exists)
+			if (marketplaces && marketplaces.length > 0) {
+				const $mpCard = makeElement('div', { class: 'brikpanel-overview-marketplaces' });
+
+				const $mpTitle = makeElement('div', { class: 'brikpanel-overview-title' });
+				$mpTitle.innerHTML = `<span class="brikpanel-overview-dot marketplace"></span><span class="brikpanel-overview-title-text">${i18n.marketplaces}</span>`;
+				$mpCard.append($mpTitle);
+
+				// Sort by revenue descending
+				const sorted = [...marketplaces].sort((a, b) => (b.revenue_raw || 0) - (a.revenue_raw || 0));
+				const maxVisible = 1;
+
+				const $mpList = makeElement('div', { class: 'brikpanel-mp-list' });
+
+				sorted.forEach((mp, idx) => {
+					const $row = makeElement('div', { class: `brikpanel-mp-row${idx >= maxVisible ? ' brikpanel-mp-hidden' : ''}` });
+					$row.innerHTML = `
+						<div class="brikpanel-mp-name">
+							${mp.logo ? `<img src="${mp.logo}" alt="${mp.name}" class="brikpanel-mp-logo">` : ''}
+							<span>${mp.name}</span>
+						</div>
+						<div class="brikpanel-mp-stats">
+							<span class="brikpanel-mp-stat"><strong>${mp.products}</strong> ${i18n.products}</span>
+							<span class="brikpanel-mp-divider"></span>
+							<span class="brikpanel-mp-stat"><strong>${mp.orders}</strong> ${i18n.orders_low}</span>
+							<span class="brikpanel-mp-divider"></span>
+							<span class="brikpanel-mp-stat revenue"><strong>${mp.revenue}</strong></span>
+						</div>
+					`;
+					$mpList.append($row);
+				});
+
+				$mpCard.append($mpList);
+
+				// Show all / collapse toggle (only if more than maxVisible)
+				if (sorted.length > maxVisible) {
+					const $toggle = makeElement('button', { class: 'brikpanel-mp-toggle' }, {}, [{
+						event: 'click',
+						handler: () => {
+							const expanded = $mpCard.classList.toggle('expanded');
+							$toggle.querySelector('.brikpanel-mp-toggle-text').textContent =
+								expanded ? i18n.show_less : i18n.show_all;
+							$toggle.querySelector('.brikpanel-mp-toggle-icon').classList.toggle('up', expanded);
+						}
+					}]);
+					$toggle.innerHTML = `<span class="brikpanel-mp-toggle-text">${i18n.show_all}</span><span class="brikpanel-mp-toggle-icon"></span>`;
+					$mpCard.append($toggle);
+				}
+
+				$wrapper.append($mpCard);
+			}
+		})
+		.catch(() => {
+			// Remove skeleton on error
+			$wrapper.remove();
+		});
+}
 
 /**
  * Makes adjustments to the orders table to make it scroll horizontally

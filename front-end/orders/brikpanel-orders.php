@@ -6,7 +6,7 @@ if(!defined('ABSPATH')) {
 
 // Translation-friendly tab title
 add_filter('woocommerce_settings_tabs_array', function ($settings) {
-    $settings['brikpanel'] = __('Brikpanel', 'brikpanel');
+    $settings['brikpanel'] = __('BrikPanel', 'brikpanel');
     return $settings;
 }, 50);
 
@@ -14,20 +14,36 @@ add_filter('woocommerce_settings_tabs_array', function ($settings) {
 function brikpanel_settings_fields() {
     return [
         [
-            'name' => __('Shopify Style Order Table', 'brikpanel'),
+            'name' => __('Orders List', 'brikpanel'),
             'type' => 'title',
             'id'   => 'brk_orders_title',
         ],
         [
-            'name'    => __('Activate', 'brikpanel'),
+            'name'    => __('Modern orders table', 'brikpanel'),
             'id'      => 'brikpanel_shopify_orders',
             'type'    => 'checkbox',
-            'desc'    => __('Change the Orders screen to Shopify view', 'brikpanel'),
+            'desc'    => __('Replace the default orders table with a modern, compact design', 'brikpanel'),
             'default' => 'yes',
         ],
         [
             'type' => 'sectionend',
             'id'   => 'brk_orders_title',
+        ],
+        [
+            'name' => __('Order Edit Page', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_order_edit_title',
+        ],
+        [
+            'name'    => __('Modern order edit', 'brikpanel'),
+            'id'      => 'brikpanel_modern_order_edit',
+            'type'    => 'checkbox',
+            'desc'    => __('Clean up the order edit page — hide unnecessary metaboxes and apply modern styling', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_order_edit_title',
         ],
     ];
 }
@@ -162,37 +178,3 @@ add_filter('woocommerce_admin_order_number', function($order_number, $order) {
     return '#' . $order->get_id();
 }, 10, 2);
 
-// Styles
-add_action('admin_head', function () {
-    echo '<style>
-    .brikpanel-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: normal;
-        color: #333;
-        border-radius: 12px;
-        padding: 0px 8px;
-        white-space: nowrap;
-        font-family: "Inter", sans-serif;
-    }
-    .brikpanel-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        display: inline-block;
-    }
-    .brikpanel-dot-filled {
-        background-color: #444;
-    }
-    .brikpanel-dot-outline {
-        border: 2px solid #444;
-        background-color: transparent;
-    }
-    .brikpanel-paid        { background-color: #e8e8e8; }
-    .brikpanel-fulfilled   { background-color: #e8e8e8; }
-    .brikpanel-unfulfilled { background-color: #ffeb78; }
-    .brikpanel-unpaid      { background-color: #ffeb78; }
-    </style>';
-});

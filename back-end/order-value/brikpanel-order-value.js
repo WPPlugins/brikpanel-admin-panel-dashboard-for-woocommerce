@@ -110,18 +110,25 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // --- Refresh data every 30 seconds according to selected filter
-    setInterval(() => {
+    // Pause polling when tab is hidden to save resources.
+    let pollInterval = null;
+
+    function pollTick() {
         let selectedRadio = document.querySelector('input[name="filterOrderValue"]:checked');
         if (!selectedRadio) return;
-
-        // If custom is selected, check if date exists
         if (selectedRadio.value === 'custom') {
-            if (selectDates.length === 2) {
-                fetchOrderValue('custom');
-            }
+            if (selectDates.length === 2) fetchOrderValue('custom');
         } else {
             fetchOrderValue(selectedRadio.value);
         }
-    }, 30000);
+    }
+
+    function startPolling() { if (!pollInterval) pollInterval = setInterval(pollTick, 30000); }
+    function stopPolling()  { if (pollInterval) { clearInterval(pollInterval); pollInterval = null; } }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { stopPolling(); } else { pollTick(); startPolling(); }
+    });
+    startPolling();
 
 });

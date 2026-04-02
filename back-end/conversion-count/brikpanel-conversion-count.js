@@ -255,17 +255,24 @@ document.addEventListener('DOMContentLoaded', function() {
   fetchAllStats('today');
 
   // --- Auto refresh: repeat request every 30 seconds according to current filter
-  setInterval(() => {
+  // Pause polling when tab is hidden to save resources.
+  let pollInterval = null;
+
+  function pollTick() {
     let selectedRadio = document.querySelector('input[name="filterConversionCount"]:checked');
     if (!selectedRadio) return;
-
-    // If custom, check if selected dates exist
     if (selectedRadio.value === 'custom') {
-      if (selectDates.length === 2) {
-        fetchAllStats('custom');
-      }
+      if (selectDates.length === 2) fetchAllStats('custom');
     } else {
       fetchAllStats(selectedRadio.value);
     }
-  }, 30000);
+  }
+
+  function startPolling() { if (!pollInterval) pollInterval = setInterval(pollTick, 30000); }
+  function stopPolling()  { if (pollInterval) { clearInterval(pollInterval); pollInterval = null; } }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stopPolling(); } else { pollTick(); startPolling(); }
+  });
+  startPolling();
 });
