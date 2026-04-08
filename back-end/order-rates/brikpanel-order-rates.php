@@ -5,18 +5,16 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Returns the count of successful orders within a given date range. "Successful"
- * resolves to the merchant's configured valid-sales bucket (defaults to
- * processing + completed), so custom statuses like "Partially shipped" count.
+ * Returns the count of successful orders (processing + completed) within a given date range.
  *
  * @param string|null $start_date_gmt Start date in GMT (Y-m-d H:i:s format).
  * @param string|null $end_date_gmt   End date in GMT (Y-m-d H:i:s format).
  * @return int Successful order count.
  */
-function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false) {
+function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_gmt = null) {
     global $wpdb;
 
-    $include_statuses = brikpanel_paid_order_statuses();
+    $include_statuses = ['wc-processing', 'wc-completed'];
 
     $status_placeholders = implode(', ', array_fill(0, count($include_statuses), '%s'));
     $query_args = $include_statuses;
@@ -41,12 +39,6 @@ function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_
     $query_sql .= $exclusion['sql'];
     $query_args = array_merge( $query_args, $exclusion['args'] );
 
-    if ( $exclude_marketplace ) {
-        $mp_exclusion = brikpanel_marketplace_order_exclusion_sql( $is_hpos );
-        $query_sql   .= $mp_exclusion['sql'];
-        $query_args   = array_merge( $query_args, $mp_exclusion['args'] );
-    }
-
     if ($start_date_gmt) {
         $query_sql .= " AND {$date_column_name} >= %s";
         $query_args[] = $start_date_gmt;
@@ -69,7 +61,7 @@ function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_
  * @param string|null $end_date_gmt   End date in GMT (Y-m-d H:i:s format).
  * @return int Order count matching the given statuses.
  */
-function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false) {
+function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = null, $end_date_gmt = null) {
     global $wpdb;
 
     if (empty($statuses)) {
@@ -84,7 +76,7 @@ function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = n
     if ($is_hpos) {
         // HPOS enabled
         $date_column_name = 'date_created_gmt';
-        $query_sql = "SELECT COUNT(id) FROM {$wpdb->prefix}wc_orders WHERE type = 'shop_order' AND status IN ({$status_placeholders})";
+        $query_sql = "SELECT COUNT(id) FROM {$wpdb->prefix}wc_orders WHERE status IN ({$status_placeholders})";
     } else {
         // HPOS disabled (legacy)
         $date_column_name = 'post_date_gmt';
@@ -95,12 +87,6 @@ function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = n
     $exclusion = brikpanel_admin_order_exclusion_sql( $is_hpos, 'ID' );
     $query_sql .= $exclusion['sql'];
     $query_args = array_merge( $query_args, $exclusion['args'] );
-
-    if ( $exclude_marketplace ) {
-        $mp_exclusion = brikpanel_marketplace_order_exclusion_sql( $is_hpos );
-        $query_sql   .= $mp_exclusion['sql'];
-        $query_args   = array_merge( $query_args, $mp_exclusion['args'] );
-    }
 
     if ($start_date_gmt) {
         $query_sql .= " AND {$date_column_name} >= %s";
@@ -117,31 +103,18 @@ function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = n
 }
 
 /**
- * Returns the total order count for the order-rate denominator. Restricted to the
- * union of the four slices the dashboard splits orders into (successful = processing
- * + completed, failed, refunded/return-draft, cancelled) so the percentages always
- * sum to 100%. Excludes pending/checkout-draft/on-hold/change rows that have no
- * corresponding slice.
+ * Returns the total order count excluding trash and auto-draft statuses.
  *
  * @param string|null $start_date_gmt Start date in GMT (Y-m-d H:i:s format).
  * @param string|null $end_date_gmt   End date in GMT (Y-m-d H:i:s format).
  * @return int Total order count.
  */
-function brikpanel_get_total_orders_count($start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false) {
+function brikpanel_get_total_orders_count($start_date_gmt = null, $end_date_gmt = null) {
     global $wpdb;
 
-    // Must match the union of the slices computed in get_order_rates(): successful
-    // (the configurable valid-sales bucket), failed, refunded (configurable +
-    // return-draft), cancelled. Built from the same helpers those slices use so
-    // the rate percentages always add up to 100% even when the merchant adds
-    // custom statuses to either bucket.
-    $include_statuses = array_values( array_unique( array_merge(
-        brikpanel_paid_order_statuses(),
-        brikpanel_refunded_order_statuses(),
-        [ 'wc-failed', 'wc-return-draft', 'wc-cancelled' ]
-    ) ) );
-    $status_placeholders = implode(', ', array_fill(0, count($include_statuses), '%s'));
-    $query_args = $include_statuses;
+    $exclude_statuses = ['trash', 'auto-draft'];
+    $status_placeholders = implode(', ', array_fill(0, count($exclude_statuses), '%s'));
+    $query_args = $exclude_statuses;
 
     $date_column_name = '';
     $is_hpos = get_option('woocommerce_custom_orders_table_enabled') === 'yes';
@@ -149,23 +122,17 @@ function brikpanel_get_total_orders_count($start_date_gmt = null, $end_date_gmt 
     if ($is_hpos) {
         // HPOS enabled
         $date_column_name = 'date_created_gmt';
-        $query_sql = "SELECT COUNT(id) FROM {$wpdb->prefix}wc_orders WHERE type = 'shop_order' AND status IN ({$status_placeholders})";
+        $query_sql = "SELECT COUNT(id) FROM {$wpdb->prefix}wc_orders WHERE type = 'shop_order' AND status NOT IN ({$status_placeholders})";
     } else {
         // HPOS disabled (legacy)
         $date_column_name = 'post_date_gmt';
-        $query_sql = "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'shop_order' AND post_status IN ({$status_placeholders})";
+        $query_sql = "SELECT COUNT(ID) FROM {$wpdb->posts} WHERE post_type = 'shop_order' AND post_status NOT IN ({$status_placeholders})";
     }
 
     // Exclude orders placed by admin users
     $exclusion = brikpanel_admin_order_exclusion_sql( $is_hpos, 'ID' );
     $query_sql .= $exclusion['sql'];
     $query_args = array_merge( $query_args, $exclusion['args'] );
-
-    if ( $exclude_marketplace ) {
-        $mp_exclusion = brikpanel_marketplace_order_exclusion_sql( $is_hpos );
-        $query_sql   .= $mp_exclusion['sql'];
-        $query_args   = array_merge( $query_args, $mp_exclusion['args'] );
-    }
 
     if ($start_date_gmt) {
         $query_sql .= " AND {$date_column_name} >= %s";

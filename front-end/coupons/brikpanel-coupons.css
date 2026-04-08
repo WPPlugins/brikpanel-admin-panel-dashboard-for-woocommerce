@@ -9,7 +9,7 @@
     --card: #ffffff;
     --text: #303030;
     --text-secondary: #616161;
-    --text-placeholder: #8a8a8a;
+    --text-muted: #8a8a8a;
     --border: #e3e3e3;
     --input-border: #8a8a8a;
     --input-focus: #303030;
@@ -26,38 +26,28 @@
     padding: 0;
 }
 
-/* ---------- Header ----------
-   Levels set by brikpanel-fit-row.js (the PHP lists them): one line while it
-   fits (title, search, Add coupon); `is-two-rows` puts the title and Add
-   coupon on top and the search under them; `is-icon-add` shows Add coupon as
-   its icon (last resort). The main group is `display: contents` on one line,
-   so the search can sit between the title and the button. */
+/* ---------- Header ---------- */
 .brikpanel-cp-header {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    padding: 0 0 1.25rem; /* the page shell gives the top */
+    justify-content: space-between;
+    padding: 1.25rem 0;
     gap: 1rem;
-}
-
-.brikpanel-cp-header-main {
-    display: contents;
+    flex-wrap: wrap;
 }
 
 .brikpanel-cp-header-left {
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    flex: none;
-    order: 0;
 }
 
 .brikpanel-cp-header-left h1 {
-    font-size: var(--brikpanel-title-size, 1.125rem);
-    font-weight: var(--brikpanel-title-weight, 600);
-    line-height: var(--brikpanel-title-line, 1.3);
-    padding: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
     margin: 0;
+    padding: 0;
+    line-height: 1;
     color: var(--text);
 }
 
@@ -80,71 +70,39 @@
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    flex: none;
-    order: 2;
 }
 
 /* ---------- Search ---------- */
-/* On one line the box may shrink, but not below 12rem: a narrower row is the
-   helper's cue to take the next level instead. */
 .brikpanel-cp-search-wrap {
     position: relative;
     display: flex;
     align-items: center;
-    order: 1;
-    flex: 0 1 240px;
-    min-width: 12rem;
-    margin-inline-start: auto;
-}
-
-.brikpanel-cp-header.is-two-rows {
-    flex-wrap: wrap;
-    row-gap: 0.75rem;
-}
-
-.brikpanel-cp-header.is-two-rows .brikpanel-cp-header-main {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    flex: 1 1 100%;
-    min-width: 0;
-}
-
-.brikpanel-cp-header.is-two-rows .brikpanel-cp-search-wrap {
-    flex: 1 1 100%;
-    min-width: 0;
-    margin-inline-start: 0;
-}
-
-.brikpanel-cp-header.is-icon-add .brikpanel-cp-add-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-.brikpanel-cp-header.is-icon-add #bpc-add-new {
-    padding: 0.5rem;
 }
 
 .brikpanel-cp-search-icon {
     position: absolute;
     left: 0.75rem;
-    color: var(--text-placeholder);
+    color: var(--text-muted);
     pointer-events: none;
 }
 
-/* The box is the shared quiet .brikpanel-control; only room for the icon here. */
 .brikpanel-cp input[type="text"].brikpanel-cp-search {
-    width: 100%;
-    min-width: 0;
-    padding-inline-start: 36px;
+    width: 240px;
+    padding: 8px 12px 8px 36px;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--text);
+    background: var(--card);
+    transition: border-color 0.15s, box-shadow 0.15s;
+    outline: none;
+    height: auto;
+    line-height: 1.4;
+}
+
+.brikpanel-cp input[type="text"].brikpanel-cp-search:focus {
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 1px var(--input-focus);
 }
 
 /* ---------- Buttons ---------- */
@@ -214,22 +172,16 @@
     margin-bottom: 0.75rem;
 }
 
-/* ---------- Status Tabs ----------
-   One line that scrolls inside itself when it runs out of room (data-bp-strip,
-   the shared strip helper): it never widens the page. */
+/* ---------- Status Tabs ---------- */
 .brikpanel-cp-tabs {
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    min-width: 0;
-    flex: 0 1 auto;
 }
 
 .brikpanel-cp-tab {
     display: inline-flex;
     align-items: center;
-    flex: none;
-    white-space: nowrap;
     gap: 0.375rem;
     padding: 0.375rem 0.75rem;
     border: none;
@@ -252,16 +204,10 @@
     font-weight: 600;
 }
 
-/* Counts read at 4.5:1 or more: the muted gray was 3:1 on a tab and 2.5:1 on
-   the selected one. */
 .brikpanel-cp-tab-count {
     font-size: 0.6875rem;
-    color: var(--text-secondary);
+    color: var(--text-muted);
     font-weight: 500;
-}
-
-.brikpanel-cp-tab.active .brikpanel-cp-tab-count {
-    color: inherit;
 }
 
 /* ---------- Filter Selects ---------- */
@@ -272,12 +218,25 @@
     flex-wrap: wrap;
 }
 
-/* The box itself is the shared .brikpanel-control (front-end/shared/brikpanel-ui.css),
-   quiet in the filter row, 40px like every filter box (field test D1).
-   WordPress 7.1 caps every select at 25rem with a (0,1,1) rule, so the width cap
-   needs the same weight. */
-.wp-core-ui select.brikpanel-cp-select {
+.brikpanel-cp-select {
+    padding: 0.375rem 2rem 0.375rem 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--text);
+    background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23616161' stroke-width='2'%3E%3Cpolyline points='6,9 12,15 18,9'/%3E%3C/svg%3E") no-repeat right 0.5rem center;
+    background-size: 12px;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s;
     max-width: 180px;
+}
+
+.brikpanel-cp-select:focus {
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 1px var(--input-focus);
 }
 
 .brikpanel-cp-select.full {
@@ -344,12 +303,10 @@
     -webkit-overflow-scrolling: touch;
 }
 
-/* No min-width: brikpanel-fit-table.js measures what the columns need and
-   stacks the rows into cards when the card is narrower (field test C4; the
-   rows used to hide four columns and their buttons in a sideways scroll). */
 .brikpanel-cp-table {
     width: 100%;
     border-collapse: collapse;
+    min-width: 700px;
 }
 
 .brikpanel-cp-table thead {
@@ -357,26 +314,56 @@
     border-bottom: 1px solid var(--border);
 }
 
-/* Headings of two words ("Usage / Limit", "Expiry date") may take two lines;
-   the columns are as wide as their content, with no fixed floors, so the
-   table fits the card as long as it can (brikpanel-fit-table.js measures). */
 .brikpanel-cp-table thead th {
-    padding: 0.75rem;
-    text-align: start;
-    font-size: var(--brikpanel-th-size, 0.75rem);
-    font-weight: var(--brikpanel-th-weight, 600);
-    color: #616161;
-    text-transform: var(--brikpanel-caps-case, none);
-    letter-spacing: var(--brikpanel-caps-track, normal);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
     user-select: none;
 }
 
 .brikpanel-cp-table thead th:first-child {
-    padding-inline-start: 1.25rem;
+    padding-left: 1.25rem;
 }
 
 .brikpanel-cp-th-check {
     width: 40px;
+}
+
+.brikpanel-cp-th-code {
+    min-width: 140px;
+}
+
+.brikpanel-cp-th-type {
+    min-width: 100px;
+}
+
+.brikpanel-cp-th-amount {
+    min-width: 80px;
+}
+
+.brikpanel-cp-th-desc {
+    min-width: 120px;
+}
+
+.brikpanel-cp-th-usage {
+    min-width: 80px;
+}
+
+.brikpanel-cp-th-expiry {
+    min-width: 100px;
+}
+
+.brikpanel-cp-th-status {
+    min-width: 80px;
+}
+
+.brikpanel-cp-th-actions {
+    width: 100px;
 }
 
 /* ---------- Table Rows ---------- */
@@ -395,14 +382,14 @@
 }
 
 .brikpanel-cp-row td {
-    padding: 0.625rem 0.75rem;
+    padding: 0.625rem 1rem;
     font-size: 0.875rem;
     vertical-align: middle;
     color: var(--text);
 }
 
 .brikpanel-cp-row td:first-child {
-    padding-inline-start: 1.25rem;
+    padding-left: 1.25rem;
 }
 
 .brikpanel-cp-row-deleting {
@@ -420,12 +407,11 @@
 }
 
 /* ---------- Coupon Code ---------- */
-/* Capitals come from the script (asciiUpper), not from text-transform: CSS
-   capitals follow the page language and wrote "BRİK" on a Turkish dashboard. */
 .brikpanel-cp-code-text {
     font-family: "SF Mono", "Fira Code", "Consolas", monospace;
     font-size: 0.8125rem;
     font-weight: 600;
+    text-transform: uppercase;
     color: var(--text);
     letter-spacing: 0.02em;
     cursor: pointer;
@@ -453,11 +439,8 @@
     white-space: nowrap;
 }
 
-/* ---------- Description Cell ----------
-   A block, so the long text ends in "..." at 180px instead of widening the
-   column (an inline span ignored both the cap and the ellipsis). */
+/* ---------- Description Cell ---------- */
 .brikpanel-cp-desc-cell {
-    display: block;
     max-width: 180px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -475,6 +458,7 @@
 
 /* ---------- Expiry Cell ---------- */
 .brikpanel-cp-expiry-cell {
+    white-space: nowrap;
     font-size: 0.8125rem;
 }
 
@@ -503,7 +487,7 @@
 
 .brikpanel-cp-status-badge.draft {
     background: #f5f5f5;
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
 }
 
 .brikpanel-cp-status-badge.trashed {
@@ -522,8 +506,8 @@
 
 /* ---------- Actions ---------- */
 .brikpanel-cp-actions-cell {
-    text-align: end;
-    padding-inline-end: 1.25rem !important;
+    text-align: right;
+    padding-right: 1.25rem !important;
 }
 
 .brikpanel-cp-actions {
@@ -531,96 +515,12 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.25rem;
+    opacity: 0;
+    transition: opacity 0.15s;
 }
 
-/* Row buttons wait for the pointer only where there is a pointer that hovers:
-   on a touch screen they were invisible and still took taps (field test C4).
-   Keyboard focus shows them too. */
-@media (hover: hover) and (pointer: fine) {
-    .brikpanel-cp-table:not(.is-stacked) .brikpanel-cp-actions {
-        opacity: 0;
-        transition: opacity 0.15s;
-    }
-
-    .brikpanel-cp-table .brikpanel-cp-row:hover .brikpanel-cp-actions,
-    .brikpanel-cp-table .brikpanel-cp-row:focus-within .brikpanel-cp-actions {
-        opacity: 1;
-    }
-}
-
-/* ---------- Stacked rows ----------
-   The table did not fit its card (brikpanel-fit-table.js set `is-stacked`):
-   each coupon is a card. The checkbox and the code share the first line, the
-   figures follow as label-over-value tiles, the row buttons close the card. */
-.brikpanel-cp-table.brikpanel-fit-table.is-stacked > tbody > tr.brikpanel-cp-row:not([hidden]) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.625rem 1.25rem;
-    padding: 0.875rem 1rem;
-}
-
-.brikpanel-cp-table.is-stacked > tbody > tr.brikpanel-cp-row > td {
-    flex: 0 1 auto;
-    padding: 0;
-}
-
-.brikpanel-cp-table.is-stacked > tbody > tr.brikpanel-cp-row > td.brikpanel-cp-cell-check {
-    order: -3;
-    flex: none;
-    padding-top: 0.125rem;
-}
-
-.brikpanel-cp-table.is-stacked > tbody > tr.brikpanel-cp-row > td.brikpanel-fit-lead {
-    order: -2;
-    flex: 1 1 0;
-    min-width: 0;
-    align-self: center;
-}
-
-/* The status badge closes the first line, across from the code; its label is
-   not needed there. The row's ::after ends that line. */
-.brikpanel-cp-table.is-stacked > tbody > tr.brikpanel-cp-row > td.brikpanel-cp-cell-status {
-    order: -2;
-    flex: none;
-    align-self: center;
-}
-
-.brikpanel-cp-table.is-stacked > tbody > tr.brikpanel-cp-row > td.brikpanel-cp-cell-status::before {
-    display: none;
-}
-
-.brikpanel-cp-table.brikpanel-fit-table.is-stacked > tbody > tr.brikpanel-cp-row:not([hidden])::after {
-    content: "";
-    order: -2;
-    flex: 0 0 100%;
-    height: 0;
-    margin-top: -0.625rem;
-}
-
-.brikpanel-cp-table.is-stacked > tbody > tr.brikpanel-cp-row > td.brikpanel-fit-full {
-    order: 9;
-    flex: 1 1 100%;
-}
-
-.brikpanel-cp-table.is-stacked td.brikpanel-cp-actions-cell {
-    padding: 0 !important;
-    text-align: start;
-}
-
-.brikpanel-cp-table.is-stacked .brikpanel-cp-actions {
-    justify-content: flex-start;
-    margin-inline-start: -0.375rem;
-}
-
-/* The amount's edit box keeps its padding; its figure lines up with the label. */
-.brikpanel-cp-table.is-stacked .brikpanel-cp-editable {
-    margin-inline-start: -0.375rem;
-}
-
-.brikpanel-cp-table.is-stacked .brikpanel-cp-desc-cell {
-    max-width: none;
-    white-space: normal;
+.brikpanel-cp-row:hover .brikpanel-cp-actions {
+    opacity: 1;
 }
 
 .brikpanel-cp-actions button,
@@ -728,7 +628,7 @@
 
 .brikpanel-cp-page-btn:hover:not(.disabled):not(.active) {
     background: var(--hover-bg);
-    border-color: var(--text-placeholder);
+    border-color: var(--text-muted);
 }
 
 .brikpanel-cp-page-btn.active {
@@ -747,7 +647,7 @@
     align-items: center;
     justify-content: center;
     width: 1.5rem;
-    color: var(--text-placeholder);
+    color: var(--text-muted);
     font-size: 0.8125rem;
 }
 
@@ -765,7 +665,7 @@
 }
 
 .brikpanel-cp-empty-state p {
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
     font-size: 0.875rem;
     margin: 0;
 }
@@ -903,8 +803,8 @@
     color: var(--text);
     margin: 0 0 0.25rem 0;
     padding: 0;
-    text-transform: none;
-    letter-spacing: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
 }
 
 /* ---------- Drawer Fields ---------- */
@@ -980,417 +880,6 @@
     box-shadow: 0 0 0 1px var(--input-focus);
 }
 
-/* The coupon link: read-only, a URL as it is (no code styling), and it may
-   shrink next to its button on a phone. */
-.brikpanel-cp-code-row input[type="text"].brikpanel-cp-link-input {
-    min-width: 0;
-    font-family: inherit;
-    text-transform: none;
-    letter-spacing: normal;
-    color: var(--text-secondary, #616161);
-    background: #f7f7f7;
-}
-
-/* "Auto" next to an automatic coupon's code in the list. */
-.brikpanel-cp-auto-badge {
-    margin-inline-start: 0.375rem;
-}
-
-/* ---------- Other plugins' fields ----------
-   What other plugins and the theme add to WooCommerce's coupon screen, at the
-   end of the window, inside WooCommerce's own frame (#woocommerce-coupon-data)
-   so their scripts find it. WooCommerce's admin styles give that frame a tab
-   column, floats and a 162px label column; here the fields look like the
-   window's own: label on top, 40px boxes. Open owners first, each under its
-   name; the rest in the folded "Fields from your other plugins" box. */
-.brikpanel-cp-drawer-section:has(+ .bpc-ext[hidden]) {
-    border-bottom: none;
-    margin-bottom: 0;
-    padding-bottom: 0;
-}
-
-.bpc-ext {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    min-width: 0;
-}
-
-.bpc-ext[hidden] {
-    display: none;
-}
-
-#bpc-ext .bpc-ext__frame,
-#bpc-ext .bpc-ext__frame > .inside,
-#bpc-ext #coupon_options {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    overflow: visible;
-}
-
-#bpc-ext .bpc-ext__body,
-#bpc-ext .bpc-ext__card {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    min-width: 0;
-}
-
-#bpc-ext .bpc-ext__tabs {
-    display: none !important;
-}
-
-#bpc-ext .bpc-ext__state {
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    color: var(--text-secondary);
-}
-
-#bpc-ext .bpc-ext__state.is-failed {
-    color: var(--error);
-}
-
-#bpc-ext .bpc-ext__group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    min-width: 0;
-}
-
-#bpc-ext .bpc-ext__group + .bpc-ext__group {
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--border);
-}
-
-#bpc-ext .bpc-ext__name {
-    margin: 0;
-    padding: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.5;
-    color: var(--text);
-}
-
-#bpc-ext .bpc-ext__where {
-    margin: 0 0 0.25rem;
-    padding: 0;
-    font-size: 0.75rem;
-    font-weight: 550;
-    line-height: 1.5;
-    color: var(--text-secondary);
-}
-
-/* WooCommerce's panels are all shown (its tab script would hide all but one),
-   full width, no label column, and as tall as their fields (WooCommerce gives
-   a panel 175px for its tab column). */
-#bpc-ext .woocommerce_options_panel,
-#bpc-ext .panel {
-    display: block !important;
-    float: none !important;
-    width: auto !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-    background: none !important;
-    color: var(--text);
-}
-
-#bpc-ext .options_group {
-    margin: 0 !important;
-    padding: 0 !important;
-    border: 0 !important;
-}
-
-#bpc-ext p.form-field,
-#bpc-ext fieldset.form-field {
-    display: flex !important;
-    flex-direction: column;
-    gap: 0.375rem;
-    margin: 0 0 0.75rem !important;
-    padding: 0 !important;
-    font-size: 0.875rem;
-    line-height: 1.5;
-}
-
-#bpc-ext p.form-field:last-child,
-#bpc-ext fieldset.form-field:last-child {
-    margin-bottom: 0 !important;
-}
-
-/* A field the plugin's own script hid stays hidden (its inline display
-   loses to the flex above otherwise). */
-#bpc-ext p.form-field[style*="display: none"],
-#bpc-ext p.form-field[style*="display:none"] {
-    display: none !important;
-}
-
-#bpc-ext p.form-field::after,
-#bpc-ext fieldset.form-field::after {
-    content: none;
-}
-
-#bpc-ext label,
-#bpc-ext legend {
-    float: none !important;
-    width: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.5;
-    color: var(--text);
-}
-
-#bpc-ext input[type="text"],
-#bpc-ext input[type="number"],
-#bpc-ext input[type="email"],
-#bpc-ext input[type="url"],
-#bpc-ext input[type="tel"],
-#bpc-ext input[type="search"],
-#bpc-ext input[type="date"],
-#bpc-ext input[type="password"],
-#bpc-ext select,
-#bpc-ext textarea {
-    box-sizing: border-box;
-    width: 100% !important;
-    max-width: 100% !important;
-    float: none !important;
-    height: var(--brikpanel-control-h, 2.5rem);
-    margin: 0 !important;
-    padding: 0 0.75rem;
-    border: 1px solid var(--input-border);
-    border-radius: 0.5rem;
-    background-color: var(--card);
-    box-shadow: none;
-    font-family: inherit;
-    font-size: 0.875rem;
-    line-height: normal;
-    color: var(--text);
-}
-
-#bpc-ext textarea,
-#bpc-ext select[multiple] {
-    height: auto;
-    min-height: 5rem;
-    padding: 0.5rem 0.75rem;
-    line-height: 1.5;
-}
-
-#bpc-ext input:focus,
-#bpc-ext select:focus,
-#bpc-ext textarea:focus {
-    border-color: var(--input-focus);
-    box-shadow: 0 0 0 1px var(--input-focus);
-    outline: none;
-}
-
-#bpc-ext input::placeholder,
-#bpc-ext textarea::placeholder {
-    color: var(--text-placeholder);
-}
-
-#bpc-ext .description {
-    display: block;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-size: 0.75rem;
-    font-style: normal;
-    line-height: 1.5;
-    color: var(--text-secondary);
-}
-
-/* A help tip sits right after its label. */
-#bpc-ext p.form-field:has(> label ~ .woocommerce-help-tip) {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-}
-
-#bpc-ext p.form-field:has(> label ~ .woocommerce-help-tip) > * {
-    flex: 0 0 100%;
-    order: 2;
-}
-
-#bpc-ext p.form-field:has(> label ~ .woocommerce-help-tip) > label {
-    flex: 0 1 auto;
-    order: 0;
-}
-
-#bpc-ext p.form-field:has(> label ~ .woocommerce-help-tip) > .woocommerce-help-tip {
-    flex: 0 0 auto;
-    order: 1;
-    float: none !important;
-    margin: 0 !important;
-}
-
-/* A checkbox field: the label on top, the box and its text on one line. */
-#bpc-ext p.form-field:has(> input[type="checkbox"]) {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 0.5rem;
-}
-
-#bpc-ext p.form-field:has(> input[type="checkbox"]) > label {
-    flex: 0 0 100%;
-}
-
-#bpc-ext p.form-field:has(> input[type="checkbox"]) > .description {
-    flex: 1 1 0;
-    min-width: 0;
-}
-
-#bpc-ext input[type="checkbox"],
-#bpc-ext input[type="radio"] {
-    float: none !important;
-    margin: 0 !important;
-}
-
-#bpc-ext .select2-container {
-    width: 100% !important;
-    max-width: 100%;
-}
-
-#bpc-ext .bpc-ext__box {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-}
-
-#bpc-ext .bpc-ext__box > .inside {
-    margin: 0;
-    padding: 0;
-}
-
-/* The folded box: its title line is the button (name, how many plugins,
-   chevron), like "Fields from your other plugins" in the product editor. */
-#bpc-ext .bpc-ext__fold {
-    padding: 0.875rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    background: var(--card);
-}
-
-#bpc-ext .bpc-ext__toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    font: inherit;
-    color: var(--text);
-    text-align: start;
-    cursor: pointer;
-}
-
-#bpc-ext .bpc-ext__toggle:focus-visible {
-    outline: 2px solid var(--input-focus);
-    outline-offset: 4px;
-    border-radius: 4px;
-}
-
-#bpc-ext .bpc-ext__toggle-name {
-    min-width: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-#bpc-ext .bpc-ext__count {
-    flex: none;
-    min-width: 1.25rem;
-    padding: 0.0625rem 0.375rem;
-    border-radius: 999px;
-    background: var(--bg);
-    color: var(--text-secondary);
-    font-size: 0.75rem;
-    font-weight: 550;
-    line-height: 1.4;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
-
-#bpc-ext .bpc-ext__chev {
-    flex: none;
-    margin-inline-start: auto;
-    color: var(--text-secondary);
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-#bpc-ext .bpc-ext__fold.is-open .bpc-ext__chev {
-    transform: rotate(180deg);
-}
-
-#bpc-ext .bpc-ext__foldbody {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--border);
-}
-
-#bpc-ext .bpc-ext__foldbody[hidden] {
-    display: none;
-}
-
-#bpc-ext .bpc-ext__foot {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    margin: 0;
-    padding: 0;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-}
-
-#bpc-ext .bpc-ext__link {
-    display: inline;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--text-secondary);
-    font: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-}
-
-#bpc-ext .bpc-ext__link:hover {
-    color: var(--text);
-}
-
-#bpc-ext .bpc-ext__link:focus-visible {
-    outline: 2px solid var(--input-focus);
-    outline-offset: 2px;
-    border-radius: 2px;
-}
-
-#bpc-ext .bpc-ext__link:disabled {
-    cursor: default;
-    text-decoration: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    #bpc-ext .bpc-ext__chev {
-        transition: none;
-    }
-}
-
 /* ---------- Input Group ---------- */
 .brikpanel-cp-input-group {
     display: flex;
@@ -1415,12 +904,6 @@
     font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
-}
-
-/* Another plugin's discount type: what its amount means is that plugin's,
-   so no % or currency sign (updateAmountPrefix()). */
-.brikpanel-cp-input-prefix.is-empty {
-    display: none;
 }
 
 .brikpanel-cp-input-group input {
@@ -1496,147 +979,8 @@
 /* ---------- Field Hint ---------- */
 .brikpanel-cp-field-hint {
     font-size: 0.75rem;
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
     margin-top: -0.125rem;
-}
-
-/* ---------- Token Picker (Products / Categories) ---------- */
-.brikpanel-cp-token-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-}
-
-.brikpanel-cp-tokens {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem;
-}
-
-.brikpanel-cp-tokens:empty {
-    display: none;
-}
-
-.brikpanel-cp-token {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem 0.25rem 0.25rem 0.625rem;
-    background: #f1f1f1;
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    font-size: 0.75rem;
-    color: var(--text);
-    line-height: 1.2;
-    max-width: 100%;
-}
-
-.brikpanel-cp-token-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 220px;
-}
-
-/* Secondary line inside a token (the email behind a user name). */
-.brikpanel-cp-token-sub {
-    color: var(--text-secondary, #616161);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 200px;
-}
-
-.brikpanel-cp-token-sub::before {
-    content: "\00b7";
-    margin-inline-end: 0.25rem; /* logical: flips with the writing direction on RTL admins */
-}
-
-.brikpanel-cp-token-remove {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--text-placeholder);
-    cursor: pointer;
-    width: 1.125rem;
-    height: 1.125rem;
-    line-height: 1;
-    font-size: 1rem;
-    border-radius: 50%;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: background-color 0.15s, color 0.15s;
-}
-
-.brikpanel-cp-token-remove:hover {
-    background: #303030;
-    color: #fff;
-}
-
-.brikpanel-cp-token-input-wrap {
-    position: relative;
-}
-
-.brikpanel-cp-qe-field input.brikpanel-cp-token-input {
-    width: 100%;
-}
-
-.brikpanel-cp-token-suggestions {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    right: 0;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-    max-height: 240px;
-    overflow-y: auto;
-    z-index: 10;
-    padding: 0.25rem;
-}
-
-.brikpanel-cp-token-suggestions[hidden] {
-    display: none;
-}
-
-.brikpanel-cp-token-suggestion {
-    padding: 0.5rem 0.625rem;
-    font-size: 0.8125rem;
-    color: var(--text);
-    border-radius: 0.375rem;
-    cursor: pointer;
-    line-height: 1.3;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.brikpanel-cp-token-suggestion:hover {
-    background: var(--hover-bg);
-}
-
-/* Two-line suggestion: display name on top, email underneath. */
-.brikpanel-cp-token-suggestion-label,
-.brikpanel-cp-token-suggestion-sub {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.brikpanel-cp-token-suggestion-sub {
-    font-size: 0.75rem;
-    color: var(--text-secondary, #616161);
-    margin-top: 0.0625rem;
-}
-
-.brikpanel-cp-token-empty {
-    padding: 0.5rem 0.625rem;
-    font-size: 0.75rem;
-    color: var(--text-secondary, #616161);
 }
 
 /* ---------- Usage Count Display ---------- */
@@ -1684,21 +1028,19 @@
     transform: translateX(0);
 }
 
-/* State classes are is-*: a bare `error` makes WordPress style the toast as an
-   admin notice (div.error padding and margin, no shadow). */
-.brikpanel-cp-toast.is-success {
+.brikpanel-cp-toast.success {
     background: #e4f5e1;
     color: #1a6b15;
     border: 1px solid #b7e1b0;
 }
 
-.brikpanel-cp-toast.is-error {
+.brikpanel-cp-toast.error {
     background: #fce4e4;
     color: #c62828;
     border: 1px solid #f1b0b0;
 }
 
-.brikpanel-cp-toast.is-info {
+.brikpanel-cp-toast.info {
     background: #e8f0fe;
     color: #1a56db;
     border: 1px solid #bdd3f7;
@@ -1727,31 +1069,24 @@
 
 /* ---------- Misc ---------- */
 .brikpanel-cp-text-muted {
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
 }
 
 /* ---------- Responsive ---------- */
 @media screen and (max-width: 782px) {
-    /* Without the fit helper (a caching plugin dropped it) the header takes
-       its two-row layout on phones. */
-    .brikpanel-cp-header:not([data-bp-fit-level]) {
-        flex-wrap: wrap;
-        row-gap: 0.75rem;
+    .brikpanel-cp-header {
+        flex-direction: column;
+        align-items: flex-start;
     }
 
-    .brikpanel-cp-header:not([data-bp-fit-level]) .brikpanel-cp-header-main {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        flex: 1 1 100%;
-        min-width: 0;
+    .brikpanel-cp-header-right {
+        width: 100%;
     }
 
-    .brikpanel-cp-header:not([data-bp-fit-level]) .brikpanel-cp-search-wrap {
-        flex: 1 1 100%;
+    .brikpanel-cp input[type="text"].brikpanel-cp-search {
+        flex: 1;
+        width: auto;
         min-width: 0;
-        margin-inline-start: 0;
     }
 
     .brikpanel-cp-filters {
@@ -1761,17 +1096,17 @@
 
     .brikpanel-cp-tabs {
         width: 100%;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
     }
 
     .brikpanel-cp-filter-group {
         width: 100%;
     }
 
-    /* WordPress keeps its 16px text here so iOS does not zoom in. */
-    .wp-core-ui .brikpanel-cp-filter-group select.brikpanel-cp-select {
+    .brikpanel-cp-select {
         flex: 1;
         max-width: none;
-        min-height: 2.5rem;
     }
 
     .brikpanel-cp-bulk-bar {
@@ -1792,6 +1127,13 @@
         align-items: center;
     }
 
+    .brikpanel-cp-th-desc,
+    .brikpanel-cp-cell-desc,
+    .brikpanel-cp-th-usage,
+    .brikpanel-cp-cell-usage {
+        display: none;
+    }
+
     .brikpanel-cp-drawer {
         width: 100vw;
         max-width: 100vw;
@@ -1803,77 +1145,24 @@
 }
 
 /* ---------- Hide WP Admin defaults ---------- */
-/* Red errors stay on screen. Both flavours must be named: WordPress core and
-   WooCommerce still emit the legacy `error` class alongside `notice`
-   (`<div id="woocommerce_errors" class="error notice">`), so guarding only
-   `.notice-error` swallowed those with no trace. */
-body.brikpanel-screen-coupons .screen-meta-links,
-body.brikpanel-screen-coupons .notice:not(.brikpanel-notice):not(.notice-error):not(.error),
-body.brikpanel-screen-coupons #screen-meta {
+body.admin_page_brikpanel-coupons .screen-meta-links,
+body.admin_page_brikpanel-coupons .notice:not(.brikpanel-notice),
+body.admin_page_brikpanel-coupons #screen-meta {
     display: none;
 }
 
-body.brikpanel-screen-coupons #wpbody-content {
+body.admin_page_brikpanel-coupons #wpbody-content {
     padding-bottom: 2rem;
     margin: 0 !important;
 }
 
-/* Width and gutters: the wide page shell (front-end/shared/brikpanel-ui.css,
-   `brikpanel-shell__page` on the .wrap). */
+body.admin_page_brikpanel-coupons .wrap {
+    margin: 0 !important;
+    padding: 0 10px !important;
+    max-width: none !important;
+}
 
 /* Lock body scroll when drawer open */
 body.brikpanel-cp-drawer-open {
     overflow: hidden;
-}
-
-/* ── Third-party (ASE) extra columns ─────────────────────────────────── */
-.brikpanel-cp-th-ase {
-    padding: 0.625rem 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-align: start;
-    color: #303030;
-    white-space: nowrap;
-}
-
-.brikpanel-cp-cell-ase {
-    padding: 0.625rem 0.75rem;
-    font-size: 0.8125rem;
-    color: #303030;
-    vertical-align: middle;
-    max-width: 17rem;
-    white-space: normal;
-}
-
-.brikpanel-cp-cell-ase .last-modified-timestamp {
-    font-size: 0.75rem;
-    color: #616161;
-    line-height: 1.3;
-}
-
-/* Plugin columns are display-only here — same reasoning as the products list
-   (see brikpanel-products-list.css): the originating plugin binds its handlers
-   at DOM-ready against .wp-list-table rows that this AJAX-rendered table never
-   produces, so every control it emits is inert. */
-.brikpanel-cp-cell-ase input,
-.brikpanel-cp-cell-ase select,
-.brikpanel-cp-cell-ase textarea,
-.brikpanel-cp-cell-ase button,
-.brikpanel-cp-cell-ase a[href="#"],
-.brikpanel-cp-cell-ase a[href=""] {
-    display: none !important;
-}
-
-.brikpanel-cp-cell-ase label {
-    color: var(--text-secondary, #616161);
-    font-size: 0.75rem;
-}
-
-/* Line, size and color: the shared row links (.brikpanel-row-links). */
-.brikpanel-cp-row-actions .asenha-list-table-item-id {
-    background: #f1f1f1;
-    border-radius: 0.25rem;
-    padding: 0.125rem 0.375rem;
-    color: #616161;
-    font-weight: 500;
 }
