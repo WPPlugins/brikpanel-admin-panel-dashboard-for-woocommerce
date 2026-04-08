@@ -373,10 +373,10 @@ class Brikpanel_Pro_Search {
 			$edit_url = esc_url($order->get_edit_order_url()); // Güvenli URL
 	
 			$number = esc_html($order->get_order_number()); // Order numarası güvenli hale getirildi
-			$status = $this->generate_order_status_badge_html(ucfirst(str_replace('-', ' ', esc_html($order->get_status()))));
-	
-			$first_name = esc_html($order->get_shipping_first_name() ?: $order->get_billing_first_name());
-			$last_name  = esc_html($order->get_shipping_last_name() ?: $order->get_billing_last_name());
+			$status = $this->generate_order_status_badge_html(ucfirst(str_replace('-', ' ', esc_html($order->get_status() ?? ''))));
+
+			$first_name = esc_html($order->get_shipping_first_name() ?: ($order->get_billing_first_name() ?? ''));
+			$last_name  = esc_html($order->get_shipping_last_name() ?: ($order->get_billing_last_name() ?? ''));
 			$name       = trim("$first_name $last_name");
 	
 			$divider = $name === '' ? '' : '<span class="text-sm"> • </span>';

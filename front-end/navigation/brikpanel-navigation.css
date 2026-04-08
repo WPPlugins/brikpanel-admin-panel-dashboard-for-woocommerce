@@ -4,7 +4,7 @@
 	--brikpanel-bg-hover: #f1f1f1;
 	--brikpanel-bg-active: #fafafa;
 	--brikpanel-border: #e3e3e3;
-	--brikpanel-sidebar-width: 240px;
+	--brikpanel-sidebar-width: 220px;
 }
 
 /* Brikpanel açma kapama butonu */
@@ -62,21 +62,42 @@
 		width: 190px;
 		z-index: 100;
 	}
+	/* Sidebar backdrop overlay on content area */
+	.wp-responsive-open #wpcontent::before {
+		content: '';
+		position: fixed;
+		top: 46px;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(0, 0, 0, 0.35);
+		z-index: 99;
+		animation: brikpanel-fade-in 0.2s ease;
+	}
+	@keyframes brikpanel-fade-in {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	.auto-fold .wp-responsive-open #adminmenuwrap {
+		z-index: 101;
+	}
 	.woocommerce-admin-page .wp-responsive-open #woocommerce-embedded-root, .woocommerce-admin-page .wp-responsive-open #wpbody {
 		position: relative;
-		right: -14.5em;
+		right: 0;
 	}
 	.wp-responsive-open #wpbody {
-		right: -16em;
+		right: 0;
 	}
 	.auto-fold #wpcontent {
 		margin-left: 0;
 		padding-left: 10px;
 	}
 }
-#wpcontent,
-#wpfooter {
+#wpcontent {
 	margin-left: var(--brikpanel-sidebar-width);
+}
+#wpfooter {
+	display: none;
 }
 
 /* Page editor */
@@ -250,9 +271,16 @@ WooCommerce submenu which we move out of a submenu visually. */
 .brikpanel-menu-heading {
 	font-size: 0.75rem;
 	font-weight: normal;
-	display: block;
+	display: flex;
+	align-items: center;
+	line-height: 1;
 	margin: 2.5rem 0 0.5rem 0;
 	padding: 0;
+}
+.brikpanel-menu-heading .brikpanel-site-management-toggle {
+	display: block;
+	flex-shrink: 0;
+	vertical-align: middle;
 }
 #brikpanel-navigation div.wp-menu-image::before {
 	padding: 0;

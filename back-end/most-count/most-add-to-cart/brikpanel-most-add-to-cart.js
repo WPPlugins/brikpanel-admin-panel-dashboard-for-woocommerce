@@ -1,4 +1,9 @@
 document.addEventListener('DOMContentLoaded', function () {
+  const _i18n = (window.brikpanelMostAddtocart && window.brikpanelMostAddtocart.i18n) || {};
+  const i18nMAC = {
+    label:       _i18n.label       || 'Add To Cart Count',
+    select_date: _i18n.select_date || 'Please select a valid date range.',
+  };
   let sendButton = document.getElementById('brikpanelSendButtonMostAddtocart');
   let dateSelect = document.getElementById('brikpanelDateSelectMostAddtocart');
   let brikpanelRadios = document.getElementById('brikpanelMostAddtocartFilter');
@@ -24,7 +29,7 @@ document.addEventListener('DOMContentLoaded', function () {
           data: {
               labels: [],
               datasets: [{
-                  label: 'Add To Cart Count',
+                  label: i18nMAC.label,
                   data: [],
                   borderColor: 'rgb(0, 0, 0)',
                   backgroundColor: '#389b48',
@@ -94,7 +99,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (filter === "custom") {
           if (!startDate || !endDate) {
-              alert('Please select a valid date range.');
+              alert(i18nMAC.select_date);
               return;
           }
           formData.append('start_date', startDate);

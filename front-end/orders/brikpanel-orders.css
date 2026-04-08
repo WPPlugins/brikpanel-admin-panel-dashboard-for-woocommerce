@@ -1473,37 +1473,3 @@ status show in the order number area. This is not needed for Brikpanel’s mobil
 	display: none !important;
 }
 
-/* Badge styles for fulfillment/payment status columns */
-.brikpanel-badge {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 12px;
-	font-weight: normal;
-	color: #333;
-	border-radius: 12px;
-	padding: 0px 8px;
-	white-space: nowrap;
-	font-family: "Inter", sans-serif;
-}
-
-.brikpanel-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	display: inline-block;
-}
-
-.brikpanel-dot-filled {
-	background-color: #444;
-}
-
-.brikpanel-dot-outline {
-	border: 2px solid #444;
-	background-color: transparent;
-}
-
-.brikpanel-paid        { background-color: #e8e8e8; }
-.brikpanel-fulfilled   { background-color: #e8e8e8; }
-.brikpanel-unfulfilled { background-color: #ffeb78; }
-.brikpanel-unpaid      { background-color: #ffeb78; }

@@ -19,10 +19,10 @@ function brikpanel_settings_fields() {
             'id'   => 'brk_orders_title',
         ],
         [
-            'name'    => __('Modern orders table', 'brikpanel'),
-            'id'      => 'brikpanel_shopify_orders',
+            'name'    => __('Enhanced orders page', 'brikpanel'),
+            'id'      => 'brikpanel_orders_enhancements',
             'type'    => 'checkbox',
-            'desc'    => __('Replace the default orders table with a modern, compact design', 'brikpanel'),
+            'desc'    => __('Enhance the orders list page with modern search, filters, overview section, and styling', 'brikpanel'),
             'default' => 'yes',
         ],
         [
@@ -45,6 +45,87 @@ function brikpanel_settings_fields() {
             'type' => 'sectionend',
             'id'   => 'brk_order_edit_title',
         ],
+        [
+            'name' => __('Products', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_products_title',
+        ],
+        [
+            'name'    => __('Simplified product editor', 'brikpanel'),
+            'id'      => 'brikpanel_simple_product_editor',
+            'type'    => 'checkbox',
+            'desc'    => __('Replace the default WooCommerce product editor with a simplified, easy-to-use interface', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'name'    => __('Modern products list', 'brikpanel'),
+            'id'      => 'brikpanel_modern_products_list',
+            'type'    => 'checkbox',
+            'desc'    => __('Replace the default products list with a modern, AJAX-powered interface with inline editing', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'name'              => __('Products per page', 'brikpanel'),
+            'id'                => 'brikpanel_products_per_page',
+            'type'              => 'number',
+            'desc'              => __('Number of products to display per page in the products list', 'brikpanel'),
+            'default'           => '20',
+            'css'               => 'width: 80px;',
+            'custom_attributes' => [
+                'min'  => '5',
+                'max'  => '100',
+                'step' => '1',
+            ],
+        ],
+        [
+            'name'              => __('Categories per page', 'brikpanel'),
+            'id'                => 'brikpanel_categories_per_page',
+            'type'              => 'number',
+            'desc'              => __('Number of categories to display per page', 'brikpanel'),
+            'default'           => '20',
+            'css'               => 'width: 80px;',
+            'custom_attributes' => [
+                'min'  => '5',
+                'max'  => '200',
+                'step' => '1',
+            ],
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_products_title',
+        ],
+        [
+            'name' => __('Dashboard', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_dashboard_title',
+        ],
+        [
+            'name'    => __('Modern dashboard', 'brikpanel'),
+            'id'      => 'brikpanel_modern_dashboard',
+            'type'    => 'checkbox',
+            'desc'    => __('Replace the default WordPress dashboard with a modern, Shopify-inspired analytics dashboard', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_dashboard_title',
+        ],
+        [
+            'name' => __('Coupons', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_coupons_title',
+        ],
+        [
+            'name'    => __('Modern coupons page', 'brikpanel'),
+            'id'      => 'brikpanel_modern_coupons',
+            'type'    => 'checkbox',
+            'desc'    => __('Replace the default coupons list with a modern, AJAX-powered interface', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_coupons_title',
+        ],
     ];
 }
 
@@ -58,123 +139,90 @@ add_action('woocommerce_update_options_brikpanel', function () {
     woocommerce_update_options(brikpanel_settings_fields());
 });
 
-// Is HPOS active?
+// Custom order statuses are registered in the main brikpanel.php file
+// so they are available everywhere (not just admin context).
+
+// ── Additional Columns ────────────────────────────────────────────────
 $is_hpos = get_option('woocommerce_custom_orders_table_enabled') === 'yes';
 
 if ($is_hpos) {
-    // HPOS ORDERS SCREEN (wc-orders)
     add_filter('manage_woocommerce_page_wc-orders_columns', 'brikpanel_set_order_columns', 20);
     add_action('manage_woocommerce_page_wc-orders_custom_column', 'brikpanel_fill_order_column', 20, 2);
 } else {
-    // CLASSIC ORDERS SCREEN (edit.php?post_type=shop_order)
     add_filter('manage_edit-shop_order_columns', 'brikpanel_set_order_columns', 20);
     add_action('manage_shop_order_posts_custom_column', 'brikpanel_fill_order_column_legacy', 20, 2);
 }
 
-// Set column headers translation-friendly
 function brikpanel_set_order_columns($columns) {
-    if (get_option('brikpanel_shopify_orders') === 'no') {
-        $columns['payment_method'] = __('Payment Method', 'brikpanel');
-        $columns['order_items']    = __('Items', 'brikpanel');
-        $columns['tax_total']      = __('Tax Total', 'brikpanel');
-        return $columns;
-    } else {
-        $columns = []; // Simplify like Shopify
-        $columns['cb']                  = '<input type="checkbox" />';
-        $columns['order_number']        = __('Order', 'brikpanel');
-        $columns['order_date_and_time'] = __('Date', 'brikpanel');
-        $columns['customer']            = __('Customer', 'brikpanel');
-        $columns['order_total']         = __('Total', 'brikpanel');
-        $columns['order_items_count']   = __('Items Count', 'brikpanel');
-        $columns['fullfilment']         = __('Fulfillment Status', 'brikpanel');
-        $columns['payment_status']      = __('Payment Status', 'brikpanel');
-        $columns['payment_method']      = __('Payment Method', 'brikpanel');
-        $columns['province']            = __('Province', 'brikpanel');
-        $columns['order_items']    = __('Items', 'brikpanel');
-        return $columns;
-    }
+    $columns['payment_method'] = __('Payment Method', 'brikpanel');
+    $columns['order_items']    = __('Items', 'brikpanel');
+    $columns['tax_total']      = __('Tax Total', 'brikpanel');
+    return $columns;
 }
 
-// Shared column content functions for HPOS and classic screens
 function brikpanel_fill_order_column($column, $order) {
     brikpanel_fill_order_column_content($column, $order);
 }
+
 function brikpanel_fill_order_column_legacy($column, $post_id) {
     $order = wc_get_order($post_id);
     if (!$order) return;
     brikpanel_fill_order_column_content($column, $order);
 }
 
-// Shared content generation
 function brikpanel_fill_order_column_content($column, $order) {
     switch ($column) {
         case 'payment_method':
-            echo esc_html($order->get_payment_method_title() ?: '—');
+            echo esc_html($order->get_payment_method_title() ?? '—');
             break;
 
         case 'order_items':
             foreach ($order->get_items() as $item) {
-                echo esc_html($item->get_name()) . ' x ' . esc_html($item->get_quantity()) . '<br>';
+                echo esc_html($item->get_name() ?? '') . ' x ' . esc_html($item->get_quantity()) . '<br>';
             }
             break;
 
         case 'tax_total':
             echo wp_kses_post( wc_price( $order->get_total_tax() ) );
             break;
-
-        case 'fullfilment':
-            $status    = $order->get_status() === 'completed' ? 'fulfilled' : 'unfulfilled';
-            $dot_class = $order->get_status() === 'completed' ? 'brikpanel-dot-filled' : 'brikpanel-dot-outline';
-            $label     = $order->get_status() === 'completed'
-                ? __('Fulfilled', 'brikpanel')
-                : __('Unfulfilled', 'brikpanel');
-            echo '<div class="brikpanel-badge brikpanel-' . esc_attr($status) . '">
-                <span class="brikpanel-dot ' . esc_attr($dot_class) . '"></span>' . esc_html($label) . '
-            </div>';
-            break;
-
-        case 'payment_status':
-            $order_status = $order->get_status(); // Siparişin mevcut durumunu al
-            $unpaid_statuses = ['pending', 'on-hold', 'cancelled', 'refunded', 'failed', 'draft']; // 'unpaid' olarak kabul edilecek durumlar
-
-            // Eğer sipariş durumu 'unpaid_statuses' dizisinde varsa unpaid, yoksa paid
-            $paid = ! in_array($order_status, $unpaid_statuses);
-
-            $status    = $paid ? 'paid' : 'unpaid';
-            $label     = $paid ? __('Paid', 'brikpanel') : __('Unpaid', 'brikpanel');
-            $dot_class = $paid ? 'brikpanel-dot-filled' : 'brikpanel-dot-outline';
-            echo '<div class="brikpanel-badge brikpanel-' . esc_attr($status) . '">
-                <span class="brikpanel-dot ' . esc_attr($dot_class) . '"></span>' . esc_html($label) . '
-            </div>';
-            break;
-
-        case 'customer':
-            $name = $order->get_formatted_billing_full_name();
-            echo esc_html($name);
-            break;
-
-        case 'order_date_and_time':
-            $timestamp = strtotime($order->get_date_created());
-            $formatted = date_i18n('M j, H:i', $timestamp); // Apr 13, 15:42
-            $link = admin_url('post.php?post=' . $order->get_id() . '&action=edit');
-            echo '<a href="' . esc_url($link) . '"><time datetime="' . esc_attr(gmdate('Y-m-d H:i:s', $timestamp)) . '">' . esc_html($formatted) . '</time></a>';
-            break;
-
-        case 'province':
-            $state_code = $order->get_shipping_state() ?: $order->get_billing_state();
-            $country    = $order->get_shipping_country() ?: $order->get_billing_country();
-            $states     = WC()->countries->get_states($country);
-            $city       = isset($states[$state_code]) ? $states[$state_code] : $state_code;
-            echo esc_html($city ?: '—');
-            break;
     }
 }
 
-// Completely remove first and last name from Orders page
-add_filter('woocommerce_admin_order_buyer_name', '__return_empty_string', 10, 2);
+// ── AJAX: Inline Order Status Change ──────────────────────────────────
+add_action('wp_ajax_brikpanel_change_order_status', function () {
+    check_ajax_referer('brikpanel_order_status_nonce', '_ajax_nonce');
 
-// Change order number format on Orders page
-add_filter('woocommerce_admin_order_number', function($order_number, $order) {
-    return '#' . $order->get_id();
-}, 10, 2);
+    if (!current_user_can('edit_shop_orders')) {
+        wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')], 403);
+    }
+
+    $order_id   = absint($_POST['order_id'] ?? 0);
+    $new_status = sanitize_key($_POST['new_status'] ?? '');
+
+    if (!$order_id || !$new_status) {
+        wp_send_json_error(['message' => __('Invalid request.', 'brikpanel')]);
+    }
+
+    $order = wc_get_order($order_id);
+    if (!$order) {
+        wp_send_json_error(['message' => __('Order not found.', 'brikpanel')]);
+    }
+
+    $valid_statuses = array_keys(wc_get_order_statuses());
+    $new_status_key = (strpos($new_status, 'wc-') === 0) ? $new_status : 'wc-' . $new_status;
+    if (!in_array($new_status_key, $valid_statuses)) {
+        wp_send_json_error(['message' => __('Invalid status.', 'brikpanel')]);
+    }
+
+    $slug = str_replace('wc-', '', $new_status_key);
+    $order->update_status($slug);
+
+    $statuses = wc_get_order_statuses();
+    $label    = $statuses[$new_status_key] ?? $slug;
+
+    wp_send_json_success([
+        'status' => $slug,
+        'label'  => $label,
+    ]);
+});
 

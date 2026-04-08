@@ -72,7 +72,10 @@ const brikpanelSearch = {
 	search: async function (event) {
 		const query = event.target.value;
 		if (query === '') {
-			document.querySelector('.brikpanel-search-modal .result-list').innerHTML = '<p class="hint-text">You can search orders by customer name, email, phone, order ID, or product SKUs within an order.</p>';
+			const hintText = (brikpanelSearchAjax.i18n && brikpanelSearchAjax.i18n.hint_text)
+				? brikpanelSearchAjax.i18n.hint_text
+				: 'You can search orders by customer name, email, phone, order ID, or product SKUs within an order.';
+			document.querySelector('.brikpanel-search-modal .result-list').innerHTML = '<p class="hint-text">' + hintText + '</p>';
 			return;
 		}
 		try {

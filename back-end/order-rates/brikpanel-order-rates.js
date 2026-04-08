@@ -1,4 +1,13 @@
 document.addEventListener('DOMContentLoaded', function() {
+    const _i18n = (window.brikpanelOrderRates && window.brikpanelOrderRates.i18n) || {};
+    const i18nOR = {
+        successful:      _i18n.successful      || 'Successful',
+        failed:          _i18n.failed          || 'Failed',
+        refunded:        _i18n.refunded        || 'Refunded',
+        cancelled:       _i18n.cancelled       || 'Cancelled',
+        order_statuses:  _i18n.order_statuses  || 'Order Statuses',
+        of_total_orders: _i18n.of_total_orders || '% of total orders',
+    };
     let sendButton = document.getElementById('brikpanelSendButtonOrderRates');
     let dateSelect = document.getElementById('brikpanelDateSelectOrderRates');
     let brikpanelRadios = document.getElementById('brikpanelRadioFilterOrderRates');
@@ -29,9 +38,9 @@ document.addEventListener('DOMContentLoaded', function() {
         brikpanelOrderRatesChart = new Chart(ctx, {
             type: 'bar',
             data: {
-                labels: ['Successful', 'Failed', 'Refunded', 'Cancelled'],
+                labels: [i18nOR.successful, i18nOR.failed, i18nOR.refunded, i18nOR.cancelled],
                 datasets: [{
-                    label: 'Order Statuses',
+                    label: i18nOR.order_statuses,
                     data: [],
                     backgroundColor: [
                         '#389b48',
@@ -71,7 +80,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     tooltip: {
                         callbacks: {
                             label: function(context) {
-                                return context.parsed.y + '% of total orders';
+                                return context.parsed.y + i18nOR.of_total_orders;
                             }
                         }
                     }

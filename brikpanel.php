@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 1.5.1
+ * Version: 2.0.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '1.5.1');
+define('BRIKPANEL_VERSION', '2.0.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -34,6 +34,43 @@ add_action('before_woocommerce_init', function () {
     if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
     }
+});
+
+// =============================================================================
+// CUSTOM ORDER STATUSES (must register globally, not just in admin)
+// =============================================================================
+add_action('init', function () {
+    register_post_status('wc-return-draft', [
+        'label'                     => _x('Return Draft', 'Order status', 'brikpanel'),
+        'public'                    => true,
+        'exclude_from_search'       => false,
+        'show_in_admin_all_list'    => true,
+        'show_in_admin_status_list' => true,
+        'label_count'               => _n_noop(
+            'Return Draft <span class="count">(%s)</span>',
+            'Return Draft <span class="count">(%s)</span>',
+            'brikpanel'
+        ),
+    ]);
+
+    register_post_status('wc-change', [
+        'label'                     => _x('Change', 'Order status', 'brikpanel'),
+        'public'                    => true,
+        'exclude_from_search'       => false,
+        'show_in_admin_all_list'    => true,
+        'show_in_admin_status_list' => true,
+        'label_count'               => _n_noop(
+            'Change <span class="count">(%s)</span>',
+            'Change <span class="count">(%s)</span>',
+            'brikpanel'
+        ),
+    ]);
+});
+
+add_filter('wc_order_statuses', function ($statuses) {
+    $statuses['wc-return-draft'] = _x('Return Draft', 'Order status', 'brikpanel');
+    $statuses['wc-change']       = _x('Change', 'Order status', 'brikpanel');
+    return $statuses;
 });
 
 // =============================================================================
@@ -53,10 +90,15 @@ function brikpanel_init_admin() {
     }
 
     // Front-end files (for admin)
+    require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.php';
     require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
     require_once BRIKPANEL_PATH . 'front-end/search/brikpanel-search.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
+    require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-product-editor.php';
+    require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-products-list.php';
+    require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-category-enhancements.php';
+    require_once BRIKPANEL_PATH . 'front-end/coupons/brikpanel-coupons.php';
 
     // Back-end files
     require_once BRIKPANEL_PATH . 'back-end/total-sales/brikpanel-total-sales.php';
@@ -68,9 +110,15 @@ function brikpanel_init_admin() {
 add_action('init', 'brikpanel_init_admin');
 
 // =============================================================================
+// LOGIN PAGE CUSTOMIZATION
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/login/brikpanel-login.php';
+
+// =============================================================================
 // FRONT-END & GENERAL FILES
 // =============================================================================
 function brikpanel_init_other() {
+    require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-variation-gallery.php';
     require_once BRIKPANEL_PATH . 'front-end/brikpanel-site-submenu.php';
     require_once BRIKPANEL_PATH . 'front-end/sound/brikpanel-sound.php';
     require_once BRIKPANEL_PATH . 'back-end/conversion-count/brikpanel-conversion-count.php';
@@ -83,6 +131,16 @@ function brikpanel_init_other() {
     require_once BRIKPANEL_PATH . 'back-end/live/brikpanel-live.php';
 }
 add_action('init', 'brikpanel_init_other');
+
+// =============================================================================
+// WELCOME / FEATURE SHOWCASE POPUP
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/welcome/brikpanel-welcome.php';
+
+// =============================================================================
+// HELPER FUNCTIONS
+// =============================================================================
+require_once BRIKPANEL_PATH . 'includes/brikpanel-helpers.php';
 
 // =============================================================================
 // ENQUEUE SCRIPTS & STYLES
@@ -137,79 +195,6 @@ function brikpanel_create_table() {
 }
 register_activation_hook(__FILE__, 'brikpanel_create_table');
 
-// =============================================================================
-// ACTIVATION: METABOX ARRANGEMENT
-// =============================================================================
-function brik82ad_plugin_activate() {
-    $allowed_boxes = array(
-        'brik82ad_metabox_visitor_count',
-        'brik82ad_metabox_live_visitors',
-        'brik82ad_metabox_most_add_to_cart',
-        'brik82ad_metabox_most_sale',
-        'brik82ad_metabox_most_view',
-        'brik82ad_order_value_metabox',
-        'brik82ad_total_sales_metabox',
-    );
-
-    $known_wp_boxes = array(
-        'dashboard_right_now',
-        'dashboard_activity',
-        'dashboard_quick_press',
-        'dashboard_recent_drafts',
-        'dashboard_primary',
-        'dashboard_site_health',
-        'dashboard_recent_comments',
-        'wc_admin_dashboard_setup',
-        'woocommerce_dashboard_status',
-        'woocommerce_dashboard_recent_reviews',
-        'yith_dashboard_products_news',
-        'yith_dashboard_blog_news',
-        'wpseo-dashboard-overview',
-        'wpseo-wincher-dashboard-overview',
-        'rank_math_dashboard_widget',
-        'aioseo-rss-feed',
-        'aioseo-overview',
-        'aioseo-seo-setup',
-        'vg_sheet_editor_usage_stats',
-        'itsec_dashboard_widget',
-        'wordfence_activity_report_widget',
-        'w3tc_dashboard_widget',
-        'sg_cachepress_dashboard_widget',
-        'wp_rocket_dashboard_widget',
-        'litespeed_dashboard_widget',
-        'e-dashboard-overview',
-        'siteorigin_panels_overview_widget',
-        'updraft_dashboard_widget',
-        'duplicator_news_widget',
-        'mainwp_child_dashboard_widget',
-        'wpvivid_backup_widget',
-        'monsterinsights_reports_widget',
-        'exactmetrics_reports_widget',
-        'jetpack_dashboard_widget',
-        'mc4wp_news_widget',
-        'newsletter_widget',
-        'wpforms_reports_widget_lite',
-        'gravityforms_dashboard_widget',
-        'ninja_forms_dashboard_widget',
-        'forminator_dashboard_widget',
-        'wp_mail_smtp_reports_widget_lite',
-        'wpml_dashboard_widget',
-        'polylang_dashboard_widget',
-        'wordfence_dashboard_widget',
-        'shortpixel_dashboard_widget',
-        'aioseo_news_widget',
-        'bbpress_dashboard_widget',
-        'buddyboss_dashboard_widget',
-        'give_dashboard_widget',
-    );
-
-    $hidden = array_values( array_diff($known_wp_boxes, $allowed_boxes) );
-    $user_ids = get_users( array( 'fields' => 'ID' ) );
-    foreach ($user_ids as $user_id) {
-        update_user_option($user_id, 'metaboxhidden_dashboard', $hidden, true);
-    }
-}
-register_activation_hook(__FILE__, 'brik82ad_plugin_activate');
 
 // =============================================================================
 // CONFLICT WARNING

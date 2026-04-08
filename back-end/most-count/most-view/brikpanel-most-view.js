@@ -1,4 +1,9 @@
 document.addEventListener('DOMContentLoaded', function () {
+    const _i18n = (window.brikpanelMostView && window.brikpanelMostView.i18n) || {};
+    const i18nMV = {
+        label:       _i18n.label       || 'View Count',
+        select_date: _i18n.select_date || 'Please select a valid date range.',
+    };
     let sendButton = document.getElementById('brikpanelSendButtonMostView');
     let dateSelect = document.getElementById('brikpanelDateSelectMostView');
     let brikpanelRadios = document.getElementById('brikpanelMostViewFilter');
@@ -24,7 +29,7 @@ document.addEventListener('DOMContentLoaded', function () {
             data: {
                 labels: [],
                 datasets: [{
-                    label: 'View Count',
+                    label: i18nMV.label,
                     data: [],
                     borderColor: 'rgb(0, 0, 0)',
                     backgroundColor: '#389b48',
@@ -94,7 +99,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (filter === "custom") {
             if (!startDate || !endDate) {
-                alert('Please select a valid date range.');
+                alert(i18nMV.select_date);
                 return;
             }
             formDataMostView.append('start_date', startDate);

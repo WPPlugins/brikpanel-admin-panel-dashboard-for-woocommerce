@@ -1,4 +1,17 @@
 document.addEventListener('DOMContentLoaded', function() {
+  const _i18n = (window.brikpanelConversionCount && window.brikpanelConversionCount.i18n) || {};
+  const i18nCC = {
+    visitor:         _i18n.visitor         || 'Visitor',
+    product:         _i18n.product         || 'Product',
+    add_to_cart:     _i18n.add_to_cart     || 'Add to Cart',
+    checkout:        _i18n.checkout        || 'Checkout',
+    order:           _i18n.order           || 'Order',
+    customers:       _i18n.customers       || 'Customers',
+    calculating:     _i18n.calculating     || 'Calculating...',
+    error:           _i18n.error           || 'Error',
+    conversion_rate: _i18n.conversion_rate || 'Conversion Rate',
+    select_date:     _i18n.select_date     || 'Please select a valid custom date range.',
+  };
   let sendButton = document.getElementById('brikpanelSendButtonVisitorCount');
   let ajaxValueConversionRate = document.getElementById('brikpanelAjaxValueConversionRate');
   let ajaxValueCheckoutCount = document.getElementById('brikpanelAjaxValueCheckoutCount');
@@ -24,9 +37,9 @@ document.addEventListener('DOMContentLoaded', function() {
     brikpanelConversionChart = new Chart(ctx, {
       type: 'bar',
       data: {
-        labels: ['Visitor', 'Product', 'Add to Cart', 'Checkout', 'Order'],
+        labels: [i18nCC.visitor, i18nCC.product, i18nCC.add_to_cart, i18nCC.checkout, i18nCC.order],
         datasets: [{
-          label: 'Customers',
+          label: i18nCC.customers,
           data: [0, 0, 0, 0, 0],
           borderColor: 'rgb(0,0,0)',
           borderWidth: 1,
@@ -89,16 +102,16 @@ document.addEventListener('DOMContentLoaded', function() {
     let visitorNum = parseInt(visitorTotal, 10) || 0;
     let orderNum = parseInt(orderTotal, 10) || 0;
     if (visitorNum > 0) {
-      ajaxValueConversionRate.innerHTML = `${((orderNum / visitorNum) * 100).toFixed(2)}% Conversion Rate`;
+      ajaxValueConversionRate.innerHTML = `${((orderNum / visitorNum) * 100).toFixed(2)}% ${i18nCC.conversion_rate}`;
     } else {
-      ajaxValueConversionRate.innerHTML = `0% Conversion Rate`;
+      ajaxValueConversionRate.innerHTML = `0% ${i18nCC.conversion_rate}`;
     }
   }
 
   // --- Function to make AJAX calls according to selected filter
   function fetchAllStats(selectedFilter) {
     // You can show a "Loading..." message on the screen here.
-    ajaxValueConversionRate.innerHTML = 'Calculating...';
+    ajaxValueConversionRate.innerHTML = i18nCC.calculating;
 
     // Let's create FormData dynamically here
     // (In your original code, "action" values may be different, use those)
@@ -157,7 +170,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // If selectDates does not contain 2 dates, show a warning and return
         if (selectDates.length !== 2) {
           // Here you can use alert, or just return without doing anything
-          alert('Please select a valid custom date range.');
+          alert(i18nCC.select_date);
           return;
         }
         formDataVisitorCount.append("action", "brikpanel_date_ajax_visitor_count");
@@ -218,11 +231,11 @@ document.addEventListener('DOMContentLoaded', function() {
         updateConversion(visitorData.data.total, orderData.data.total);
       } else {
         // In case of error
-        ajaxValueConversionRate.innerHTML = 'error';
+        ajaxValueConversionRate.innerHTML = i18nCC.error;
       }
     })
     .catch(error => {
-      ajaxValueConversionRate.innerHTML = 'error';
+      ajaxValueConversionRate.innerHTML = i18nCC.error;
     });
   }
 
