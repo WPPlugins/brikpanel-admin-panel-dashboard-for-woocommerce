@@ -9,7 +9,7 @@
     var PE = brikpanelPE || {};
     var productData = window.brikpanelProductData || {};
 
-    var state = { images: [], saving: false, dirty: false, varTemplate: null, varAttributes: [], variations: [] };
+    var state = { images: [], saving: false, dirty: false, varTemplate: null, varAttributes: [], variations: [], downloads: [] };
 
     function init() {
         bindEvents();
@@ -77,6 +77,20 @@
         bindToggle('#bpe-dims-toggle', '#bpe-dims-section');
         bindToggle('#bpe-seo-toggle', '#bpe-seo-section');
         bindToggle('#bpe-var-toggle', '#bpe-var-section');
+        bindToggle('#bpe-digital-toggle', '#bpe-digital-section');
+
+        // When digital is on, hide shipping (no physical shipping)
+        $('#bpe-digital-toggle').on('change', function () {
+            var on = this.checked;
+            $('#bpe-weight-card, #bpe-dims-card').toggle(!on);
+        });
+        // Initial state
+        if ($('#bpe-digital-toggle').is(':checked')) {
+            $('#bpe-weight-card, #bpe-dims-card').hide();
+        }
+
+        // Add download file
+        $('#bpe-add-download').on('click', openFilePicker);
     }
 
     function bindToggle(cb, sec) { $(cb).on('change', function () { toggleSection($(sec), this.checked); }); }
@@ -123,6 +137,70 @@
             });
         });
         frame.open();
+    }
+
+    /* Downloadable files */
+    function openFilePicker() {
+        var frame = wp.media({
+            title: PE.i18n.select_file || 'Select downloadable file',
+            multiple: true,
+            button: { text: PE.i18n.select || 'Select' }
+        });
+        frame.on('open', enableClickToToggle);
+        frame.on('close', disableClickToToggle);
+        frame.on('select', function () {
+            frame.state().get('selection').toJSON().forEach(function (att) {
+                addDownload({
+                    id: '',
+                    name: att.title || att.filename || 'File',
+                    file: att.url
+                });
+            });
+        });
+        frame.open();
+    }
+
+    function addDownload(d) {
+        // Avoid duplicates by file URL
+        if (state.downloads.some(function (x) { return x.file === d.file; })) return;
+        state.downloads.push(d);
+        renderDownloads();
+        state.dirty = true;
+    }
+
+    function removeDownload(idx) {
+        state.downloads.splice(idx, 1);
+        renderDownloads();
+        state.dirty = true;
+    }
+
+    function renderDownloads() {
+        var $list = $('#bpe-downloads-list').empty();
+        if (!state.downloads.length) {
+            $list.append('<p class="brikpanel-pe-text-muted">' + (PE.i18n.no_files || 'No files added yet.') + '</p>');
+            return;
+        }
+        state.downloads.forEach(function (d, idx) {
+            var $row = $('<div class="brikpanel-pe-download-item" data-idx="' + idx + '">');
+            $row.append('<svg class="brikpanel-pe-download-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>');
+            var $info = $('<div class="brikpanel-pe-download-info">');
+            $info.append('<input type="text" class="brikpanel-pe-download-name" value="' + esc(d.name) + '" placeholder="' + (PE.i18n.file_name || 'File name') + '">');
+            $info.append('<span class="brikpanel-pe-download-url" title="' + esc(d.file) + '">' + esc(d.file) + '</span>');
+            $row.append($info);
+            var $rm = $('<button type="button" class="brikpanel-pe-download-remove" title="' + (PE.i18n.remove || 'Remove') + '">&times;</button>');
+            $rm.on('click', function () { removeDownload(idx); });
+            $row.append($rm);
+            $list.append($row);
+        });
+
+        // Update name on input
+        $list.find('.brikpanel-pe-download-name').on('input', function () {
+            var idx = parseInt($(this).closest('.brikpanel-pe-download-item').data('idx'), 10);
+            if (state.downloads[idx]) {
+                state.downloads[idx].name = this.value;
+                state.dirty = true;
+            }
+        });
     }
 
     function handleFileDrop(files) {
@@ -491,6 +569,14 @@
         data.seo_title = $('#bpe-seo-title').val() || '';
         data.seo_description = $('#bpe-seo-desc').val() || '';
 
+        // Digital / downloads
+        data.is_downloadable = $('#bpe-digital-toggle').is(':checked') ? 1 : 0;
+        if (data.is_downloadable) {
+            data.downloads = JSON.stringify(state.downloads);
+        } else {
+            data.downloads = '[]';
+        }
+
         if (state.images.length) { data.image_id = state.images[0].id; data.gallery_ids = state.images.slice(1).map(function (i) { return i.id; }).join(','); }
         else { data.image_id = 0; data.gallery_ids = ''; }
 
@@ -542,6 +628,13 @@
         if (productData.gallery && productData.gallery.length) {
             productData.gallery.forEach(function (i) { state.images.push({ id: i.id, url: i.url }); });
             renderGallery();
+        }
+        if (productData.downloads && productData.downloads.length) {
+            state.downloads = productData.downloads.slice();
+            renderDownloads();
+        }
+        if (productData.is_downloadable) {
+            $('#bpe-weight-card, #bpe-dims-card').hide();
         }
         if (productData.is_variable && productData.attributes && productData.attributes.length) {
             state.varAttributes = productData.attributes;

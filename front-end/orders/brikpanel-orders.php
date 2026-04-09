@@ -126,6 +126,22 @@ function brikpanel_settings_fields() {
             'type' => 'sectionend',
             'id'   => 'brk_coupons_title',
         ],
+        [
+            'name' => __('Login Page', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_login_title',
+        ],
+        [
+            'name'    => __('Modern login page', 'brikpanel'),
+            'id'      => 'brikpanel_modern_login',
+            'type'    => 'checkbox',
+            'desc'    => __('Replace the default WordPress login page with a clean, modern design and AJAX-powered authentication', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_login_title',
+        ],
     ];
 }
 

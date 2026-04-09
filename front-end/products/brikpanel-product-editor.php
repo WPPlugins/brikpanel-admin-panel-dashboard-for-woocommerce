@@ -160,6 +160,8 @@ class Brikpanel_Product_Editor {
             'variations'        => $data['variations'],
             'gallery'           => $data['gallery'],
             'global_attributes' => $global_attributes,
+            'downloads'         => $data['downloads'],
+            'is_downloadable'   => $data['is_downloadable'],
         ]);
         ?>
         <div class="wrap">
@@ -309,8 +311,29 @@ class Brikpanel_Product_Editor {
                     </div>
                 </div>
 
-                <!-- Shipping Weight -->
+                <!-- Digital Product -->
                 <div class="brikpanel-pe-card">
+                    <div class="brikpanel-pe-toggle-row">
+                        <span><?php esc_html_e('Digital product (downloadable)', 'brikpanel'); ?></span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-digital-toggle" <?php checked($data['is_downloadable']); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-collapse <?php echo $data['is_downloadable'] ? 'open' : ''; ?>" id="bpe-digital-section">
+                        <div>
+                            <p class="brikpanel-pe-help-text"><?php esc_html_e('Customers will receive a download link after purchase. No physical shipping needed.', 'brikpanel'); ?></p>
+                            <div class="brikpanel-pe-downloads" id="bpe-downloads-list"></div>
+                            <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-download">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Shipping Weight -->
+                <div class="brikpanel-pe-card" id="bpe-weight-card">
                     <div class="brikpanel-pe-toggle-row">
                         <span><?php esc_html_e('Shipping weight', 'brikpanel'); ?></span>
                         <label class="brikpanel-pe-switch">
@@ -331,7 +354,7 @@ class Brikpanel_Product_Editor {
                 </div>
 
                 <!-- Shipping Dimensions -->
-                <div class="brikpanel-pe-card">
+                <div class="brikpanel-pe-card" id="bpe-dims-card">
                     <div class="brikpanel-pe-toggle-row">
                         <span><?php esc_html_e('Shipping dimensions', 'brikpanel'); ?></span>
                         <label class="brikpanel-pe-switch">
@@ -522,6 +545,8 @@ class Brikpanel_Product_Editor {
             'gallery'           => [],
             'seo_title'         => '',
             'seo_description'   => '',
+            'is_downloadable'   => false,
+            'downloads'         => [],
         ];
 
         if (!$product) {
@@ -622,6 +647,18 @@ class Brikpanel_Product_Editor {
             $stock_qty = $total_stock;
         }
 
+        // Downloadable files
+        $downloads = [];
+        if ($product->is_downloadable()) {
+            foreach ($product->get_downloads() as $download) {
+                $downloads[] = [
+                    'id'   => $download->get_id(),
+                    'name' => $download->get_name(),
+                    'file' => $download->get_file(),
+                ];
+            }
+        }
+
         // SEO data — compatible with Yoast and Rank Math
         $pid = $product->get_id();
         $seo_title = '';
@@ -653,6 +690,8 @@ class Brikpanel_Product_Editor {
             'variations'        => $variations_data,
             'seo_title'         => $seo_title,
             'seo_description'   => $seo_desc,
+            'is_downloadable'   => $product->is_downloadable(),
+            'downloads'         => $downloads,
             'gallery'           => $gallery,
         ];
     }
@@ -793,6 +832,35 @@ class Brikpanel_Product_Editor {
         $cat_ids_raw = sanitize_text_field($_POST['category_ids'] ?? '');
         $cat_ids = $cat_ids_raw ? array_map('intval', explode(',', $cat_ids_raw)) : [];
         $product->set_category_ids($cat_ids);
+
+        // Downloadable / Digital product
+        $is_downloadable = !empty($_POST['is_downloadable']);
+        $product->set_downloadable($is_downloadable);
+        if ($is_downloadable) {
+            $product->set_virtual(true);
+            $downloads_json = isset($_POST['downloads']) ? wp_unslash($_POST['downloads']) : '[]';
+            $downloads_data = json_decode($downloads_json, true);
+            $download_objects = [];
+            if (is_array($downloads_data)) {
+                foreach ($downloads_data as $d) {
+                    $file = esc_url_raw($d['file'] ?? '');
+                    $name = sanitize_text_field($d['name'] ?? '');
+                    if (!$file) continue;
+                    $download = new WC_Product_Download();
+                    $dl_id = !empty($d['id']) ? sanitize_text_field($d['id']) : wp_generate_uuid4();
+                    $download->set_id($dl_id);
+                    $download->set_name($name ?: basename($file));
+                    $download->set_file($file);
+                    $download_objects[] = $download;
+                }
+            }
+            $product->set_downloads($download_objects);
+            $product->set_download_limit(-1); // unlimited
+            $product->set_download_expiry(-1); // never expires
+        } else {
+            $product->set_virtual(false);
+            $product->set_downloads([]);
+        }
 
         // Save parent product
         $product->save();

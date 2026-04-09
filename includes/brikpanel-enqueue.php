@@ -501,6 +501,10 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'product_title'    => __('Product title', 'brikpanel'),
                 'select_images'    => __('Select images', 'brikpanel'),
                 'auto_saved'       => __('Auto-saved', 'brikpanel'),
+                'select_file'      => __('Select downloadable file', 'brikpanel'),
+                'no_files'         => __('No files added yet.', 'brikpanel'),
+                'file_name'        => __('File name', 'brikpanel'),
+                'remove'           => __('Remove', 'brikpanel'),
             ],
         ]);
     }

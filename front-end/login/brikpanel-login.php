@@ -7,6 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Brikpanel_Login {
 
     public function __construct() {
+        if ( get_option( 'brikpanel_modern_login', 'yes' ) !== 'yes' ) {
+            return;
+        }
+
         add_action( 'login_enqueue_scripts', array( $this, 'enqueue_assets' ) );
         add_action( 'login_head', array( $this, 'hide_default_styles' ) );
         add_filter( 'login_headerurl', array( $this, 'logo_url' ) );

@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 2.0.1\n"
+"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 2.0.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/brikpanel-admin-"
 "panel-dashboard-for-woocommerce\n"
 "POT-Creation-Date: 2026-04-07T06:15:43+00:00\n"
@@ -1976,3 +1976,130 @@ msgstr "— Kategori seçin —"
 #, php-format
 msgid "🎉 Congratulations, you have a new order of %s."
 msgstr "🎉 Tebrikler, %s tutarında yeni bir siparişiniz var."
+
+#: includes/brikpanel-enqueue.php:98
+msgid "% of total orders"
+msgstr "toplam siparişlerin %'si"
+
+#: includes/brikpanel-enqueue.php:104
+msgid "Add To Cart Count"
+msgstr "Sepete Ekleme Sayısı"
+
+#: front-end/products/brikpanel-product-editor.php:329
+msgid "Add downloadable file"
+msgstr "İndirilebilir dosya ekle"
+
+#: includes/brikpanel-enqueue.php:84
+msgid "Calculating..."
+msgstr "Hesaplanıyor..."
+
+#: includes/brikpanel-enqueue.php:83
+msgid "Customers"
+msgstr "Müşteriler"
+
+#: front-end/products/brikpanel-product-editor.php:325
+msgid "Customers will receive a download link after purchase. No physical shipping needed."
+msgstr "Müşteriler satın alma sonrası indirme bağlantısı alacaktır. Fiziksel kargo gerekmez."
+
+#: front-end/products/brikpanel-product-editor.php:317
+msgid "Digital product (downloadable)"
+msgstr "Dijital ürün (indirilebilir)"
+
+#: includes/brikpanel-review-notices.php:151
+msgid "Dismiss"
+msgstr "Kapat"
+
+#: includes/brikpanel-review-notices.php:114
+msgid "Enjoying BrikPanel so far?"
+msgstr "BrikPanel'i beğeniyor musunuz?"
+
+#: includes/brikpanel-enqueue.php:85
+msgid "Error"
+msgstr "Hata"
+
+#: front-end/products/brikpanel-products-list.php:117
+msgid "Export"
+msgstr "Dışa Aktar"
+
+#: includes/brikpanel-enqueue.php:506
+msgid "File name"
+msgstr "Dosya adı"
+
+#: includes/brikpanel-review-notices.php:139
+msgid "I already did"
+msgstr "Zaten yaptım"
+
+#: front-end/products/brikpanel-products-list.php:113
+msgid "Import"
+msgstr "İçe Aktar"
+
+#: includes/brikpanel-review-notices.php:112
+msgid "It looks like BrikPanel is helping you run your store. Would you take 30 seconds to leave a 5-star review? It would mean the world to our small team and helps other store owners discover the plugin."
+msgstr "BrikPanel mağazanızı yönetmenize yardımcı görünüyor. Bize 30 saniyenizi ayırıp 5 yıldızlı bir yorum bırakır mısınız? Bu, küçük ekibimiz için çok önemli ve diğer mağaza sahiplerinin eklentiyi keşfetmesine yardımcı olur."
+
+#: includes/brikpanel-review-notices.php:134
+msgid "Leave a 5-star review"
+msgstr "5 yıldızlı yorum bırak"
+
+#: front-end/orders/brikpanel-orders.php:130
+msgid "Login Page"
+msgstr "Giriş Sayfası"
+
+#: includes/brikpanel-review-notices.php:144
+msgid "Maybe later"
+msgstr "Belki sonra"
+
+#: front-end/orders/brikpanel-orders.php:135
+msgid "Modern login page"
+msgstr "Modern giriş sayfası"
+
+#: includes/brikpanel-enqueue.php:505
+msgid "No files added yet."
+msgstr "Henüz dosya eklenmedi."
+
+#: includes/brikpanel-enqueue.php:97
+msgid "Order Statuses"
+msgstr "Sipariş Durumları"
+
+#: includes/brikpanel-enqueue.php:87
+msgid "Please select a valid custom date range."
+msgstr "Lütfen geçerli bir özel tarih aralığı seçin."
+
+#: includes/brikpanel-enqueue.php:105
+#: includes/brikpanel-enqueue.php:112
+#: includes/brikpanel-enqueue.php:119
+msgid "Please select a valid date range."
+msgstr "Lütfen geçerli bir tarih aralığı seçin."
+
+#: includes/brikpanel-enqueue.php:507
+msgid "Remove"
+msgstr "Kaldır"
+
+#: front-end/orders/brikpanel-orders.php:138
+msgid "Replace the default WordPress login page with a clean, modern design and AJAX-powered authentication"
+msgstr "Varsayılan WordPress giriş sayfasını temiz, modern tasarım ve AJAX destekli kimlik doğrulamayla değiştir"
+
+#: includes/brikpanel-enqueue.php:504
+msgid "Select downloadable file"
+msgstr "İndirilebilir dosya seç"
+
+#: includes/brikpanel-enqueue.php:111
+msgid "Total Sales Count"
+msgstr "Toplam Satış Sayısı"
+
+#: includes/brikpanel-enqueue.php:118
+msgid "View Count"
+msgstr "Görüntülenme Sayısı"
+
+#: includes/brikpanel-enqueue.php:78
+msgid "Visitor"
+msgstr "Ziyaretçi"
+
+#: includes/brikpanel-review-notices.php:115
+msgid "You've been using BrikPanel for a couple of weeks. If it has saved you time, would you mind leaving a quick 5-star review? It only takes 30 seconds and helps us a lot."
+msgstr "BrikPanel'i birkaç haftadır kullanıyorsunuz. Zaman kazandırdıysa, hızlı bir 5 yıldızlı yorum bırakmayı düşünür müsünüz? Yalnızca 30 saniye alıyor ve bize çok yardımcı oluyor."
+
+#: includes/brikpanel-review-notices.php:109
+#, php-format
+msgid "You've completed %d orders with BrikPanel — congrats!"
+msgstr "BrikPanel ile %d siparişi tamamladınız — tebrikler!"
