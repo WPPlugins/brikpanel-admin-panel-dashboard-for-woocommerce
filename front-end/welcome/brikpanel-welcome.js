@@ -2,7 +2,7 @@
  * BrikPanel — Feature Showcase Popup
  *
  * @package BrikPanel
- * @since   2.0.2
+ * @since   2.0.3
  */
 (function () {
     'use strict';

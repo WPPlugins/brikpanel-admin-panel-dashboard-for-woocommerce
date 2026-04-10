@@ -73,6 +73,13 @@ class Brikpanel_Dashboard {
         if ( wp_doing_ajax() ) {
             return;
         }
+        // Only hijack a bare Dashboard visit. If any query args are present
+        // (e.g. ?page=foo submenu pages, ?oauth2callback=1 / ?gatoscallback=1
+        // from Google Site Kit, or any other plugin hooking into index.php),
+        // let the original request flow through untouched.
+        if ( ! empty( $_GET ) ) {
+            return;
+        }
         if ( ! current_user_can( 'manage_woocommerce' ) ) {
             return;
         }
