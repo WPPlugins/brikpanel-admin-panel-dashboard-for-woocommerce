@@ -1175,6 +1175,19 @@
             }
         });
 
+        // Fast delete toggle: force permanent, disable image cleanup, show warning.
+        $('#bpl-del-fast').on('change', function () {
+            var on = $(this).is(':checked');
+            $('#bpl-del-fast-warning').toggle(on);
+            if (on) {
+                $('#bpl-del-permanent').prop('checked', true).prop('disabled', true);
+                $('#bpl-del-images').prop('checked', false).prop('disabled', true);
+            } else {
+                $('#bpl-del-permanent').prop('disabled', false);
+                $('#bpl-del-images').prop('disabled', false);
+            }
+        });
+
         // Apply
         $('#bpl-bulk-modal-apply').on('click', function () {
             var activeTab = $('.brikpanel-pl-modal-tab.active').data('tab');
@@ -1256,68 +1269,33 @@
 
     function applyBulkUpdate() {
         var activeTab = $('.brikpanel-pl-modal-tab.active').data('tab');
-        var mode, action, value, catId, attrKey, attrVal;
+        var params;
 
         if (activeTab === 'bpl-bulk-tab-cat') {
-            mode = 'category';
-            catId = $('#bpl-bulk-cat').val();
-            action = $('#bpl-bulk-action-cat').val();
-            value = $('#bpl-bulk-value-cat').val();
-            attrKey = $('#bpl-bulk-attr-key').val();
-            attrVal = $('#bpl-bulk-attr-val').val();
-
-            if (!catId) {
-                showToast(PL.i18n.bulk_select_cat, 'error');
-                return;
-            }
+            var catId = $('#bpl-bulk-cat').val();
+            if (!catId) { showToast(PL.i18n.bulk_select_cat, 'error'); return; }
             if (!confirm(PL.i18n.bulk_cat_confirm)) return;
+            params = {
+                mode: 'category',
+                category: catId,
+                bulk_action: $('#bpl-bulk-action-cat').val(),
+                value: $('#bpl-bulk-value-cat').val(),
+                attr_key: $('#bpl-bulk-attr-key').val() || '',
+                attr_val: $('#bpl-bulk-attr-val').val() || ''
+            };
         } else {
-            mode = 'selected';
-            action = $('#bpl-bulk-action-sel').val();
-            value = $('#bpl-bulk-value-sel').val();
-            catId = '';
-            attrKey = '';
-            attrVal = '';
-
-            if (!state.selected.length) {
-                showToast(PL.i18n.bulk_no_selection, 'error');
-                return;
-            }
+            if (!state.selected.length) { showToast(PL.i18n.bulk_no_selection, 'error'); return; }
             if (!confirm(PL.i18n.bulk_confirm)) return;
+            params = {
+                mode: 'selected',
+                selected_ids: state.selected.join(','),
+                bulk_action: $('#bpl-bulk-action-sel').val(),
+                value: $('#bpl-bulk-value-sel').val()
+            };
         }
 
-        var $btn = $('#bpl-bulk-modal-apply');
-        $btn.prop('disabled', true).text(PL.i18n.applying);
-
-        $.ajax({
-            url: PL.ajax_url,
-            type: 'POST',
-            data: {
-                action: 'brikpanel_bulk_update_products',
-                security: PL.nonce,
-                mode: mode,
-                bulk_action: action,
-                value: value,
-                category: catId,
-                selected_ids: mode === 'selected' ? state.selected.join(',') : '',
-                attr_key: attrKey || '',
-                attr_val: attrVal || ''
-            },
-            success: function (res) {
-                $btn.prop('disabled', false).text(PL.i18n.apply);
-                if (res.success) {
-                    showToast(res.data.message, 'success');
-                    closeBulkModal();
-                    fetchProducts();
-                } else {
-                    showToast(res.data.message || PL.i18n.error, 'error');
-                }
-            },
-            error: function () {
-                $btn.prop('disabled', false).text(PL.i18n.apply);
-                showToast(PL.i18n.error, 'error');
-            }
-        });
+        closeBulkModal();
+        runBulkJob('update', params);
     }
 
     // =========================================================================
@@ -1327,63 +1305,239 @@
     function applyBulkDelete() {
         var mode = $('#bpl-del-mode').val();
         var catId = $('#bpl-del-cat').val();
-        var permanent = $('#bpl-del-permanent').is(':checked');
-        var deleteImages = $('#bpl-del-images').is(':checked');
+        var fast = $('#bpl-del-fast').is(':checked');
+        var permanent = fast ? true : $('#bpl-del-permanent').is(':checked');
+        var deleteImages = fast ? false : $('#bpl-del-images').is(':checked');
+        var delCats = $('#bpl-del-cats').is(':checked');
+        var delTags = $('#bpl-del-tags').is(':checked');
+        var delAttrs = $('#bpl-del-attrs').is(':checked');
+        var delBrands = $('#bpl-del-brands').is(':checked');
+        var hasTaxPurge = delCats || delTags || delAttrs || delBrands;
 
-        if (mode === 'selected' && !state.selected.length) {
-            showToast(PL.i18n.bulk_no_selection, 'error');
+        // Decide whether products will actually be deleted.
+        var willDeleteProducts =
+            (mode === 'selected' && state.selected.length > 0) ||
+            (mode === 'category' && !!catId) ||
+            (mode === 'all');
+
+        if (!willDeleteProducts && !hasTaxPurge) {
+            if (mode === 'selected') {
+                showToast(PL.i18n.bulk_no_selection, 'error');
+            } else if (mode === 'category') {
+                showToast(PL.i18n.bulk_select_cat, 'error');
+            } else {
+                showToast(PL.i18n.error, 'error');
+            }
             return;
         }
-        if (mode === 'category' && !catId) {
-            showToast(PL.i18n.bulk_select_cat, 'error');
+
+        if (willDeleteProducts) {
+            var confirmMsg = PL.i18n.delete_confirm_1 || 'Are you sure?';
+            if (mode === 'all') {
+                confirmMsg = PL.i18n.delete_confirm_all || confirmMsg;
+            }
+            if (!confirm(confirmMsg)) return;
+
+            if (permanent) {
+                var confirmMsg2 = PL.i18n.delete_confirm_2 || 'PERMANENT DELETE — cannot be undone.';
+                if (!confirm(confirmMsg2)) return;
+            }
+
+            if (fast) {
+                var fastMsg = PL.i18n.fast_delete_confirm || 'FAST DELETE — irreversible. Continue?';
+                if (!confirm(fastMsg)) return;
+            }
+        } else if (hasTaxPurge) {
+            var taxOnlyMsg = PL.i18n.tax_only_confirm || 'Wipe the selected taxonomies (categories/tags/attributes/brands)? This cannot be undone.';
+            if (!confirm(taxOnlyMsg)) return;
+        }
+
+        var params = {
+            mode: mode,
+            category: catId || '',
+            selected_ids: mode === 'selected' ? state.selected.join(',') : '',
+            permanent: permanent ? '1' : '0',
+            delete_images: deleteImages ? '1' : '0',
+            fast: fast ? '1' : '0',
+            delete_cats: delCats ? '1' : '0',
+            delete_tags: delTags ? '1' : '0',
+            delete_attrs: delAttrs ? '1' : '0',
+            delete_brands: delBrands ? '1' : '0'
+        };
+
+        closeBulkModal();
+        runBulkJob('delete', params);
+    }
+
+    // =========================================================================
+    // BULK JOB RUNNER (batched AJAX loop with progress UI)
+    // =========================================================================
+
+    var bulkJob = { id: null, cancelled: false, totalErrors: 0 };
+
+    function openProgressModal(jobType, totalKnown) {
+        var title = jobType === 'delete' ? PL.i18n.bulk_title_delete : PL.i18n.bulk_title_update;
+        $('#bpl-progress-title').text(title || PL.i18n.applying);
+        $('#bpl-progress-stats-text').text(totalKnown ? ('0 / ' + totalKnown) : PL.i18n.bulk_preparing);
+        $('#bpl-progress-percent').text('0%');
+        $('#bpl-progress-fill').css('width', '0%');
+        $('#bpl-progress-errors').hide().text('');
+        $('#bpl-progress-cancel').show().prop('disabled', false);
+        $('#bpl-progress-done').hide();
+        $('#bpl-progress-backdrop').addClass('open').attr('aria-hidden', 'false');
+    }
+
+    function updateProgressModal(processed, total) {
+        var pct = total > 0 ? Math.floor((processed / total) * 100) : 0;
+        $('#bpl-progress-fill').css('width', pct + '%');
+        $('#bpl-progress-stats-text').text(
+            (PL.i18n.bulk_progress || '%1$d / %2$d').replace('%1$d', processed).replace('%2$d', total)
+        );
+        $('#bpl-progress-percent').text(pct + '%');
+    }
+
+    function finishProgressModal(jobType, processed, errorCount, cancelled) {
+        $('#bpl-progress-cancel').hide();
+        $('#bpl-progress-done').show().prop('disabled', false);
+
+        if (cancelled) {
+            $('#bpl-progress-title').text(PL.i18n.bulk_cancelled || 'Cancelled');
+        } else {
+            var template = jobType === 'delete' ? PL.i18n.bulk_complete_delete : PL.i18n.bulk_complete_update;
+            $('#bpl-progress-title').text((template || '%d items').replace('%d', processed));
+        }
+
+        if (errorCount > 0) {
+            $('#bpl-progress-errors')
+                .text((PL.i18n.bulk_errors_count || '%d errors').replace('%d', errorCount))
+                .show();
+        }
+    }
+
+    function closeProgressModal() {
+        $('#bpl-progress-backdrop').removeClass('open').attr('aria-hidden', 'true');
+    }
+
+    function runBulkJob(jobType, params) {
+        bulkJob = { id: null, cancelled: false, totalErrors: 0 };
+        openProgressModal(jobType, 0);
+
+        var prepareData = $.extend({
+            action: 'brikpanel_bulk_job_prepare',
+            security: PL.nonce,
+            job_type: jobType
+        }, params);
+
+        $.ajax({
+            url: PL.ajax_url, type: 'POST', data: prepareData, dataType: 'json'
+        }).done(function (res) {
+            if (!res || !res.success) {
+                closeProgressModal();
+                showToast((res && res.data && res.data.message) || PL.i18n.error, 'error');
+                return;
+            }
+            bulkJob.id = res.data.job_id;
+            bulkJob.total = res.data.total;
+            updateProgressModal(0, bulkJob.total);
+            processNextBatch(jobType, 0, 0, 0);
+        }).fail(function () {
+            closeProgressModal();
+            showToast(PL.i18n.bulk_failed || PL.i18n.error, 'error');
+        });
+    }
+
+    function processNextBatch(jobType, offset, processedSoFar, retryCount) {
+        if (bulkJob.cancelled || !bulkJob.id) {
             return;
         }
-
-        // Double confirmation for dangerous operations
-        var confirmMsg = PL.i18n.delete_confirm_1 || 'Are you sure you want to delete these products?';
-        if (mode === 'all') {
-            confirmMsg = PL.i18n.delete_confirm_all || 'Are you sure you want to delete ALL products? This is very dangerous!';
-        }
-        if (!confirm(confirmMsg)) return;
-
-        if (permanent) {
-            var confirmMsg2 = PL.i18n.delete_confirm_2 || 'PERMANENT DELETE — This cannot be undone. Are you absolutely sure?';
-            if (!confirm(confirmMsg2)) return;
-        }
-
-        var $btn = $('#bpl-bulk-modal-apply');
-        $btn.prop('disabled', true).text(PL.i18n.applying);
 
         $.ajax({
             url: PL.ajax_url,
             type: 'POST',
+            dataType: 'json',
             data: {
-                action: 'brikpanel_bulk_delete_products',
+                action: 'brikpanel_bulk_job_process',
                 security: PL.nonce,
-                mode: mode,
-                category: catId || '',
-                selected_ids: mode === 'selected' ? state.selected.join(',') : '',
-                permanent: permanent ? '1' : '0',
-                delete_images: deleteImages ? '1' : '0'
-            },
-            success: function (res) {
-                $btn.prop('disabled', false).text(PL.i18n.apply);
-                if (res.success) {
-                    showToast(res.data.message, 'success');
-                    state.selected = [];
-                    updateBulkBar();
-                    closeBulkModal();
-                    fetchProducts();
-                } else {
-                    showToast(res.data.message || PL.i18n.error, 'error');
-                }
-            },
-            error: function () {
-                $btn.prop('disabled', false).text(PL.i18n.apply);
-                showToast(PL.i18n.error, 'error');
+                job_id: bulkJob.id,
+                offset: offset
             }
+        }).done(function (res) {
+            if (bulkJob.cancelled) return;
+            if (!res || !res.success) {
+                var msg = (res && res.data && res.data.message) || PL.i18n.error;
+                var expired = res && res.data && res.data.expired;
+                bulkJob.id = null;
+                finishProgressModal(jobType, processedSoFar, bulkJob.totalErrors, false);
+                showToast(msg, 'error');
+                if (expired) { fetchProducts(); }
+                return;
+            }
+
+            var d = res.data;
+            processedSoFar += d.processed || 0;
+            if (d.errors && d.errors.length) {
+                bulkJob.totalErrors += d.errors.length;
+            }
+            updateProgressModal(processedSoFar, d.total);
+
+            if (d.done) {
+                finishProgressModal(jobType, processedSoFar, bulkJob.totalErrors, false);
+                state.selected = [];
+                updateBulkBar();
+                fetchProducts();
+                return;
+            }
+
+            setTimeout(function () {
+                processNextBatch(jobType, d.next_offset, processedSoFar, 0);
+            }, 120);
+        }).fail(function () {
+            if (bulkJob.cancelled) return;
+            if (retryCount < 3) {
+                var delays = [500, 1500, 4000];
+                showToast(PL.i18n.bulk_retrying || 'Retrying...', 'error');
+                setTimeout(function () {
+                    processNextBatch(jobType, offset, processedSoFar, retryCount + 1);
+                }, delays[retryCount]);
+                return;
+            }
+            bulkJob.id = null;
+            finishProgressModal(jobType, processedSoFar, bulkJob.totalErrors, false);
+            showToast(PL.i18n.bulk_failed || PL.i18n.error, 'error');
         });
     }
+
+    function cancelBulkJob() {
+        if (!bulkJob.id) { closeProgressModal(); return; }
+        if (!confirm(PL.i18n.bulk_confirm_cancel || 'Cancel the running job?')) return;
+        bulkJob.cancelled = true;
+        var jobId = bulkJob.id;
+        bulkJob.id = null;
+        $('#bpl-progress-cancel').prop('disabled', true);
+        $.ajax({
+            url: PL.ajax_url, type: 'POST',
+            data: {
+                action: 'brikpanel_bulk_job_cancel',
+                security: PL.nonce,
+                job_id: jobId
+            }
+        }).always(function () {
+            finishProgressModal(null, 0, bulkJob.totalErrors, true);
+            fetchProducts();
+        });
+    }
+
+    $(document).on('click', '#bpl-progress-cancel', cancelBulkJob);
+    $(document).on('click', '#bpl-progress-done', closeProgressModal);
+    $(window).on('beforeunload', function () {
+        if (bulkJob.id && navigator.sendBeacon) {
+            var fd = new FormData();
+            fd.append('action', 'brikpanel_bulk_job_cancel');
+            fd.append('security', PL.nonce);
+            fd.append('job_id', bulkJob.id);
+            navigator.sendBeacon(PL.ajax_url, fd);
+        }
+    });
 
     // =========================================================================
     // BOOT

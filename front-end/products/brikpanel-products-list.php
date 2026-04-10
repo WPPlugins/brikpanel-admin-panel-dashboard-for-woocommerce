@@ -29,12 +29,19 @@ class Brikpanel_Products_List {
         add_action('wp_ajax_brikpanel_bulk_action_products', [$this, 'ajax_bulk_action']);
         add_action('wp_ajax_brikpanel_delete_product', [$this, 'ajax_delete_product']);
         add_action('wp_ajax_brikpanel_toggle_status', [$this, 'ajax_toggle_status']);
-        add_action('wp_ajax_brikpanel_bulk_update_products', [$this, 'ajax_bulk_update']);
         add_action('wp_ajax_brikpanel_get_variation_attributes', [$this, 'ajax_get_variation_attributes']);
         add_action('wp_ajax_brikpanel_get_variations', [$this, 'ajax_get_variations']);
         add_action('wp_ajax_brikpanel_save_variation', [$this, 'ajax_save_variation']);
-        add_action('wp_ajax_brikpanel_bulk_delete_products', [$this, 'ajax_bulk_delete']);
+        add_action('wp_ajax_brikpanel_bulk_job_prepare', [$this, 'ajax_bulk_job_prepare']);
+        add_action('wp_ajax_brikpanel_bulk_job_process', [$this, 'ajax_bulk_job_process']);
+        add_action('wp_ajax_brikpanel_bulk_job_cancel',  [$this, 'ajax_bulk_job_cancel']);
     }
+
+    const BULK_BATCH_UPDATE      = 50;
+    const BULK_BATCH_DELETE      = 50;
+    const BULK_BATCH_DELETE_FAST = 200;
+    const BULK_JOB_TRANSIENT     = 'brikpanel_bulk_job_';
+    const BULK_JOB_TTL           = HOUR_IN_SECONDS;
 
     // =========================================================================
     // PAGE REGISTRATION & REDIRECT
@@ -422,6 +429,47 @@ class Brikpanel_Products_List {
                                     <?php esc_html_e('Also delete product images', 'brikpanel'); ?>
                                 </label>
                             </div>
+                            <div class="brikpanel-pl-modal-divider"></div>
+                            <div class="brikpanel-pl-modal-field-label"><?php esc_html_e('Also wipe taxonomies (optional)', 'brikpanel'); ?></div>
+                            <div class="bpl-del-tax-grid">
+                                <label class="brikpanel-pl-modal-check">
+                                    <input type="checkbox" id="bpl-del-cats">
+                                    <?php esc_html_e('Categories', 'brikpanel'); ?>
+                                </label>
+                                <label class="brikpanel-pl-modal-check">
+                                    <input type="checkbox" id="bpl-del-tags">
+                                    <?php esc_html_e('Tags', 'brikpanel'); ?>
+                                </label>
+                                <label class="brikpanel-pl-modal-check">
+                                    <input type="checkbox" id="bpl-del-attrs">
+                                    <?php esc_html_e('Attributes', 'brikpanel'); ?>
+                                </label>
+                                <label class="brikpanel-pl-modal-check">
+                                    <input type="checkbox" id="bpl-del-brands">
+                                    <?php esc_html_e('Brands', 'brikpanel'); ?>
+                                </label>
+                            </div>
+                            <p class="brikpanel-pl-modal-hint"><?php esc_html_e('When checked, ALL terms in the selected taxonomies are removed after products are deleted — not only those linked to the deleted products.', 'brikpanel'); ?></p>
+                            <div class="brikpanel-pl-modal-divider"></div>
+                            <div class="brikpanel-pl-modal-field">
+                                <label class="brikpanel-pl-modal-check">
+                                    <input type="checkbox" id="bpl-del-fast">
+                                    <strong><?php esc_html_e('⚡ Fast delete (advanced)', 'brikpanel'); ?></strong>
+                                </label>
+                                <p class="brikpanel-pl-modal-hint bpl-fast-hint"><?php esc_html_e('Deletes products directly from the database in seconds. Use for very large stores (5k+ products).', 'brikpanel'); ?></p>
+                            </div>
+                            <div class="brikpanel-pl-modal-danger-banner bpl-fast-warning" id="bpl-del-fast-warning" style="display:none;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                <div>
+                                    <strong><?php esc_html_e('Fast mode bypasses plugin hooks:', 'brikpanel'); ?></strong>
+                                    <ul class="bpl-fast-warning-list">
+                                        <li><?php esc_html_e('Always permanent — no trash, no undo.', 'brikpanel'); ?></li>
+                                        <li><?php esc_html_e('Image files stay in uploads/ as orphans (media library entries are removed but the files on disk are not).', 'brikpanel'); ?></li>
+                                        <li><?php esc_html_e('SEO, search index, cache and analytics plugins will not be notified and may show stale data until re-indexed.', 'brikpanel'); ?></li>
+                                        <li><?php esc_html_e('Third-party custom tables tied to products will not be cleaned.', 'brikpanel'); ?></li>
+                                    </ul>
+                                </div>
+                            </div>
                             <p class="brikpanel-pl-modal-info" id="bpl-del-sel-info" style="display:none;"></p>
                         </div>
 
@@ -429,6 +477,29 @@ class Brikpanel_Products_List {
                     <div class="brikpanel-pl-modal-footer">
                         <button type="button" class="brikpanel-pl-btn secondary" id="bpl-bulk-modal-cancel"><?php esc_html_e('Cancel', 'brikpanel'); ?></button>
                         <button type="button" class="brikpanel-pl-btn primary" id="bpl-bulk-modal-apply"><?php esc_html_e('Apply', 'brikpanel'); ?></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bulk Progress Modal -->
+            <div class="bpl-progress-backdrop" id="bpl-progress-backdrop" aria-hidden="true">
+                <div class="bpl-progress-card" role="dialog" aria-modal="true" aria-labelledby="bpl-progress-title">
+                    <div class="bpl-progress-header">
+                        <h3 id="bpl-progress-title"><?php esc_html_e('Processing...', 'brikpanel'); ?></h3>
+                    </div>
+                    <div class="bpl-progress-body">
+                        <div class="bpl-progress-bar" aria-hidden="true">
+                            <div class="bpl-progress-bar-fill" id="bpl-progress-fill"></div>
+                        </div>
+                        <div class="bpl-progress-stats">
+                            <span id="bpl-progress-stats-text">0 / 0</span>
+                            <span id="bpl-progress-percent">0%</span>
+                        </div>
+                        <p class="bpl-progress-errors" id="bpl-progress-errors" hidden></p>
+                    </div>
+                    <div class="bpl-progress-footer">
+                        <button type="button" class="brikpanel-pl-btn secondary" id="bpl-progress-cancel"><?php esc_html_e('Cancel', 'brikpanel'); ?></button>
+                        <button type="button" class="brikpanel-pl-btn primary" id="bpl-progress-done" hidden><?php esc_html_e('Done', 'brikpanel'); ?></button>
                     </div>
                 </div>
             </div>
@@ -843,118 +914,518 @@ class Brikpanel_Products_List {
         ]);
     }
     // =========================================================================
-    // AJAX: BULK UPDATE (price/stock operations)
+    // AJAX: BULK JOBS (batched prepare/process/cancel)
     // =========================================================================
 
-    public function ajax_bulk_update() {
+    private static $bulk_update_actions = [
+        'set_regular_price',
+        'set_sale_price',
+        'increase_price_percent',
+        'decrease_price_percent',
+        'sale_from_regular_percent',
+        'set_stock',
+        'increase_stock',
+        'remove_sale_price',
+    ];
+
+    /**
+     * PREPARE phase — resolves target parent product IDs once,
+     * stores the job in a transient, returns the job ID + total.
+     */
+    public function ajax_bulk_job_prepare() {
         check_ajax_referer('brikpanel_products_list_nonce', 'security');
 
-        if (!current_user_can('edit_products')) {
+        $job_type = sanitize_key($_POST['job_type'] ?? '');
+        if (!in_array($job_type, ['update', 'delete'], true)) {
+            wp_send_json_error(['message' => __('Invalid job type.', 'brikpanel')]);
+        }
+
+        $required_cap = $job_type === 'delete' ? 'delete_products' : 'edit_products';
+        if (!current_user_can($required_cap)) {
             wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
         }
 
-        $mode      = sanitize_key($_POST['mode'] ?? 'selected');
-        $action    = sanitize_key($_POST['bulk_action'] ?? '');
-        $value     = sanitize_text_field($_POST['value'] ?? '');
-        $cat_id    = intval($_POST['category'] ?? 0);
-        $attr_key  = sanitize_text_field($_POST['attr_key'] ?? '');
-        $attr_val  = sanitize_text_field($_POST['attr_val'] ?? '');
+        $mode = sanitize_key($_POST['mode'] ?? 'selected');
 
-        $allowed = ['set_regular_price', 'set_sale_price', 'increase_price_percent', 'decrease_price_percent', 'sale_from_regular_percent', 'set_stock', 'increase_stock', 'remove_sale_price'];
-        if (!in_array($action, $allowed, true)) {
-            wp_send_json_error(['message' => __('Invalid action.', 'brikpanel')]);
-        }
+        // Detect taxonomy-purge intent early so we can allow an empty
+        // product set when the user only wants to wipe taxonomies.
+        $has_tax_purge = $job_type === 'delete' && (
+            ($_POST['delete_cats']   ?? '0') === '1' ||
+            ($_POST['delete_tags']   ?? '0') === '1' ||
+            ($_POST['delete_attrs']  ?? '0') === '1' ||
+            ($_POST['delete_brands'] ?? '0') === '1'
+        );
 
-        // Get product IDs
+        // Resolve parent product IDs.
         $ids = [];
         if ($mode === 'selected') {
             $raw = sanitize_text_field($_POST['selected_ids'] ?? '');
-            $ids = array_filter(array_map('intval', explode(',', $raw)));
-            if (empty($ids)) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
+            if (empty($ids) && !$has_tax_purge) {
                 wp_send_json_error(['message' => __('No products selected.', 'brikpanel')]);
             }
         } elseif ($mode === 'category') {
+            $cat_id = intval($_POST['category'] ?? 0);
             if ($cat_id < 1) {
-                wp_send_json_error(['message' => __('Please select a category.', 'brikpanel')]);
+                if (!$has_tax_purge) {
+                    wp_send_json_error(['message' => __('Please select a category.', 'brikpanel')]);
+                }
+            } else {
+                $statuses = $job_type === 'delete'
+                    ? ['publish', 'draft', 'pending', 'private', 'trash']
+                    : 'publish';
+                $ids = get_posts([
+                    'post_type'      => 'product',
+                    'post_status'    => $statuses,
+                    'posts_per_page' => -1,
+                    'fields'         => 'ids',
+                    'tax_query'      => [[
+                        'taxonomy' => 'product_cat',
+                        'field'    => 'term_id',
+                        'terms'    => $cat_id,
+                    ]],
+                    'no_found_rows'  => true,
+                ]);
             }
+        } elseif ($mode === 'all' && $job_type === 'delete') {
             $ids = get_posts([
                 'post_type'      => 'product',
-                'post_status'    => 'publish',
+                'post_status'    => ['publish', 'draft', 'pending', 'private', 'trash'],
                 'posts_per_page' => -1,
                 'fields'         => 'ids',
-                'tax_query'      => [['taxonomy' => 'product_cat', 'field' => 'term_id', 'terms' => $cat_id]],
+                'no_found_rows'  => true,
             ]);
+        } else {
+            wp_send_json_error(['message' => __('Invalid mode.', 'brikpanel')]);
         }
 
-        if (empty($ids)) {
+        if (empty($ids) && !$has_tax_purge) {
             wp_send_json_error(['message' => __('No products found.', 'brikpanel')]);
         }
 
-        $is_price      = in_array($action, ['set_regular_price', 'set_sale_price', 'increase_price_percent', 'decrease_price_percent', 'remove_sale_price', 'sale_from_regular_percent'], true);
-        $has_attr_filter = ($attr_key !== '' && $attr_val !== '');
-        $count  = 0;
-        $synced = [];
+        // Collect and validate params per job type.
+        $params = [];
+        if ($job_type === 'update') {
+            $action = sanitize_key($_POST['bulk_action'] ?? '');
+            if (!in_array($action, self::$bulk_update_actions, true)) {
+                wp_send_json_error(['message' => __('Invalid action.', 'brikpanel')]);
+            }
+            $params = [
+                'action'   => $action,
+                'value'    => sanitize_text_field($_POST['value'] ?? ''),
+                'attr_key' => sanitize_text_field($_POST['attr_key'] ?? ''),
+                'attr_val' => sanitize_text_field($_POST['attr_val'] ?? ''),
+            ];
+        } else { // delete
+            $fast = ($_POST['fast'] ?? '0') === '1';
+            $params = [
+                'permanent'     => $fast ? true : (($_POST['permanent'] ?? '0') === '1'),
+                'delete_images' => $fast ? false : (($_POST['delete_images'] ?? '0') === '1'),
+                'fast'          => $fast,
+                'delete_cats'   => ($_POST['delete_cats'] ?? '0') === '1',
+                'delete_tags'   => ($_POST['delete_tags'] ?? '0') === '1',
+                'delete_attrs'  => ($_POST['delete_attrs'] ?? '0') === '1',
+                'delete_brands' => ($_POST['delete_brands'] ?? '0') === '1',
+            ];
+        }
 
-        foreach ($ids as $pid) {
-            $product = wc_get_product($pid);
-            if (!$product) continue;
+        $job_id = function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : md5(uniqid('', true));
+        $payload = [
+            'type'       => $job_type,
+            'ids'        => array_values(array_map('intval', $ids)),
+            'params'     => $params,
+            'created_by' => get_current_user_id(),
+            'created_at' => time(),
+        ];
 
-            if ($product->get_type() === 'variable') {
-                if ($is_price || $has_attr_filter) {
-                    foreach ($product->get_children() as $vid) {
-                        $v = wc_get_product($vid);
-                        if (!$v) continue;
-                        if ($has_attr_filter) {
-                            $v_attrs = $v->get_attributes();
-                            $match = false;
-                            foreach ($v_attrs as $k => $vl) {
-                                if ($k === $attr_key && $vl === $attr_val) { $match = true; break; }
-                            }
-                            if (!$match) continue;
-                        }
-                        $this->apply_bulk_action($v, $action, $value);
-                        $v->save();
-                        $count++;
-                    }
-                    $synced[$pid] = true;
-                } else {
-                    if ($product->get_manage_stock()) {
-                        $this->apply_bulk_action($product, $action, $value);
-                        $product->save();
-                        $count++;
-                    } else {
-                        foreach ($product->get_children() as $vid) {
-                            $v = wc_get_product($vid);
-                            if (!$v) continue;
-                            $this->apply_bulk_action($v, $action, $value);
-                            $v->save();
-                            $count++;
-                        }
-                    }
-                }
-            } else {
-                if ($has_attr_filter) continue;
-                $this->apply_bulk_action($product, $action, $value);
-                $product->save();
-                $count++;
-                if ($product->is_type('variation')) {
-                    $synced[$product->get_parent_id()] = true;
-                }
+        set_transient(self::BULK_JOB_TRANSIENT . $job_id, $payload, self::BULK_JOB_TTL);
+
+        $is_fast    = $job_type === 'delete' && !empty($params['fast']);
+        $batch_size = $job_type === 'delete'
+            ? ($is_fast ? self::BULK_BATCH_DELETE_FAST : self::BULK_BATCH_DELETE)
+            : self::BULK_BATCH_UPDATE;
+        $batch_size = (int) apply_filters('brikpanel_bulk_batch_size', $batch_size, $job_type);
+
+        wp_send_json_success([
+            'job_id'     => $job_id,
+            'total'      => count($payload['ids']),
+            'batch_size' => max(1, $batch_size),
+            'type'       => $job_type,
+        ]);
+    }
+
+    /**
+     * PROCESS phase — loads the job transient, slices the next batch,
+     * runs the per-product logic, returns progress.
+     */
+    public function ajax_bulk_job_process() {
+        check_ajax_referer('brikpanel_products_list_nonce', 'security');
+
+        $job_id = sanitize_text_field($_POST['job_id'] ?? '');
+        if (!preg_match('/^[a-f0-9\-]{32,36}$/', $job_id)) {
+            wp_send_json_error(['message' => __('Invalid job id.', 'brikpanel')]);
+        }
+
+        $payload = get_transient(self::BULK_JOB_TRANSIENT . $job_id);
+        if (!is_array($payload) || empty($payload['type']) || !isset($payload['ids'])) {
+            wp_send_json_error(['message' => __('Job not found or expired.', 'brikpanel'), 'expired' => true]);
+        }
+
+        if ((int) $payload['created_by'] !== get_current_user_id()) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
+        }
+
+        $job_type = $payload['type'];
+        $required_cap = $job_type === 'delete' ? 'delete_products' : 'edit_products';
+        if (!current_user_can($required_cap)) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
+        }
+
+        $total  = count($payload['ids']);
+        $offset = max(0, intval($_POST['offset'] ?? 0));
+
+        $is_fast    = $job_type === 'delete' && !empty($payload['params']['fast']);
+        $batch_size = $job_type === 'delete'
+            ? ($is_fast ? self::BULK_BATCH_DELETE_FAST : self::BULK_BATCH_DELETE)
+            : self::BULK_BATCH_UPDATE;
+        $batch_size = (int) apply_filters('brikpanel_bulk_batch_size', $batch_size, $job_type);
+        $batch_size = max(1, $batch_size);
+
+        $slice = array_slice($payload['ids'], $offset, $batch_size);
+
+        @set_time_limit(0);
+        wp_suspend_cache_addition(true);
+        wp_defer_term_counting(true);
+
+        if ($job_type === 'update') {
+            $result = $this->process_update_batch($slice, $payload['params']);
+        } elseif ($is_fast) {
+            $result = $this->process_delete_batch_fast($slice);
+        } else {
+            $result = $this->process_delete_batch($slice, $payload['params']);
+        }
+
+        wp_defer_term_counting(false);
+        wp_suspend_cache_addition(false);
+
+        $next_offset = $offset + count($slice);
+        $done        = $next_offset >= $total;
+
+        if ($done) {
+            delete_transient(self::BULK_JOB_TRANSIENT . $job_id);
+            wc_delete_product_transients();
+            if ($job_type === 'delete') {
+                $this->purge_taxonomies($payload['params']);
+            }
+            if ($is_fast) {
+                $this->fast_delete_finalize();
             }
         }
 
-        foreach (array_keys($synced) as $pid) {
-            WC_Product_Variable::sync($pid);
+        wp_send_json_success([
+            'processed'   => $result['processed'],
+            'next_offset' => $next_offset,
+            'total'       => $total,
+            'done'        => $done,
+            'errors'      => $result['errors'],
+        ]);
+    }
+
+    /**
+     * CANCEL — delete the job transient so the client loop stops.
+     */
+    public function ajax_bulk_job_cancel() {
+        check_ajax_referer('brikpanel_products_list_nonce', 'security');
+
+        $job_id = sanitize_text_field($_POST['job_id'] ?? '');
+        if (!preg_match('/^[a-f0-9\-]{32,36}$/', $job_id)) {
+            wp_send_json_error(['message' => __('Invalid job id.', 'brikpanel')]);
         }
 
-        wp_send_json_success([
-            'message' => sprintf(
-                /* translators: %d: number of products/variations updated */
-                __('%d products updated successfully.', 'brikpanel'),
-                $count
-            ),
-            'count' => $count,
+        $payload = get_transient(self::BULK_JOB_TRANSIENT . $job_id);
+        if (is_array($payload) && (int) ($payload['created_by'] ?? 0) === get_current_user_id()) {
+            delete_transient(self::BULK_JOB_TRANSIENT . $job_id);
+        }
+
+        wp_send_json_success(['cancelled' => true]);
+    }
+
+    /**
+     * Per-batch worker for bulk update (price/stock).
+     * Extracted from the old ajax_bulk_update() loop so it can run in AJAX chunks.
+     */
+    private function process_update_batch(array $parent_ids, array $params) {
+        $action   = $params['action'] ?? '';
+        $value    = $params['value'] ?? '';
+        $attr_key = $params['attr_key'] ?? '';
+        $attr_val = $params['attr_val'] ?? '';
+
+        $is_price = in_array($action, [
+            'set_regular_price', 'set_sale_price',
+            'increase_price_percent', 'decrease_price_percent',
+            'remove_sale_price', 'sale_from_regular_percent',
+        ], true);
+        $has_attr_filter = ($attr_key !== '' && $attr_val !== '');
+
+        $processed = 0;
+        $errors    = [];
+        $synced    = [];
+
+        foreach ($parent_ids as $pid) {
+            try {
+                $product = wc_get_product($pid);
+                if (!$product) continue;
+
+                if ($product->get_type() === 'variable') {
+                    if ($is_price || $has_attr_filter) {
+                        foreach ($product->get_children() as $vid) {
+                            $v = wc_get_product($vid);
+                            if (!$v) continue;
+                            if ($has_attr_filter) {
+                                $match = false;
+                                foreach ($v->get_attributes() as $k => $vl) {
+                                    if ($k === $attr_key && $vl === $attr_val) { $match = true; break; }
+                                }
+                                if (!$match) continue;
+                            }
+                            $this->apply_bulk_action($v, $action, $value);
+                            $v->save();
+                            $processed++;
+                        }
+                        $synced[$pid] = true;
+                    } else {
+                        if ($product->get_manage_stock()) {
+                            $this->apply_bulk_action($product, $action, $value);
+                            $product->save();
+                            $processed++;
+                        } else {
+                            foreach ($product->get_children() as $vid) {
+                                $v = wc_get_product($vid);
+                                if (!$v) continue;
+                                $this->apply_bulk_action($v, $action, $value);
+                                $v->save();
+                                $processed++;
+                            }
+                            $synced[$pid] = true;
+                        }
+                    }
+                } else {
+                    if ($has_attr_filter) continue;
+                    $this->apply_bulk_action($product, $action, $value);
+                    $product->save();
+                    $processed++;
+                    if ($product->is_type('variation')) {
+                        $synced[$product->get_parent_id()] = true;
+                    }
+                }
+            } catch (\Throwable $e) {
+                $errors[] = ['id' => $pid, 'message' => $e->getMessage()];
+            }
+        }
+
+        // Sync variable parents touched in this batch.
+        foreach (array_keys($synced) as $parent_id) {
+            try {
+                WC_Product_Variable::sync($parent_id);
+            } catch (\Throwable $e) {
+                $errors[] = ['id' => $parent_id, 'message' => $e->getMessage()];
+            }
+        }
+
+        return ['processed' => $processed, 'errors' => $errors];
+    }
+
+    /**
+     * Fast-mode delete: direct SQL DELETE across product tables.
+     * Bypasses WordPress/WooCommerce hooks — third-party plugins
+     * (SEO, search, cache, analytics) will not be notified. Image
+     * files are NOT removed from the filesystem. Much faster than
+     * wp_delete_post for very large stores.
+     */
+    private function process_delete_batch_fast(array $parent_ids) {
+        global $wpdb;
+
+        $parent_ids = array_values(array_filter(array_map('intval', $parent_ids)));
+        if (empty($parent_ids)) {
+            return ['processed' => 0, 'errors' => []];
+        }
+
+        $parent_list = implode(',', $parent_ids);
+
+        // Expand variations (children of variable parents).
+        $variation_ids = $wpdb->get_col(
+            "SELECT ID FROM {$wpdb->posts}
+             WHERE post_type = 'product_variation'
+             AND post_parent IN ($parent_list)"
+        );
+        $variation_ids = array_map('intval', $variation_ids);
+
+        $all_ids  = array_merge($parent_ids, $variation_ids);
+        $all_list = implode(',', $all_ids);
+
+        $errors = [];
+        $run    = function ($sql) use ($wpdb, &$errors) {
+            $ok = $wpdb->query($sql);
+            if ($ok === false && $wpdb->last_error) {
+                $errors[] = ['id' => 0, 'message' => $wpdb->last_error];
+            }
+        };
+
+        // Core WP tables.
+        $run("DELETE FROM {$wpdb->posts} WHERE ID IN ($all_list)");
+        $run("DELETE FROM {$wpdb->postmeta} WHERE post_id IN ($all_list)");
+        $run("DELETE FROM {$wpdb->term_relationships} WHERE object_id IN ($all_list)");
+
+        // Product reviews (comments) + their meta.
+        $run("DELETE cm FROM {$wpdb->commentmeta} cm
+              INNER JOIN {$wpdb->comments} c ON cm.comment_id = c.comment_ID
+              WHERE c.comment_post_ID IN ($all_list)");
+        $run("DELETE FROM {$wpdb->comments} WHERE comment_post_ID IN ($all_list)");
+
+        // WooCommerce lookup tables (guarded by existence checks).
+        $meta_lookup = $wpdb->prefix . 'wc_product_meta_lookup';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $meta_lookup)) === $meta_lookup) {
+            $run("DELETE FROM {$meta_lookup} WHERE product_id IN ($all_list)");
+        }
+        $attr_lookup = $wpdb->prefix . 'wc_product_attributes_lookup';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $attr_lookup)) === $attr_lookup) {
+            $run("DELETE FROM {$attr_lookup}
+                  WHERE product_id IN ($all_list)
+                  OR product_or_parent_id IN ($all_list)");
+        }
+
+        return ['processed' => count($parent_ids), 'errors' => $errors];
+    }
+
+    /**
+     * Wipe product taxonomies the user opted into when the delete job
+     * finishes. Each flag is independent. Empty terms or missing
+     * taxonomies are skipped silently.
+     */
+    private function purge_taxonomies(array $params) {
+        if (!empty($params['delete_cats'])) {
+            $this->purge_taxonomy_terms('product_cat');
+        }
+        if (!empty($params['delete_tags'])) {
+            $this->purge_taxonomy_terms('product_tag');
+        }
+        if (!empty($params['delete_brands'])) {
+            $brand_taxonomies = ['product_brand', 'pwb-brand', 'yith_product_brand', 'pa_brand'];
+            foreach ($brand_taxonomies as $tax) {
+                if (taxonomy_exists($tax)) {
+                    $this->purge_taxonomy_terms($tax);
+                }
+            }
+        }
+        if (!empty($params['delete_attrs'])) {
+            if (function_exists('wc_get_attribute_taxonomies')) {
+                $attrs = wc_get_attribute_taxonomies();
+                foreach ($attrs as $attr) {
+                    $tax = function_exists('wc_attribute_taxonomy_name')
+                        ? wc_attribute_taxonomy_name($attr->attribute_name)
+                        : 'pa_' . $attr->attribute_name;
+                    if (taxonomy_exists($tax)) {
+                        $this->purge_taxonomy_terms($tax);
+                    }
+                    if (function_exists('wc_delete_attribute')) {
+                        wc_delete_attribute((int) $attr->attribute_id);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Delete every term inside a taxonomy using WP's wp_delete_term,
+     * so hooks and term_relationships cleanup still fire. Used by
+     * purge_taxonomies() — one-shot call at job completion.
+     */
+    private function purge_taxonomy_terms($taxonomy) {
+        if (!taxonomy_exists($taxonomy)) {
+            return;
+        }
+        $term_ids = get_terms([
+            'taxonomy'   => $taxonomy,
+            'hide_empty' => false,
+            'fields'     => 'ids',
         ]);
+        if (is_wp_error($term_ids) || empty($term_ids)) {
+            return;
+        }
+        foreach ($term_ids as $tid) {
+            wp_delete_term((int) $tid, $taxonomy);
+        }
+    }
+
+    /**
+     * Run once after a fast-delete job finishes — recompute term counts
+     * for product taxonomies (direct SQL skipped the normal hooks).
+     */
+    private function fast_delete_finalize() {
+        $taxonomies = ['product_cat', 'product_tag'];
+        foreach ($taxonomies as $tax) {
+            if (!taxonomy_exists($tax)) continue;
+            $term_ids = get_terms([
+                'taxonomy'   => $tax,
+                'hide_empty' => false,
+                'fields'     => 'ids',
+            ]);
+            if (!empty($term_ids) && !is_wp_error($term_ids)) {
+                wp_update_term_count_now($term_ids, $tax);
+            }
+        }
+        wp_cache_flush();
+    }
+
+    /**
+     * Per-batch worker for bulk delete (trash or permanent).
+     * Extracted from the old ajax_bulk_delete() loop.
+     */
+    private function process_delete_batch(array $parent_ids, array $params) {
+        $permanent   = !empty($params['permanent']);
+        $delete_imgs = !empty($params['delete_images']);
+
+        $processed = 0;
+        $errors    = [];
+
+        foreach ($parent_ids as $pid) {
+            try {
+                if (!current_user_can('delete_post', $pid)) continue;
+
+                if ($delete_imgs) {
+                    $thumb_id = get_post_thumbnail_id($pid);
+                    if ($thumb_id) wp_delete_attachment($thumb_id, true);
+                    $gallery = get_post_meta($pid, '_product_image_gallery', true);
+                    if ($gallery) {
+                        foreach (explode(',', $gallery) as $att_id) {
+                            $att_id = (int) $att_id;
+                            if ($att_id > 0) wp_delete_attachment($att_id, true);
+                        }
+                    }
+                }
+
+                if ($permanent) {
+                    $product = wc_get_product($pid);
+                    if ($product && $product->get_type() === 'variable') {
+                        foreach ($product->get_children() as $vid) {
+                            if ($delete_imgs) {
+                                $vimg = get_post_thumbnail_id($vid);
+                                if ($vimg) wp_delete_attachment($vimg, true);
+                            }
+                            wp_delete_post($vid, true);
+                        }
+                    }
+                    wp_delete_post($pid, true);
+                } else {
+                    wp_trash_post($pid);
+                }
+                $processed++;
+            } catch (\Throwable $e) {
+                $errors[] = ['id' => $pid, 'message' => $e->getMessage()];
+            }
+        }
+
+        return ['processed' => $processed, 'errors' => $errors];
     }
 
     private function apply_bulk_action(&$product, $action, $value) {
@@ -1082,100 +1553,6 @@ class Brikpanel_Products_List {
         WC_Product_Variable::sync($v->get_parent_id());
 
         wp_send_json_success(['message' => __('Variation updated!', 'brikpanel')]);
-    }
-
-    // =========================================================================
-    // AJAX: BULK DELETE PRODUCTS
-    // =========================================================================
-
-    public function ajax_bulk_delete() {
-        check_ajax_referer('brikpanel_products_list_nonce', 'security');
-
-        if (!current_user_can('delete_products')) {
-            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
-        }
-
-        $mode        = sanitize_key($_POST['mode'] ?? '');
-        $cat_id      = intval($_POST['category'] ?? 0);
-        $permanent   = ($_POST['permanent'] ?? '0') === '1';
-        $delete_imgs = ($_POST['delete_images'] ?? '0') === '1';
-
-        $ids = [];
-        if ($mode === 'selected') {
-            $raw = sanitize_text_field($_POST['selected_ids'] ?? '');
-            $ids = array_filter(array_map('intval', explode(',', $raw)));
-        } elseif ($mode === 'category') {
-            if ($cat_id < 1) {
-                wp_send_json_error(['message' => __('Please select a category.', 'brikpanel')]);
-            }
-            $ids = get_posts([
-                'post_type'      => 'product',
-                'post_status'    => ['publish', 'draft', 'pending', 'private', 'trash'],
-                'posts_per_page' => -1,
-                'fields'         => 'ids',
-                'tax_query'      => [['taxonomy' => 'product_cat', 'field' => 'term_id', 'terms' => $cat_id]],
-            ]);
-        } elseif ($mode === 'all') {
-            $ids = get_posts([
-                'post_type'      => 'product',
-                'post_status'    => ['publish', 'draft', 'pending', 'private', 'trash'],
-                'posts_per_page' => -1,
-                'fields'         => 'ids',
-            ]);
-        }
-
-        if (empty($ids)) {
-            wp_send_json_error(['message' => __('No products found.', 'brikpanel')]);
-        }
-
-        set_time_limit(0);
-        $count = 0;
-
-        foreach ($ids as $pid) {
-            if (!current_user_can('delete_post', $pid)) continue;
-
-            if ($delete_imgs) {
-                $thumb_id = get_post_thumbnail_id($pid);
-                if ($thumb_id) wp_delete_attachment($thumb_id, true);
-                $gallery = get_post_meta($pid, '_product_image_gallery', true);
-                if ($gallery) {
-                    foreach (explode(',', $gallery) as $att_id) {
-                        wp_delete_attachment((int) $att_id, true);
-                    }
-                }
-            }
-
-            if ($permanent) {
-                // Also delete variations
-                $product = wc_get_product($pid);
-                if ($product && $product->get_type() === 'variable') {
-                    foreach ($product->get_children() as $vid) {
-                        if ($delete_imgs) {
-                            $vimg = get_post_thumbnail_id($vid);
-                            if ($vimg) wp_delete_attachment($vimg, true);
-                        }
-                        wp_delete_post($vid, true);
-                    }
-                }
-                wp_delete_post($pid, true);
-            } else {
-                wp_trash_post($pid);
-            }
-            $count++;
-        }
-
-        wc_delete_product_transients();
-
-        wp_send_json_success([
-            'message' => sprintf(
-                /* translators: %d: number of products deleted */
-                $permanent
-                    ? __('%d products permanently deleted.', 'brikpanel')
-                    : __('%d products moved to trash.', 'brikpanel'),
-                $count
-            ),
-            'count' => $count,
-        ]);
     }
 
     // =========================================================================
