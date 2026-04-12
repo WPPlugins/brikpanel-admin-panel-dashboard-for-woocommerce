@@ -6,7 +6,7 @@
  * Displayed once per user; dismissed via AJAX.
  *
  * @package BrikPanel
- * @since   2.0.4
+ * @since   2.0.5
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

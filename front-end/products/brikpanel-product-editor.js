@@ -9,7 +9,7 @@
     var PE = brikpanelPE || {};
     var productData = window.brikpanelProductData || {};
 
-    var state = { images: [], saving: false, dirty: false, varTemplate: null, varAttributes: [], variations: [], downloads: [] };
+    var state = { images: [], saving: false, dirty: false, varTemplate: null, varAttributes: [], variations: [], downloads: [], tags: [] };
 
     function init() {
         bindEvents();
@@ -22,6 +22,7 @@
         initSeoPreview();
         initAutoSave();
         initInlineEdit();
+        initTags();
         loadExistingData();
     }
 
@@ -448,17 +449,27 @@
 
     function renderVarTable() {
         var $tb = $('#bpe-var-table-body').empty(), sep = PE.decimal_sep || ',';
+        var hasCogs = productData.cogs_enabled || false;
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
             var stk = v.stock_quantity !== '' && v.stock_quantity !== null ? v.stock_quantity : '';
-            var imgCount = v.images ? v.images.length : 0;
+            var cogsv = hasCogs && v.cogs_value ? ('' + v.cogs_value).replace('.', sep) : '';
+            var varStatus = v.stock_status || 'instock';
             var imgCellHtml = buildVarImageCell(v.images, idx);
+            var cogsTd = hasCogs ? '<td><input type="text" class="var-cogs" value="' + esc(cogsv) + '" data-price="1" placeholder="0' + sep + '00"></td>' : '';
+            var statusTd = '<td><select class="var-stock-status">' +
+                '<option value="instock"' + (varStatus === 'instock' ? ' selected' : '') + '>' + (PE.i18n.in_stock || 'In stock') + '</option>' +
+                '<option value="outofstock"' + (varStatus === 'outofstock' ? ' selected' : '') + '>' + (PE.i18n.out_of_stock || 'Out of stock') + '</option>' +
+                '<option value="onbackorder"' + (varStatus === 'onbackorder' ? ' selected' : '') + '>' + (PE.i18n.on_backorder || 'On backorder') + '</option>' +
+                '</select></td>';
             $tb.append('<tr data-idx="' + idx + '">' +
                 '<td class="var-name">' + esc(v.name) + '</td>' +
                 '<td><input type="text" class="var-price" value="' + esc(pv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
                 '<td><input type="text" class="var-sale-price" value="' + esc(sv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
                 '<td><input type="number" class="var-stock" value="' + esc('' + stk) + '" min="0" placeholder="0"></td>' +
+                statusTd +
+                cogsTd +
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
                 '<td>' + imgCellHtml + '</td></tr>');
         });
@@ -556,6 +567,8 @@
             data.sale_price = $('#bpe-sale-toggle').is(':checked') ? parsePrice($('#bpe-sale-price').val(), sep) : '';
         }
         data.stock_quantity = $('#bpe-stock').val();
+        data.stock_status = $('#bpe-stock-status').val() || 'instock';
+        data.cogs_value = parsePrice($('#bpe-cogs').val() || '', sep);
         data.weight = $('#bpe-weight-toggle').is(':checked') ? parsePrice($('#bpe-weight').val(), sep) : '';
 
         // Dimensions
@@ -583,16 +596,35 @@
         var cats = []; $('input[name="category_ids[]"]:checked').each(function () { cats.push($(this).val()); });
         data.category_ids = cats.join(',');
 
+        // Tags
+        data.tag_names = state.tags.join(',');
+
+        // Third-party metabox + WC Product Data custom fields
+        $('.brikpanel-pe-metaboxes-wrap :input[name], .brikpanel-pe-wc-fields :input[name]').each(function () {
+            var $el = $(this), name = $el.attr('name');
+            if (!name || data.hasOwnProperty(name)) return;
+            if ($el.is(':checkbox') || $el.is(':radio')) {
+                if ($el.is(':checked')) data[name] = $el.val();
+            } else {
+                data[name] = $el.val();
+            }
+        });
+
         if (isVar) {
             data.attributes = JSON.stringify(state.varAttributes);
             var tv = [];
             $('#bpe-var-table-body tr').each(function (idx) {
                 var v = state.variations[idx]; if (!v) return;
-                tv.push({ id: v.id || 0, attributes: v.attributes,
+                var varObj = { id: v.id || 0, attributes: v.attributes,
                     regular_price: parsePrice($(this).find('.var-price').val(), sep),
                     sale_price: parsePrice($(this).find('.var-sale-price').val(), sep),
-                    stock_quantity: $(this).find('.var-stock').val(), sku: $(this).find('.var-sku').val(),
-                    image_ids: (v.images || []).map(function(img) { return img.id; }) });
+                    stock_quantity: $(this).find('.var-stock').val(),
+                    stock_status: $(this).find('.var-stock-status').val() || 'instock',
+                    sku: $(this).find('.var-sku').val(),
+                    image_ids: (v.images || []).map(function(img) { return img.id; }) };
+                var $cogsInput = $(this).find('.var-cogs');
+                if ($cogsInput.length) varObj.cogs_value = parsePrice($cogsInput.val(), sep);
+                tv.push(varObj);
             });
             data.variations = JSON.stringify(tv);
         }
@@ -608,11 +640,14 @@
                     window.history.replaceState(null, '', newUrl);
                     if (status === 'publish') {
                         $pub.text(PE.i18n.update || 'Update');
-                        // Show View Product button if not already visible
+                        // Show View Product + Add New buttons if not already visible
                         if (!$('#bpe-view-product').length) {
                             var viewUrl = r.data.permalink || '';
                             if (!viewUrl) viewUrl = '/?p=' + r.data.product_id;
                             $('<a href="' + viewUrl + '" class="brikpanel-pe-btn secondary" id="bpe-view-product" target="_blank">' + (PE.i18n.view_product || 'View product') + '</a>').insertBefore($draft);
+                        }
+                        if (!$('#bpe-add-new').length) {
+                            $('<a href="' + PE.admin_url + 'admin.php?page=brikpanel-product-editor" class="brikpanel-pe-btn secondary" id="bpe-add-new"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> ' + (PE.i18n.add_new || 'Add new') + '</a>').insertBefore($draft);
                         }
                     }
                 }
@@ -620,6 +655,92 @@
         }).fail(function () {
             state.saving = false; $pub.prop('disabled', false).text(op); $draft.prop('disabled', false).text(od);
             showToast(PE.i18n.error || 'An error occurred', 'error');
+        });
+    }
+
+    /* ====== Product Tags ====== */
+    function initTags() {
+        var $wrap = $('#bpe-tags-wrap');
+        var $input = $('#bpe-tag-input');
+        var $suggestions = $('#bpe-tag-suggestions');
+        if (!$input.length) return;
+
+        var allTags = (productData.all_tags || []).slice();
+
+        $input.on('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                var v = $.trim(this.value.replace(/,/g, ''));
+                if (v && !hasTag(v)) {
+                    addProductTag(v);
+                    this.value = '';
+                    $suggestions.hide();
+                }
+            }
+            if (e.key === 'Backspace' && !this.value && state.tags.length) {
+                state.tags.pop();
+                renderProductTags();
+                state.dirty = true;
+            }
+        });
+
+        $input.on('input', function () {
+            var q = $.trim(this.value).toLowerCase();
+            if (!q) { $suggestions.hide(); return; }
+            var matches = allTags.filter(function (t) {
+                return t.toLowerCase().indexOf(q) !== -1 && !hasTag(t);
+            }).slice(0, 8);
+            if (!matches.length) { $suggestions.hide(); return; }
+            var html = '';
+            matches.forEach(function (t) {
+                html += '<div class="brikpanel-pe-tag-suggestion" data-value="' + esc(t) + '">' + esc(t) + '</div>';
+            });
+            $suggestions.html(html).show();
+        });
+
+        $suggestions.on('mousedown', '.brikpanel-pe-tag-suggestion', function (e) {
+            e.preventDefault();
+            var v = $(this).data('value');
+            if (v && !hasTag(v)) {
+                addProductTag(v);
+                $input.val('');
+                $suggestions.hide();
+            }
+        });
+
+        $input.on('blur', function () {
+            setTimeout(function () { $suggestions.hide(); }, 150);
+        });
+
+        $wrap.on('click', function () { $input.focus(); });
+    }
+
+    function hasTag(name) {
+        return state.tags.some(function (t) { return t.toLowerCase() === name.toLowerCase(); });
+    }
+
+    function addProductTag(name) {
+        state.tags.push(name);
+        renderProductTags();
+        state.dirty = true;
+    }
+
+    function removeProductTag(idx) {
+        state.tags.splice(idx, 1);
+        renderProductTags();
+        state.dirty = true;
+    }
+
+    function renderProductTags() {
+        var $wrap = $('#bpe-tags-wrap');
+        $wrap.find('.brikpanel-pe-tag').remove();
+        var $input = $wrap.find('input');
+        state.tags.forEach(function (t, idx) {
+            var $tag = $('<span class="brikpanel-pe-tag">' + esc(t) + '</span>');
+            var $rm = $('<button type="button" class="brikpanel-pe-tag-remove">&times;</button>');
+            $rm.on('click', function () { removeProductTag(idx); });
+            $tag.append($rm);
+            $input.before($tag);
         });
     }
 
@@ -632,6 +753,10 @@
         if (productData.downloads && productData.downloads.length) {
             state.downloads = productData.downloads.slice();
             renderDownloads();
+        }
+        if (productData.tags && productData.tags.length) {
+            state.tags = productData.tags.slice();
+            renderProductTags();
         }
         if (productData.is_downloadable) {
             $('#bpe-weight-card, #bpe-dims-card').hide();

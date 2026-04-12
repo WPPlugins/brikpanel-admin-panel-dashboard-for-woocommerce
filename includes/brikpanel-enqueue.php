@@ -520,6 +520,13 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'no_files'         => __('No files added yet.', 'brikpanel'),
                 'file_name'        => __('File name', 'brikpanel'),
                 'remove'           => __('Remove', 'brikpanel'),
+                'tag_placeholder'  => __('Type and press Enter to add a tag...', 'brikpanel'),
+                'in_stock'         => __('In stock', 'brikpanel'),
+                'out_of_stock'     => __('Out of stock', 'brikpanel'),
+                'on_backorder'     => __('On backorder', 'brikpanel'),
+                'cost_of_goods'    => __('Cost of goods', 'brikpanel'),
+                'cogs'             => __('COGS', 'brikpanel'),
+                'add_new'          => __('Add new', 'brikpanel'),
             ],
         ]);
     }

@@ -16,11 +16,14 @@ if (!defined('ABSPATH')) {
 class Brikpanel_Product_Editor {
 
     public function __construct() {
+        // Always register the page slug so WordPress doesn't throw a permission error
+        // when someone navigates to the URL while the editor is disabled.
+        add_action('admin_menu', [$this, 'register_page']);
+
         if (get_option('brikpanel_simple_product_editor', 'yes') !== 'yes') {
+            add_action('admin_init', [$this, 'handle_disabled_redirects']);
             return;
         }
-
-        add_action('admin_menu', [$this, 'register_page']);
         add_action('admin_init', [$this, 'handle_redirects']);
         add_filter('get_edit_post_link', [$this, 'modify_edit_link'], 10, 2);
         add_filter('admin_body_class', [$this, 'add_body_class']);
@@ -81,6 +84,24 @@ class Brikpanel_Product_Editor {
         }
     }
 
+    /**
+     * When the simplified editor is disabled, redirect any leftover BrikPanel
+     * editor URLs straight to the default WooCommerce product edit screen
+     * so the user never sees a "not allowed" error.
+     */
+    public function handle_disabled_redirects() {
+        if (!isset($_GET['page']) || sanitize_key($_GET['page']) !== 'brikpanel-product-editor') {
+            return;
+        }
+        $product_id = isset($_GET['product_id']) ? intval($_GET['product_id']) : 0;
+        if ($product_id) {
+            wp_safe_redirect(admin_url('post.php?post=' . $product_id . '&action=edit'));
+        } else {
+            wp_safe_redirect(admin_url('post-new.php?post_type=product'));
+        }
+        exit;
+    }
+
     public function modify_edit_link($link, $post_id) {
         if (get_post_type($post_id) === 'product') {
             return admin_url('admin.php?page=brikpanel-product-editor&product_id=' . intval($post_id));
@@ -118,6 +139,7 @@ class Brikpanel_Product_Editor {
         $currency    = get_woocommerce_currency_symbol();
         $decimal_sep = wc_get_price_decimal_separator();
         $weight_unit = get_option('woocommerce_weight_unit', 'kg');
+        $visible     = $this->get_visible_sections();
         $dim_unit    = get_option('woocommerce_dimension_unit', 'cm');
         $categories  = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false]);
         if (is_wp_error($categories)) {
@@ -127,10 +149,18 @@ class Brikpanel_Product_Editor {
         $is_edit     = !empty($product);
         $page_title  = $is_edit ? __('Edit product', 'brikpanel') : __('Add product', 'brikpanel');
 
+        // COGS feature detection
+        $cogs_enabled = in_array('cogs', $visible, true)
+            && get_option('woocommerce_feature_cost_of_goods_sold_enabled') === 'yes';
+
         // Format prices for display
         $reg_price  = $data['regular_price'] !== '' ? str_replace('.', $decimal_sep, $data['regular_price']) : '';
         $sale_price = $data['sale_price'] !== '' ? str_replace('.', $decimal_sep, $data['sale_price']) : '';
         $weight_val = $data['weight'] !== '' ? str_replace('.', $decimal_sep, $data['weight']) : '';
+        $cogs_val   = '';
+        if ($cogs_enabled && $data['cogs_value'] !== '' && $data['cogs_value'] !== null) {
+            $cogs_val = str_replace('.', $decimal_sep, (string) $data['cogs_value']);
+        }
 
         // Global WC attributes for custom variation mode
         $global_attributes = [];
@@ -152,6 +182,12 @@ class Brikpanel_Product_Editor {
             ];
         }
 
+        // All existing product tags for autocomplete
+        $all_tags = get_terms(['taxonomy' => 'product_tag', 'hide_empty' => false, 'fields' => 'names']);
+        if (is_wp_error($all_tags)) {
+            $all_tags = [];
+        }
+
         // JS data for existing product
         $js_data = wp_json_encode([
             'id'                => $product_id,
@@ -162,6 +198,9 @@ class Brikpanel_Product_Editor {
             'global_attributes' => $global_attributes,
             'downloads'         => $data['downloads'],
             'is_downloadable'   => $data['is_downloadable'],
+            'tags'              => $data['tags'],
+            'all_tags'          => array_values($all_tags),
+            'cogs_enabled'      => $cogs_enabled,
         ]);
         ?>
         <div class="wrap">
@@ -184,6 +223,12 @@ class Brikpanel_Product_Editor {
                     <?php if ($is_edit) : ?>
                         <button type="button" class="brikpanel-pe-btn secondary" id="bpe-duplicate" data-id="<?php echo esc_attr($product_id); ?>"><?php esc_html_e('Duplicate', 'brikpanel'); ?></button>
                     <?php endif; ?>
+                    <?php if ($is_edit && $data['status'] === 'publish') : ?>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=brikpanel-product-editor')); ?>" class="brikpanel-pe-btn secondary" id="bpe-add-new">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <?php esc_html_e('Add new', 'brikpanel'); ?>
+                    </a>
+                    <?php endif; ?>
                     <button type="button" class="brikpanel-pe-btn secondary" id="bpe-save-draft"><?php esc_html_e('Save draft', 'brikpanel'); ?></button>
                     <button type="button" class="brikpanel-pe-btn primary" id="bpe-publish">
                         <?php echo $is_edit && $data['status'] === 'publish' ? esc_html__('Update', 'brikpanel') : esc_html__('Publish', 'brikpanel'); ?>
@@ -203,6 +248,7 @@ class Brikpanel_Product_Editor {
                     </div>
                 </div>
 
+                <?php if (in_array('images', $visible, true)) : ?>
                 <!-- Product Images -->
                 <div class="brikpanel-pe-card">
                     <label><?php esc_html_e('Product images', 'brikpanel'); ?></label>
@@ -215,7 +261,9 @@ class Brikpanel_Product_Editor {
                         <div class="brikpanel-pe-gallery" id="bpe-gallery"></div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('pricing', $visible, true)) : ?>
                 <!-- Pricing -->
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-field">
@@ -245,13 +293,50 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if ($cogs_enabled) : ?>
+                <!-- Cost of Goods -->
+                <div class="brikpanel-pe-card">
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-cogs"><?php esc_html_e('Cost of goods', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pe-input-group">
+                            <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                            <input type="text" id="bpe-cogs" value="<?php echo esc_attr($cogs_val); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
+                        </div>
+                        <p class="brikpanel-pe-help-text"><?php esc_html_e('The cost you pay for this product. Used to calculate profit margins.', 'brikpanel'); ?></p>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <?php
+                // Capture WooCommerce Product Data custom fields from third-party plugins
+                if (in_array('metaboxes', $visible, true) && $product_id) {
+                    $wc_extras = $this->capture_wc_product_data_fields($product_id, $product);
+                    if ($wc_extras) {
+                        echo '<div class="brikpanel-pe-card brikpanel-pe-wc-fields">';
+                        echo '<label>' . esc_html__('Additional product data', 'brikpanel') . '</label>';
+                        echo '<div class="brikpanel-pe-wc-fields-content">' . $wc_extras . '</div>';
+                        echo '</div>';
+                    }
+                }
+                ?>
+
+                <?php if (in_array('inventory', $visible, true)) : ?>
                 <!-- Inventory -->
                 <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-row">
+                    <div class="brikpanel-pe-row brikpanel-pe-row-3">
                         <div class="brikpanel-pe-field">
                             <label for="bpe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
                             <input type="number" id="bpe-stock" value="<?php echo esc_attr($data['stock_quantity']); ?>" min="0" placeholder="0">
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-stock-status"><?php esc_html_e('Stock status', 'brikpanel'); ?></label>
+                            <select id="bpe-stock-status" class="brikpanel-pe-select">
+                                <option value="instock" <?php selected($data['stock_status'], 'instock'); ?>><?php esc_html_e('In stock', 'brikpanel'); ?></option>
+                                <option value="outofstock" <?php selected($data['stock_status'], 'outofstock'); ?>><?php esc_html_e('Out of stock', 'brikpanel'); ?></option>
+                                <option value="onbackorder" <?php selected($data['stock_status'], 'onbackorder'); ?>><?php esc_html_e('On backorder', 'brikpanel'); ?></option>
+                            </select>
                         </div>
                         <div class="brikpanel-pe-field">
                             <label for="bpe-sku">
@@ -262,7 +347,9 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('category', $visible, true)) : ?>
                 <!-- Category -->
                 <div class="brikpanel-pe-card">
                     <label><?php esc_html_e('Category', 'brikpanel'); ?></label>
@@ -286,7 +373,20 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('tags', $visible, true)) : ?>
+                <!-- Tags -->
+                <div class="brikpanel-pe-card">
+                    <label><?php esc_html_e('Tags', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pe-tag-input-wrap" id="bpe-tags-wrap">
+                        <input type="text" id="bpe-tag-input" placeholder="<?php esc_attr_e('Type and press Enter to add a tag...', 'brikpanel'); ?>" autocomplete="off">
+                    </div>
+                    <div class="brikpanel-pe-tag-suggestions" id="bpe-tag-suggestions"></div>
+                </div>
+                <?php endif; ?>
+
+                <?php if (in_array('short_desc', $visible, true)) : ?>
                 <!-- Short Description -->
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-field">
@@ -295,7 +395,9 @@ class Brikpanel_Product_Editor {
                         <div class="brikpanel-pe-char-count"><span id="bpe-short-desc-count"><?php echo strlen($data['short_description']); ?></span>/500</div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('description', $visible, true)) : ?>
                 <!-- Description -->
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-field">
@@ -310,7 +412,9 @@ class Brikpanel_Product_Editor {
                         <div class="brikpanel-pe-editor" id="bpe-description" contenteditable="true"><?php echo wp_kses_post($data['description']); ?></div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('digital', $visible, true)) : ?>
                 <!-- Digital Product -->
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-toggle-row">
@@ -331,7 +435,9 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('weight', $visible, true)) : ?>
                 <!-- Shipping Weight -->
                 <div class="brikpanel-pe-card" id="bpe-weight-card">
                     <div class="brikpanel-pe-toggle-row">
@@ -352,7 +458,9 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('dimensions', $visible, true)) : ?>
                 <!-- Shipping Dimensions -->
                 <div class="brikpanel-pe-card" id="bpe-dims-card">
                     <div class="brikpanel-pe-toggle-row">
@@ -390,7 +498,9 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('seo', $visible, true)) : ?>
                 <!-- SEO -->
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-toggle-row">
@@ -420,7 +530,9 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
 
+                <?php if (in_array('variations', $visible, true)) : ?>
                 <!-- Variations -->
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-toggle-row">
@@ -499,6 +611,8 @@ class Brikpanel_Product_Editor {
                                                 <th><?php esc_html_e('Price', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Sale Price', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Stock', 'brikpanel'); ?></th>
+                                                <th><?php esc_html_e('Status', 'brikpanel'); ?></th>
+                                                <?php if ($cogs_enabled) : ?><th><?php esc_html_e('COGS', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('SKU', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Image', 'brikpanel'); ?></th>
                                             </tr>
@@ -511,6 +625,14 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
+
+                <?php
+                // Third-party metaboxes
+                if (in_array('metaboxes', $visible, true) && $product_id) {
+                    $this->render_third_party_metaboxes($product_id);
+                }
+                ?>
 
             </div><!-- .brikpanel-pe-content -->
         </div><!-- .brikpanel-pe -->
@@ -518,6 +640,125 @@ class Brikpanel_Product_Editor {
 
         <script>var brikpanelProductData = <?php echo $js_data; ?>;</script>
         <?php
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+
+    private function get_visible_sections() {
+        $default = ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'variations'];
+        $visible = get_option('brikpanel_pe_visible_sections');
+        if ($visible === false || !is_array($visible)) {
+            $visible = $default;
+        }
+        return $visible;
+    }
+
+    /**
+     * Render metaboxes registered by third-party plugins on the product screen.
+     */
+    private function render_third_party_metaboxes($product_id) {
+        $post = get_post($product_id);
+        if (!$post) {
+            return;
+        }
+
+        // Trigger metabox registration so third-party plugins register theirs
+        do_action('add_meta_boxes', 'product', $post);
+        do_action('add_meta_boxes_product', $post);
+
+        global $wp_meta_boxes;
+        if (empty($wp_meta_boxes['product'])) {
+            return;
+        }
+
+        // Known WooCommerce and WordPress default metabox IDs to exclude
+        $known_boxes = [
+            'woocommerce-product-data', 'woocommerce-product-images',
+            'postcustom', 'postexcerpt', 'submitdiv', 'postimagediv',
+            'slugdiv', 'commentsdiv', 'commentstatusdiv',
+            'tagsdiv-product_tag', 'product_catdiv', 'authordiv',
+            'revisionsdiv', 'pageparentdiv', 'trackbacksdiv',
+        ];
+
+        $boxes_html = '';
+        foreach (['normal', 'side', 'advanced'] as $context) {
+            foreach (['high', 'core', 'default', 'low'] as $priority) {
+                if (empty($wp_meta_boxes['product'][$context][$priority])) {
+                    continue;
+                }
+                foreach ($wp_meta_boxes['product'][$context][$priority] as $id => $box) {
+                    if (!$box || in_array($id, $known_boxes, true)) {
+                        continue;
+                    }
+                    ob_start();
+                    echo '<div class="brikpanel-pe-metabox" id="' . esc_attr($id) . '">';
+                    if (!empty($box['title'])) {
+                        echo '<h3 class="brikpanel-pe-metabox-title">' . esc_html($box['title']) . '</h3>';
+                    }
+                    echo '<div class="brikpanel-pe-metabox-content">';
+                    call_user_func($box['callback'], $post, $box);
+                    echo '</div></div>';
+                    $boxes_html .= ob_get_clean();
+                }
+            }
+        }
+
+        if ($boxes_html) {
+            echo '<div class="brikpanel-pe-card brikpanel-pe-metaboxes-wrap">';
+            echo '<label>' . esc_html__('Additional fields', 'brikpanel') . '</label>';
+            echo $boxes_html;
+            echo '</div>';
+        }
+    }
+
+    /**
+     * Capture third-party fields added to WooCommerce Product Data tabs via hooks.
+     */
+    private function capture_wc_product_data_fields($product_id, $product) {
+        if (!function_exists('woocommerce_wp_text_input')) {
+            include_once WC_ABSPATH . 'includes/admin/wc-meta-box-functions.php';
+        }
+
+        global $post, $thepostid, $product_object;
+        $orig_post    = $post;
+        $orig_postid  = $thepostid ?? null;
+        $orig_prodobj = $product_object ?? null;
+
+        $post            = get_post($product_id);
+        $thepostid       = $product_id;
+        $product_object  = $product;
+
+        $hooks = [
+            'woocommerce_product_options_general_product_data',
+            'woocommerce_product_options_inventory_product_data',
+            'woocommerce_product_options_shipping_product_data',
+        ];
+
+        $output = '';
+        foreach ($hooks as $hook) {
+            if (!has_action($hook)) continue;
+            ob_start();
+            do_action($hook);
+            $html = trim(ob_get_clean());
+            if ($html) $output .= $html;
+        }
+
+        // Custom tabs via woocommerce_product_data_panels
+        if (has_action('woocommerce_product_data_panels')) {
+            ob_start();
+            do_action('woocommerce_product_data_panels');
+            $panels = trim(ob_get_clean());
+            if ($panels) $output .= $panels;
+        }
+
+        // Restore globals
+        $post           = $orig_post;
+        $thepostid      = $orig_postid;
+        $product_object = $orig_prodobj;
+
+        return $output;
     }
 
     // =========================================================================
@@ -547,6 +788,9 @@ class Brikpanel_Product_Editor {
             'seo_description'   => '',
             'is_downloadable'   => false,
             'downloads'         => [],
+            'tags'              => [],
+            'stock_status'      => 'instock',
+            'cogs_value'        => '',
         ];
 
         if (!$product) {
@@ -621,6 +865,8 @@ class Brikpanel_Product_Editor {
                     'stock_quantity' => $variation->get_stock_quantity(),
                     'sku'            => $variation->get_sku() ?? '',
                     'images'         => $var_images,
+                    'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? '') : '',
+                    'stock_status'   => $variation->get_stock_status() ?: 'instock',
                 ];
             }
         }
@@ -693,6 +939,9 @@ class Brikpanel_Product_Editor {
             'is_downloadable'   => $product->is_downloadable(),
             'downloads'         => $downloads,
             'gallery'           => $gallery,
+            'tags'              => wp_get_object_terms($product->get_id(), 'product_tag', ['fields' => 'names']),
+            'stock_status'      => $product->get_stock_status() ?: 'instock',
+            'cogs_value'        => method_exists($product, 'get_cogs_value') ? ($product->get_cogs_value() ?? '') : '',
         ];
     }
 
@@ -790,14 +1039,18 @@ class Brikpanel_Product_Editor {
 
         // Stock
         $stock = isset($_POST['stock_quantity']) && $_POST['stock_quantity'] !== '' ? intval($_POST['stock_quantity']) : null;
+        $stock_status = sanitize_key($_POST['stock_status'] ?? 'instock');
+        if (!in_array($stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
+            $stock_status = 'instock';
+        }
         if (!$is_variable && $stock !== null) {
             $product->set_manage_stock(true);
             $product->set_stock_quantity($stock);
-            $product->set_stock_status($stock > 0 ? 'instock' : 'outofstock');
-            $product->set_backorders('no');
+            $product->set_stock_status($stock_status);
+            $product->set_backorders($stock_status === 'onbackorder' ? 'yes' : 'no');
         } elseif (!$is_variable) {
             $product->set_manage_stock(false);
-            $product->set_stock_status('instock');
+            $product->set_stock_status($stock_status);
         }
 
         // SKU
@@ -862,6 +1115,12 @@ class Brikpanel_Product_Editor {
             $product->set_downloads([]);
         }
 
+        // COGS — must be set before save (applies to both simple and variable)
+        if (method_exists($product, 'set_cogs_value')) {
+            $cogs = sanitize_text_field($_POST['cogs_value'] ?? '');
+            $product->set_cogs_value($cogs !== '' ? wc_format_decimal($cogs) : null);
+        }
+
         // Save parent product
         $product->save();
         $saved_id = $product->get_id();
@@ -873,6 +1132,18 @@ class Brikpanel_Product_Editor {
         update_post_meta($saved_id, '_yoast_wpseo_metadesc', $seo_desc);
         update_post_meta($saved_id, 'rank_math_title', $seo_title);
         update_post_meta($saved_id, 'rank_math_description', $seo_desc);
+
+        // Tags
+        $tag_names_raw = sanitize_text_field(wp_unslash($_POST['tag_names'] ?? ''));
+        if ($tag_names_raw !== '') {
+            $tags = array_filter(array_map('trim', explode(',', $tag_names_raw)));
+            wp_set_object_terms($saved_id, $tags, 'product_tag');
+        } else {
+            wp_set_object_terms($saved_id, [], 'product_tag');
+        }
+
+        // Forward third-party metabox data via save_post hooks
+        do_action('save_post_product', $saved_id, get_post($saved_id), true);
 
         // Handle variable product attributes and variations
         if ($is_variable) {
@@ -955,10 +1226,14 @@ class Brikpanel_Product_Editor {
 
             // Stock
             $var_stock = isset($var_data['stock_quantity']) && $var_data['stock_quantity'] !== '' ? intval($var_data['stock_quantity']) : 0;
+            $var_stock_status = sanitize_key($var_data['stock_status'] ?? 'instock');
+            if (!in_array($var_stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
+                $var_stock_status = 'instock';
+            }
             $variation->set_manage_stock(true);
             $variation->set_stock_quantity($var_stock);
-            $variation->set_stock_status($var_stock > 0 ? 'instock' : 'outofstock');
-            $variation->set_backorders('no');
+            $variation->set_stock_status($var_stock_status);
+            $variation->set_backorders($var_stock_status === 'onbackorder' ? 'yes' : 'no');
 
             // SKU
             $var_sku = sanitize_text_field($var_data['sku'] ?? '');
@@ -966,6 +1241,12 @@ class Brikpanel_Product_Editor {
                 $variation->set_sku($var_sku);
             } catch (\Exception $e) {
                 // Ignore duplicate SKU
+            }
+
+            // COGS per variation
+            if (method_exists($variation, 'set_cogs_value')) {
+                $var_cogs = isset($var_data['cogs_value']) && $var_data['cogs_value'] !== '' ? wc_format_decimal(sanitize_text_field($var_data['cogs_value'])) : null;
+                $variation->set_cogs_value($var_cogs);
             }
 
             // Images: first = WC thumbnail, rest = custom gallery meta

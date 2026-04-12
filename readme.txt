@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.0.4
+Stable tag: 2.0.5
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -330,6 +330,9 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
+= 2.0.5 (2026-04-12) =
+* Comprehensive settings have been added to the product editing page.
+
 = 2.0.4 (2026-04-09) =
 * Add Digital product support
 
@@ -399,5 +402,5 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Upgrade Notice ==
 
-= 2.0.4 =
+= 2.0.5 =
 Major release. New modern WooCommerce dashboard, full bulk editor with variation support, inventory management workspace, custom login page, coupon manager, conversion tracking, and 3D geographic analytics. Backup before upgrading.

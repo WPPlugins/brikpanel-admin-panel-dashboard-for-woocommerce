@@ -172,6 +172,86 @@
 .brikpanel-pe-tag-remove:hover{color:var(--pe-error);background:rgba(215,44,13,.1)}
 .brikpanel-pe-tag-input-wrap input{flex:1;min-width:80px;border:none;outline:none;font-size:.8125rem;padding:.125rem 0;background:transparent;color:var(--pe-text)}
 
+/* Tag Suggestions dropdown */
+.brikpanel-pe-tag-suggestions{position:relative;z-index:10;display:none;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);background:var(--pe-card);box-shadow:0 4px 12px rgba(0,0,0,.1);margin-top:.25rem;max-height:200px;overflow-y:auto}
+.brikpanel-pe-tag-suggestion{padding:.5rem .75rem;font-size:.8125rem;cursor:pointer;transition:background .1s ease;color:var(--pe-text)}
+.brikpanel-pe-tag-suggestion:hover{background:var(--pe-bg)}
+
+/* Select styling */
+.brikpanel-pe-select{width:100%;padding:.625rem .75rem;font-size:.875rem;color:var(--pe-text);background:var(--pe-card);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center}
+.brikpanel-pe-select:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+
+/* Select styling */
+.brikpanel-pe-select{width:100%;padding:.625rem .75rem;font-size:.875rem;color:var(--pe-text);background:var(--pe-card);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center}
+.brikpanel-pe-select:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+
+/* ============================================================
+   Third-party metabox + WC Product Data — full design override
+   ============================================================ */
+
+/* Card containers */
+.brikpanel-pe-metaboxes-wrap .brikpanel-pe-metabox{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--pe-border)}
+.brikpanel-pe-metaboxes-wrap .brikpanel-pe-metabox:first-of-type{margin-top:0;padding-top:0;border-top:none}
+.brikpanel-pe-metabox-title{font-size:.875rem;font-weight:600;color:var(--pe-text);margin:0 0 .75rem}
+
+/* Base reset — force BrikPanel font + color on ALL content */
+.brikpanel-pe-metabox-content,.brikpanel-pe-wc-fields-content{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;font-size:.875rem;line-height:1.5;color:var(--pe-text)}
+.brikpanel-pe-metabox-content *,.brikpanel-pe-wc-fields-content *{font-family:inherit!important;box-sizing:border-box}
+
+/* ALL text inputs, textareas, selects — full override with !important */
+.brikpanel-pe-metabox-content input[type="text"],.brikpanel-pe-metabox-content input[type="number"],.brikpanel-pe-metabox-content input[type="url"],.brikpanel-pe-metabox-content input[type="email"],.brikpanel-pe-metabox-content input[type="search"],.brikpanel-pe-metabox-content input[type="tel"],.brikpanel-pe-metabox-content textarea,.brikpanel-pe-metabox-content select,
+.brikpanel-pe-wc-fields-content input[type="text"],.brikpanel-pe-wc-fields-content input[type="number"],.brikpanel-pe-wc-fields-content input[type="url"],.brikpanel-pe-wc-fields-content input[type="email"],.brikpanel-pe-wc-fields-content input[type="search"],.brikpanel-pe-wc-fields-content textarea,.brikpanel-pe-wc-fields-content select{width:100%!important;max-width:100%!important;padding:.625rem .75rem!important;font-size:.875rem!important;color:var(--pe-text)!important;background:var(--pe-card)!important;border:1px solid var(--pe-input-border)!important;border-radius:var(--pe-radius-sm)!important;outline:none!important;box-sizing:border-box!important;transition:border-color .15s ease,box-shadow .15s ease!important;height:auto!important;line-height:1.5!important;box-shadow:none!important;margin:0!important}
+.brikpanel-pe-metabox-content input:focus,.brikpanel-pe-metabox-content textarea:focus,.brikpanel-pe-metabox-content select:focus,
+.brikpanel-pe-wc-fields-content input:focus,.brikpanel-pe-wc-fields-content textarea:focus,.brikpanel-pe-wc-fields-content select:focus{border-color:var(--pe-input-focus)!important;box-shadow:0 0 0 1px var(--pe-input-focus)!important}
+.brikpanel-pe-metabox-content input::placeholder,.brikpanel-pe-wc-fields-content input::placeholder{color:var(--pe-text-muted)!important}
+
+/* ALL labels */
+.brikpanel-pe-metabox-content label,.brikpanel-pe-wc-fields-content label{display:block!important;float:none!important;width:auto!important;font-size:.8125rem!important;font-weight:600!important;color:var(--pe-text)!important;margin:0 0 .375rem!important;padding:0!important;line-height:1.5!important}
+/* Inline labels for checkboxes/radios */
+.brikpanel-pe-metabox-content label input[type="checkbox"],.brikpanel-pe-metabox-content label input[type="radio"],.brikpanel-pe-wc-fields-content label input[type="checkbox"],.brikpanel-pe-wc-fields-content label input[type="radio"]{width:auto!important;height:auto!important;margin:0 .375rem 0 0!important;padding:0!important;border:revert!important;border-radius:revert!important}
+.brikpanel-pe-metabox-content label:has(input[type="checkbox"]),.brikpanel-pe-metabox-content label:has(input[type="radio"]),.brikpanel-pe-wc-fields-content label:has(input[type="checkbox"]),.brikpanel-pe-wc-fields-content label:has(input[type="radio"]){display:inline-flex!important;align-items:center!important;font-weight:400!important;cursor:pointer}
+
+/* Headings inside metaboxes */
+.brikpanel-pe-metabox-content h1,.brikpanel-pe-metabox-content h2,.brikpanel-pe-metabox-content h3,.brikpanel-pe-metabox-content h4,.brikpanel-pe-wc-fields-content h1,.brikpanel-pe-wc-fields-content h2,.brikpanel-pe-wc-fields-content h3,.brikpanel-pe-wc-fields-content h4{font-size:.875rem!important;font-weight:600!important;color:var(--pe-text)!important;margin:0 0 .5rem!important;padding:0!important;border:none!important;background:none!important}
+
+/* Paragraphs, divs used as field wrappers */
+.brikpanel-pe-metabox-content > div,.brikpanel-pe-metabox-content > div > div,.brikpanel-pe-wc-fields-content > div,.brikpanel-pe-wc-fields-content > p{margin-bottom:.75rem}
+.brikpanel-pe-metabox-content > div:last-child,.brikpanel-pe-wc-fields-content > div:last-child,.brikpanel-pe-wc-fields-content > p:last-child{margin-bottom:0}
+
+/* WC form-field pattern (from woocommerce_wp_text_input etc.) */
+.brikpanel-pe-wc-fields-content .form-field,.brikpanel-pe-metabox-content .form-field,.brikpanel-pe-wc-fields-content .options_group,.brikpanel-pe-metabox-content .options_group{margin-bottom:.75rem!important;padding:0!important;border:none!important}
+.brikpanel-pe-wc-fields-content .form-field:last-child,.brikpanel-pe-metabox-content .form-field:last-child{margin-bottom:0!important}
+.brikpanel-pe-wc-fields-content p.form-field,.brikpanel-pe-metabox-content p.form-field{display:flex!important;flex-direction:column!important}
+.brikpanel-pe-wc-fields-content .form-field .description,.brikpanel-pe-metabox-content .form-field .description{display:block!important;font-size:.75rem!important;color:var(--pe-text-muted)!important;margin-top:.25rem!important;font-style:normal!important;font-weight:400!important}
+.brikpanel-pe-wc-fields-content .form-field input.short,.brikpanel-pe-wc-fields-content .form-field input.long{width:100%!important}
+.brikpanel-pe-wc-fields-content .woocommerce_options_panel{padding:0!important}
+
+/* Buttons inside metaboxes */
+.brikpanel-pe-metabox-content button,.brikpanel-pe-metabox-content .button,.brikpanel-pe-metabox-content input[type="button"],.brikpanel-pe-metabox-content input[type="submit"],.brikpanel-pe-wc-fields-content button,.brikpanel-pe-wc-fields-content .button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:.375rem!important;padding:.5rem 1rem!important;font-size:.8125rem!important;font-weight:550!important;border:none!important;border-radius:var(--pe-radius-sm)!important;cursor:pointer!important;background:var(--pe-card)!important;color:var(--pe-text)!important;box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05)!important;transition:background .15s ease!important;height:auto!important;line-height:1.3!important}
+.brikpanel-pe-metabox-content button:hover,.brikpanel-pe-metabox-content .button:hover,.brikpanel-pe-wc-fields-content button:hover,.brikpanel-pe-wc-fields-content .button:hover{background:#f7f7f7!important}
+
+/* Tab-like navigation (WPCode etc.) */
+.brikpanel-pe-metabox-content ul[class*="tabs"],.brikpanel-pe-metabox-content .wpcode-admin-tabs{display:flex!important;flex-wrap:wrap!important;gap:2px!important;list-style:none!important;margin:0 0 .75rem!important;padding:.25rem!important;background:#f7f7f7!important;border-radius:var(--pe-radius-sm)!important;border:1px solid var(--pe-border)!important}
+.brikpanel-pe-metabox-content ul[class*="tabs"] li,.brikpanel-pe-metabox-content .wpcode-admin-tabs li{margin:0!important;padding:0!important}
+.brikpanel-pe-metabox-content ul[class*="tabs"] button,.brikpanel-pe-metabox-content .wpcode-admin-tabs button{padding:.375rem .75rem!important;font-size:.75rem!important;font-weight:500!important;border-radius:4px!important;background:transparent!important;color:var(--pe-text-secondary)!important;border:none!important;box-shadow:none!important;cursor:pointer!important}
+.brikpanel-pe-metabox-content ul[class*="tabs"] button.active,.brikpanel-pe-metabox-content .wpcode-admin-tabs button.active{background:var(--pe-card)!important;color:var(--pe-text)!important;font-weight:600!important;box-shadow:0 1px 2px rgba(0,0,0,.08)!important}
+
+/* Links */
+.brikpanel-pe-metabox-content a,.brikpanel-pe-wc-fields-content a{color:var(--pe-text-secondary)!important;text-decoration:none!important;font-size:.8125rem!important}
+.brikpanel-pe-metabox-content a:hover,.brikpanel-pe-wc-fields-content a:hover{color:var(--pe-text)!important}
+
+/* Blur/upgrade upsell areas — tone down */
+.brikpanel-pe-metabox-content .wpcode-blur-area{opacity:.85}
+.brikpanel-pe-metabox-content [class*="upgrade"],.brikpanel-pe-metabox-content [class*="pro-"],.brikpanel-pe-metabox-content [class*="upsell"]{font-size:.75rem!important;color:var(--pe-text-muted)!important}
+
+/* Hide toolbars, WC chrome */
+.brikpanel-pe-wc-fields-content .toolbar,.brikpanel-pe-metabox-content .toolbar{display:none!important}
+.brikpanel-pe-wc-fields-content .panel.hidden{display:none!important}
+
+/* Variation table stock status select */
+.brikpanel-pe-var-table .var-stock-status{width:100%;min-width:90px;padding:.375rem .5rem;font-size:.8125rem;border:1px solid var(--pe-border);border-radius:4px;outline:none;cursor:pointer;background:var(--pe-card);transition:border-color .15s ease,box-shadow .15s ease;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .5rem center}
+.brikpanel-pe-var-table .var-stock-status:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+
 /* Variation Bulk — single row with Apply at end */
 .brikpanel-pe-var-bulk{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1rem;padding:.75rem;background:#fafafa;border-radius:var(--pe-radius-sm)}
 .brikpanel-pe-var-bulk-item{display:flex;align-items:center;gap:.5rem}
