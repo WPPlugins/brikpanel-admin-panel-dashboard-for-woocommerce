@@ -393,6 +393,26 @@
     max-width: 280px;
 }
 
+.brikpanel-pl-product-name-link {
+    display: inline-block;
+    max-width: 280px;
+    color: #303030;
+    text-decoration: none;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.brikpanel-pl-product-name-link:hover .brikpanel-pl-product-name-text,
+.brikpanel-pl-product-name-link:focus-visible .brikpanel-pl-product-name-text {
+    text-decoration: underline;
+    text-decoration-color: #8a8a8a;
+    text-underline-offset: 2px;
+}
+
+.brikpanel-pl-product-name-link:focus {
+    outline: none;
+}
+
 .brikpanel-pl-product-name-text {
     display: block;
     overflow: hidden;

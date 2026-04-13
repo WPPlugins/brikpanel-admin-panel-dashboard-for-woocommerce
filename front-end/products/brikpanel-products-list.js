@@ -201,9 +201,10 @@
             toggleStatus(id);
         });
 
-        // Click row to go to edit page
+        // Click row to go to edit page (excluding clicks on the product name link,
+        // which is a real <a> and handles its own navigation / new-tab behavior).
         $(document).on('click', '.brikpanel-pl-row', function (e) {
-            if ($(e.target).closest('input, button, a, .brikpanel-pl-editable, .brikpanel-pl-actions-cell, .brikpanel-pl-status-badge, .brikpanel-pl-stock-badge').length) return;
+            if ($(e.target).closest('input, button, a, .brikpanel-pl-editable, .brikpanel-pl-actions-cell, .brikpanel-pl-status-badge, .brikpanel-pl-stock-badge, .brikpanel-pl-product-name-link').length) return;
             var url = $(this).data('edit-url');
             if (url) window.location.href = url;
         });
@@ -342,7 +343,7 @@
         return '<tr class="brikpanel-pl-row" data-id="' + p.id + '" data-edit-url="' + escAttr(p.edit_url) + '">' +
             '<td class="brikpanel-pl-cell-check"><input type="checkbox" class="brikpanel-pl-row-check brikpanel-pl-checkbox" value="' + p.id + '"' + checked + '></td>' +
             '<td class="brikpanel-pl-cell-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
-            '<td class="brikpanel-pl-cell-name"><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span>' + typeLabel + '</td>' +
+            '<td class="brikpanel-pl-cell-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + '</td>' +
             '<td class="brikpanel-pl-cell-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
             '<td class="brikpanel-pl-cell-price">' + priceEditable + '</td>' +
             '<td class="brikpanel-pl-cell-stock">' + stockHtml + '</td>' +

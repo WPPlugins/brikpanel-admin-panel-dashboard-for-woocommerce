@@ -397,6 +397,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'export_url'    => wp_nonce_url(admin_url('admin-post.php?action=brikpanel_export_selected_products'), 'brikpanel_export_selected'),
             'currency'      => get_woocommerce_currency_symbol(),
             'per_page'      => (int) $per_page,
+            'open_in_new_tab' => get_option('brikpanel_open_edit_in_new_tab', 'yes') !== 'no',
             'i18n'     => [
                 'no_products'         => __('No products found.', 'brikpanel'),
                 'error'               => __('An error occurred. Please try again.', 'brikpanel'),

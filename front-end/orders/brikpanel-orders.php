@@ -106,6 +106,13 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'name'    => __('Open product in new tab', 'brikpanel'),
+            'id'      => 'brikpanel_open_edit_in_new_tab',
+            'type'    => 'checkbox',
+            'desc'    => __('When enabled, clicking a product name in the products list opens the edit page in a new browser tab.', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
             'name'              => __('Products per page', 'brikpanel'),
             'id'                => 'brikpanel_products_per_page',
             'type'              => 'number',
