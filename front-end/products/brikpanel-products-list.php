@@ -35,6 +35,9 @@ class Brikpanel_Products_List {
         add_action('wp_ajax_brikpanel_bulk_job_prepare', [$this, 'ajax_bulk_job_prepare']);
         add_action('wp_ajax_brikpanel_bulk_job_process', [$this, 'ajax_bulk_job_process']);
         add_action('wp_ajax_brikpanel_bulk_job_cancel',  [$this, 'ajax_bulk_job_cancel']);
+
+        // Export selected products as CSV
+        add_action('admin_post_brikpanel_export_selected_products', [$this, 'handle_export_selected']);
     }
 
     const BULK_BATCH_UPDATE      = 50;
@@ -188,6 +191,10 @@ class Brikpanel_Products_List {
                     <button type="button" class="brikpanel-pl-bulk-link" id="bpl-deselect-all-btn"><?php esc_html_e('Deselect all', 'brikpanel'); ?></button>
                 </div>
                 <div class="brikpanel-pl-bulk-right">
+                    <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-bulk-export">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <?php esc_html_e('Export selected', 'brikpanel'); ?>
+                    </button>
                     <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-bulk-publish"><?php esc_html_e('Publish', 'brikpanel'); ?></button>
                     <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-bulk-draft"><?php esc_html_e('Set as draft', 'brikpanel'); ?></button>
                     <button type="button" class="brikpanel-pl-btn danger small" id="bpl-bulk-trash"><?php esc_html_e('Move to trash', 'brikpanel'); ?></button>
@@ -1148,6 +1155,153 @@ class Brikpanel_Products_List {
         }
 
         wp_send_json_success(['cancelled' => true]);
+    }
+
+    // =========================================================================
+    // EXPORT SELECTED PRODUCTS (CSV download)
+    // =========================================================================
+
+    /**
+     * Stream a CSV file containing only the selected product IDs.
+     * Triggered via admin-post so the browser receives a real file download.
+     */
+    public function handle_export_selected() {
+        if (!wp_verify_nonce($_REQUEST['_wpnonce'] ?? '', 'brikpanel_export_selected')) {
+            wp_die(__('Invalid security token.', 'brikpanel'), 403);
+        }
+
+        if (!current_user_can('export')) {
+            wp_die(__('Permission denied.', 'brikpanel'), 403);
+        }
+
+        $raw = sanitize_text_field($_REQUEST['product_ids'] ?? '');
+        $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
+
+        if (empty($ids)) {
+            wp_die(__('No products selected.', 'brikpanel'));
+        }
+
+        // CSV columns — mirrors WooCommerce core exporter essentials
+        $columns = [
+            'ID',
+            'Type',
+            'SKU',
+            'Name',
+            'Published',
+            'Short description',
+            'Description',
+            'Regular price',
+            'Sale price',
+            'Stock status',
+            'Stock',
+            'Weight',
+            'Length',
+            'Width',
+            'Height',
+            'Categories',
+            'Tags',
+            'Images',
+        ];
+
+        $filename = 'brikpanel-products-export-' . gmdate('Y-m-d-His') . '.csv';
+
+        // Headers for CSV download
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        $output = fopen('php://output', 'w');
+
+        // UTF-8 BOM for Excel compatibility
+        fwrite($output, "\xEF\xBB\xBF");
+
+        // Header row
+        fputcsv($output, $columns);
+
+        // Process in chunks to keep memory low
+        $chunk_size = 50;
+        $chunks = array_chunk($ids, $chunk_size);
+
+        foreach ($chunks as $chunk) {
+            $products = wc_get_products([
+                'include' => $chunk,
+                'limit'   => $chunk_size,
+                'orderby' => 'include',
+            ]);
+
+            foreach ($products as $product) {
+                /** @var WC_Product $product */
+                $type = $product->get_type();
+
+                // Categories
+                $cat_ids = $product->get_category_ids();
+                $cats    = [];
+                foreach ($cat_ids as $cid) {
+                    $term = get_term($cid, 'product_cat');
+                    if ($term && !is_wp_error($term)) {
+                        $cats[] = $term->name;
+                    }
+                }
+
+                // Tags
+                $tag_ids = $product->get_tag_ids();
+                $tags    = [];
+                foreach ($tag_ids as $tid) {
+                    $term = get_term($tid, 'product_tag');
+                    if ($term && !is_wp_error($term)) {
+                        $tags[] = $term->name;
+                    }
+                }
+
+                // Images
+                $image_urls = [];
+                $main_img   = wp_get_attachment_url($product->get_image_id());
+                if ($main_img) {
+                    $image_urls[] = $main_img;
+                }
+                $gallery = $product->get_gallery_image_ids();
+                foreach ($gallery as $gid) {
+                    $url = wp_get_attachment_url($gid);
+                    if ($url) {
+                        $image_urls[] = $url;
+                    }
+                }
+
+                // Price handling for variable products
+                $regular_price = $product->get_regular_price();
+                $sale_price    = $product->get_sale_price();
+
+                $row = [
+                    $product->get_id(),
+                    $type,
+                    $product->get_sku(),
+                    $product->get_name(),
+                    $product->get_status() === 'publish' ? 1 : 0,
+                    $product->get_short_description(),
+                    $product->get_description(),
+                    $regular_price,
+                    $sale_price,
+                    $product->get_stock_status(),
+                    $product->get_stock_quantity(),
+                    $product->get_weight(),
+                    $product->get_length(),
+                    $product->get_width(),
+                    $product->get_height(),
+                    implode(', ', $cats),
+                    implode(', ', $tags),
+                    implode(', ', $image_urls),
+                ];
+
+                fputcsv($output, $row);
+            }
+
+            // Free memory between chunks
+            unset($products);
+        }
+
+        fclose($output);
+        exit;
     }
 
     /**

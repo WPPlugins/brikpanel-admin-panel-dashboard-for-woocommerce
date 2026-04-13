@@ -112,6 +112,16 @@
         $('#bpl-bulk-draft').on('click', function () { bulkAction('draft'); });
         $('#bpl-bulk-trash').on('click', function () { bulkAction('trash'); });
 
+        // Export selected products as CSV
+        $('#bpl-bulk-export').on('click', function () {
+            if (!state.selected.length) {
+                showToast(PL.i18n.export_no_selection, 'error');
+                return;
+            }
+            var url = PL.export_url + '&product_ids=' + encodeURIComponent(state.selected.join(','));
+            window.location.href = url;
+        });
+
         // Pagination
         $(document).on('click', '.brikpanel-pl-page-btn:not(.disabled):not(.active)', function () {
             var p = $(this).data('page');

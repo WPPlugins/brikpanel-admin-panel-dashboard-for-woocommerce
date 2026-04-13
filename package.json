@@ -10,6 +10,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "cobe": "^2.0.5"
+    "cobe": "^2.0.6"
   }
 }

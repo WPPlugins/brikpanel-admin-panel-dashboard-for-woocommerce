@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.0.5
+ * Version: 2.0.6
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.0.5');
+define('BRIKPANEL_VERSION', '2.0.6');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -91,7 +91,9 @@ function brikpanel_init_admin() {
 
     // Front-end files (for admin)
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.php';
-    require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
+    if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
+        require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
+    }
     require_once BRIKPANEL_PATH . 'front-end/search/brikpanel-search.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
@@ -119,7 +121,9 @@ require_once BRIKPANEL_PATH . 'front-end/login/brikpanel-login.php';
 // =============================================================================
 function brikpanel_init_other() {
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-variation-gallery.php';
-    require_once BRIKPANEL_PATH . 'front-end/brikpanel-site-submenu.php';
+    if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
+        require_once BRIKPANEL_PATH . 'front-end/brikpanel-site-submenu.php';
+    }
     require_once BRIKPANEL_PATH . 'front-end/sound/brikpanel-sound.php';
     require_once BRIKPANEL_PATH . 'back-end/conversion-count/brikpanel-conversion-count.php';
     require_once BRIKPANEL_PATH . 'back-end/conversion-count/brikpanel-product-count.php';

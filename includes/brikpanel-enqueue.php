@@ -391,11 +391,12 @@ function brikpanel_enqueue_woo_assets($hook) {
         $per_page = get_option('brikpanel_products_per_page', 20);
 
         wp_localize_script('brikpanel_products_list_scripts', 'brikpanelPL', [
-            'ajax_url'  => admin_url('admin-ajax.php'),
-            'nonce'     => wp_create_nonce('brikpanel_products_list_nonce'),
-            'nonce_pe'  => wp_create_nonce('brikpanel_product_editor_nonce'),
-            'currency'  => get_woocommerce_currency_symbol(),
-            'per_page'  => (int) $per_page,
+            'ajax_url'      => admin_url('admin-ajax.php'),
+            'nonce'         => wp_create_nonce('brikpanel_products_list_nonce'),
+            'nonce_pe'      => wp_create_nonce('brikpanel_product_editor_nonce'),
+            'export_url'    => wp_nonce_url(admin_url('admin-post.php?action=brikpanel_export_selected_products'), 'brikpanel_export_selected'),
+            'currency'      => get_woocommerce_currency_symbol(),
+            'per_page'      => (int) $per_page,
             'i18n'     => [
                 'no_products'         => __('No products found.', 'brikpanel'),
                 'error'               => __('An error occurred. Please try again.', 'brikpanel'),
@@ -461,6 +462,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'bulk_confirm_cancel' => __('Cancel the running bulk job? Items processed so far will remain changed.', 'brikpanel'),
                 'fast_delete_confirm' => __('FAST DELETE — This bypasses all plugin hooks and is IRREVERSIBLE. Image files will remain on disk. SEO/search/cache plugins will show stale data until re-indexed. Continue?', 'brikpanel'),
                 'tax_only_confirm'    => __('Wipe the selected taxonomies (categories/tags/attributes/brands)? This cannot be undone.', 'brikpanel'),
+                'export_starting'     => __('Preparing export...', 'brikpanel'),
+                'export_no_selection' => __('No products selected for export.', 'brikpanel'),
             ],
         ]);
     }
@@ -606,6 +609,10 @@ function brikpanel_admin_body_class( $classes ) {
 
     if ( $is_order_edit && get_option( 'brikpanel_modern_order_edit', 'yes' ) !== 'no' ) {
         $classes .= ' brikpanel-modern-edit';
+    }
+
+    if ( get_option( 'brikpanel_modern_navigation', 'yes' ) === 'no' ) {
+        $classes .= ' brikpanel-classic-nav';
     }
 
     return $classes;

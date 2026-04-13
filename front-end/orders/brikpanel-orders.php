@@ -14,6 +14,22 @@ add_filter('woocommerce_settings_tabs_array', function ($settings) {
 function brikpanel_settings_fields() {
     return [
         [
+            'name' => __('Navigation', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_navigation_title',
+        ],
+        [
+            'name'    => __('Modern navigation', 'brikpanel'),
+            'id'      => 'brikpanel_modern_navigation',
+            'type'    => 'checkbox',
+            'desc'    => __('Replace the default WordPress admin menu with a modern, clean sidebar navigation', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_navigation_title',
+        ],
+        [
             'name' => __('Orders List', 'brikpanel'),
             'type' => 'title',
             'id'   => 'brk_orders_title',

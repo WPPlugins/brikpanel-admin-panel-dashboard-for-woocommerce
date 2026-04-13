@@ -10,7 +10,7 @@
  * "already reviewed" state shared by both triggers.
  *
  * @package BrikPanel
- * @since   2.0.5
+ * @since   2.0.6
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
