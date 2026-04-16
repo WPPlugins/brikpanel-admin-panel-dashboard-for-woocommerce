@@ -28,6 +28,23 @@ class Brikpanel_Product_Editor {
         add_filter('get_edit_post_link', [$this, 'modify_edit_link'], 10, 2);
         add_filter('admin_body_class', [$this, 'add_body_class']);
 
+        // When our custom product editor page is the current request, lie to
+        // SEO plugins early so they register their metaboxes as if we were on
+        // the native post-edit screen. Each plugin has its own gatekeeper:
+        //  - Yoast SEO:  `wpseo_always_register_metaboxes_on_admin` filter
+        //  - Rank Math:  relies on `get_current_screen()->id === 'product'`,
+        //                handled by the screen spoof inside render_third_party_metaboxes()
+        //  - AIOSEO:     hooks into `add_meta_boxes_{post_type}` — works natively
+        //  - SEOPress:   `seopress_metabox_seo_post_types` / screen check
+        // This runs before any plugin can evaluate its own conditions because
+        // plugin constructors typically read `$_GET` inside `init`/`admin_init`.
+        $requested_page = isset($_GET['page']) ? sanitize_key($_GET['page']) : '';
+        if ($requested_page === 'brikpanel-product-editor'
+            || (defined('DOING_AJAX') && DOING_AJAX && isset($_POST['action'])
+                && in_array(sanitize_key($_POST['action']), ['brikpanel_save_product'], true))) {
+            add_filter('wpseo_always_register_metaboxes_on_admin', '__return_true');
+        }
+
         // Product list columns
         add_filter('manage_edit-product_columns', [$this, 'set_columns'], 99);
         add_action('manage_product_posts_custom_column', [$this, 'render_column'], 10, 2);
@@ -67,6 +84,14 @@ class Brikpanel_Product_Editor {
         global $pagenow;
 
         if (!current_user_can('edit_products')) {
+            return;
+        }
+
+        // If we're already on our custom editor page, never redirect — the
+        // SEO-plugin compatibility bootstrap spoofs $_GET['post'] + $pagenow
+        // on this request, which would otherwise retrigger the post.php path
+        // below and cause an infinite redirect loop.
+        if (isset($_GET['page']) && sanitize_key($_GET['page']) === 'brikpanel-product-editor') {
             return;
         }
 
@@ -217,21 +242,108 @@ class Brikpanel_Product_Editor {
                     <h1><?php echo esc_html($page_title); ?></h1>
                 </div>
                 <div class="brikpanel-pe-header-right">
-                    <?php if ($is_edit && $data['status'] === 'publish') : ?>
+                    <?php $is_live = $is_edit && (in_array($data['status'], ['publish', 'private'], true)); ?>
+                    <?php if ($is_live) : ?>
                         <a href="<?php echo esc_url(get_permalink($product_id)); ?>" class="brikpanel-pe-btn secondary" id="bpe-view-product" target="_blank"><?php esc_html_e('View product', 'brikpanel'); ?></a>
                     <?php endif; ?>
                     <?php if ($is_edit) : ?>
                         <button type="button" class="brikpanel-pe-btn secondary" id="bpe-duplicate" data-id="<?php echo esc_attr($product_id); ?>"><?php esc_html_e('Duplicate', 'brikpanel'); ?></button>
                     <?php endif; ?>
-                    <?php if ($is_edit && $data['status'] === 'publish') : ?>
+                    <?php if ($is_live) : ?>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=brikpanel-product-editor')); ?>" class="brikpanel-pe-btn secondary" id="bpe-add-new">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         <?php esc_html_e('Add new', 'brikpanel'); ?>
                     </a>
                     <?php endif; ?>
-                    <button type="button" class="brikpanel-pe-btn secondary" id="bpe-save-draft"><?php esc_html_e('Save draft', 'brikpanel'); ?></button>
+                    <?php
+                    // Password-protected is not a real WP status — it's "publish"
+                    // with a non-empty post_password.  We use a virtual "password"
+                    // value in the dropdown and map it back on save.
+                    $effective_status = $data['status'];
+                    $is_password = ($data['status'] === 'publish' && $data['post_password'] !== '');
+                    if ($is_password) {
+                        $effective_status = 'password';
+                    }
+                    ?>
+                    <div class="brikpanel-pe-status-wrap" data-status="<?php echo esc_attr($effective_status); ?>">
+                        <button type="button" class="brikpanel-pe-status-trigger" id="bpe-status-trigger" aria-haspopup="listbox" aria-expanded="false">
+                            <span class="brikpanel-pe-status-dot" aria-hidden="true"></span>
+                            <span class="brikpanel-pe-status-trigger-label">
+                                <?php
+                                $labels = array(
+                                    'publish'  => __('Published', 'brikpanel'),
+                                    'draft'    => __('Draft', 'brikpanel'),
+                                    'private'  => __('Private', 'brikpanel'),
+                                    'password' => __('Password protected', 'brikpanel'),
+                                );
+                                echo esc_html( isset($labels[$effective_status]) ? $labels[$effective_status] : __('Draft', 'brikpanel') );
+                                ?>
+                            </span>
+                            <svg class="brikpanel-pe-status-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <input type="hidden" id="bpe-status" value="<?php echo esc_attr($effective_status); ?>">
+                        <ul class="brikpanel-pe-status-menu" role="listbox" aria-labelledby="bpe-status-trigger">
+                            <li role="option" data-value="publish" class="<?php echo $effective_status === 'publish' ? 'is-active' : ''; ?>">
+                                <span class="brikpanel-pe-status-dot" data-status="publish"></span>
+                                <span class="brikpanel-pe-status-option-text">
+                                    <strong><?php esc_html_e('Published', 'brikpanel'); ?></strong>
+                                    <small><?php esc_html_e('Visible to everyone on the storefront', 'brikpanel'); ?></small>
+                                </span>
+                            </li>
+                            <li role="option" data-value="draft" class="<?php echo $effective_status === 'draft' ? 'is-active' : ''; ?>">
+                                <span class="brikpanel-pe-status-dot" data-status="draft"></span>
+                                <span class="brikpanel-pe-status-option-text">
+                                    <strong><?php esc_html_e('Draft', 'brikpanel'); ?></strong>
+                                    <small><?php esc_html_e('Not visible on the storefront', 'brikpanel'); ?></small>
+                                </span>
+                            </li>
+                            <li role="option" data-value="private" class="<?php echo $effective_status === 'private' ? 'is-active' : ''; ?>">
+                                <span class="brikpanel-pe-status-dot" data-status="private"></span>
+                                <span class="brikpanel-pe-status-option-text">
+                                    <strong><?php esc_html_e('Private', 'brikpanel'); ?></strong>
+                                    <small><?php esc_html_e('Visible only to admins and editors', 'brikpanel'); ?></small>
+                                </span>
+                            </li>
+                            <li role="option" data-value="password" class="<?php echo $effective_status === 'password' ? 'is-active' : ''; ?>">
+                                <span class="brikpanel-pe-status-dot" data-status="password"></span>
+                                <span class="brikpanel-pe-status-option-text">
+                                    <strong><?php esc_html_e('Password protected', 'brikpanel'); ?></strong>
+                                    <small><?php esc_html_e('Visitors must enter a password to view', 'brikpanel'); ?></small>
+                                </span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="brikpanel-pe-password-inline <?php echo $is_password ? 'is-visible' : ''; ?>" id="bpe-password-wrap">
+                        <input type="text" id="bpe-post-password" value="<?php echo esc_attr($data['post_password']); ?>" placeholder="<?php esc_attr_e('Password...', 'brikpanel'); ?>">
+                    </div>
+                    <!-- Catalog Visibility (mini dropdown) -->
+                    <?php
+                    $cv_labels = [
+                        'visible' => __('Shop & search', 'brikpanel'),
+                        'catalog' => __('Shop only', 'brikpanel'),
+                        'search'  => __('Search only', 'brikpanel'),
+                        'hidden'  => __('Hidden', 'brikpanel'),
+                    ];
+                    $cv_val = $data['catalog_visibility'];
+                    ?>
+                    <div class="brikpanel-pe-catvis-wrap" id="bpe-catvis-wrap">
+                        <button type="button" class="brikpanel-pe-catvis-trigger" id="bpe-catvis-trigger" aria-haspopup="listbox" aria-expanded="false">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <span class="brikpanel-pe-catvis-label"><?php echo esc_html($cv_labels[$cv_val] ?? $cv_labels['visible']); ?></span>
+                            <svg class="brikpanel-pe-catvis-chevron" width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <input type="hidden" id="bpe-catalog-visibility" name="catalog_visibility" value="<?php echo esc_attr($cv_val); ?>">
+                        <ul class="brikpanel-pe-catvis-menu" role="listbox" id="bpe-catvis-menu">
+                            <li class="brikpanel-pe-catvis-menu-title"><?php esc_html_e('Catalog visibility', 'brikpanel'); ?></li>
+                            <?php foreach ($cv_labels as $val => $label) : ?>
+                            <li role="option" data-value="<?php echo esc_attr($val); ?>" class="<?php echo $cv_val === $val ? 'is-active' : ''; ?>">
+                                <?php echo esc_html($label); ?>
+                            </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
                     <button type="button" class="brikpanel-pe-btn primary" id="bpe-publish">
-                        <?php echo $is_edit && $data['status'] === 'publish' ? esc_html__('Update', 'brikpanel') : esc_html__('Publish', 'brikpanel'); ?>
+                        <?php echo $is_edit && in_array($data['status'], ['publish', 'private'], true) || $is_password ? esc_html__('Update', 'brikpanel') : esc_html__('Save', 'brikpanel'); ?>
                     </button>
                 </div>
             </div>
@@ -264,34 +376,38 @@ class Brikpanel_Product_Editor {
                 <?php endif; ?>
 
                 <?php if (in_array('pricing', $visible, true)) : ?>
-                <!-- Pricing -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-field">
-                        <label for="bpe-price"><?php esc_html_e('Price', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pe-input-group">
-                            <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
-                            <input type="text" id="bpe-price" value="<?php echo esc_attr($reg_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-required="1" data-price="1">
+                <!-- Pricing (hidden when the product has variations — each
+                     variation carries its own price/sale schedule) -->
+                <div class="brikpanel-pe-card" id="bpe-pricing-card">
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-price"><?php esc_html_e('Price', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pe-input-group">
+                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                <input type="text" id="bpe-price" value="<?php echo esc_attr($reg_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-required="1" data-price="1">
+                            </div>
+                            <div class="brikpanel-pe-field-error"></div>
                         </div>
-                        <div class="brikpanel-pe-field-error"></div>
-                    </div>
-
-                    <div class="brikpanel-pe-toggle-row">
-                        <span><?php esc_html_e('Sale price', 'brikpanel'); ?></span>
-                        <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-sale-toggle" <?php checked(!empty($sale_price)); ?>>
-                            <span class="brikpanel-pe-slider"></span>
-                        </label>
-                    </div>
-                    <div class="brikpanel-pe-collapse <?php echo !empty($sale_price) ? 'open' : ''; ?>" id="bpe-sale-section">
-                        <div>
-                            <div class="brikpanel-pe-field">
-                                <div class="brikpanel-pe-input-group">
-                                    <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
-                                    <input type="text" id="bpe-sale-price" value="<?php echo esc_attr($sale_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
-                                </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sale-price"><?php esc_html_e('Sale price', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pe-input-group">
+                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                <input type="text" id="bpe-sale-price" value="<?php echo esc_attr($sale_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
                             </div>
                         </div>
                     </div>
+
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sale-from"><?php esc_html_e('Sale start date', 'brikpanel'); ?></label>
+                            <input type="text" id="bpe-sale-from" value="<?php echo esc_attr($data['sale_from']); ?>" placeholder="<?php esc_attr_e('YYYY-MM-DD — optional', 'brikpanel'); ?>" autocomplete="off">
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sale-to"><?php esc_html_e('Sale end date', 'brikpanel'); ?></label>
+                            <input type="text" id="bpe-sale-to" value="<?php echo esc_attr($data['sale_to']); ?>" placeholder="<?php esc_attr_e('YYYY-MM-DD — optional', 'brikpanel'); ?>" autocomplete="off">
+                        </div>
+                    </div>
+                    <p class="brikpanel-pe-help-text"><?php esc_html_e('Schedule your sale in advance — leave the dates empty to start it immediately or keep it running indefinitely.', 'brikpanel'); ?></p>
                 </div>
                 <?php endif; ?>
 
@@ -323,8 +439,9 @@ class Brikpanel_Product_Editor {
                 ?>
 
                 <?php if (in_array('inventory', $visible, true)) : ?>
-                <!-- Inventory -->
-                <div class="brikpanel-pe-card">
+                <!-- Inventory (hidden when the product has variations — each
+                     variation carries its own stock + SKU) -->
+                <div class="brikpanel-pe-card" id="bpe-inventory-card">
                     <div class="brikpanel-pe-row brikpanel-pe-row-3">
                         <div class="brikpanel-pe-field">
                             <label for="bpe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
@@ -501,34 +618,46 @@ class Brikpanel_Product_Editor {
                 <?php endif; ?>
 
                 <?php if (in_array('seo', $visible, true)) : ?>
-                <!-- SEO -->
+                <!-- SEO — always visible, unified fields that save to Yoast,
+                     Rank Math, All in One SEO and SEOPress meta keys at once -->
                 <div class="brikpanel-pe-card">
+                    <label><?php esc_html_e('SEO', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
+                        <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
+                    </div>
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-seo-title"><?php esc_html_e('SEO title', 'brikpanel'); ?></label>
+                        <input type="text" id="bpe-seo-title" value="<?php echo esc_attr($data['seo_title']); ?>" placeholder="<?php esc_attr_e('Leave empty to use product name', 'brikpanel'); ?>" maxlength="70">
+                        <div class="brikpanel-pe-char-count"><span id="bpe-seo-title-count"><?php echo strlen($data['seo_title']); ?></span>/70</div>
+                    </div>
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-seo-desc"><?php esc_html_e('Meta description', 'brikpanel'); ?></label>
+                        <textarea id="bpe-seo-desc" rows="2" maxlength="160" placeholder="<?php esc_attr_e('Brief description for search engines...', 'brikpanel'); ?>"><?php echo esc_textarea($data['seo_description']); ?></textarea>
+                        <div class="brikpanel-pe-char-count"><span id="bpe-seo-desc-count"><?php echo strlen($data['seo_description']); ?></span>/160</div>
+                    </div>
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-seo-focus-kw"><?php esc_html_e('Focus keyword', 'brikpanel'); ?></label>
+                            <input type="text" id="bpe-seo-focus-kw" value="<?php echo esc_attr($data['seo_focus_kw']); ?>" placeholder="<?php esc_attr_e('e.g. cotton t-shirt', 'brikpanel'); ?>">
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-seo-canonical"><?php esc_html_e('Canonical URL', 'brikpanel'); ?></label>
+                            <input type="url" id="bpe-seo-canonical" value="<?php echo esc_url($data['seo_canonical']); ?>" placeholder="<?php esc_attr_e('Defaults to product permalink', 'brikpanel'); ?>">
+                        </div>
+                    </div>
                     <div class="brikpanel-pe-toggle-row">
-                        <span><?php esc_html_e('SEO settings', 'brikpanel'); ?></span>
+                        <span>
+                            <strong><?php esc_html_e('Hide from search engines', 'brikpanel'); ?></strong>
+                            <small style="display:block;color:#616161;font-weight:400;"><?php esc_html_e('Adds noindex — the product stays accessible but search engines will not list it.', 'brikpanel'); ?></small>
+                        </span>
                         <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-seo-toggle" <?php checked(!empty($data['seo_title']) || !empty($data['seo_description'])); ?>>
+                            <input type="checkbox" id="bpe-seo-noindex" <?php checked(!empty($data['seo_noindex'])); ?>>
                             <span class="brikpanel-pe-slider"></span>
                         </label>
                     </div>
-                    <div class="brikpanel-pe-collapse <?php echo (!empty($data['seo_title']) || !empty($data['seo_description'])) ? 'open' : ''; ?>" id="bpe-seo-section">
-                        <div>
-                            <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
-                                <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
-                                <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
-                                <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
-                            </div>
-                            <div class="brikpanel-pe-field">
-                                <label for="bpe-seo-title"><?php esc_html_e('SEO title', 'brikpanel'); ?></label>
-                                <input type="text" id="bpe-seo-title" value="<?php echo esc_attr($data['seo_title']); ?>" placeholder="<?php esc_attr_e('Leave empty to use product name', 'brikpanel'); ?>" maxlength="70">
-                                <div class="brikpanel-pe-char-count"><span id="bpe-seo-title-count"><?php echo strlen($data['seo_title']); ?></span>/70</div>
-                            </div>
-                            <div class="brikpanel-pe-field">
-                                <label for="bpe-seo-desc"><?php esc_html_e('Meta description', 'brikpanel'); ?></label>
-                                <textarea id="bpe-seo-desc" rows="2" maxlength="160" placeholder="<?php esc_attr_e('Brief description for search engines...', 'brikpanel'); ?>"><?php echo esc_textarea($data['seo_description']); ?></textarea>
-                                <div class="brikpanel-pe-char-count"><span id="bpe-seo-desc-count"><?php echo strlen($data['seo_description']); ?></span>/160</div>
-                            </div>
-                        </div>
-                    </div>
+                    <p class="brikpanel-pe-help-text"><?php esc_html_e('These fields are saved to Yoast SEO, Rank Math, All in One SEO and SEOPress simultaneously, so switching SEO plugins never loses your work.', 'brikpanel'); ?></p>
                 </div>
                 <?php endif; ?>
 
@@ -598,6 +727,13 @@ class Brikpanel_Product_Editor {
                                         </div>
                                     </div>
                                     <div class="brikpanel-pe-var-bulk-item">
+                                        <label><?php esc_html_e('Set all sale prices:', 'brikpanel'); ?></label>
+                                        <div class="brikpanel-pe-input-group small">
+                                            <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                            <input type="text" id="bpe-bulk-sale-price" data-price="1">
+                                        </div>
+                                    </div>
+                                    <div class="brikpanel-pe-var-bulk-item">
                                         <label><?php esc_html_e('Set all stocks:', 'brikpanel'); ?></label>
                                         <input type="number" id="bpe-bulk-stock" class="brikpanel-pe-input small" min="0">
                                     </div>
@@ -610,6 +746,8 @@ class Brikpanel_Product_Editor {
                                                 <th><?php esc_html_e('Variation', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Price', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Sale Price', 'brikpanel'); ?></th>
+                                                <th><?php esc_html_e('Sale start', 'brikpanel'); ?></th>
+                                                <th><?php esc_html_e('Sale end', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                                 <?php if ($cogs_enabled) : ?><th><?php esc_html_e('COGS', 'brikpanel'); ?></th><?php endif; ?>
@@ -628,9 +766,11 @@ class Brikpanel_Product_Editor {
                 <?php endif; ?>
 
                 <?php
-                // Third-party metaboxes
-                if (in_array('metaboxes', $visible, true) && $product_id) {
-                    $this->render_third_party_metaboxes($product_id);
+                // Third-party metaboxes — now driven by an explicit picker
+                // instead of a catch-all "show all" toggle.
+                $selected_metaboxes = (array) get_option('brikpanel_pe_selected_metaboxes', []);
+                if ($product_id && !empty($selected_metaboxes)) {
+                    $this->render_third_party_metaboxes($product_id, $selected_metaboxes);
                 }
                 ?>
 
@@ -656,59 +796,122 @@ class Brikpanel_Product_Editor {
     }
 
     /**
-     * Render metaboxes registered by third-party plugins on the product screen.
+     * Render a curated list of 3rd-party product metaboxes inside the simple
+     * editor. Only the metabox IDs passed in $selected_ids are emitted.
+     *
+     * To satisfy SEO plugins that check `get_current_screen()->id === 'product'`
+     * (Yoast, Rank Math, AIOSEO, SEOPress) we temporarily swap `$current_screen`
+     * to the product edit screen around the callback invocation. This lets
+     * them read the expected context so their JS/data layer initialises
+     * correctly. Globals are restored immediately afterwards.
+     *
+     * @param int      $product_id    Post ID being edited.
+     * @param string[] $selected_ids  Metabox IDs the admin picked in settings.
      */
-    private function render_third_party_metaboxes($product_id) {
+    private function render_third_party_metaboxes($product_id, array $selected_ids) {
         $post = get_post($product_id);
-        if (!$post) {
+        if (!$post || empty($selected_ids)) {
             return;
         }
 
-        // Trigger metabox registration so third-party plugins register theirs
+        // Spoof the edit-product screen + post globals so third-party plugins
+        // hooked to `add_meta_boxes` / `admin_head-post.php` see the context
+        // they expect. Without this Yoast skips registration entirely.
+        global $current_screen, $post_type, $typenow, $pagenow, $wp_meta_boxes;
+        $saved = [
+            'screen'    => $current_screen,
+            'post'      => isset($GLOBALS['post']) ? $GLOBALS['post'] : null,
+            'post_type' => isset($GLOBALS['post_type']) ? $GLOBALS['post_type'] : null,
+            'typenow'   => isset($GLOBALS['typenow']) ? $GLOBALS['typenow'] : null,
+            'pagenow'   => isset($GLOBALS['pagenow']) ? $GLOBALS['pagenow'] : null,
+            'boxes'     => isset($wp_meta_boxes['product']) ? $wp_meta_boxes['product'] : null,
+        ];
+        set_current_screen('product');
+        $GLOBALS['post']      = $post;
+        $GLOBALS['post_type'] = 'product';
+        $GLOBALS['typenow']   = 'product';
+        $GLOBALS['pagenow']   = 'post.php';
+        $wp_meta_boxes['product'] = [];
+
+        // Ensure Yoast has its metabox class hooked up.
+        if (class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
+            $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
+        }
+
+        // Rank Math: instantiate and call hooks() so its add_meta_boxes
+        // listener gets registered. Its Screen::load_screen() checks
+        // $pagenow which we've spoofed to 'post.php' above.
+        if (class_exists('\\RankMath\\Admin\\Metabox\\Metabox')) {
+            try {
+                $rm_metabox = new \RankMath\Admin\Metabox\Metabox();
+                if (method_exists($rm_metabox, 'hooks')) {
+                    $rm_metabox->hooks();
+                }
+            } catch (\Throwable $e) { /* skip */ }
+        }
+
         do_action('add_meta_boxes', 'product', $post);
         do_action('add_meta_boxes_product', $post);
 
-        global $wp_meta_boxes;
-        if (empty($wp_meta_boxes['product'])) {
-            return;
-        }
-
-        // Known WooCommerce and WordPress default metabox IDs to exclude
-        $known_boxes = [
-            'woocommerce-product-data', 'woocommerce-product-images',
-            'postcustom', 'postexcerpt', 'submitdiv', 'postimagediv',
-            'slugdiv', 'commentsdiv', 'commentstatusdiv',
-            'tagsdiv-product_tag', 'product_catdiv', 'authordiv',
-            'revisionsdiv', 'pageparentdiv', 'trackbacksdiv',
-        ];
-
-        $boxes_html = '';
+        // Flatten the tree and keep only the user-selected IDs.
+        $flat = [];
         foreach (['normal', 'side', 'advanced'] as $context) {
             foreach (['high', 'core', 'default', 'low'] as $priority) {
                 if (empty($wp_meta_boxes['product'][$context][$priority])) {
                     continue;
                 }
                 foreach ($wp_meta_boxes['product'][$context][$priority] as $id => $box) {
-                    if (!$box || in_array($id, $known_boxes, true)) {
+                    if (!$box || !in_array($id, $selected_ids, true)) {
                         continue;
                     }
-                    ob_start();
-                    echo '<div class="brikpanel-pe-metabox" id="' . esc_attr($id) . '">';
-                    if (!empty($box['title'])) {
-                        echo '<h3 class="brikpanel-pe-metabox-title">' . esc_html($box['title']) . '</h3>';
-                    }
-                    echo '<div class="brikpanel-pe-metabox-content">';
-                    call_user_func($box['callback'], $post, $box);
-                    echo '</div></div>';
-                    $boxes_html .= ob_get_clean();
+                    $flat[$id] = $box;
                 }
             }
         }
 
+        // Preserve the order the admin picked in settings.
+        $ordered = [];
+        foreach ($selected_ids as $sid) {
+            if (isset($flat[$sid])) {
+                $ordered[$sid] = $flat[$sid];
+            }
+        }
+
+        $boxes_html = '';
+        foreach ($ordered as $id => $box) {
+            ob_start();
+            echo '<div class="postbox brikpanel-pe-metabox" id="' . esc_attr($id) . '">';
+            echo '<div class="postbox-header"><h2 class="hndle"><span>' . esc_html($box['title']) . '</span></h2></div>';
+            echo '<div class="inside brikpanel-pe-metabox-content">';
+            try {
+                call_user_func($box['callback'], $post, $box);
+            } catch (\Throwable $e) {
+                echo '<p class="brikpanel-pe-help-text">' . esc_html__('Metabox failed to load.', 'brikpanel') . '</p>';
+            }
+            echo '</div></div>';
+            $boxes_html .= ob_get_clean();
+        }
+
+        // Restore state before echoing output so our own page doesn't leak.
+        if ($saved['boxes'] !== null) {
+            $wp_meta_boxes['product'] = $saved['boxes'];
+        } else {
+            unset($wp_meta_boxes['product']);
+        }
+        if ($saved['screen'] instanceof WP_Screen) {
+            $current_screen = $saved['screen'];
+        }
+        $GLOBALS['post']      = $saved['post'];
+        $GLOBALS['post_type'] = $saved['post_type'];
+        $GLOBALS['typenow']   = $saved['typenow'];
+        $GLOBALS['pagenow']   = $saved['pagenow'];
+
         if ($boxes_html) {
             echo '<div class="brikpanel-pe-card brikpanel-pe-metaboxes-wrap">';
             echo '<label>' . esc_html__('Additional fields', 'brikpanel') . '</label>';
+            echo '<div id="poststuff"><div id="post-body" class="metabox-holder columns-1"><div id="postbox-container-2" class="postbox-container"><div id="normal-sortables" class="meta-box-sortables ui-sortable">';
             echo $boxes_html;
+            echo '</div></div></div></div>';
             echo '</div>';
         }
     }
@@ -779,7 +982,7 @@ class Brikpanel_Product_Editor {
             'width'             => '',
             'height'            => '',
             'category_ids'      => [],
-            'status'            => 'draft',
+            'status'            => 'publish',
             'is_variable'       => false,
             'attributes'        => [],
             'variations'        => [],
@@ -791,6 +994,13 @@ class Brikpanel_Product_Editor {
             'tags'              => [],
             'stock_status'      => 'instock',
             'cogs_value'        => '',
+            'sale_from'         => '',
+            'sale_to'           => '',
+            'seo_focus_kw'      => '',
+            'seo_canonical'     => '',
+            'seo_noindex'       => false,
+            'post_password'     => '',
+            'catalog_visibility' => 'visible',
         ];
 
         if (!$product) {
@@ -867,6 +1077,8 @@ class Brikpanel_Product_Editor {
                     'images'         => $var_images,
                     'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? '') : '',
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
+                    'sale_from'      => $variation->get_date_on_sale_from() ? $variation->get_date_on_sale_from()->date('Y-m-d') : '',
+                    'sale_to'        => $variation->get_date_on_sale_to()   ? $variation->get_date_on_sale_to()->date('Y-m-d')   : '',
                 ];
             }
         }
@@ -905,16 +1117,82 @@ class Brikpanel_Product_Editor {
             }
         }
 
-        // SEO data — compatible with Yoast and Rank Math
+        // SEO data — read from whichever plugin has populated meta.
+        // Priority: Yoast → Rank Math → AIOSEO (_aioseo_*) → SEOPress.
         $pid = $product->get_id();
-        $seo_title = '';
-        $seo_desc  = '';
-        if (get_post_meta($pid, '_yoast_wpseo_title', true)) {
-            $seo_title = get_post_meta($pid, '_yoast_wpseo_title', true);
-            $seo_desc  = get_post_meta($pid, '_yoast_wpseo_metadesc', true);
-        } elseif (get_post_meta($pid, 'rank_math_title', true)) {
-            $seo_title = get_post_meta($pid, 'rank_math_title', true);
-            $seo_desc  = get_post_meta($pid, 'rank_math_description', true);
+        $seo_title     = '';
+        $seo_desc      = '';
+        $seo_focus_kw  = '';
+        $seo_canonical = '';
+        $seo_noindex   = false;
+        $seo_sources = [
+            [
+                'title'     => '_yoast_wpseo_title',
+                'desc'      => '_yoast_wpseo_metadesc',
+                'focus_kw'  => '_yoast_wpseo_focuskw',
+                'canonical' => '_yoast_wpseo_canonical',
+                'noindex'   => '_yoast_wpseo_meta-robots-noindex', // '1' = noindex
+                'noindex_value' => '1',
+            ],
+            [
+                'title'     => 'rank_math_title',
+                'desc'      => 'rank_math_description',
+                'focus_kw'  => 'rank_math_focus_keyword',
+                'canonical' => 'rank_math_canonical_url',
+                'noindex'   => 'rank_math_robots', // array containing 'noindex'
+                'noindex_is_array' => true,
+            ],
+            [
+                'title'     => '_aioseo_title',
+                'desc'      => '_aioseo_description',
+                'focus_kw'  => '_aioseo_keyphrases',
+                'canonical' => '_aioseo_canonical_url',
+                'noindex'   => '_aioseo_robots_noindex',
+                'noindex_value' => '1',
+            ],
+            [
+                'title'     => '_seopress_titles_title',
+                'desc'      => '_seopress_titles_desc',
+                'focus_kw'  => '_seopress_analysis_target_kw',
+                'canonical' => '_seopress_robots_canonical',
+                'noindex'   => '_seopress_robots_index', // 'yes' = noindex
+                'noindex_value' => 'yes',
+            ],
+        ];
+        foreach ($seo_sources as $src) {
+            if ($seo_title === '')     $seo_title     = (string) get_post_meta($pid, $src['title'], true);
+            if ($seo_desc === '')      $seo_desc      = (string) get_post_meta($pid, $src['desc'], true);
+            if ($seo_focus_kw === '')  $seo_focus_kw  = (string) get_post_meta($pid, $src['focus_kw'], true);
+            if ($seo_canonical === '') $seo_canonical = (string) get_post_meta($pid, $src['canonical'], true);
+            if ($seo_noindex === false) {
+                $raw = get_post_meta($pid, $src['noindex'], true);
+                if (!empty($src['noindex_is_array'])) {
+                    $seo_noindex = is_array($raw) && in_array('noindex', $raw, true);
+                } else {
+                    $seo_noindex = ((string) $raw === $src['noindex_value']);
+                }
+            }
+        }
+
+        // AIOSEO stores data in its own custom table, not post meta.
+        if (function_exists('aioseo') && class_exists('\\AIOSEO\\Plugin\\Common\\Models\\Post')) {
+            try {
+                $aio_post = \AIOSEO\Plugin\Common\Models\Post::getPost($pid);
+                if ($aio_post && !empty($aio_post->id)) {
+                    if ($seo_title === '')     $seo_title     = (string) $aio_post->title;
+                    if ($seo_desc === '')      $seo_desc      = (string) $aio_post->description;
+                    if ($seo_canonical === '') $seo_canonical = (string) $aio_post->canonical_url;
+                    if ($seo_noindex === false && !$aio_post->robots_default && $aio_post->robots_noindex) {
+                        $seo_noindex = true;
+                    }
+                    if ($seo_focus_kw === '' && !empty($aio_post->keyphrases)) {
+                        $kp = json_decode($aio_post->keyphrases);
+                        if (is_object($kp) && !empty($kp->focus->keyphrase)) {
+                            $seo_focus_kw = (string) $kp->focus->keyphrase;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) { /* skip */ }
         }
 
         return [
@@ -936,12 +1214,19 @@ class Brikpanel_Product_Editor {
             'variations'        => $variations_data,
             'seo_title'         => $seo_title,
             'seo_description'   => $seo_desc,
+            'seo_focus_kw'      => $seo_focus_kw,
+            'seo_canonical'     => $seo_canonical,
+            'seo_noindex'       => $seo_noindex,
             'is_downloadable'   => $product->is_downloadable(),
             'downloads'         => $downloads,
             'gallery'           => $gallery,
             'tags'              => wp_get_object_terms($product->get_id(), 'product_tag', ['fields' => 'names']),
             'stock_status'      => $product->get_stock_status() ?: 'instock',
             'cogs_value'        => method_exists($product, 'get_cogs_value') ? ($product->get_cogs_value() ?? '') : '',
+            'sale_from'         => $product->get_date_on_sale_from() ? $product->get_date_on_sale_from()->date('Y-m-d') : '',
+            'sale_to'           => $product->get_date_on_sale_to()   ? $product->get_date_on_sale_to()->date('Y-m-d')   : '',
+            'post_password'     => get_post_field('post_password', $product->get_id()),
+            'catalog_visibility' => $product->get_catalog_visibility() ?: 'visible',
         ];
     }
 
@@ -992,8 +1277,22 @@ class Brikpanel_Product_Editor {
         $product_id  = intval($_POST['product_id'] ?? 0);
         $is_variable = !empty($_POST['is_variable']);
         $status      = sanitize_key($_POST['status'] ?? 'draft');
+        $post_password = sanitize_text_field($_POST['post_password'] ?? '');
 
-        if (!in_array($status, ['draft', 'publish'], true)) {
+        // "password" is a virtual status — the real WP status is "publish"
+        // with a non-empty post_password.
+        if ($status === 'password') {
+            $status = 'publish';
+            // Require a password when saving as password-protected
+            if ($post_password === '') {
+                $post_password = wp_generate_password(8, false);
+            }
+        } else {
+            // Clear password when switching away from password-protected
+            $post_password = '';
+        }
+
+        if (!in_array($status, ['draft', 'publish', 'private'], true)) {
             $status = 'draft';
         }
 
@@ -1027,6 +1326,14 @@ class Brikpanel_Product_Editor {
         }
         $product->set_name($name);
         $product->set_status($status);
+
+        // Catalog visibility
+        $catalog_vis = sanitize_key($_POST['catalog_visibility'] ?? 'visible');
+        if (!in_array($catalog_vis, ['visible', 'catalog', 'search', 'hidden'], true)) {
+            $catalog_vis = 'visible';
+        }
+        $product->set_catalog_visibility($catalog_vis);
+
         $product->set_short_description(sanitize_textarea_field(wp_unslash($_POST['short_description'] ?? '')));
         $product->set_description(wp_kses_post(wp_unslash($_POST['description'] ?? '')));
 
@@ -1035,6 +1342,14 @@ class Brikpanel_Product_Editor {
             $product->set_regular_price(wc_format_decimal(sanitize_text_field($_POST['regular_price'] ?? '')));
             $sale = sanitize_text_field($_POST['sale_price'] ?? '');
             $product->set_sale_price($sale !== '' ? wc_format_decimal($sale) : '');
+
+            // Sale schedule (YYYY-MM-DD). Empty or invalid string clears the date.
+            $sale_from_raw = sanitize_text_field($_POST['sale_from'] ?? '');
+            $sale_to_raw   = sanitize_text_field($_POST['sale_to'] ?? '');
+            $sale_from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $sale_from_raw) ? $sale_from_raw : '';
+            $sale_to   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $sale_to_raw)   ? $sale_to_raw   : '';
+            $product->set_date_on_sale_from($sale_from !== '' ? $sale_from : null);
+            $product->set_date_on_sale_to($sale_to   !== '' ? $sale_to   : null);
         }
 
         // Stock
@@ -1125,13 +1440,83 @@ class Brikpanel_Product_Editor {
         $product->save();
         $saved_id = $product->get_id();
 
-        // SEO meta — save to both Yoast and Rank Math keys for compatibility
-        $seo_title = sanitize_text_field(wp_unslash($_POST['seo_title'] ?? ''));
-        $seo_desc  = sanitize_textarea_field(wp_unslash($_POST['seo_description'] ?? ''));
+        // Post password — must be set via wp_update_post after the WC save
+        // because WC's CRUD does not manage post_password.
+        wp_update_post([
+            'ID'            => $saved_id,
+            'post_password' => $post_password,
+        ]);
+
+        // WC core's validate_props() auto-syncs stock_status from quantity
+        // during save() (stock > 0 forces "instock"), overriding the user's
+        // explicit choice. Write the meta directly to keep the requested
+        // status and notify listeners.
+        if (!$is_variable && isset($_POST['stock_status'])) {
+            $requested_status = sanitize_key($_POST['stock_status']);
+            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
+                && get_post_meta($saved_id, '_stock_status', true) !== $requested_status) {
+                update_post_meta($saved_id, '_stock_status', $requested_status);
+                wp_cache_delete('product-' . $saved_id, 'products');
+                clean_post_cache($saved_id);
+                do_action('woocommerce_product_set_stock_status', $saved_id, $requested_status, wc_get_product($saved_id));
+            }
+        }
+
+        // SEO meta — save to all four major SEO plugins so switching between
+        // them (Yoast / Rank Math / AIOSEO / SEOPress) never loses the data.
+        $seo_title     = sanitize_text_field(wp_unslash($_POST['seo_title'] ?? ''));
+        $seo_desc      = sanitize_textarea_field(wp_unslash($_POST['seo_description'] ?? ''));
+        $seo_focus_kw  = sanitize_text_field(wp_unslash($_POST['seo_focus_kw'] ?? ''));
+        $seo_canonical = esc_url_raw(wp_unslash($_POST['seo_canonical'] ?? ''));
+        $seo_noindex   = !empty($_POST['seo_noindex']);
+
+        // Yoast SEO
         update_post_meta($saved_id, '_yoast_wpseo_title', $seo_title);
         update_post_meta($saved_id, '_yoast_wpseo_metadesc', $seo_desc);
+        update_post_meta($saved_id, '_yoast_wpseo_focuskw', $seo_focus_kw);
+        update_post_meta($saved_id, '_yoast_wpseo_canonical', $seo_canonical);
+        update_post_meta($saved_id, '_yoast_wpseo_meta-robots-noindex', $seo_noindex ? '1' : '0');
+
+        // Rank Math
         update_post_meta($saved_id, 'rank_math_title', $seo_title);
         update_post_meta($saved_id, 'rank_math_description', $seo_desc);
+        update_post_meta($saved_id, 'rank_math_focus_keyword', $seo_focus_kw);
+        update_post_meta($saved_id, 'rank_math_canonical_url', $seo_canonical);
+        $rm_robots = (array) get_post_meta($saved_id, 'rank_math_robots', true);
+        $rm_robots = array_values(array_filter($rm_robots, function ($v) { return $v !== 'noindex'; }));
+        if ($seo_noindex) {
+            $rm_robots[] = 'noindex';
+        }
+        update_post_meta($saved_id, 'rank_math_robots', $rm_robots);
+
+        // All in One SEO — stores data in a custom table (wp_aioseo_posts),
+        // not post meta. Use its own savePost API when the plugin is active
+        // so our changes appear in the AIOSEO UI and sitemap.
+        if (function_exists('aioseo') && class_exists('\\AIOSEO\\Plugin\\Common\\Models\\Post')) {
+            try {
+                $aio_keyphrases = new \stdClass();
+                $aio_keyphrases->focus = (object) [ 'keyphrase' => $seo_focus_kw ];
+                \AIOSEO\Plugin\Common\Models\Post::savePost($saved_id, [
+                    'title'           => $seo_title ?: null,
+                    'description'    => $seo_desc ?: null,
+                    'keyphrases'     => wp_json_encode($aio_keyphrases),
+                    'canonical_url'  => $seo_canonical ?: null,
+                    'robots_default' => $seo_noindex ? false : true,
+                    'robots_noindex' => $seo_noindex ? true : false,
+                ]);
+            } catch (\Throwable $e) {
+                // Fallback to meta if AIOSEO's model API fails for any reason.
+                update_post_meta($saved_id, '_aioseo_title', $seo_title);
+                update_post_meta($saved_id, '_aioseo_description', $seo_desc);
+            }
+        }
+
+        // SEOPress
+        update_post_meta($saved_id, '_seopress_titles_title', $seo_title);
+        update_post_meta($saved_id, '_seopress_titles_desc', $seo_desc);
+        update_post_meta($saved_id, '_seopress_analysis_target_kw', $seo_focus_kw);
+        update_post_meta($saved_id, '_seopress_robots_canonical', $seo_canonical);
+        update_post_meta($saved_id, '_seopress_robots_index', $seo_noindex ? 'yes' : '');
 
         // Tags
         $tag_names_raw = sanitize_text_field(wp_unslash($_POST['tag_names'] ?? ''));
@@ -1142,8 +1527,79 @@ class Brikpanel_Product_Editor {
             wp_set_object_terms($saved_id, [], 'product_tag');
         }
 
-        // Forward third-party metabox data via save_post hooks
-        do_action('save_post_product', $saved_id, get_post($saved_id), true);
+        // Forward third-party metabox data via save_post hooks.
+        // SEO plugins (Yoast, Rank Math, AIOSEO, SEOPress) hook into
+        // `save_post_product` / `save_post` / `wp_insert_post` and read their
+        // fields from $_POST + verify a nonce. We already forward the metabox
+        // form inputs in the JS payload, so $_POST contains the raw field
+        // values and the plugin nonces.
+        //
+        // We additionally:
+        //  - Spoof screen + globals so `get_current_screen()` / `pagenow`
+        //    evaluate as if we were on the native post edit screen.
+        //  - Set `$_POST['ID']` to the saved product id — Yoast's
+        //    save_postdata() bails out if `$_POST['ID']` does not match.
+        //  - Set `$_POST['post_ID']` and `$_POST['post_type']` which other
+        //    plugins check.
+        global $current_screen, $post_type, $typenow, $pagenow;
+        $saved_ctx = [
+            'screen'    => $current_screen,
+            'post'      => isset($GLOBALS['post']) ? $GLOBALS['post'] : null,
+            'post_type' => $post_type,
+            'typenow'   => isset($GLOBALS['typenow']) ? $GLOBALS['typenow'] : null,
+            'pagenow'   => isset($GLOBALS['pagenow']) ? $GLOBALS['pagenow'] : null,
+            'post_id'   => isset($_POST['ID']) ? $_POST['ID'] : null,
+            'post_pid'  => isset($_POST['post_ID']) ? $_POST['post_ID'] : null,
+            'post_pt'   => isset($_POST['post_type']) ? $_POST['post_type'] : null,
+        ];
+        set_current_screen('product');
+        $post_obj = get_post($saved_id);
+        $GLOBALS['post']      = $post_obj;
+        $GLOBALS['post_type'] = 'product';
+        $GLOBALS['typenow']   = 'product';
+        $GLOBALS['pagenow']   = 'post.php';
+        $_POST['ID']        = $saved_id;
+        $_POST['post_ID']   = $saved_id;
+        $_POST['post_type'] = 'product';
+
+        // Ensure 3rd-party metabox classes exist so save hooks fire.
+        if (class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
+            $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
+        }
+
+        do_action('save_post', $saved_id, $post_obj, true);
+        do_action('save_post_product', $saved_id, $post_obj, true);
+        do_action('edit_post', $saved_id, $post_obj);
+        do_action('edit_post_product', $saved_id, $post_obj);
+        // Yoast's WPSEO_Metabox::save_postdata() is hooked to wp_insert_post
+        // (not save_post). WC_Product::save() already fires wp_insert_post
+        // internally, but that happens before our globals/$_POST spoof, so
+        // Yoast bails. Re-dispatch the hook now that everything is in place.
+        do_action('wp_insert_post', $saved_id, $post_obj, true);
+
+        // Restore context
+        if ($saved_ctx['screen'] instanceof WP_Screen) {
+            $current_screen = $saved_ctx['screen'];
+        }
+        $GLOBALS['post']      = $saved_ctx['post'];
+        $GLOBALS['post_type'] = $saved_ctx['post_type'];
+        $GLOBALS['typenow']   = $saved_ctx['typenow'];
+        $GLOBALS['pagenow']   = $saved_ctx['pagenow'];
+        if ($saved_ctx['post_id'] !== null) {
+            $_POST['ID'] = $saved_ctx['post_id'];
+        } else {
+            unset($_POST['ID']);
+        }
+        if ($saved_ctx['post_pid'] !== null) {
+            $_POST['post_ID'] = $saved_ctx['post_pid'];
+        } else {
+            unset($_POST['post_ID']);
+        }
+        if ($saved_ctx['post_pt'] !== null) {
+            $_POST['post_type'] = $saved_ctx['post_pt'];
+        } else {
+            unset($_POST['post_type']);
+        }
 
         // Handle variable product attributes and variations
         if ($is_variable) {
@@ -1224,6 +1680,14 @@ class Brikpanel_Product_Editor {
             $var_sale = isset($var_data['sale_price']) && $var_data['sale_price'] !== '' ? wc_format_decimal(sanitize_text_field($var_data['sale_price'])) : '';
             $variation->set_sale_price($var_sale);
 
+            // Sale schedule dates per variation
+            $var_sale_from_raw = isset($var_data['sale_from']) ? sanitize_text_field($var_data['sale_from']) : '';
+            $var_sale_to_raw   = isset($var_data['sale_to'])   ? sanitize_text_field($var_data['sale_to'])   : '';
+            $var_sale_from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $var_sale_from_raw) ? $var_sale_from_raw : '';
+            $var_sale_to   = preg_match('/^\d{4}-\d{2}-\d{2}$/', $var_sale_to_raw)   ? $var_sale_to_raw   : '';
+            $variation->set_date_on_sale_from($var_sale_from !== '' ? $var_sale_from : null);
+            $variation->set_date_on_sale_to($var_sale_to     !== '' ? $var_sale_to   : null);
+
             // Stock
             $var_stock = isset($var_data['stock_quantity']) && $var_data['stock_quantity'] !== '' ? intval($var_data['stock_quantity']) : 0;
             $var_stock_status = sanitize_key($var_data['stock_status'] ?? 'instock');
@@ -1268,7 +1732,19 @@ class Brikpanel_Product_Editor {
             if (!empty($var_image_ids) && count($var_image_ids) > 1) {
                 update_post_meta($variation->get_id(), '_brikpanel_variation_gallery', array_slice($var_image_ids, 1));
             }
-            $submitted_ids[] = $variation->get_id();
+
+            // WC core's validate_props() resets stock_status back to "instock"
+            // whenever stock_qty > 0 during save(). Re-apply the explicit
+            // choice via direct meta write — same pattern as simple products.
+            $vid = $variation->get_id();
+            if ($vid && get_post_meta($vid, '_stock_status', true) !== $var_stock_status) {
+                update_post_meta($vid, '_stock_status', $var_stock_status);
+                wp_cache_delete('product-' . $vid, 'products');
+                clean_post_cache($vid);
+                do_action('woocommerce_product_set_stock_status', $vid, $var_stock_status, wc_get_product($vid));
+            }
+
+            $submitted_ids[] = $vid;
         }
 
         // Delete removed variations

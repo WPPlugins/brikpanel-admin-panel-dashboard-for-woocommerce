@@ -103,14 +103,26 @@
         var urlParams = new URLSearchParams(window.location.search);
         var redirectTo = urlParams.get('redirect_to') || '';
 
-        var data = new FormData();
-        data.append('action', 'brikpanel_ajax_login');
-        data.append('nonce', brikpanelLogin.nonce);
-        data.append('username', username.value.trim());
-        data.append('password', password.value);
-        data.append('remember', remember && remember.checked ? 'true' : 'false');
+        // Start from the full form payload so any hidden inputs injected by
+        // 3rd-party captcha plugins (cf-turnstile-response, h-captcha-response,
+        // g-recaptcha-response, and any plugin-specific nonces) are forwarded
+        // verbatim. Then overwrite the fields we control for the AJAX call.
+        var data = new FormData(form);
+        data.set('action', 'brikpanel_ajax_login');
+        data.set('nonce', brikpanelLogin.nonce);
+        data.set('username', username.value.trim());
+        // Mirror into WP's native login field names so authenticate filters
+        // that read $_POST['log']/$_POST['pwd'] (many captcha plugins do)
+        // still see the correct credentials.
+        data.set('log', username.value.trim());
+        data.set('password', password.value);
+        data.set('pwd', password.value);
+        data.set('remember', remember && remember.checked ? 'true' : 'false');
+        if (remember && remember.checked) {
+            data.set('rememberme', 'forever');
+        }
         if (redirectTo) {
-            data.append('redirect_to', redirectTo);
+            data.set('redirect_to', redirectTo);
         }
 
         var xhr = new XMLHttpRequest();

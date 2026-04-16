@@ -738,3 +738,196 @@
     color: var(--bp-text-muted);
 }
 
+/* =============================================================================
+   Embedded WordPress Dashboard Widgets
+   ============================================================================= */
+.brikpanel-dash-wp-widgets-section {
+    margin-top: 1rem;
+}
+
+.brikpanel-dash-section-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--bp-text);
+    margin: 0 0 1rem;
+    padding: 0;
+}
+
+.brikpanel-dash-wp-widgets-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (max-width: 1100px) {
+    .brikpanel-dash-wp-widgets-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 700px) {
+    .brikpanel-dash-wp-widgets-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.brikpanel-dash-wp-widget {
+    min-width: 0;
+}
+
+.brikpanel-dash-wp-widget > h2 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--bp-text);
+    margin: 0 0 0.875rem;
+}
+
+.brikpanel-dash-wp-widget-body {
+    font-size: 0.8125rem;
+    color: var(--bp-text);
+    line-height: 1.5;
+    overflow-x: auto;
+}
+
+/* Neutralise WP admin styles that clash with the BrikPanel card look */
+.brikpanel-dash-wp-widget-body .hndle,
+.brikpanel-dash-wp-widget-body .handlediv,
+.brikpanel-dash-wp-widget-body .postbox-header,
+.brikpanel-dash-wp-widget-body .inside > .main > ul,
+.brikpanel-dash-wp-widget-body .rss-widget cite {
+    /* keep cite visible, but normalise */
+}
+
+.brikpanel-dash-wp-widget-body .inside {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.brikpanel-dash-wp-widget-body ul,
+.brikpanel-dash-wp-widget-body ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.brikpanel-dash-wp-widget-body ul li,
+.brikpanel-dash-wp-widget-body ol li {
+    padding: 0.375rem 0;
+    border-bottom: 1px solid #f1f1f1;
+    font-size: 0.8125rem;
+    color: var(--bp-text-secondary);
+}
+
+.brikpanel-dash-wp-widget-body ul li:last-child,
+.brikpanel-dash-wp-widget-body ol li:last-child {
+    border-bottom: none;
+}
+
+.brikpanel-dash-wp-widget-body a {
+    color: var(--bp-text);
+    text-decoration: none;
+    font-weight: 550;
+}
+
+.brikpanel-dash-wp-widget-body a:hover {
+    text-decoration: underline;
+}
+
+.brikpanel-dash-wp-widget-body p {
+    margin: 0 0 0.5rem;
+    color: var(--bp-text-secondary);
+}
+
+.brikpanel-dash-wp-widget-body table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+}
+
+.brikpanel-dash-wp-widget-body table td,
+.brikpanel-dash-wp-widget-body table th {
+    padding: 0.375rem 0.5rem;
+    border-bottom: 1px solid #f1f1f1;
+    text-align: left;
+}
+
+.brikpanel-dash-wp-widget-body h3,
+.brikpanel-dash-wp-widget-body h4 {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bp-text);
+    margin: 0.75rem 0 0.375rem;
+}
+
+.brikpanel-dash-wp-widget-body input[type="text"],
+.brikpanel-dash-wp-widget-body input[type="url"],
+.brikpanel-dash-wp-widget-body input[type="email"],
+.brikpanel-dash-wp-widget-body textarea {
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--bp-input-border);
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--bp-text);
+    background: #fff;
+    box-sizing: border-box;
+    margin-bottom: 0.5rem;
+    font-family: inherit;
+}
+
+.brikpanel-dash-wp-widget-body input[type="text"]:focus,
+.brikpanel-dash-wp-widget-body input[type="url"]:focus,
+.brikpanel-dash-wp-widget-body input[type="email"]:focus,
+.brikpanel-dash-wp-widget-body textarea:focus {
+    outline: none;
+    border-color: var(--bp-input-focus);
+    box-shadow: 0 0 0 1px var(--bp-input-focus);
+}
+
+.brikpanel-dash-wp-widget-body .button,
+.brikpanel-dash-wp-widget-body button.button-primary,
+.brikpanel-dash-wp-widget-body input[type="submit"] {
+    background: var(--bp-primary);
+    color: #fff;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    cursor: pointer;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    text-decoration: none;
+    display: inline-block;
+    line-height: 1.4;
+    height: auto;
+    text-shadow: none;
+}
+
+.brikpanel-dash-wp-widget-body .button:hover,
+.brikpanel-dash-wp-widget-body button.button-primary:hover,
+.brikpanel-dash-wp-widget-body input[type="submit"]:hover {
+    background: var(--bp-primary-hover);
+    color: #fff;
+}
+
+/* At-a-Glance specific */
+.brikpanel-dash-wp-widget-body #dashboard_right_now .main ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.375rem;
+}
+
+.brikpanel-dash-wp-widget-body #dashboard_right_now .main ul li {
+    padding: 0.375rem 0;
+    border: none;
+}
+
+/* Activity widget */
+.brikpanel-dash-wp-widget-body #activity-widget h3 {
+    border-bottom: 1px solid #f1f1f1;
+    padding-bottom: 0.375rem;
+}
+

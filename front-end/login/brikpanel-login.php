@@ -82,18 +82,21 @@ class Brikpanel_Login {
      * Render custom footer in the login page.
      */
     public function render_custom_footer() {
-        $site_name = get_bloginfo( 'name' );
-        ?>
-        <div class="brikpanel-login-footer">
-            <?php
-            printf(
-                /* translators: %s: site name */
-                esc_html__( '%s — Powered by WordPress', 'brikpanel' ),
-                esc_html( $site_name )
-            );
+        if ( get_option( 'brikpanel_login_hide_footer_credit', 'yes' ) !== 'yes' ) {
+            $site_name = get_bloginfo( 'name' );
             ?>
-        </div>
-
+            <div class="brikpanel-login-footer">
+                <?php
+                printf(
+                    /* translators: %s: site name */
+                    esc_html__( '%s — Powered by WordPress', 'brikpanel' ),
+                    esc_html( $site_name )
+                );
+                ?>
+            </div>
+            <?php
+        }
+        ?>
         <div id="brikpanel-toast" class="brikpanel-toast" aria-live="polite"></div>
         <?php
     }
@@ -129,19 +132,38 @@ class Brikpanel_Login {
 
         if ( is_wp_error( $user ) ) {
             $error_code = $user->get_error_code();
-            $message    = esc_html__( 'Invalid username or password.', 'brikpanel' );
+            $credential_codes = array(
+                'invalid_username', 'invalid_email',
+                'incorrect_password', 'empty_username', 'empty_password',
+            );
 
-            if ( $error_code === 'invalid_username' || $error_code === 'invalid_email' ) {
-                $message = esc_html__( 'Unknown username or email address.', 'brikpanel' );
-            } elseif ( $error_code === 'incorrect_password' ) {
-                $message = esc_html__( 'The password you entered is incorrect.', 'brikpanel' );
-            } elseif ( $error_code === 'empty_username' ) {
-                $message = esc_html__( 'Please enter a username or email address.', 'brikpanel' );
-            } elseif ( $error_code === 'empty_password' ) {
-                $message = esc_html__( 'Please enter your password.', 'brikpanel' );
+            if ( in_array( $error_code, $credential_codes, true ) ) {
+                if ( $error_code === 'invalid_username' || $error_code === 'invalid_email' ) {
+                    $message = esc_html__( 'Unknown username or email address.', 'brikpanel' );
+                } elseif ( $error_code === 'incorrect_password' ) {
+                    $message = esc_html__( 'The password you entered is incorrect.', 'brikpanel' );
+                } elseif ( $error_code === 'empty_username' ) {
+                    $message = esc_html__( 'Please enter a username or email address.', 'brikpanel' );
+                } else {
+                    $message = esc_html__( 'Please enter your password.', 'brikpanel' );
+                }
+            } else {
+                // Surface the actual error from `authenticate` filter — this is
+                // where captcha plugins (Cloudflare Turnstile, hCaptcha,
+                // reCAPTCHA, 2FA plugins, etc.) return their own WP_Error with a
+                // user-friendly explanation. Strip tags and normalise whitespace
+                // so the message renders cleanly inside the toast.
+                $raw = $user->get_error_message();
+                if ( ! is_string( $raw ) || $raw === '' ) {
+                    $raw = esc_html__( 'Login failed. Please try again.', 'brikpanel' );
+                }
+                $message = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $raw ) ) );
             }
 
-            wp_send_json_error( array( 'message' => $message ) );
+            wp_send_json_error( array(
+                'message' => $message,
+                'code'    => $error_code,
+            ) );
         }
 
         // Determine redirect URL

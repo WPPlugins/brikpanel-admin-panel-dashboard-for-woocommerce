@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.0.7
+ * Version: 2.1.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,10 +22,66 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.0.7');
+define('BRIKPANEL_VERSION', '2.1.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
+
+// =============================================================================
+// SEO PLUGIN COMPATIBILITY BOOTSTRAP (must run before plugins_loaded listeners)
+// =============================================================================
+/**
+ * When the current request targets our simplified product editor page,
+ * masquerade as the native `/wp-admin/post.php?post=X&action=edit` flow so
+ * third-party SEO plugins (Yoast, Rank Math, AIOSEO, SEOPress) bootstrap
+ * their metabox / Screen classes with the correct post + screen context.
+ *
+ * Rank Math evaluates `$pagenow === 'post.php'` synchronously inside its
+ * Metabox bootstrap on `admin_init`; spoofing later (e.g. in our own
+ * admin_enqueue_scripts callback) is too late. We override the bare minimum
+ * — only on our page — so other admin screens stay untouched.
+ *
+ * Runs at plugins_loaded priority 0, before any plugin has registered its
+ * own listeners, but late enough for $_GET / $_POST to be populated.
+ */
+add_action('plugins_loaded', function () {
+    if (!is_admin()) {
+        return;
+    }
+    $page   = isset($_GET['page']) ? sanitize_key($_GET['page']) : '';
+    $action = isset($_POST['action']) ? sanitize_key($_POST['action']) : '';
+    $is_editor_page = ($page === 'brikpanel-product-editor');
+    $is_editor_save = (defined('DOING_AJAX') && DOING_AJAX && $action === 'brikpanel_save_product');
+    if (!$is_editor_page && !$is_editor_save) {
+        return;
+    }
+
+    // SEO plugins gate their metabox registration on $pagenow === 'post.php'.
+    $GLOBALS['pagenow'] = 'post.php';
+
+    // Yoast SEO — its should_load_meta_boxes() filter needs to be true.
+    add_filter('wpseo_always_register_metaboxes_on_admin', '__return_true');
+
+    if ($is_editor_page) {
+        $product_id = isset($_GET['product_id']) ? absint($_GET['product_id']) : 0;
+        if ($product_id) {
+            $_GET['post']       = $product_id;
+            $_REQUEST['post']   = $product_id;
+            $_GET['action']     = 'edit';
+            $_REQUEST['action'] = 'edit';
+            $_GET['post_type']  = 'product';
+        }
+    }
+
+    if ($is_editor_save && !empty($_POST['product_id'])) {
+        $pid = absint($_POST['product_id']);
+        // Yoast's save_postdata() bails if $_POST['ID'] !== $post_id.
+        $_POST['ID']        = $pid;
+        $_REQUEST['ID']     = $pid;
+        $_POST['post_ID']   = $pid;
+        $_POST['post_type'] = 'product';
+    }
+}, 0);
 
 // =============================================================================
 // WOOCOMMERCE HPOS COMPATIBILITY
@@ -110,6 +166,114 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'back-end/order-rates/brikpanel-order-rates.php';
 }
 add_action('init', 'brikpanel_init_admin');
+
+// =============================================================================
+// SUPPRESS THIRD-PARTY ADMIN NOTICES (opt-out via settings)
+// =============================================================================
+/**
+ * Hide admin notices from other plugins/themes while keeping BrikPanel's own
+ * notices visible. Controlled by the `brikpanel_hide_foreign_notices` option,
+ * defaulting to enabled.
+ *
+ * Implementation: captures the admin_notices / all_admin_notices output in
+ * an output buffer, then filters out anything whose rendered markup does not
+ * include the `brikpanel-notice` class. BrikPanel must mark its own notices
+ * with that class to stay visible.
+ *
+ * Additionally injects CSS to hide any leftover notice markup that bypasses
+ * the output-buffer hook (e.g. notices rendered via admin_head or printed
+ * inside .wrap after the hook closes).
+ */
+function brikpanel_suppress_foreign_notices() {
+    if (!is_admin()) {
+        return;
+    }
+    if (get_option('brikpanel_hide_foreign_notices', 'yes') !== 'yes') {
+        return;
+    }
+    // Never touch notices inside our own WC settings tab — the admin may be
+    // toggling the option and needs to see feedback like "Your settings have
+    // been saved".
+    if (isset($_GET['page']) && sanitize_key($_GET['page']) === 'wc-settings'
+        && isset($_GET['tab']) && sanitize_key($_GET['tab']) === 'brikpanel') {
+        return;
+    }
+
+    $capture = function () {
+        ob_start();
+    };
+    $flush = function () {
+        $html = ob_get_clean();
+        if ($html === false || $html === '') {
+            return;
+        }
+        // Remove foreign notice blocks while preserving correct DOM nesting.
+        // The old .*?</div> regex broke when notices contained nested <div>
+        // elements (e.g. wp-fail2ban promotional banners) — it captured only
+        // up to the first inner </div>, leaving orphaned closing tags that
+        // collapsed parent containers (#wpbody-content, #wpbody, #wpcontent)
+        // and pushed the page .wrap out of the normal hierarchy.
+        //
+        // New approach: find each notice opening tag, then count nested
+        // <div>…</div> pairs to locate the *matching* closing tag before
+        // deciding whether to strip the entire block.
+        $opener = '#<div\b[^>]*class="[^"]*\b(?:notice|updated|error)\b[^"]*"[^>]*>#is';
+        $offset = 0;
+        $out = '';
+        while (preg_match($opener, $html, $m, PREG_OFFSET_CAPTURE, $offset)) {
+            $start = $m[0][1];
+            // Emit everything before this notice as-is.
+            $out .= substr($html, $offset, $start - $offset);
+
+            // Walk forward from the end of the opening tag, counting nested
+            // <div> opens against </div> closes until we reach depth 0.
+            $pos   = $start + strlen($m[0][0]);
+            $depth = 1;
+            while ($depth > 0 && preg_match('#<(/?)div\b[^>]*>#i', $html, $tag, PREG_OFFSET_CAPTURE, $pos)) {
+                $pos = $tag[0][1] + strlen($tag[0][0]);
+                if ($tag[1][0] === '/') {
+                    $depth--;
+                } else {
+                    $depth++;
+                }
+            }
+            // $pos is now right after the matching </div>.
+            $block = substr($html, $start, $pos - $start);
+
+            // BrikPanel's own notices stay visible.
+            if (strpos($block, 'brikpanel-notice') !== false) {
+                $out .= $block;
+            }
+            // Everything else is silently dropped.
+
+            $offset = $pos;
+        }
+        // Append any remaining content after the last notice.
+        $out .= substr($html, $offset);
+        echo $out;
+    };
+
+    foreach (['admin_notices', 'all_admin_notices', 'user_admin_notices', 'network_admin_notices'] as $hook) {
+        add_action($hook, $capture, -PHP_INT_MAX);
+        add_action($hook, $flush, PHP_INT_MAX);
+    }
+
+    // Belt and suspenders: any notice markup that slips past the output
+    // buffer (e.g. printed inside .wrap after the hook) is hidden via CSS.
+    add_action('admin_head', function () {
+        echo '<style>
+            .wp-admin #wpbody-content > .notice:not(.brikpanel-notice),
+            .wp-admin #wpbody-content > .updated:not(.brikpanel-notice),
+            .wp-admin #wpbody-content > .error:not(.brikpanel-notice),
+            .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2),
+            .wp-admin .wrap > .updated:not(.brikpanel-notice):not(.inline):not(.below-h2),
+            .wp-admin .wrap > .error:not(.brikpanel-notice):not(.inline):not(.below-h2) {
+                display: none !important;
+            }
+        </style>';
+    }, 9999);
+}
+add_action('admin_init', 'brikpanel_suppress_foreign_notices');
 
 // =============================================================================
 // LOGIN PAGE CUSTOMIZATION

@@ -235,8 +235,82 @@ class Brikpanel_Dashboard {
                 </div>
             </div>
 
+            <?php $this->render_embedded_wp_widgets(); ?>
+
         </div>
         <?php
+    }
+
+    // =========================================================================
+    // EMBEDDED WORDPRESS DASHBOARD WIDGETS
+    // =========================================================================
+
+    /**
+     * Render user-selected WordPress dashboard widgets inside the BrikPanel
+     * dashboard, styled as BrikPanel cards in a responsive 3-column grid.
+     */
+    private function render_embedded_wp_widgets() {
+        $selected = (array) get_option( 'brikpanel_dashboard_wp_widgets', [] );
+        if ( empty( $selected ) ) {
+            return;
+        }
+
+        if ( ! function_exists( 'brikpanel_collect_dashboard_widgets' ) ) {
+            return;
+        }
+
+        $widgets = brikpanel_collect_dashboard_widgets();
+        // Preserve user-selected order.
+        $chosen = [];
+        foreach ( $selected as $widget_id ) {
+            if ( isset( $widgets[ $widget_id ] ) ) {
+                $chosen[ $widget_id ] = $widgets[ $widget_id ];
+            }
+        }
+        if ( empty( $chosen ) ) {
+            return;
+        }
+        ?>
+        <div class="brikpanel-dash-section brikpanel-dash-wp-widgets-section">
+            <h2 class="brikpanel-dash-section-title"><?php esc_html_e( 'WordPress widgets', 'brikpanel' ); ?></h2>
+            <?php /* `#dashboard-widgets` + `.postbox` + `.inside` structure is
+                    what wp-admin/js/dashboard.js and site-health.js expect. We
+                    keep our own classes alongside so the BrikPanel card styles
+                    still apply. */ ?>
+            <div id="dashboard-widgets-wrap">
+                <div id="dashboard-widgets" class="brikpanel-dash-wp-widgets-grid metabox-holder">
+                    <?php foreach ( $chosen as $widget_id => $widget ) : ?>
+                        <div id="<?php echo esc_attr( $widget_id ); ?>" class="postbox brikpanel-dash-panel brikpanel-dash-wp-widget" data-widget-id="<?php echo esc_attr( $widget_id ); ?>">
+                            <div class="postbox-header">
+                                <h2 class="hndle"><span><?php echo esc_html( $widget['title'] ); ?></span></h2>
+                            </div>
+                            <div class="inside brikpanel-dash-wp-widget-body">
+                                <?php
+                                if ( is_callable( $widget['callback'] ) ) {
+                                    try {
+                                        call_user_func( $widget['callback'], null, [
+                                            'id'    => $widget_id,
+                                            'args'  => $widget['args'],
+                                        ] );
+                                    } catch ( \Throwable $e ) {
+                                        echo '<p class="brikpanel-dash-empty">' . esc_html__( 'Widget failed to load.', 'brikpanel' ) . '</p>';
+                                    }
+                                }
+                                ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+        <?php
+        // Community Events (WordPress News widget) relies on Underscore JS
+        // templates that WP only prints on wp-admin/index.php. Emit them here
+        // when the `dashboard_primary` widget is active so dashboard.js can
+        // render the event list without throwing "Template not found".
+        if ( isset( $chosen['dashboard_primary'] ) && function_exists( 'wp_print_community_events_templates' ) ) {
+            wp_print_community_events_templates();
+        }
     }
 
     // =========================================================================

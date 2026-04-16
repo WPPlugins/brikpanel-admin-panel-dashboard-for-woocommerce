@@ -10,8 +10,242 @@ add_filter('woocommerce_settings_tabs_array', function ($settings) {
     return $settings;
 }, 50);
 
+/**
+ * Enumerate registered WordPress dashboard widgets.
+ *
+ * Triggers wp_dashboard_setup outside of load-index.php so we can list widget
+ * IDs in the settings UI and re-render them inside the BrikPanel dashboard.
+ * Returns [ widget_id => [ title, context, priority, callback, args ] ].
+ *
+ * @return array
+ */
+function brikpanel_collect_dashboard_widgets() {
+    static $cache = null;
+    if ( $cache !== null ) {
+        return $cache;
+    }
+
+    // This function may run in two contexts:
+    //   1. Settings page RENDER (woocommerce_settings_tabs_brikpanel) — inside
+    //      wp-admin, after admin_init. `wp-admin/includes/admin.php` has been
+    //      loaded, which provides template.php / misc.php / screen.php but
+    //      NOT dashboard.php (it is normally only loaded by wp-admin/index.php).
+    //   2. Settings page SAVE (woocommerce_update_options_brikpanel) — fires
+    //      during `wp_loaded`, BEFORE wp-admin/admin.php has loaded any of its
+    //      includes. None of the dashboard/screen/template helpers are
+    //      defined. We bail out because WC's multiselect save handler does
+    //      not validate posted values against the options list, so returning
+    //      an empty list is safe. Do NOT static-cache this empty result — the
+    //      render path must still be able to enumerate on the next call.
+    if ( ! function_exists( 'add_meta_box' )
+        || ! function_exists( 'wp_check_php_version' )
+        || ! function_exists( 'set_current_screen' )
+        || ! class_exists( 'WP_Screen' ) ) {
+        return [];
+    }
+
+    // dashboard.php holds wp_dashboard_setup() and wp_add_dashboard_widget(),
+    // and is normally only required by wp-admin/index.php. Require it on
+    // demand so the render path can enumerate widgets on any admin page.
+    if ( ! function_exists( 'wp_add_dashboard_widget' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/dashboard.php';
+    }
+
+    $original_screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+    set_current_screen( 'dashboard' );
+
+    global $wp_meta_boxes;
+    $snapshot = isset( $wp_meta_boxes['dashboard'] ) ? $wp_meta_boxes['dashboard'] : null;
+    $wp_meta_boxes['dashboard'] = [];
+
+    wp_dashboard_setup();
+
+    $widgets = [];
+    if ( ! empty( $wp_meta_boxes['dashboard'] ) ) {
+        foreach ( $wp_meta_boxes['dashboard'] as $context => $priorities ) {
+            foreach ( (array) $priorities as $priority => $boxes ) {
+                foreach ( (array) $boxes as $id => $box ) {
+                    if ( empty( $box ) || empty( $box['title'] ) || empty( $box['callback'] ) ) {
+                        continue;
+                    }
+                    $widgets[ $id ] = [
+                        'title'    => wp_strip_all_tags( $box['title'] ),
+                        'context'  => $context,
+                        'priority' => $priority,
+                        'callback' => $box['callback'],
+                        'args'     => isset( $box['args'] ) ? $box['args'] : null,
+                    ];
+                }
+            }
+        }
+    }
+
+    // Restore previous state so we don't pollute the normal dashboard render.
+    if ( $snapshot !== null ) {
+        $wp_meta_boxes['dashboard'] = $snapshot;
+    } else {
+        unset( $wp_meta_boxes['dashboard'] );
+    }
+    if ( $original_screen instanceof WP_Screen ) {
+        set_current_screen( $original_screen );
+    }
+
+    $cache = $widgets;
+    return $widgets;
+}
+
+/**
+ * Enumerate metaboxes registered on the product edit screen by 3rd-party
+ * plugins (Yoast SEO, Rank Math, AIOSEO, SEOPress, ACF, etc.). Returns a map
+ * of [metabox_id => readable_title] suitable for a multiselect option.
+ *
+ * The function spoofs `$current_screen` to `product`, runs the normal
+ * `add_meta_boxes` action chain, collects the resulting $wp_meta_boxes tree,
+ * and filters out well-known WP/WooCommerce core boxes so the user only sees
+ * opt-in 3rd-party additions.
+ *
+ * @return array<string,string>
+ */
+function brikpanel_collect_product_metaboxes() {
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+
+    // Bail gracefully during wp_loaded saves — wp-admin includes are not yet
+    // available at that hook, and WC's multiselect save path does not need
+    // the options list to validate posted values.
+    if (!function_exists('add_meta_box')
+        || !function_exists('wp_check_php_version')
+        || !function_exists('set_current_screen')
+        || !class_exists('WP_Screen')) {
+        return [];
+    }
+
+    // Yoast + similar gatekeepers check pagenow, so the filters from the
+    // product editor class only fire if we hijack the request early. Since
+    // this runs during settings page render (not save), we temporarily
+    // spoof screen + fake a product post to get an accurate list.
+    $saved_screen    = function_exists('get_current_screen') ? get_current_screen() : null;
+    $saved_post      = isset($GLOBALS['post']) ? $GLOBALS['post'] : null;
+    $saved_post_type = isset($GLOBALS['post_type']) ? $GLOBALS['post_type'] : null;
+
+    set_current_screen('product');
+
+    // Pick any real product so 3rd-party plugins get a post they can inspect.
+    $probe = get_posts([
+        'post_type'        => 'product',
+        'posts_per_page'   => 1,
+        'post_status'      => 'any',
+        'no_found_rows'    => true,
+        'suppress_filters' => true,
+    ]);
+    $probe_post = !empty($probe) ? $probe[0] : null;
+    if (!$probe_post) {
+        // Fallback: stub post object so add_meta_boxes has something to chew on.
+        $probe_post = (object) ['ID' => 0, 'post_type' => 'product', 'post_status' => 'publish'];
+    }
+    $GLOBALS['post']      = $probe_post;
+    $GLOBALS['post_type'] = 'product';
+
+    // Snapshot existing metabox registrations so our enumeration does not
+    // bleed into the real product edit screen later in this request.
+    global $wp_meta_boxes;
+    $snapshot = isset($wp_meta_boxes['product']) ? $wp_meta_boxes['product'] : null;
+    $wp_meta_boxes['product'] = [];
+
+    // Temporarily lie about pagenow so SEO plugin Metabox classes that check
+    // `$pagenow === 'post.php'` during bootstrap register their hooks. This
+    // is scoped to this function call only.
+    $saved_pagenow         = isset($GLOBALS['pagenow']) ? $GLOBALS['pagenow'] : null;
+    $GLOBALS['pagenow']    = 'post.php';
+
+    // Force Yoast to register its metabox even though our pagenow is admin.php
+    $yoast_filter_added = false;
+    if (!has_filter('wpseo_always_register_metaboxes_on_admin', '__return_true')) {
+        add_filter('wpseo_always_register_metaboxes_on_admin', '__return_true');
+        $yoast_filter_added = true;
+    }
+
+    // Ensure Yoast's metabox class is instantiated if it was skipped earlier.
+    if (class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
+        $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
+    }
+
+    // Rank Math — instantiate its metabox class directly and call hooks().
+    // Its Screen::load_screen() checks $pagenow, which we've just spoofed.
+    if (class_exists('\\RankMath\\Admin\\Metabox\\Metabox')) {
+        try {
+            $rm_metabox = new \RankMath\Admin\Metabox\Metabox();
+            if (method_exists($rm_metabox, 'hooks')) {
+                $rm_metabox->hooks();
+            }
+        } catch (\Throwable $e) { /* skip */ }
+    }
+
+    // All in One SEO — its metabox is registered via add_meta_boxes hook,
+    // typically without a pagenow gate, so the default do_action call below
+    // picks it up without extra bootstrapping.
+
+    // SEOPress — similar, registers via add_meta_boxes with screen check
+    // inside callback. Nothing extra needed here.
+
+    do_action('add_meta_boxes', 'product', $probe_post);
+    do_action('add_meta_boxes_product', $probe_post);
+
+    $known_core = [
+        'woocommerce-product-data', 'woocommerce-product-images',
+        'postcustom', 'postexcerpt', 'submitdiv', 'postimagediv',
+        'slugdiv', 'commentsdiv', 'commentstatusdiv',
+        'tagsdiv-product_tag', 'product_catdiv', 'authordiv',
+        'revisionsdiv', 'pageparentdiv', 'trackbacksdiv', 'formatdiv',
+    ];
+
+    $out = [];
+    if (!empty($wp_meta_boxes['product'])) {
+        foreach ($wp_meta_boxes['product'] as $context => $priorities) {
+            foreach ((array) $priorities as $priority => $boxes) {
+                foreach ((array) $boxes as $id => $box) {
+                    if (empty($box) || empty($box['title']) || in_array($id, $known_core, true)) {
+                        continue;
+                    }
+                    $out[$id] = wp_strip_all_tags($box['title']);
+                }
+            }
+        }
+    }
+
+    // Restore state.
+    if ($snapshot !== null) {
+        $wp_meta_boxes['product'] = $snapshot;
+    } else {
+        unset($wp_meta_boxes['product']);
+    }
+    if ($yoast_filter_added) {
+        remove_filter('wpseo_always_register_metaboxes_on_admin', '__return_true');
+    }
+    if ($saved_screen instanceof WP_Screen) {
+        set_current_screen($saved_screen);
+    }
+    $GLOBALS['post']      = $saved_post;
+    $GLOBALS['post_type'] = $saved_post_type;
+    if ($saved_pagenow !== null) {
+        $GLOBALS['pagenow'] = $saved_pagenow;
+    }
+
+    $cache = $out;
+    return $out;
+}
+
 // Settings page fields
 function brikpanel_settings_fields() {
+    $dashboard_widget_options = [];
+    foreach ( brikpanel_collect_dashboard_widgets() as $widget_id => $widget ) {
+        $dashboard_widget_options[ $widget_id ] = $widget['title'];
+    }
+
+    $product_metabox_options = brikpanel_collect_product_metaboxes();
+
     return [
         [
             'name' => __('Navigation', 'brikpanel'),
@@ -78,7 +312,7 @@ function brikpanel_settings_fields() {
             'id'       => 'brikpanel_pe_visible_sections',
             'type'     => 'multiselect',
             'class'    => 'wc-enhanced-select',
-            'desc'     => __('Select which sections to show in the simplified product editor. All sections are visible by default.', 'brikpanel'),
+            'desc'     => __('Choose which BrikPanel sections appear in the simplified product editor.', 'brikpanel'),
             'desc_tip' => true,
             'options'  => [
                 'images'      => __('Product images', 'brikpanel'),
@@ -94,9 +328,18 @@ function brikpanel_settings_fields() {
                 'dimensions'  => __('Shipping dimensions', 'brikpanel'),
                 'seo'         => __('SEO settings', 'brikpanel'),
                 'variations'  => __('Variations (sizes/colors)', 'brikpanel'),
-                'metaboxes'   => __('Third-party plugin fields', 'brikpanel'),
             ],
             'default'  => ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'variations'],
+        ],
+        [
+            'name'     => __('Third-party plugin metaboxes', 'brikpanel'),
+            'id'       => 'brikpanel_pe_selected_metaboxes',
+            'type'     => 'multiselect',
+            'class'    => 'wc-enhanced-select',
+            'desc'     => __('Pick individual metaboxes registered by other plugins (Yoast SEO, Rank Math, All in One SEO, SEOPress, ACF, custom post types, etc.) to bring into the BrikPanel product editor. Only the ones selected here will render. Leave empty to hide all third-party metaboxes.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => $product_metabox_options,
+            'default'  => [],
         ],
         [
             'name'    => __('Modern products list', 'brikpanel'),
@@ -155,6 +398,16 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'name'     => __('Include WordPress dashboard widgets', 'brikpanel'),
+            'id'       => 'brikpanel_dashboard_wp_widgets',
+            'type'     => 'multiselect',
+            'class'    => 'wc-enhanced-select',
+            'desc'     => __('Pick which WordPress dashboard widgets (e.g. At a Glance, Activity, Fail2Ban log) should also appear inside the BrikPanel dashboard, styled to match. Widgets are arranged in a responsive 3-column grid.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => $dashboard_widget_options,
+            'default'  => [],
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_dashboard_title',
         ],
@@ -187,8 +440,31 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'name'    => __('Hide "Powered by WordPress" credit', 'brikpanel'),
+            'id'      => 'brikpanel_login_hide_footer_credit',
+            'type'    => 'checkbox',
+            'desc'    => __('Remove the "— Powered by WordPress" text below the login card', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_login_title',
+        ],
+        [
+            'name' => __('Admin notices', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_notices_title',
+        ],
+        [
+            'name'    => __('Hide third-party admin notices', 'brikpanel'),
+            'id'      => 'brikpanel_hide_foreign_notices',
+            'type'    => 'checkbox',
+            'desc'    => __('Suppress admin notices from other plugins and themes. BrikPanel\'s own notices always remain visible. Turn this off to restore the default WordPress behaviour.', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_notices_title',
         ],
     ];
 }

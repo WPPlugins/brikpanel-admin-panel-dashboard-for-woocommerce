@@ -10,7 +10,7 @@
  * "already reviewed" state shared by both triggers.
  *
  * @package BrikPanel
- * @since   2.0.7
+ * @since   2.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -115,7 +115,7 @@ function brikpanel_review_render_notice() {
         $body  = __( "You've been using BrikPanel for a couple of weeks. If it has saved you time, would you mind leaving a quick 5-star review? It only takes 30 seconds and helps us a lot.", 'brikpanel' );
     }
     ?>
-    <div class="brikpanel-review-notice" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-trigger="<?php echo esc_attr( $type ); ?>">
+    <div class="notice brikpanel-notice brikpanel-review-notice" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-trigger="<?php echo esc_attr( $type ); ?>">
         <div class="brikpanel-review-notice__inner">
             <div class="brikpanel-review-notice__icon" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

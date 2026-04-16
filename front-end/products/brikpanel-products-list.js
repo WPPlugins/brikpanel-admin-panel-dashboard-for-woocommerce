@@ -26,6 +26,33 @@
     var searchTimer = null;
 
     // =========================================================================
+    // PROGRESS BAR
+    // =========================================================================
+
+    function showProgress() { $('#bpl-progress').addClass('active'); }
+    function hideProgress() { $('#bpl-progress').removeClass('active'); }
+
+    function setBulkLoading(busy, $clickedBtn) {
+        var $bar = $('#bpl-bulk-bar');
+        if (busy) {
+            $bar.addClass('is-loading');
+            if ($clickedBtn && $clickedBtn.length) {
+                $clickedBtn.data('orig-html', $clickedBtn.html());
+                $clickedBtn.css({ opacity: 1, pointerEvents: 'none' })
+                    .html('<span class="bpl-btn-spinner"></span> ' + escHtml(PL.i18n.applying || 'Applying...'));
+            }
+            showProgress();
+        } else {
+            $bar.removeClass('is-loading');
+            $bar.find('.brikpanel-pl-btn').each(function () {
+                var orig = $(this).data('orig-html');
+                if (orig) { $(this).html(orig).css({ opacity: '', pointerEvents: '' }).removeData('orig-html'); }
+            });
+            hideProgress();
+        }
+    }
+
+    // =========================================================================
     // INIT
     // =========================================================================
 
@@ -108,9 +135,10 @@
             updateBulkBar();
         });
 
-        $('#bpl-bulk-publish').on('click', function () { bulkAction('publish'); });
-        $('#bpl-bulk-draft').on('click', function () { bulkAction('draft'); });
-        $('#bpl-bulk-trash').on('click', function () { bulkAction('trash'); });
+        $('#bpl-bulk-publish').on('click', function () { bulkAction('publish', $(this)); });
+        $('#bpl-bulk-draft').on('click', function () { bulkAction('draft', $(this)); });
+        $('#bpl-bulk-trash').on('click', function () { bulkAction('trash', $(this)); });
+        $('#bpl-bulk-delete-perm').on('click', function () { bulkAction('delete', $(this)); });
 
         // Export selected products as CSV
         $('#bpl-bulk-export').on('click', function () {
@@ -175,6 +203,15 @@
         $('#bpl-drawer-close, #bpl-qe-cancel, #bpl-drawer-overlay').on('click', closeDrawer);
         $('#bpl-qe-save').on('click', saveDrawer);
 
+        // Quick-edit stock status toggle
+        $(document).on('click', '#bpl-qe-stock-status-toggle .brikpanel-pl-toggle-opt', function () {
+            var v = $(this).data('value');
+            var $grp = $('#bpl-qe-stock-status-toggle');
+            $grp.find('.brikpanel-pl-toggle-opt').removeClass('is-active').attr('aria-checked', 'false');
+            $(this).addClass('is-active').attr('aria-checked', 'true');
+            $('#bpl-qe-stock-status').val(v);
+        });
+
         // Delete product
         $(document).on('click', '.brikpanel-pl-action-delete', function (e) {
             e.preventDefault();
@@ -224,6 +261,7 @@
     function fetchProducts() {
         if (state.loading) return;
         state.loading = true;
+        showProgress();
 
         var $body = $('#bpl-table-body');
         $body.html('<tr class="brikpanel-pl-loading-row"><td colspan="9"><div class="brikpanel-pl-spinner"></div></td></tr>');
@@ -244,6 +282,7 @@
             },
             success: function (res) {
                 state.loading = false;
+                hideProgress();
                 if (!res.success) {
                     $body.html('<tr><td colspan="9" class="brikpanel-pl-empty">' + escHtml(res.data.message || PL.i18n.error) + '</td></tr>');
                     return;
@@ -264,6 +303,7 @@
             },
             error: function () {
                 state.loading = false;
+                hideProgress();
                 $body.html('<tr><td colspan="9" class="brikpanel-pl-empty">' + escHtml(PL.i18n.error) + '</td></tr>');
             }
         });
@@ -300,8 +340,20 @@
 
     function renderProductRow(p) {
         var checked = state.selected.indexOf(p.id) > -1 ? ' checked' : '';
-        var statusClass = p.status === 'publish' ? 'published' : (p.status === 'trash' ? 'trashed' : 'draft');
-        var statusLabel = p.status === 'publish' ? PL.i18n.published : (p.status === 'trash' ? PL.i18n.trashed : PL.i18n.draft);
+        var statusClass, statusLabel;
+        if (p.status === 'publish') {
+            statusClass = 'published';
+            statusLabel = PL.i18n.published;
+        } else if (p.status === 'trash') {
+            statusClass = 'trashed';
+            statusLabel = PL.i18n.trashed;
+        } else if (p.status === 'private') {
+            statusClass = 'private';
+            statusLabel = PL.i18n.private_status || 'Private';
+        } else {
+            statusClass = 'draft';
+            statusLabel = PL.i18n.draft;
+        }
 
         var stockHtml = '';
         if (p.stock !== null && p.stock !== '') {
@@ -377,6 +429,7 @@
     function startInlineEdit($el) {
         if ($el.find('.brikpanel-pl-inline-input').length) return;
         if ($('.brikpanel-pl-var-popup').length) closeVariationPopup();
+        closeStockPopover();
 
         var field = $el.data('field');
         var value = $el.data('value') || '';
@@ -390,16 +443,146 @@
             return;
         }
 
-        var inputType = field === 'stock' ? 'number' : 'text';
-        var $input = $('<input type="' + inputType + '" class="brikpanel-pl-inline-input" value="' + escAttr(value) + '">');
-
+        // Simple product stock click → rich popover with quantity + status
         if (field === 'stock') {
-            $input.attr('min', '0');
+            openStockPopover($el, productId);
+            return;
         }
+
+        var $input = $('<input type="text" class="brikpanel-pl-inline-input" value="' + escAttr(value) + '">');
 
         $el.data('original-html', $el.html());
         $el.html('').append($input);
         $input.focus().select();
+    }
+
+    /* Simple-product stock popover: quantity + status toggle */
+    function closeStockPopover() {
+        $('.brikpanel-pl-stock-popover').remove();
+        $(document).off('click.bplStockPopover');
+        $(document).off('keydown.bplStockPopover');
+    }
+
+    function openStockPopover($el, productId) {
+        var product = getProductById(productId);
+        var currentStock = (product && product.stock !== null && product.stock !== '')
+            ? String(product.stock) : '';
+        var currentStatus = (product && product.stock_status) ? product.stock_status : 'instock';
+
+        var html =
+            '<div class="brikpanel-pl-stock-popover" role="dialog" aria-label="' + escAttr(PL.i18n.stock_label || 'Stock') + '">' +
+                '<div class="brikpanel-pl-stock-popover-field">' +
+                    '<label>' + escHtml(PL.i18n.stock_label || 'Stock') + '</label>' +
+                    '<input type="number" min="0" class="brikpanel-pl-stock-popover-qty" value="' + escAttr(currentStock) + '" placeholder="—">' +
+                '</div>' +
+                '<div class="brikpanel-pl-stock-popover-field">' +
+                    '<label>' + escHtml(PL.i18n.stock_status_label || 'Availability') + '</label>' +
+                    '<div class="brikpanel-pl-toggle-group" role="radiogroup">' +
+                        '<button type="button" class="brikpanel-pl-toggle-opt ' + (currentStatus === 'instock' ? 'is-active' : '') + '" data-value="instock" role="radio" aria-checked="' + (currentStatus === 'instock') + '">' +
+                            '<span class="brikpanel-pl-toggle-dot instock"></span>' + escHtml(PL.i18n.in_stock || 'In stock') +
+                        '</button>' +
+                        '<button type="button" class="brikpanel-pl-toggle-opt ' + (currentStatus === 'outofstock' ? 'is-active' : '') + '" data-value="outofstock" role="radio" aria-checked="' + (currentStatus === 'outofstock') + '">' +
+                            '<span class="brikpanel-pl-toggle-dot outofstock"></span>' + escHtml(PL.i18n.out_of_stock || 'Out of stock') +
+                        '</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="brikpanel-pl-stock-popover-actions">' +
+                    '<button type="button" class="brikpanel-pl-btn secondary small brikpanel-pl-stock-popover-cancel">' + escHtml(PL.i18n.cancel || 'Cancel') + '</button>' +
+                    '<button type="button" class="brikpanel-pl-btn primary small brikpanel-pl-stock-popover-save">' + escHtml(PL.i18n.save_changes || 'Save') + '</button>' +
+                '</div>' +
+            '</div>';
+
+        var $pop = $(html);
+        $('body').append($pop);
+
+        // Position relative to the clicked cell, using position:fixed so
+        // any scroll inside the table/body does not cause drift. Clamp to
+        // the viewport on both axes, with a 12px margin.
+        var rect = $el[0].getBoundingClientRect();
+        var popW = $pop.outerWidth();
+        var popH = $pop.outerHeight();
+        var margin = 12;
+        var left = rect.left;
+        if (left + popW + margin > window.innerWidth) {
+            left = window.innerWidth - popW - margin;
+        }
+        if (left < margin) left = margin;
+        var top = rect.bottom + 8;
+        if (top + popH + margin > window.innerHeight) {
+            // Flip above the cell if there is no room below.
+            top = rect.top - popH - 8;
+            if (top < margin) top = margin;
+        }
+        $pop.css({position: 'fixed', top: top, left: left});
+        $pop.find('.brikpanel-pl-stock-popover-qty').focus().select();
+
+        // Toggle click
+        $pop.on('click', '.brikpanel-pl-toggle-opt', function () {
+            $pop.find('.brikpanel-pl-toggle-opt').removeClass('is-active').attr('aria-checked', 'false');
+            $(this).addClass('is-active').attr('aria-checked', 'true');
+        });
+
+        // Save
+        $pop.on('click', '.brikpanel-pl-stock-popover-save', function () {
+            var qty = $pop.find('.brikpanel-pl-stock-popover-qty').val();
+            var status = $pop.find('.brikpanel-pl-toggle-opt.is-active').data('value') || 'instock';
+            saveStockPopover(productId, qty, status, $el);
+        });
+        // Enter in qty field saves
+        $pop.on('keydown', '.brikpanel-pl-stock-popover-qty', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                $pop.find('.brikpanel-pl-stock-popover-save').click();
+            }
+        });
+        $pop.on('click', '.brikpanel-pl-stock-popover-cancel', closeStockPopover);
+
+        // Close on outside click
+        setTimeout(function () {
+            $(document).on('click.bplStockPopover', function (e) {
+                if (!$(e.target).closest('.brikpanel-pl-stock-popover, .brikpanel-pl-cell-stock').length) {
+                    closeStockPopover();
+                }
+            });
+            $(document).on('keydown.bplStockPopover', function (e) {
+                if (e.key === 'Escape') closeStockPopover();
+            });
+        }, 50);
+    }
+
+    function saveStockPopover(productId, qty, status, $cell) {
+        var data = {
+            action: 'brikpanel_quick_edit_product',
+            security: PL.nonce,
+            product_id: productId,
+            stock: qty,
+            stock_status: status
+        };
+
+        var $save = $('.brikpanel-pl-stock-popover-save');
+        $save.prop('disabled', true).text(PL.i18n.saving || 'Saving...');
+
+        $.ajax({
+            url: PL.ajax_url,
+            type: 'POST',
+            data: data,
+            success: function (res) {
+                if (res.success) {
+                    updateProductInState(res.data.product);
+                    var $row = $cell.closest('tr');
+                    refreshRow($row, res.data.product);
+                    closeStockPopover();
+                    showToast(PL.i18n.saved, 'success');
+                } else {
+                    $save.prop('disabled', false).text(PL.i18n.save_changes || 'Save');
+                    showToast(res.data.message || PL.i18n.error, 'error');
+                }
+            },
+            error: function () {
+                $save.prop('disabled', false).text(PL.i18n.save_changes || 'Save');
+                showToast(PL.i18n.error, 'error');
+            }
+        });
     }
 
     function getProductById(id) {
@@ -519,6 +702,13 @@
             $('#bpl-qe-price').val(product.regular_price || '');
             $('#bpl-qe-sale-price').val(product.sale_price || '');
             $('#bpl-qe-stock').val(product.stock !== null ? product.stock : '');
+            var st = product.stock_status || 'instock';
+            $('#bpl-qe-stock-status').val(st);
+            var $grp = $('#bpl-qe-stock-status-toggle');
+            $grp.find('.brikpanel-pl-toggle-opt').each(function () {
+                var active = $(this).data('value') === st;
+                $(this).toggleClass('is-active', active).attr('aria-checked', active ? 'true' : 'false');
+            });
         }
 
         $('#bpl-drawer, #bpl-drawer-overlay').addClass('open');
@@ -558,6 +748,7 @@
             mainData.regular_price = $('#bpl-qe-price').val();
             mainData.sale_price = $('#bpl-qe-sale-price').val();
             mainData.stock = $('#bpl-qe-stock').val();
+            mainData.stock_status = $('#bpl-qe-stock-status').val();
         }
 
         // Save main product
@@ -629,14 +820,22 @@
     // BULK ACTIONS
     // =========================================================================
 
-    function bulkAction(action) {
+    function bulkAction(action, $btn) {
         if (!state.selected.length) return;
 
         var confirmMsg = PL.i18n.confirm_bulk.replace('%d', state.selected.length);
         if (action === 'trash') {
             confirmMsg = PL.i18n.confirm_bulk_trash.replace('%d', state.selected.length);
         }
-        if (!confirm(confirmMsg)) return;
+        if (action === 'delete') {
+            confirmMsg = PL.i18n.confirm_bulk_delete_perm.replace('%d', state.selected.length);
+            if (!confirm(confirmMsg)) return;
+            if (!confirm(PL.i18n.confirm_bulk_delete_perm_2)) return;
+        } else {
+            if (!confirm(confirmMsg)) return;
+        }
+
+        setBulkLoading(true, $btn);
 
         $.ajax({
             url: PL.ajax_url,
@@ -648,6 +847,7 @@
                 product_ids: state.selected
             },
             success: function (res) {
+                setBulkLoading(false);
                 if (res.success) {
                     showToast(res.data.message, 'success');
                     state.selected = [];
@@ -658,6 +858,7 @@
                 }
             },
             error: function () {
+                setBulkLoading(false);
                 showToast(PL.i18n.error, 'error');
             }
         });
@@ -958,21 +1159,21 @@
     // =========================================================================
 
     function openVariationPopup($anchor, productId, field) {
-        // Create overlay + popup
-        var $overlay = $('<div class="brikpanel-pl-var-overlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:99997;"></div>');
-        var $popup = $('<div class="brikpanel-pl-var-popup" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:99998;background:#fff;border-radius:0.75rem;box-shadow:0 16px 48px rgba(0,0,0,0.2);width:460px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;"><div class="brikpanel-pl-var-popup-loading"><div class="brikpanel-pl-spinner"></div></div></div>');
+        // Create overlay + popup (styles live in brikpanel-products-list.css)
+        var $overlay = $('<div class="brikpanel-pl-var-overlay"></div>');
+        var popupClass = 'brikpanel-pl-var-popup' + (field === 'price' ? ' is-price' : '');
+        var $popup = $('<div class="' + popupClass + '"><div class="brikpanel-pl-var-popup-loading"><div class="brikpanel-pl-spinner"></div></div></div>');
 
         $('body').append($overlay).append($popup);
 
         // Close on overlay click
         $overlay.on('click', function () {
             closeVariationPopup();
-            fetchProducts();
         });
 
         // Escape key
         $(document).on('keydown.varpopup', function (e) {
-            if (e.key === 'Escape') { closeVariationPopup(); fetchProducts(); }
+            if (e.key === 'Escape') { closeVariationPopup(); }
         });
 
         // Fetch variations
@@ -995,34 +1196,49 @@
 
     function renderVariationPopup($popup, variations, field, productId) {
         var title = field === 'stock' ? PL.i18n.stock_by_variation : PL.i18n.price_by_variation;
-        var html = '<div class="brikpanel-pl-var-popup-header" style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1rem;border-bottom:1px solid #e3e3e3;flex-shrink:0;">' +
-            '<span style="font-size:0.875rem;font-weight:600;color:#303030;">' + escHtml(title) + '</span>' +
-            '<button class="brikpanel-pl-var-popup-close" style="background:none;border:none;font-size:1.25rem;color:#8a8a8a;cursor:pointer;padding:0;">&times;</button></div>';
+        var html = '<div class="brikpanel-pl-var-popup-header">' +
+            '<span class="brikpanel-pl-var-popup-title">' + escHtml(title) + '</span>' +
+            '<button class="brikpanel-pl-var-popup-close" aria-label="Close">&times;</button></div>';
 
-        html += '<div class="brikpanel-pl-var-popup-body" style="flex:1;overflow-y:auto;max-height:60vh;padding:0.5rem 0;">';
+        html += '<div class="brikpanel-pl-var-popup-body">';
         for (var i = 0; i < variations.length; i++) {
             var v = variations[i];
             html += '<div class="brikpanel-pl-var-popup-row" data-var-id="' + v.id + '">';
-            html += '<span class="brikpanel-pl-var-popup-name">' + escHtml(v.name) + '</span>';
+            html += '<div class="brikpanel-pl-var-popup-name">' + escHtml(v.name) + '</div>';
 
             if (field === 'stock') {
                 var stockVal = v.stock !== null ? v.stock : '';
+                html += '<div class="brikpanel-pl-var-popup-fields">';
                 html += '<input type="number" class="brikpanel-pl-var-popup-input" data-field="stock" value="' + escAttr(stockVal) + '" min="0" placeholder="—">';
+                html += '</div>';
             } else {
+                html += '<div class="brikpanel-pl-var-popup-fields">';
                 html += '<input type="text" class="brikpanel-pl-var-popup-input" data-field="regular_price" value="' + escAttr(v.regular_price || '') + '" placeholder="' + escAttr(PL.i18n.price_label) + '">';
                 html += '<input type="text" class="brikpanel-pl-var-popup-input sale" data-field="sale_price" value="' + escAttr(v.sale_price || '') + '" placeholder="' + escAttr(PL.i18n.sale_label) + '">';
+                html += '<input type="text" class="brikpanel-pl-var-popup-input" data-field="sale_from" value="' + escAttr(v.sale_from || '') + '" placeholder="Sale start YYYY-MM-DD">';
+                html += '<input type="text" class="brikpanel-pl-var-popup-input" data-field="sale_to" value="' + escAttr(v.sale_to || '') + '" placeholder="Sale end YYYY-MM-DD">';
+                html += '</div>';
             }
             html += '</div>';
         }
         html += '</div>';
 
         // Footer with Apply button
-        html += '<div class="brikpanel-pl-var-popup-footer" style="display:flex;align-items:center;justify-content:flex-end;gap:0.5rem;padding:0.75rem 1rem;border-top:1px solid #e3e3e3;flex-shrink:0;">' +
-            '<button class="brikpanel-pl-var-popup-cancel" style="padding:0.5rem 1rem;border:1px solid #e3e3e3;border-radius:0.5rem;background:#fff;color:#303030;font-size:0.8125rem;font-weight:550;cursor:pointer;">' + escHtml(PL.i18n.cancel || 'Cancel') + '</button>' +
-            '<button class="brikpanel-pl-var-popup-apply" data-parent="' + productId + '" style="padding:0.5rem 1rem;border:none;border-radius:0.5rem;background:#303030;color:#fff;font-size:0.8125rem;font-weight:550;cursor:pointer;">' + escHtml(PL.i18n.apply) + '</button>' +
+        html += '<div class="brikpanel-pl-var-popup-footer">' +
+            '<button class="brikpanel-pl-btn secondary small brikpanel-pl-var-popup-cancel">' + escHtml(PL.i18n.cancel || 'Cancel') + '</button>' +
+            '<button class="brikpanel-pl-btn primary small brikpanel-pl-var-popup-apply" data-parent="' + productId + '">' + escHtml(PL.i18n.apply) + '</button>' +
             '</div>';
 
         $popup.html(html);
+
+        // Stock status toggle click — update hidden input on selection
+        $popup.on('click', '.brikpanel-pl-toggle-opt', function () {
+            var $grp = $(this).closest('.brikpanel-pl-toggle-group');
+            $grp.find('.brikpanel-pl-toggle-opt').removeClass('is-active');
+            $(this).addClass('is-active');
+            var val = $(this).data('value');
+            $grp.closest('.brikpanel-pl-var-popup-row').find('input[data-field="stock_status"]').val(val);
+        });
 
         // Apply all
         $popup.on('click', '.brikpanel-pl-var-popup-apply', function () {
@@ -1069,7 +1285,6 @@
         // Close button
         $popup.on('click', '.brikpanel-pl-var-popup-close', function () {
             closeVariationPopup();
-            fetchProducts();
         });
     }
 
@@ -1109,17 +1324,35 @@
         for (var i = 0; i < variations.length; i++) {
             var v = variations[i];
             var stockVal = v.stock !== null ? v.stock : '';
+            var vStatus = v.stock_status || 'instock';
             html += '<div class="brikpanel-pl-qe-var-item" data-var-id="' + v.id + '">';
             html += '<div class="brikpanel-pl-qe-var-name">' + escHtml(v.name) + '</div>';
             html += '<div class="brikpanel-pl-qe-var-fields">';
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.price_label || 'Price') + '</label><input type="text" class="brikpanel-pl-qe-var-input" data-field="regular_price" value="' + escAttr(v.regular_price || '') + '"></div>';
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.sale_label || 'Sale') + '</label><input type="text" class="brikpanel-pl-qe-var-input" data-field="sale_price" value="' + escAttr(v.sale_price || '') + '"></div>';
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.stock_label || 'Stock') + '</label><input type="number" class="brikpanel-pl-qe-var-input" data-field="stock" value="' + escAttr(stockVal) + '" min="0"></div>';
-            html += '</div></div>';
+            html += '</div>';
+            html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.stock_status_label || 'Availability') + '</label>';
+            html += '<div class="brikpanel-pl-toggle-group" role="radiogroup">' +
+                '<button type="button" class="brikpanel-pl-toggle-opt ' + (vStatus === 'instock' ? 'is-active' : '') + '" data-value="instock"><span class="brikpanel-pl-toggle-dot instock"></span>' + escHtml(PL.i18n.in_stock || 'In stock') + '</button>' +
+                '<button type="button" class="brikpanel-pl-toggle-opt ' + (vStatus === 'outofstock' ? 'is-active' : '') + '" data-value="outofstock"><span class="brikpanel-pl-toggle-dot outofstock"></span>' + escHtml(PL.i18n.out_of_stock || 'Out of stock') + '</button>' +
+                '<button type="button" class="brikpanel-pl-toggle-opt ' + (vStatus === 'onbackorder' ? 'is-active' : '') + '" data-value="onbackorder"><span class="brikpanel-pl-toggle-dot onbackorder"></span>' + escHtml(PL.i18n.on_backorder || 'On backorder') + '</button>' +
+                '</div>';
+            html += '<input type="hidden" class="brikpanel-pl-qe-var-input" data-field="stock_status" value="' + escAttr(vStatus) + '">';
+            html += '</div>';
+            html += '</div>';
         }
         html += '</div>';
 
         $container.html(html).data('parent-id', productId);
+
+        // Toggle click handler for each variation row
+        $container.on('click', '.brikpanel-pl-qe-var-item .brikpanel-pl-toggle-opt', function () {
+            var $grp = $(this).closest('.brikpanel-pl-toggle-group');
+            $grp.find('.brikpanel-pl-toggle-opt').removeClass('is-active');
+            $(this).addClass('is-active');
+            $grp.siblings('input[data-field="stock_status"]').val($(this).data('value'));
+        });
     }
 
     // =========================================================================

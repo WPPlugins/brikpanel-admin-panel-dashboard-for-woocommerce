@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.0.7
+Stable tag: 2.1.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -21,7 +21,7 @@ It is a free WooCommerce admin plugin built by a developer who shipped 1000+ Woo
 = Who is BrikPanel for? =
 
 * Store owners who want a **modern WooCommerce dashboard** with real numbers, not the slow built-in reports
-* People paying $25–$300/month for Metorik, Glew, or Triple Whale who want a **free Metorik alternative** on their own server
+* Shop owners paying monthly fees for external SaaS analytics tools who want a **self-hosted WooCommerce analytics** solution on their own server
 * Stores using ATUM who want a lighter **ATUM alternative** built into a complete admin redesign
 * Agencies handing off stores to non-technical clients who need a **simplified WooCommerce admin**
 * Anyone who needs to **bulk edit WooCommerce products** — including variations — without a premium plugin
@@ -200,14 +200,13 @@ A free **woocommerce inventory management plugin** that covers the daily workflo
 * Admin bar gains BrikPanel quick links, footer replaced with branding
 * Optional **simplified mode** hides the full WordPress menu (Posts, Media, Plugins, Tools, Settings) and shows only BrikPanel + WooCommerce — for non-technical clients
 
-== A Free Metorik / Glew / Triple Whale / ATUM Alternative ==
+== A Free, Self-Hosted WooCommerce Analytics & Inventory Suite ==
 
-People pay real money every month for tools that do parts of what BrikPanel does for free.
+Many store owners pay monthly subscriptions to external SaaS tools that do parts of what BrikPanel does for free.
 
-* **Metorik** charges $25–$300+/month for WooCommerce analytics. BrikPanel is a complete **free Metorik alternative** on your own server. Searching for **metorik woocommerce** or **woocommerce metorik**? Install this and cancel.
-* **Glew** charges $99+/month for similar dashboards. BrikPanel is a working **glew alternative** for WooCommerce.
-* **Triple Whale** charges $129+/month and is Shopify-first. For WooCommerce, BrikPanel is the closest **triple whale alternative** in the free space.
+* **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, and geographic data without sending any data to a third-party service.
 * **ATUM** is the most popular WooCommerce inventory plugin — excellent but heavy. BrikPanel is a simpler **ATUM alternative** built into a full admin redesign.
+* Works as a free alternative to Metorik for store owners who want their analytics to stay on their own server.
 
 Your data stays on your server. No external account, no monthly fee, no premium upgrade path — every feature on this page is in the free version.
 
@@ -241,13 +240,9 @@ That is it. No license key, no email signup, no external account.
 
 Yes. Every feature on this page is in the free version. There is no premium tier, no feature lock, no trial period, no upsell. We built this because we needed it for our own 1000+ WooCommerce stores and decided to release it.
 
-= Is BrikPanel a free Metorik alternative? =
+= Is BrikPanel a self-hosted WooCommerce analytics solution? =
 
-Yes. BrikPanel is a complete **free Metorik alternative** for WooCommerce. It runs entirely on your own server with no external dependencies. Sales analytics, product reports, conversion tracking, customer data — all included. If you currently pay $25–$300/month for **metorik woocommerce**, install BrikPanel and cancel your subscription.
-
-= Is BrikPanel a Glew alternative or a Triple Whale alternative? =
-
-For WooCommerce stores, yes. BrikPanel is the closest free **glew alternative** and **triple whale alternative** in the WordPress repository. The big difference: BrikPanel does not pull data into a third-party SaaS. Your numbers stay in your database.
+Yes. BrikPanel gives you a complete WooCommerce analytics suite that runs entirely on your own server with no external dependencies. Sales analytics, product reports, conversion tracking, and customer data are all included — nothing is sent to any third-party SaaS.
 
 = Is BrikPanel an ATUM alternative for inventory management? =
 
@@ -313,13 +308,13 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 1. **Modern WooCommerce Dashboard** — real-time sales, orders, AOV, visitors, and conversion rate with an interactive sales chart, conversion funnel, and live visitors widget
 2. **Geographic Analytics & WooCommerce Sales by Country** — 3D globe of order locations, top countries and cities, conversion funnel, and order status breakdown
-3. **Lightning-Fast WooCommerce Order Search** — Cmd/Ctrl + K opens an instant order search overlay across order ID, customer name, email, phone, and SKU
-4. **Store Activity Widgets** — top-selling products, recent orders with status badges, most viewed pages, and most added-to-cart products
-5. **Modern WooCommerce Order Management** — redesigned orders page with 30-day overview bar, color-coded status tabs, and inline status change
-6. **WooCommerce Product List Plugin** — clean product table with thumbnails, SKU, pricing, stock badges, categories, and one-click publish toggle
-7. **Bulk Edit WooCommerce Products** — bulk update prices, sale prices, and stock for all products or by category, with simple and variable product support
-8. **Quick Edit Sidebar** — slide-in panel to edit name, prices, stock, and category without leaving the product list
-9. **WooCommerce Variation Price Editor** — modal to bulk edit variation prices and stock for variable products with attribute filtering
+3. **Store Activity Widgets** — top-selling products, recent orders with status badges, most viewed pages, and most added-to-cart products
+4. **Modern WooCommerce Order Management** — redesigned orders page with 30-day overview bar, color-coded status tabs, and inline status change
+5. **WooCommerce Product List Plugin** — clean product table with thumbnails, SKU, pricing, stock badges, categories, and one-click publish toggle
+6. **Bulk Edit WooCommerce Products** — bulk update prices, sale prices, and stock for all products or by category, with simple and variable product support
+7. **Quick Edit Sidebar** — slide-in panel to edit name, prices, stock, and category without leaving the product list
+8. **WooCommerce Variation Price Editor** — modal to bulk edit variation prices and stock for variable products with attribute filtering
+9. **Lightning-Fast WooCommerce Order Search** — Cmd/Ctrl + K opens an instant order search overlay across order ID, customer name, email, phone, and SKU
 10. **Simplified WooCommerce Product Editor — Images & Pricing** — drag-and-drop image upload, gallery management, and clean pricing fields
 11. **Simplified WooCommerce Product Editor — Categories & Description** — searchable category picker, quick-create category button, and rich text description editor
 12. **Simplified WooCommerce Product Editor — SEO & Variations** — custom slug, meta title, meta description, live SERP preview, and auto-generated variation matrix
@@ -329,6 +324,13 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 16. **Custom WP Login Page** — modern, branded login screen replacing the default WordPress login
 
 == Changelog ==
+
+= 2.1.0 (2026-04-16) =
+* New: Admin notice suppression — hides third-party plugin notices on BrikPanel pages for a cleaner, distraction-free admin experience (toggleable from settings)
+* New: Product tags support in the simplified product editor with autocomplete suggestions
+* New: Cost of Goods Sold (COGS) field support when enabled in WooCommerce settings
+* Improvement: Enhanced SEO plugin compatibility — Yoast SEO, Rank Math, AIOSEO, and SEOPress metaboxes now load correctly on the BrikPanel product editor
+,* Improvement: Better admin body class handling for modern product edit and classic navigation modes
 
 = 2.0.7 (2026-04-12) =
 * Comprehensive settings have been added to the product editing page.
@@ -402,5 +404,8 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Upgrade Notice ==
 
-= 2.0.7 =
+= 2.1.0 =
+New review request notices, redesigned welcome tour, admin notice suppression, product tags, shipping weight/dimensions, COGS support, and improved SEO plugin compatibility.
+
+= 2.0.0 =
 Major release. New modern WooCommerce dashboard, full bulk editor with variation support, inventory management workspace, custom login page, coupon manager, conversion tracking, and 3D geographic analytics. Backup before upgrading.

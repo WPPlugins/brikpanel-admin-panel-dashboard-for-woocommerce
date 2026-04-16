@@ -21,6 +21,75 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         return;
     }
 
+    // Embedded WP dashboard widget dependencies — only enqueued if the user
+    // has selected any widgets, so we don't pay the cost on every load.
+    // WP core dashboard.js + site-health.js target widgets by id selector
+    // (e.g. `#dashboard_primary div.inside`) and use the JS global `pagenow`
+    // for AJAX refresh calls. On our custom admin page `pagenow` resolves to
+    // `admin_page_brikpanel-dashboard`, which server-side ajax handlers
+    // reject. We override it to the string `dashboard` **before** dashboard.js
+    // runs so ajaxPopulateWidgets() / quickPressLoad() / site-health init all
+    // work unchanged.
+    $embedded_widgets = (array) get_option('brikpanel_dashboard_wp_widgets', []);
+    if (!empty($embedded_widgets)) {
+        wp_enqueue_style('dashboard');
+        wp_enqueue_style('site-health');
+        wp_enqueue_script('common');
+        wp_enqueue_script('postbox');
+        wp_enqueue_script('dashboard');
+        wp_enqueue_script('site-health');
+        wp_enqueue_script('wp-a11y');
+
+        // Override pagenow before dashboard.js init fires. dashboard.js reads
+        // the global at jQuery(function($){...}) time, so we set it in a
+        // `before` inline script attached to the `dashboard` handle.
+        wp_add_inline_script(
+            'dashboard',
+            'window.pagenow = "dashboard"; window.adminpage = "index-php";',
+            'before'
+        );
+
+        // WP_Site_Health::enqueue_scripts() short-circuits when the current
+        // screen is not `dashboard` / `site-health`, so the `SiteHealth` JS
+        // global is never localized on our custom page. Replicate the minimal
+        // localization so site-health.js can read cached issue counts from
+        // the transient and update the progress ring.
+        $site_status_counts = array(
+            'good'        => 0,
+            'recommended' => 0,
+            'critical'    => 0,
+        );
+        $cached_counts = get_transient('health-check-site-status-result');
+        if (false !== $cached_counts) {
+            $decoded = json_decode($cached_counts, true);
+            if (is_array($decoded)) {
+                $site_status_counts = array_merge($site_status_counts, $decoded);
+            }
+        }
+        wp_localize_script('site-health', 'SiteHealth', array(
+            'screen' => 'dashboard',
+            'nonce'  => array(
+                'site_status'        => wp_create_nonce('health-check-site-status'),
+                'site_status_result' => wp_create_nonce('health-check-site-status-result'),
+            ),
+            'site_status' => array(
+                'direct' => array(),
+                'async'  => array(),
+                'issues' => $site_status_counts,
+            ),
+        ));
+
+        // wp_localize_community_events() is only hooked to
+        // `admin_print_scripts-index.php`, so on our custom admin page the
+        // `communityEventsData` JS global (with the community_events nonce)
+        // is never set. Without it, dashboard.js hits the REST endpoint with
+        // no nonce → 403. Call the helper directly; it no-ops unless the
+        // `dashboard` script is enqueued, which we just did above.
+        if (function_exists('wp_localize_community_events')) {
+            wp_localize_community_events();
+        }
+    }
+
     // Flatpickr
     wp_enqueue_style(
         'brikpanel_flatpickr_styles',
@@ -406,6 +475,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'save_changes'        => __('Save changes', 'brikpanel'),
                 'published'           => __('Published', 'brikpanel'),
                 'draft'               => __('Draft', 'brikpanel'),
+                'private_status'      => __('Private', 'brikpanel'),
                 'trashed'             => __('Trash', 'brikpanel'),
                 'trashed_tab'         => __('Trash', 'brikpanel'),
                 'variable'            => __('Variable', 'brikpanel'),
@@ -422,6 +492,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'confirm_permanent_delete' => __('Are you sure? This cannot be undone.', 'brikpanel'),
                 'confirm_bulk'        => __('Are you sure you want to update %d products?', 'brikpanel'),
                 'confirm_bulk_trash'  => __('Are you sure you want to trash %d products?', 'brikpanel'),
+                'confirm_bulk_delete_perm' => __('Are you sure you want to permanently delete %d products? This cannot be undone.', 'brikpanel'),
+                'confirm_bulk_delete_perm_2' => __('FINAL WARNING: This will permanently delete the selected products. Are you absolutely sure?', 'brikpanel'),
                 'click_to_toggle'     => __('Click to toggle status', 'brikpanel'),
                 'showing'             => __('Showing %1$d of %2$d products', 'brikpanel'),
                 'showing_range'       => __('Showing %1$d–%2$d of %3$d products', 'brikpanel'),
@@ -440,6 +512,10 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'price_label'         => __('Price', 'brikpanel'),
                 'sale_label'          => __('Sale', 'brikpanel'),
                 'stock_label'         => __('Stock', 'brikpanel'),
+                'stock_status_label'  => __('Availability', 'brikpanel'),
+                'in_stock'            => __('In stock', 'brikpanel'),
+                'out_of_stock'        => __('Out of stock', 'brikpanel'),
+                'on_backorder'        => __('On backorder', 'brikpanel'),
                 'price_placeholder'   => __('0', 'brikpanel'),
                 'sale_placeholder'    => __('Sale', 'brikpanel'),
                 'no_variations'       => __('No variations found.', 'brikpanel'),
@@ -471,8 +547,91 @@ function brikpanel_enqueue_woo_assets($hook) {
 
     // Simplified Product Editor
     if ('admin_page_brikpanel-product-editor' === $hook && get_option('brikpanel_simple_product_editor', 'yes') === 'yes') {
+        // Only fire the SEO-plugin bootstrap if the admin picked at least
+        // one 3rd-party metabox in settings, so we don't pay the cost (or
+        // risk side effects) when no metabox is selected.
+        $selected_metaboxes = (array) get_option('brikpanel_pe_selected_metaboxes', []);
+        if (!empty($selected_metaboxes)) {
+            // Spoof screen + post globals as if we were on /wp-admin/post.php
+            // so SEO plugins (Yoast, Rank Math, AIOSEO, SEOPress) register
+            // their metabox + enqueue scripts the way they do natively.
+            global $current_screen, $post, $post_type, $typenow, $pagenow;
+            $saved_screen    = $current_screen;
+            $saved_post      = $post;
+            $saved_post_type = $post_type;
+            $saved_typenow   = $typenow;
+            $saved_pagenow   = $pagenow;
+            set_current_screen('product');
+            $spoof_product_id = isset($_GET['product_id']) ? absint($_GET['product_id']) : 0;
+            if ($spoof_product_id) {
+                $spoof_post = get_post($spoof_product_id);
+                if ($spoof_post && $spoof_post->post_type === 'product') {
+                    $post      = $spoof_post;
+                    $post_type = 'product';
+                    $typenow   = 'product';
+                    $pagenow   = 'post.php';
+                    $GLOBALS['post']      = $spoof_post;
+                    $GLOBALS['post_type'] = 'product';
+                    $GLOBALS['typenow']   = 'product';
+                    $GLOBALS['pagenow']   = 'post.php';
+                }
+            }
+
+            // Force-instantiate SEO metabox classes that gate on pagenow so
+            // their admin_enqueue_scripts hooks register before we re-fire.
+            if (class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
+                $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
+            }
+
+            // Re-fire admin_enqueue_scripts with the post.php hook suffix so
+            // listeners that guard on hook/screen will now register their
+            // assets. wp_enqueue_script dedupes, so double-fires are safe.
+            do_action('admin_enqueue_scripts', 'post.php');
+
+            // Rank Math — the natural + re-fired admin_enqueue_scripts above
+            // may still miss enqueueing the metabox assets because the Assets
+            // class checks `get_admin_screen_ids()` and the Metabox enqueue()
+            // has further Gutenberg/Elementor guards. Call its metabox hook
+            // directly to force-queue the editor JS/CSS bundle.
+            if (!empty($GLOBALS['rank_math']) && function_exists('rank_math')) {
+                try {
+                    // rank_math/admin/enqueue_scripts is Rank Math's internal
+                    // hook that Metabox::enqueue() listens on. Firing it
+                    // directly here loads the editor bundle.
+                    do_action('rank_math/admin/enqueue_scripts');
+                } catch (\Throwable $e) { /* skip */ }
+            }
+
+            // Restore real page context so the rest of our own enqueues and
+            // the normal page lifecycle are not affected.
+            $current_screen = $saved_screen;
+            $post           = $saved_post;
+            $post_type      = $saved_post_type;
+            $typenow        = $saved_typenow;
+            $pagenow        = $saved_pagenow;
+            $GLOBALS['post']      = $saved_post;
+            $GLOBALS['post_type'] = $saved_post_type;
+            $GLOBALS['typenow']   = $saved_typenow;
+            $GLOBALS['pagenow']   = $saved_pagenow;
+        }
+
         wp_enqueue_media();
         wp_enqueue_script('jquery-ui-sortable');
+
+        wp_enqueue_style(
+            'brikpanel_flatpickr_styles',
+            BRIKPANEL_URL . 'assets/css/flatpickr.min.css',
+            [],
+            BRIKPANEL_VERSION
+        );
+
+        wp_enqueue_script(
+            'flatpickr-js',
+            BRIKPANEL_URL . 'assets/js/flatpickr.js',
+            [],
+            BRIKPANEL_VERSION,
+            true
+        );
 
         wp_enqueue_style(
             'brikpanel_product_editor_styles',
@@ -484,7 +643,7 @@ function brikpanel_enqueue_woo_assets($hook) {
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
-            ['jquery', 'jquery-ui-sortable'],
+            ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
             BRIKPANEL_VERSION,
             true
         );
@@ -507,6 +666,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'select'         => __('Select', 'brikpanel'),
                 'select_image'   => __('Select image', 'brikpanel'),
                 'type_enter'     => __('Type and press Enter...', 'brikpanel'),
+                'type_enter_value' => __('Press Enter to add...', 'brikpanel'),
                 'attribute_name' => __('Attribute name (e.g.: Material)', 'brikpanel'),
                 'add_attribute'  => __('Add', 'brikpanel'),
                 'category_added'   => __('Category added', 'brikpanel'),
@@ -531,6 +691,9 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'cost_of_goods'    => __('Cost of goods', 'brikpanel'),
                 'cogs'             => __('COGS', 'brikpanel'),
                 'add_new'          => __('Add new', 'brikpanel'),
+                'schedule_start'   => __('Schedule start', 'brikpanel'),
+                'schedule_end'     => __('Schedule end', 'brikpanel'),
+                'schedule_hint'    => __('Optional — leave empty to keep the sale active indefinitely.', 'brikpanel'),
             ],
         ]);
     }

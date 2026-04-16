@@ -101,8 +101,9 @@ class Brikpanel_Products_List {
         $counts = wp_count_posts('product');
         $total     = isset($counts->publish) ? (int) $counts->publish : 0;
         $draft     = isset($counts->draft) ? (int) $counts->draft : 0;
+        $private_c = isset($counts->private) ? (int) $counts->private : 0;
         $trash     = isset($counts->trash) ? (int) $counts->trash : 0;
-        $all_count = $total + $draft;
+        $all_count = $total + $draft + $private_c;
         ?>
         <div class="wrap">
         <div class="brikpanel-pl" id="brikpanel-products-list">
@@ -198,11 +199,16 @@ class Brikpanel_Products_List {
                     <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-bulk-publish"><?php esc_html_e('Publish', 'brikpanel'); ?></button>
                     <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-bulk-draft"><?php esc_html_e('Set as draft', 'brikpanel'); ?></button>
                     <button type="button" class="brikpanel-pl-btn danger small" id="bpl-bulk-trash"><?php esc_html_e('Move to trash', 'brikpanel'); ?></button>
+                    <button type="button" class="brikpanel-pl-btn danger small" id="bpl-bulk-delete-perm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                        <?php esc_html_e('Delete permanently', 'brikpanel'); ?>
+                    </button>
                 </div>
             </div>
 
             <!-- Products Table -->
             <div class="brikpanel-pl-card">
+                <div class="brikpanel-pl-progress" id="bpl-progress"></div>
                 <div class="brikpanel-pl-table-wrap">
                     <table class="brikpanel-pl-table" id="bpl-table">
                         <thead>
@@ -267,15 +273,30 @@ class Brikpanel_Products_List {
                                 </div>
                             </div>
                         </div>
-                        <div class="brikpanel-pl-qe-row">
+                        <div class="brikpanel-pl-qe-row brikpanel-pl-qe-row-2">
                             <div class="brikpanel-pl-qe-field">
-                                <label for="bpl-qe-stock"><?php esc_html_e('Stock', 'brikpanel'); ?></label>
+                                <label for="bpl-qe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
                                 <input type="number" id="bpl-qe-stock" min="0">
                             </div>
                             <div class="brikpanel-pl-qe-field">
                                 <label for="bpl-qe-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></label>
                                 <input type="text" id="bpl-qe-sku">
                             </div>
+                        </div>
+                        <div class="brikpanel-pl-qe-field">
+                            <label><?php esc_html_e('Availability', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pl-toggle-group" role="radiogroup" id="bpl-qe-stock-status-toggle">
+                                <button type="button" class="brikpanel-pl-toggle-opt is-active" data-value="instock" role="radio" aria-checked="true">
+                                    <span class="brikpanel-pl-toggle-dot instock"></span><?php esc_html_e('In stock', 'brikpanel'); ?>
+                                </button>
+                                <button type="button" class="brikpanel-pl-toggle-opt" data-value="outofstock" role="radio" aria-checked="false">
+                                    <span class="brikpanel-pl-toggle-dot outofstock"></span><?php esc_html_e('Out of stock', 'brikpanel'); ?>
+                                </button>
+                                <button type="button" class="brikpanel-pl-toggle-opt" data-value="onbackorder" role="radio" aria-checked="false">
+                                    <span class="brikpanel-pl-toggle-dot onbackorder"></span><?php esc_html_e('On backorder', 'brikpanel'); ?>
+                                </button>
+                            </div>
+                            <input type="hidden" id="bpl-qe-stock-status" value="instock">
                         </div>
                     </div>
                     <!-- Variations (loaded via AJAX for variable products) -->
@@ -286,6 +307,7 @@ class Brikpanel_Products_List {
                             <select id="bpl-qe-status" class="brikpanel-pl-select">
                                 <option value="publish"><?php esc_html_e('Published', 'brikpanel'); ?></option>
                                 <option value="draft"><?php esc_html_e('Draft', 'brikpanel'); ?></option>
+                                <option value="private"><?php esc_html_e('Private', 'brikpanel'); ?></option>
                             </select>
                         </div>
                         <div class="brikpanel-pl-qe-field">
@@ -555,10 +577,12 @@ class Brikpanel_Products_List {
             $statuses = ['publish'];
         } elseif ($status === 'draft') {
             $statuses = ['draft'];
+        } elseif ($status === 'private') {
+            $statuses = ['private'];
         } elseif ($status === 'trash') {
             $statuses = ['trash'];
         } else {
-            $statuses = ['publish', 'draft'];
+            $statuses = ['publish', 'draft', 'private'];
         }
 
         $args = [
@@ -686,6 +710,7 @@ class Brikpanel_Products_List {
         $counts = wp_count_posts('product');
         $publish_count = isset($counts->publish) ? (int) $counts->publish : 0;
         $draft_count   = isset($counts->draft) ? (int) $counts->draft : 0;
+        $private_count = isset($counts->private) ? (int) $counts->private : 0;
         $trash_count   = isset($counts->trash) ? (int) $counts->trash : 0;
 
         wp_send_json_success([
@@ -694,9 +719,10 @@ class Brikpanel_Products_List {
             'pages'      => (int) $query->max_num_pages,
             'page'       => $page,
             'counts'     => [
-                'all'     => $publish_count + $draft_count,
+                'all'     => $publish_count + $draft_count + $private_count,
                 'publish' => $publish_count,
                 'draft'   => $draft_count,
+                'private' => $private_count,
                 'trash'   => $trash_count,
             ],
         ]);
@@ -737,11 +763,25 @@ class Brikpanel_Products_List {
             $product->set_sale_price($sale !== '' ? wc_format_decimal($sale) : '');
         }
 
-        if (isset($_POST['stock'])) {
+        if (isset($_POST['stock']) && $_POST['stock'] !== '') {
             $stock = intval($_POST['stock']);
             $product->set_manage_stock(true);
             $product->set_stock_quantity($stock);
-            $product->set_stock_status($stock > 0 ? 'instock' : 'outofstock');
+            // If stock_status is not explicitly sent (e.g. inline row edit),
+            // auto-derive it from the quantity so the row badge stays consistent.
+            if (!isset($_POST['stock_status'])) {
+                $product->set_stock_status($stock > 0 ? 'instock' : 'outofstock');
+            }
+        } elseif (isset($_POST['stock']) && $_POST['stock'] === '') {
+            $product->set_manage_stock(false);
+        }
+
+        if (isset($_POST['stock_status'])) {
+            $stock_status = sanitize_key($_POST['stock_status']);
+            if (in_array($stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
+                $product->set_stock_status($stock_status);
+                $product->set_backorders($stock_status === 'onbackorder' ? 'yes' : 'no');
+            }
         }
 
         if (isset($_POST['sku'])) {
@@ -754,7 +794,7 @@ class Brikpanel_Products_List {
 
         if (isset($_POST['status'])) {
             $status = sanitize_key($_POST['status']);
-            if (in_array($status, ['publish', 'draft'], true)) {
+            if (in_array($status, ['publish', 'draft', 'private'], true)) {
                 wp_update_post(['ID' => $product_id, 'post_status' => $status]);
             }
         }
@@ -769,6 +809,24 @@ class Brikpanel_Products_List {
         }
 
         $product->save();
+
+        // If the caller explicitly requested a stock_status, enforce it after
+        // save. WC core's WC_Product::validate_props() auto-syncs stock_status
+        // from quantity during save (stock > 0 → "instock"), which would
+        // override the user's choice. Writing the meta directly bypasses the
+        // prop-sync logic so the explicit value sticks. We also fire
+        // `woocommerce_product_set_stock_status` so any listeners that depend
+        // on the change still see it.
+        if (isset($_POST['stock_status'])) {
+            $requested_status = sanitize_key($_POST['stock_status']);
+            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
+                && get_post_meta($product_id, '_stock_status', true) !== $requested_status) {
+                update_post_meta($product_id, '_stock_status', $requested_status);
+                wp_cache_delete('product-' . $product_id, 'products');
+                clean_post_cache($product_id);
+                do_action('woocommerce_product_set_stock_status', $product_id, $requested_status, wc_get_product($product_id));
+            }
+        }
 
         // Return updated product data
         $product = wc_get_product($product_id);
@@ -1665,7 +1723,10 @@ class Brikpanel_Products_List {
                 'regular_price' => $v->get_regular_price(),
                 'sale_price'    => $v->get_sale_price(),
                 'stock'         => $v->get_manage_stock() ? $v->get_stock_quantity() : null,
+                'stock_status'  => $v->get_stock_status() ?: 'instock',
                 'manage_stock'  => $v->get_manage_stock(),
+                'sale_from'     => $v->get_date_on_sale_from() ? $v->get_date_on_sale_from()->date('Y-m-d') : '',
+                'sale_to'       => $v->get_date_on_sale_to()   ? $v->get_date_on_sale_to()->date('Y-m-d')   : '',
             ];
         }
 
@@ -1697,16 +1758,66 @@ class Brikpanel_Products_List {
             $val = sanitize_text_field($_POST['sale_price']);
             $v->set_sale_price($val !== '' ? wc_format_decimal($val) : '');
         }
-        if (isset($_POST['stock'])) {
+
+        // Sale schedule dates (YYYY-MM-DD). Empty / invalid clears the date.
+        if (isset($_POST['sale_from'])) {
+            $raw = sanitize_text_field($_POST['sale_from']);
+            $v->set_date_on_sale_from(preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) ? $raw : null);
+        }
+        if (isset($_POST['sale_to'])) {
+            $raw = sanitize_text_field($_POST['sale_to']);
+            $v->set_date_on_sale_to(preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) ? $raw : null);
+        }
+
+        $has_stock_qty = isset($_POST['stock']) && $_POST['stock'] !== '';
+        if ($has_stock_qty) {
             $v->set_manage_stock(true);
             $v->set_stock_quantity(intval($_POST['stock']));
-            $v->set_stock_status(intval($_POST['stock']) > 0 ? 'instock' : 'outofstock');
+            if (!isset($_POST['stock_status'])) {
+                // Legacy inline edits that only touch quantity still auto-derive.
+                $v->set_stock_status(intval($_POST['stock']) > 0 ? 'instock' : 'outofstock');
+            }
+        }
+        if (isset($_POST['stock_status'])) {
+            $requested_status = sanitize_key($_POST['stock_status']);
+            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)) {
+                $v->set_stock_status($requested_status);
+                $v->set_backorders($requested_status === 'onbackorder' ? 'yes' : 'no');
+            }
         }
 
         $v->save();
+
+        // WC core's validate_props() forcibly resets stock_status to "instock"
+        // when stock > 0 during save(). When the caller explicitly requested a
+        // different status, re-apply it via direct meta write so the override
+        // survives. (Same pattern we use for simple products.)
+        if (isset($_POST['stock_status'])) {
+            $requested_status = sanitize_key($_POST['stock_status']);
+            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
+                && get_post_meta($var_id, '_stock_status', true) !== $requested_status) {
+                update_post_meta($var_id, '_stock_status', $requested_status);
+                wp_cache_delete('product-' . $var_id, 'products');
+                clean_post_cache($var_id);
+                do_action('woocommerce_product_set_stock_status', $var_id, $requested_status, wc_get_product($var_id));
+            }
+        }
+
         WC_Product_Variable::sync($v->get_parent_id());
 
-        wp_send_json_success(['message' => __('Variation updated!', 'brikpanel')]);
+        $fresh = wc_get_product($var_id);
+        wp_send_json_success([
+            'message'   => __('Variation updated!', 'brikpanel'),
+            'variation' => [
+                'id'            => $var_id,
+                'regular_price' => $fresh->get_regular_price(),
+                'sale_price'    => $fresh->get_sale_price(),
+                'stock'         => $fresh->get_manage_stock() ? $fresh->get_stock_quantity() : null,
+                'stock_status'  => $fresh->get_stock_status(),
+                'sale_from'     => $fresh->get_date_on_sale_from() ? $fresh->get_date_on_sale_from()->date('Y-m-d') : '',
+                'sale_to'       => $fresh->get_date_on_sale_to()   ? $fresh->get_date_on_sale_to()->date('Y-m-d')   : '',
+            ],
+        ]);
     }
 
     // =========================================================================

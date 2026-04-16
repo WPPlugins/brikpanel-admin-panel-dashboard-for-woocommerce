@@ -13,6 +13,8 @@
 
     function init() {
         bindEvents();
+        initStatusDropdown();
+        initCatalogVisibility();
         initToggles();
         initImages();
         initCharCounter();
@@ -23,12 +25,37 @@
         initAutoSave();
         initInlineEdit();
         initTags();
+        initSaleDates();
         loadExistingData();
     }
 
+    /* Sale schedule date pickers (flatpickr) */
+    function initSaleDates() {
+        if (typeof flatpickr !== 'function') return;
+        var $from = $('#bpe-sale-from'), $to = $('#bpe-sale-to');
+        if (!$from.length || !$to.length) return;
+
+        var fpFrom = flatpickr($from.get(0), {
+            dateFormat: 'Y-m-d',
+            allowInput: false,
+            onChange: function (dates) {
+                if (fpTo && dates[0]) {
+                    fpTo.set('minDate', dates[0]);
+                }
+            }
+        });
+        var fpTo = flatpickr($to.get(0), {
+            dateFormat: 'Y-m-d',
+            allowInput: false,
+            minDate: $from.val() || null
+        });
+    }
+
     function bindEvents() {
-        $('#bpe-save-draft').on('click', function () { saveProduct('draft'); });
-        $('#bpe-publish').on('click', function () { saveProduct('publish'); });
+        $('#bpe-publish').on('click', function () {
+            var status = $('#bpe-status').val() || 'publish';
+            saveProduct(status);
+        });
 
         var $dz = $('#bpe-dropzone');
         $dz.on('click', openMediaLibrary);
@@ -46,8 +73,8 @@
         $('#bpe-generate-vars').on('click', generateVariations);
         $('#bpe-apply-bulk').on('click', applyBulk);
 
-        // Duplicate
-        $('#bpe-duplicate').on('click', duplicateProduct);
+        // Duplicate (delegated so dynamically injected button still works)
+        $(document).on('click', '#bpe-duplicate', duplicateProduct);
 
         $('[data-required]').on('blur', function () { validateField($(this)); });
 
@@ -55,13 +82,17 @@
         $(document).on('keydown', function (e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 's') {
                 e.preventDefault();
-                var status = $('#bpe-product-id').val() && $('#bpe-publish').text() === (PE.i18n.update || 'Update') ? 'publish' : 'draft';
+                var status = $('#bpe-status').val() || 'publish';
                 saveProduct(status);
             }
         });
 
         // Track dirty state
         $(document).on('input change', '.brikpanel-pe-content input, .brikpanel-pe-content textarea, .brikpanel-pe-content select, .brikpanel-pe-content [contenteditable]', function () {
+            state.dirty = true;
+        });
+        // Password field lives in the header — track it separately
+        $(document).on('input', '#bpe-post-password', function () {
             state.dirty = true;
         });
 
@@ -71,14 +102,107 @@
         });
     }
 
+    /* Custom Visibility dropdown (replaces the old <select>) */
+    function initStatusDropdown() {
+        var $wrap = $('.brikpanel-pe-status-wrap');
+        if (!$wrap.length) return;
+        var $trigger = $('#bpe-status-trigger');
+        var $menu = $wrap.find('.brikpanel-pe-status-menu');
+        var $hidden = $('#bpe-status');
+
+        function close() {
+            $wrap.removeClass('is-open');
+            $trigger.attr('aria-expanded', 'false');
+        }
+        function open() {
+            $wrap.addClass('is-open');
+            $trigger.attr('aria-expanded', 'true');
+        }
+
+        $trigger.on('click', function (e) {
+            e.stopPropagation();
+            $wrap.hasClass('is-open') ? close() : open();
+        });
+
+        $menu.on('click', 'li[role="option"]', function () {
+            var v = $(this).data('value');
+            $hidden.val(v).trigger('change');
+            $wrap.attr('data-status', v);
+            $menu.find('li').removeClass('is-active');
+            $(this).addClass('is-active');
+            $trigger.find('.brikpanel-pe-status-trigger-label').text($(this).find('strong').text());
+            // Show/hide password field
+            var $pwWrap = $('#bpe-password-wrap');
+            if (v === 'password') {
+                $pwWrap.addClass('is-visible');
+                $('#bpe-post-password').focus();
+            } else {
+                $pwWrap.removeClass('is-visible');
+            }
+            close();
+        });
+
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('.brikpanel-pe-status-wrap').length) close();
+        });
+
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && $wrap.hasClass('is-open')) close();
+        });
+    }
+
+    /* Catalog visibility dropdown */
+    function initCatalogVisibility() {
+        var $wrap = $('#bpe-catvis-wrap');
+        if (!$wrap.length) return;
+        var $trigger = $('#bpe-catvis-trigger');
+        var $menu = $wrap.find('.brikpanel-pe-catvis-menu');
+        var $hidden = $('#bpe-catalog-visibility');
+
+        function close() { $wrap.removeClass('is-open'); $trigger.attr('aria-expanded', 'false'); }
+        function open()  { $wrap.addClass('is-open');  $trigger.attr('aria-expanded', 'true');  }
+
+        $trigger.on('click', function (e) {
+            e.stopPropagation();
+            $wrap.hasClass('is-open') ? close() : open();
+        });
+
+        $menu.on('click', 'li[role="option"]', function () {
+            var v = $(this).data('value');
+            $hidden.val(v).trigger('change');
+            $menu.find('li[role="option"]').removeClass('is-active');
+            $(this).addClass('is-active');
+            $trigger.find('.brikpanel-pe-catvis-label').text($(this).text());
+            state.dirty = true;
+            close();
+        });
+
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#bpe-catvis-wrap').length) close();
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && $wrap.hasClass('is-open')) close();
+        });
+    }
+
     /* Toggles */
     function initToggles() {
-        bindToggle('#bpe-sale-toggle', '#bpe-sale-section');
         bindToggle('#bpe-weight-toggle', '#bpe-weight-section');
         bindToggle('#bpe-dims-toggle', '#bpe-dims-section');
         bindToggle('#bpe-seo-toggle', '#bpe-seo-section');
         bindToggle('#bpe-var-toggle', '#bpe-var-section');
         bindToggle('#bpe-digital-toggle', '#bpe-digital-section');
+
+        // Hide the parent pricing + inventory cards whenever the variations
+        // toggle is on — each variation row already carries its own price,
+        // sale schedule, stock qty, stock status and SKU, so the top-level
+        // fields are dead inputs in that mode and must not block submit.
+        function syncVariableMode() {
+            var isVar = $('#bpe-var-toggle').is(':checked');
+            $('#bpe-pricing-card, #bpe-inventory-card').toggle(!isVar);
+        }
+        $('#bpe-var-toggle').on('change', syncVariableMode);
+        syncVariableMode();
 
         // When digital is on, hide shipping (no physical shipping)
         $('#bpe-digital-toggle').on('change', function () {
@@ -374,16 +498,66 @@
     function createTagGroup(name, defaults) {
         var $group = $('<div class="brikpanel-pe-tag-group" data-attr-name="' + esc(name) + '">');
         $group.append('<label>' + esc(name) + '</label>');
+        var $inputWrap = $('<div class="brikpanel-pe-attr-input-container">');
         var $wrap = $('<div class="brikpanel-pe-tag-input-wrap">');
-        var $input = $('<input type="text" placeholder="' + (PE.i18n.type_enter || 'Type and press Enter...') + '">');
+        var $input = $('<input type="text" placeholder="' + (PE.i18n.type_enter_value || 'Press Enter to add...') + '" autocomplete="off">');
         defaults.forEach(function (v) { $wrap.append(createTag(v)); });
-        $input.on('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); var v = $.trim(this.value); if (v && !tagExists($wrap, v)) { $input.before(createTag(v)); this.value = ''; } }
-            if (e.key === 'Backspace' && !this.value) $wrap.find('.brikpanel-pe-tag:last').remove();
+
+        // Find available terms for this attribute from global attributes
+        var globalAttrs = productData.global_attributes || [];
+        var availableTerms = [];
+        globalAttrs.forEach(function (a) {
+            if (a.name === name || a.taxonomy === name || a.slug === name) { availableTerms = (a.terms || []).slice(); }
         });
+
+        var $suggestions = $('<div class="brikpanel-pe-tag-suggestions brikpanel-pe-attr-term-suggestions">');
+
+        function getExistingTags() {
+            var tags = [];
+            $wrap.find('.brikpanel-pe-tag').each(function () {
+                tags.push($(this).clone().children().remove().end().text().trim().toLowerCase());
+            });
+            return tags;
+        }
+
+        function showTermSuggestions(filter) {
+            if (!availableTerms.length) { $suggestions.hide(); return; }
+            var existing = getExistingTags();
+            var q = (filter || '').toLowerCase();
+            var matches = availableTerms.filter(function (t) {
+                return existing.indexOf(t.toLowerCase()) === -1 && (!q || t.toLowerCase().indexOf(q) !== -1);
+            }).slice(0, 10);
+            if (!matches.length) { $suggestions.hide(); return; }
+            var html = '';
+            matches.forEach(function (t) {
+                html += '<div class="brikpanel-pe-tag-suggestion" data-value="' + esc(t) + '">' + esc(t) + '</div>';
+            });
+            $suggestions.html(html).show();
+        }
+
+        $input.on('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); var v = $.trim(this.value); if (v && !tagExists($wrap, v)) { $input.before(createTag(v)); this.value = ''; showTermSuggestions(''); } }
+            if (e.key === 'Backspace' && !this.value) { $wrap.find('.brikpanel-pe-tag:last').remove(); showTermSuggestions(''); }
+        });
+
+        $input.on('input', function () { showTermSuggestions($.trim(this.value)); });
+        $input.on('focus', function () { showTermSuggestions($.trim(this.value)); });
+        $input.on('blur', function () { setTimeout(function () { $suggestions.hide(); }, 150); });
+
+        $suggestions.on('mousedown', '.brikpanel-pe-tag-suggestion', function (e) {
+            e.preventDefault();
+            var v = $(this).data('value');
+            if (v && !tagExists($wrap, v)) {
+                $input.before(createTag(v));
+                $input.val('');
+                showTermSuggestions('');
+            }
+        });
+
         $wrap.append($input);
         $wrap.on('click', function () { $input.focus(); });
-        $group.append($wrap);
+        $inputWrap.append($wrap, $suggestions);
+        $group.append($inputWrap);
         return $group;
     }
 
@@ -423,6 +597,9 @@
             return { id: ex ? ex.id : 0, attributes: combo, name: np.join(' - '),
                 regular_price: ex ? ex.regular_price : '', sale_price: ex ? ex.sale_price : '',
                 stock_quantity: ex ? (ex.stock_quantity !== null ? ex.stock_quantity : '') : '',
+                stock_status: ex ? (ex.stock_status || 'instock') : 'instock',
+                sale_from: ex ? (ex.sale_from || '') : '',
+                sale_to:   ex ? (ex.sale_to   || '') : '',
                 sku: ex ? ex.sku : sp.filter(Boolean).join('-').toUpperCase(),
                 images: ex && ex.images ? ex.images : [] };
         });
@@ -467,6 +644,8 @@
                 '<td class="var-name">' + esc(v.name) + '</td>' +
                 '<td><input type="text" class="var-price" value="' + esc(pv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
                 '<td><input type="text" class="var-sale-price" value="' + esc(sv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
+                '<td><input type="text" class="var-sale-from" value="' + esc(v.sale_from || '') + '" placeholder="YYYY-MM-DD" autocomplete="off"></td>' +
+                '<td><input type="text" class="var-sale-to"   value="' + esc(v.sale_to   || '') + '" placeholder="YYYY-MM-DD" autocomplete="off"></td>' +
                 '<td><input type="number" class="var-stock" value="' + esc('' + stk) + '" min="0" placeholder="0"></td>' +
                 statusTd +
                 cogsTd +
@@ -474,6 +653,14 @@
                 '<td>' + imgCellHtml + '</td></tr>');
         });
         $tb.find('.var-image-btn').on('click', function () { openVarImagePicker($(this).data('idx')); });
+
+        // Flatpickr on every per-variation sale date input
+        if (typeof flatpickr === 'function') {
+            $tb.find('.var-sale-from, .var-sale-to').each(function () {
+                if (this._flatpickr) return;
+                flatpickr(this, { dateFormat: 'Y-m-d', allowInput: false });
+            });
+        }
     }
 
     function buildVarImageCell(images, idx) {
@@ -497,9 +684,14 @@
         frame.on('open', enableClickToToggle);
         frame.on('close', disableClickToToggle);
 
-        // Pre-select existing images
+        // Pre-select ONLY the variation's own images. The media frame would
+        // otherwise inherit the current post context and auto-highlight the
+        // parent product's featured image, which users reported as
+        // unexpected. `selection.reset()` clears any pre-populated items
+        // (including that inherited featured image) before we add ours.
         frame.on('open', function () {
             var selection = frame.state().get('selection');
+            selection.reset();
             var imgs = state.variations[idx].images || [];
             imgs.forEach(function (img) {
                 var attachment = wp.media.attachment(img.id);
@@ -531,18 +723,28 @@
 
     function applyBulk() {
         var price = $.trim($('#bpe-bulk-price').val());
+        var salePrice = $.trim($('#bpe-bulk-sale-price').val());
         var stock = $.trim($('#bpe-bulk-stock').val());
         if (price) $('#bpe-var-table-body .var-price').val(price);
+        if (salePrice) $('#bpe-var-table-body .var-sale-price').val(salePrice);
         if (stock !== '') $('#bpe-var-table-body .var-stock').val(stock);
     }
 
-    /* Validation */
+    /* Validation — only enforces required fields that are actually visible.
+       A hidden required field (e.g. the top-level price input while the
+       variations toggle is on) must not block publishing. */
     function validateField($i) {
-        var v = $.trim($i.val()), $e = $i.closest('.brikpanel-pe-field').find('.brikpanel-pe-field-error');
+        var $e = $i.closest('.brikpanel-pe-field').find('.brikpanel-pe-field-error');
+        if (!$i.is(':visible')) { $i.removeClass('has-error'); $e.text(''); return true; }
+        var v = $.trim($i.val());
         if ($i.data('required') && !v) { $i.addClass('has-error'); $e.text(PE.i18n.field_required || 'This field is required'); return false; }
         $i.removeClass('has-error'); $e.text(''); return true;
     }
-    function validateAll() { var ok = true; $('[data-required]').each(function () { if (!validateField($(this))) ok = false; }); return ok; }
+    function validateAll() {
+        var ok = true;
+        $('[data-required]:visible').each(function () { if (!validateField($(this))) ok = false; });
+        return ok;
+    }
 
     /* Save */
     function saveProduct(status, silent) {
@@ -552,8 +754,8 @@
         if (!name) { if (!silent) { showToast(PE.i18n.fill_name || 'Please fill in the product name', 'error'); validateField($('#bpe-name')); } return; }
 
         state.saving = true;
-        var $pub = $('#bpe-publish'), $draft = $('#bpe-save-draft'), op = $pub.text(), od = $draft.text();
-        $pub.prop('disabled', true).text(PE.i18n.saving || 'Saving...'); $draft.prop('disabled', true);
+        var $pub = $('#bpe-publish'), op = $pub.text();
+        $pub.prop('disabled', true).text(PE.i18n.saving || 'Saving...');
 
         var isVar = $('#bpe-var-toggle').is(':checked') && state.variations.length > 0;
         var sep = PE.decimal_sep || ',';
@@ -562,9 +764,19 @@
             short_description: $('#bpe-short-desc').val(), description: $('#bpe-description').html(),
             sku: $('#bpe-sku').val(), is_variable: isVar ? 1 : 0 };
 
+        // Password protected
+        data.post_password = status === 'password' ? ($('#bpe-post-password').val() || '') : '';
+
+        // Catalog visibility
+        data.catalog_visibility = $('#bpe-catalog-visibility').val() || 'visible';
+
         if (!isVar) {
             data.regular_price = parsePrice($('#bpe-price').val(), sep);
-            data.sale_price = $('#bpe-sale-toggle').is(':checked') ? parsePrice($('#bpe-sale-price').val(), sep) : '';
+            // Sale fields are always visible now — the server treats empty
+            // sale price as "no sale" and clears the scheduled dates.
+            data.sale_price = parsePrice($('#bpe-sale-price').val(), sep);
+            data.sale_from  = $('#bpe-sale-from').val() || '';
+            data.sale_to    = $('#bpe-sale-to').val()   || '';
         }
         data.stock_quantity = $('#bpe-stock').val();
         data.stock_status = $('#bpe-stock-status').val() || 'instock';
@@ -580,6 +792,9 @@
 
         // SEO
         data.seo_title = $('#bpe-seo-title').val() || '';
+        data.seo_focus_kw = $('#bpe-seo-focus-kw').val() || '';
+        data.seo_canonical = $('#bpe-seo-canonical').val() || '';
+        data.seo_noindex = $('#bpe-seo-noindex').is(':checked') ? 1 : 0;
         data.seo_description = $('#bpe-seo-desc').val() || '';
 
         // Digital / downloads
@@ -618,6 +833,8 @@
                 var varObj = { id: v.id || 0, attributes: v.attributes,
                     regular_price: parsePrice($(this).find('.var-price').val(), sep),
                     sale_price: parsePrice($(this).find('.var-sale-price').val(), sep),
+                    sale_from: $(this).find('.var-sale-from').val() || '',
+                    sale_to:   $(this).find('.var-sale-to').val()   || '',
                     stock_quantity: $(this).find('.var-stock').val(),
                     stock_status: $(this).find('.var-stock-status').val() || 'instock',
                     sku: $(this).find('.var-sku').val(),
@@ -630,7 +847,7 @@
         }
 
         $.post(PE.ajax_url, data, function (r) {
-            state.saving = false; $pub.prop('disabled', false).text(op); $draft.prop('disabled', false).text(od);
+            state.saving = false; $pub.prop('disabled', false).text(op);
             if (r.success) {
                 state.dirty = false;
                 showToast(r.data.message + ' \u2713', 'success');
@@ -638,16 +855,28 @@
                     $('#bpe-product-id').val(r.data.product_id);
                     var newUrl = PE.admin_url + 'admin.php?page=brikpanel-product-editor&product_id=' + r.data.product_id;
                     window.history.replaceState(null, '', newUrl);
-                    if (status === 'publish') {
+                    // Status dropdown lives in the header and is the anchor
+                    // new buttons get inserted before.
+                    var $statusAnchor = $('.brikpanel-pe-status-wrap');
+                    // Duplicate is available as soon as the product has an ID
+                    // (draft, publish, private — all valid).
+                    if (!$('#bpe-duplicate').length && $statusAnchor.length) {
+                        $('<button type="button" class="brikpanel-pe-btn secondary" id="bpe-duplicate" data-id="' + r.data.product_id + '">' + (PE.i18n.duplicate || 'Duplicate') + '</button>').insertBefore($statusAnchor);
+                    } else {
+                        $('#bpe-duplicate').attr('data-id', r.data.product_id);
+                    }
+                    if (status === 'publish' || status === 'private' || status === 'password') {
                         $pub.text(PE.i18n.update || 'Update');
-                        // Show View Product + Add New buttons if not already visible
-                        if (!$('#bpe-view-product').length) {
-                            var viewUrl = r.data.permalink || '';
-                            if (!viewUrl) viewUrl = '/?p=' + r.data.product_id;
-                            $('<a href="' + viewUrl + '" class="brikpanel-pe-btn secondary" id="bpe-view-product" target="_blank">' + (PE.i18n.view_product || 'View product') + '</a>').insertBefore($draft);
+                        // View product
+                        if (!$('#bpe-view-product').length && $statusAnchor.length) {
+                            var viewUrl = r.data.permalink || (PE.admin_url.replace(/wp-admin\/?$/, '') + '?p=' + r.data.product_id);
+                            $('<a href="' + viewUrl + '" class="brikpanel-pe-btn secondary" id="bpe-view-product" target="_blank">' + (PE.i18n.view_product || 'View product') + '</a>').insertBefore($('#bpe-duplicate'));
+                        } else if ($('#bpe-view-product').length && r.data.permalink) {
+                            $('#bpe-view-product').attr('href', r.data.permalink);
                         }
-                        if (!$('#bpe-add-new').length) {
-                            $('<a href="' + PE.admin_url + 'admin.php?page=brikpanel-product-editor" class="brikpanel-pe-btn secondary" id="bpe-add-new"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> ' + (PE.i18n.add_new || 'Add new') + '</a>').insertBefore($draft);
+                        // Add new
+                        if (!$('#bpe-add-new').length && $statusAnchor.length) {
+                            $('<a href="' + PE.admin_url + 'admin.php?page=brikpanel-product-editor" class="brikpanel-pe-btn secondary" id="bpe-add-new"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> ' + (PE.i18n.add_new || 'Add new') + '</a>').insertBefore($statusAnchor);
                         }
                     }
                 }
@@ -774,13 +1003,14 @@
         }
     }
 
-    /* Auto-save draft every 60s */
+    /* Auto-save every 60s using the current visibility (no silent downgrade). */
     function initAutoSave() {
         // Only auto-save if on the editor page
         if (!$('#bpe-product-id').length) return;
         setInterval(function () {
             if (state.dirty && !state.saving && $.trim($('#bpe-name').val())) {
-                saveProduct('draft', true); // silent = true
+                var status = $('#bpe-status').val() || 'draft';
+                saveProduct(status, true); // silent = true
             }
         }, 60000);
     }
