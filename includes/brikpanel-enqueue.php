@@ -499,6 +499,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'showing_range'       => __('Showing %1$d–%2$d of %3$d products', 'brikpanel'),
                 'bulk_confirm'        => __('Apply this action to the selected products? This cannot be undone.', 'brikpanel'),
                 'bulk_cat_confirm'    => __('Apply this action to all products in the selected category? This cannot be undone.', 'brikpanel'),
+                'bulk_all_confirm'    => __('Apply this action to ALL products in the store? This cannot be undone.', 'brikpanel'),
                 'bulk_select_cat'     => __('Please select a category.', 'brikpanel'),
                 'bulk_no_selection'   => __('No products selected. Select products from the table first.', 'brikpanel'),
                 'bulk_selected_count' => __('%d products selected', 'brikpanel'),

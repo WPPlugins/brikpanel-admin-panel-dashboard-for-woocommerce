@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.1.1
+Stable tag: 2.1.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -325,7 +325,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 2.1.1 (2026-04-17) =
+= 2.1.2 (2026-04-17) =
 * New: Inline stock-status toggle in the product list — flip "In stock / Out of stock" directly from the row without opening a popup, for both simple and variable products
 * New: "Columns" dropdown above the product list — hide the columns you don't need (SKU, Price, Stock, Category, Status, Image) and the preference is remembered per user
 * New: WordPress widgets position setting for the dashboard — display the embedded WP widgets section above or below BrikPanel analytics (handy for shop managers who rely on widget shortcuts)
@@ -416,7 +416,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Upgrade Notice ==
 
-= 2.1.1 =
+= 2.1.2 =
 Inline stock-status toggle, hideable product list columns, dashboard widgets repositioning, login fallback for WP Hide compatibility, and a cleaner admin notices experience on the BrikPanel settings tab.
 
 = 2.1.0 =

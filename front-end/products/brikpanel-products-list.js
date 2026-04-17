@@ -1517,6 +1517,18 @@
             $('#' + tab).addClass('active');
         });
 
+        // Scope toggle (all / category)
+        $('#bpl-bulk-scope').on('change', function () {
+            var scope = $(this).val();
+            $('#bpl-bulk-cat-wrap').toggle(scope === 'category');
+            if (scope === 'all') {
+                // Load variation attributes across the whole store
+                loadVariationAttributes(0);
+            } else {
+                loadVariationAttributes($('#bpl-bulk-cat').val());
+            }
+        });
+
         // Load attributes when category changes
         $('#bpl-bulk-cat').on('change', function () {
             loadVariationAttributes($(this).val());
@@ -1599,6 +1611,9 @@
             $('#bpl-bulk-sel-info').text(PL.i18n.bulk_no_selection).addClass('brikpanel-pl-modal-warn');
         }
 
+        // Reset scope selector to category (default)
+        $('#bpl-bulk-scope').val('category').trigger('change');
+
         // Reset delete tab
         $('#bpl-del-mode').val('selected').trigger('change');
 
@@ -1615,7 +1630,12 @@
         var $keySelect = $('#bpl-bulk-attr-key');
         var $valSelect = $('#bpl-bulk-attr-val');
 
-        if (!catId) {
+        // Empty string or null means "no scope" → clear the dropdown.
+        // 0 (numeric) or 'all' means "all products in the store" → query with category=0.
+        var catNum = (catId === 0 || catId === '0' || catId === 'all') ? 0 : parseInt(catId, 10);
+        var isAll  = (catId === 0 || catId === '0' || catId === 'all');
+
+        if (!isAll && (!catId || isNaN(catNum) || catNum < 1)) {
             $keySelect.html('<option value="">' + escHtml(PL.i18n.all_variations) + '</option>');
             $valSelect.html('<option value="">' + escHtml(PL.i18n.select_attr_first) + '</option>').prop('disabled', true);
             bulkState.attributes = [];
@@ -1630,7 +1650,7 @@
             data: {
                 action: 'brikpanel_get_variation_attributes',
                 security: PL.nonce,
-                category: catId
+                category: isAll ? 0 : catNum
             },
             success: function (res) {
                 if (res.success && res.data.length) {
@@ -1654,17 +1674,29 @@
         var params;
 
         if (activeTab === 'bpl-bulk-tab-cat') {
-            var catId = $('#bpl-bulk-cat').val();
-            if (!catId) { showToast(PL.i18n.bulk_select_cat, 'error'); return; }
-            if (!confirm(PL.i18n.bulk_cat_confirm)) return;
-            params = {
-                mode: 'category',
-                category: catId,
-                bulk_action: $('#bpl-bulk-action-cat').val(),
-                value: $('#bpl-bulk-value-cat').val(),
-                attr_key: $('#bpl-bulk-attr-key').val() || '',
-                attr_val: $('#bpl-bulk-attr-val').val() || ''
-            };
+            var scope = $('#bpl-bulk-scope').val();
+            if (scope === 'all') {
+                if (!confirm(PL.i18n.bulk_all_confirm)) return;
+                params = {
+                    mode: 'all',
+                    bulk_action: $('#bpl-bulk-action-cat').val(),
+                    value: $('#bpl-bulk-value-cat').val(),
+                    attr_key: $('#bpl-bulk-attr-key').val() || '',
+                    attr_val: $('#bpl-bulk-attr-val').val() || ''
+                };
+            } else {
+                var catId = $('#bpl-bulk-cat').val();
+                if (!catId) { showToast(PL.i18n.bulk_select_cat, 'error'); return; }
+                if (!confirm(PL.i18n.bulk_cat_confirm)) return;
+                params = {
+                    mode: 'category',
+                    category: catId,
+                    bulk_action: $('#bpl-bulk-action-cat').val(),
+                    value: $('#bpl-bulk-value-cat').val(),
+                    attr_key: $('#bpl-bulk-attr-key').val() || '',
+                    attr_val: $('#bpl-bulk-attr-val').val() || ''
+                };
+            }
         } else {
             if (!state.selected.length) { showToast(PL.i18n.bulk_no_selection, 'error'); return; }
             if (!confirm(PL.i18n.bulk_confirm)) return;

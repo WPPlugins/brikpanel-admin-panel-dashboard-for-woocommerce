@@ -473,14 +473,21 @@ class Brikpanel_Products_List {
                     <div class="brikpanel-pl-modal-body">
                         <!-- Tabs -->
                         <div class="brikpanel-pl-modal-tabs">
-                            <button class="brikpanel-pl-modal-tab active" data-tab="bpl-bulk-tab-cat"><?php esc_html_e('By category', 'brikpanel'); ?></button>
+                            <button class="brikpanel-pl-modal-tab active" data-tab="bpl-bulk-tab-cat"><?php esc_html_e('By scope', 'brikpanel'); ?></button>
                             <button class="brikpanel-pl-modal-tab" data-tab="bpl-bulk-tab-sel"><?php esc_html_e('Selected products', 'brikpanel'); ?></button>
                             <button class="brikpanel-pl-modal-tab brikpanel-pl-modal-tab-danger" data-tab="bpl-bulk-tab-del"><?php esc_html_e('Bulk delete', 'brikpanel'); ?></button>
                         </div>
 
-                        <!-- Tab: By Category -->
+                        <!-- Tab: By Scope -->
                         <div class="brikpanel-pl-modal-tab-content active" id="bpl-bulk-tab-cat">
                             <div class="brikpanel-pl-modal-field">
+                                <label><?php esc_html_e('Scope', 'brikpanel'); ?> *</label>
+                                <select id="bpl-bulk-scope" class="brikpanel-pl-select full">
+                                    <option value="category"><?php esc_html_e('All products in a category', 'brikpanel'); ?></option>
+                                    <option value="all"><?php esc_html_e('All products in the store', 'brikpanel'); ?></option>
+                                </select>
+                            </div>
+                            <div class="brikpanel-pl-modal-field" id="bpl-bulk-cat-wrap">
                                 <label><?php esc_html_e('Category', 'brikpanel'); ?> *</label>
                                 <select id="bpl-bulk-cat" class="brikpanel-pl-select full">
                                     <option value=""><?php esc_html_e('— Select category —', 'brikpanel'); ?></option>
@@ -1211,6 +1218,14 @@ class Brikpanel_Products_List {
             $ids = get_posts([
                 'post_type'      => 'product',
                 'post_status'    => ['publish', 'draft', 'pending', 'private', 'trash'],
+                'posts_per_page' => -1,
+                'fields'         => 'ids',
+                'no_found_rows'  => true,
+            ]);
+        } elseif ($mode === 'all' && $job_type === 'update') {
+            $ids = get_posts([
+                'post_type'      => 'product',
+                'post_status'    => 'publish',
                 'posts_per_page' => -1,
                 'fields'         => 'ids',
                 'no_found_rows'  => true,
