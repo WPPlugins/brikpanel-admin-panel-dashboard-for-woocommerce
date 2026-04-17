@@ -35,9 +35,74 @@ class Brikpanel_Products_List {
         add_action('wp_ajax_brikpanel_bulk_job_prepare', [$this, 'ajax_bulk_job_prepare']);
         add_action('wp_ajax_brikpanel_bulk_job_process', [$this, 'ajax_bulk_job_process']);
         add_action('wp_ajax_brikpanel_bulk_job_cancel',  [$this, 'ajax_bulk_job_cancel']);
+        add_action('wp_ajax_brikpanel_pl_save_columns',  [$this, 'ajax_save_columns']);
 
         // Export selected products as CSV
         add_action('admin_post_brikpanel_export_selected_products', [$this, 'handle_export_selected']);
+    }
+
+    // =========================================================================
+    // COLUMN VISIBILITY (per-user preference)
+    // =========================================================================
+
+    const USER_COLUMNS_META = 'brikpanel_products_visible_columns';
+
+    /**
+     * Ordered column definition consumed by the "Columns" dropdown and the
+     * table renderer. Keep keys stable — they are persisted per-user via
+     * user_meta. The `checkbox` and `actions` columns are intentionally
+     * omitted; they are structural and always visible.
+     */
+    public static function get_column_defs() {
+        $defs = [
+            'image'    => ['label' => __('Image', 'brikpanel'),    'default' => true],
+            'name'     => ['label' => __('Product', 'brikpanel'),  'default' => true, 'locked' => true],
+            'sku'      => ['label' => __('SKU', 'brikpanel'),      'default' => true],
+            'price'    => ['label' => __('Price', 'brikpanel'),    'default' => true],
+            'stock'    => ['label' => __('Stock', 'brikpanel'),    'default' => true],
+            'category' => ['label' => __('Category', 'brikpanel'), 'default' => true],
+            'status'   => ['label' => __('Status', 'brikpanel'),   'default' => true],
+        ];
+        return apply_filters('brikpanel_products_columns', $defs, get_current_user_id());
+    }
+
+    /**
+     * Returns a map of column_id → bool for the current user, filling in
+     * defaults for any column not explicitly set. Locked columns are
+     * always forced to visible.
+     */
+    public static function get_user_columns($user_id = 0) {
+        if (!$user_id) $user_id = get_current_user_id();
+        $defs  = self::get_column_defs();
+        $saved = get_user_meta($user_id, self::USER_COLUMNS_META, true);
+        if (!is_array($saved)) $saved = [];
+        $out = [];
+        foreach ($defs as $id => $def) {
+            if (!empty($def['locked'])) {
+                $out[$id] = true;
+                continue;
+            }
+            $out[$id] = array_key_exists($id, $saved)
+                ? (bool) $saved[$id]
+                : !empty($def['default']);
+        }
+        return $out;
+    }
+
+    public function ajax_save_columns() {
+        check_ajax_referer('brikpanel_products_list_nonce', 'security');
+        if (!current_user_can('edit_products')) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')], 403);
+        }
+        $raw = isset($_POST['columns']) && is_array($_POST['columns']) ? $_POST['columns'] : [];
+        $defs = self::get_column_defs();
+        $clean = [];
+        foreach ($defs as $id => $def) {
+            if (!empty($def['locked'])) continue;
+            $clean[$id] = !empty($raw[$id]) && $raw[$id] !== 'false' && $raw[$id] !== '0';
+        }
+        update_user_meta(get_current_user_id(), self::USER_COLUMNS_META, $clean);
+        wp_send_json_success(['columns' => self::get_user_columns()]);
     }
 
     const BULK_BATCH_UPDATE      = 50;
@@ -86,6 +151,48 @@ class Brikpanel_Products_List {
     }
 
     // =========================================================================
+    // STOCK HELPERS
+    // =========================================================================
+
+    /**
+     * Aggregate stock information consumed by the list and quick-edit
+     * payloads. Handles simple + variable products uniformly so the JS
+     * layer can decide between a quantity badge and a status badge without
+     * knowing product-type specifics.
+     */
+    private static function compute_stock_info($product) {
+        $qty          = null;
+        $manage_stock = false;
+        $backorders   = false;
+
+        if ($product->is_type('variable')) {
+            $total = 0;
+            foreach ($product->get_children() as $cid) {
+                $v = wc_get_product($cid);
+                if (!$v) continue;
+                if ($v->get_manage_stock()) {
+                    $manage_stock = true;
+                    $total += (int) $v->get_stock_quantity();
+                }
+                if ($v->backorders_allowed()) {
+                    $backorders = true;
+                }
+            }
+            $qty = $manage_stock ? $total : null;
+        } else {
+            $manage_stock = (bool) $product->get_manage_stock();
+            $qty          = $manage_stock ? $product->get_stock_quantity() : null;
+            $backorders   = (bool) $product->backorders_allowed();
+        }
+
+        return [
+            'qty'          => $qty,
+            'manage_stock' => $manage_stock,
+            'backorders'   => $backorders,
+        ];
+    }
+
+    // =========================================================================
     // RENDER PAGE
     // =========================================================================
 
@@ -95,7 +202,15 @@ class Brikpanel_Products_List {
             $categories = [];
         }
 
-        $currency = get_woocommerce_currency_symbol();
+        $currency     = get_woocommerce_currency_symbol();
+        $column_defs  = self::get_column_defs();
+        $column_state = self::get_user_columns();
+        $table_attrs  = '';
+        foreach ($column_state as $col_id => $visible) {
+            if (!$visible) {
+                $table_attrs .= ' data-hide-' . esc_attr($col_id) . '="1"';
+            }
+        }
 
         // Count products by status
         $counts = wp_count_posts('product');
@@ -181,6 +296,25 @@ class Brikpanel_Products_List {
                         <option value="price-asc"><?php esc_html_e('Price low-high', 'brikpanel'); ?></option>
                         <option value="price-desc"><?php esc_html_e('Price high-low', 'brikpanel'); ?></option>
                     </select>
+                    <div class="brikpanel-pl-columns-menu" id="bpl-columns-menu">
+                        <button type="button" class="brikpanel-pl-btn secondary brikpanel-pl-columns-btn" id="bpl-columns-btn" aria-haspopup="true" aria-expanded="false">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+                            <?php esc_html_e('Columns', 'brikpanel'); ?>
+                        </button>
+                        <div class="brikpanel-pl-columns-popover" id="bpl-columns-popover" role="menu" hidden>
+                            <?php foreach ($column_defs as $col_id => $def) :
+                                $locked  = !empty($def['locked']);
+                                $checked = !empty($column_state[$col_id]);
+                                ?>
+                                <label class="brikpanel-pl-columns-item<?php echo $locked ? ' is-locked' : ''; ?>">
+                                    <input type="checkbox" data-col="<?php echo esc_attr($col_id); ?>"
+                                        <?php checked($checked); ?>
+                                        <?php disabled($locked); ?>>
+                                    <span><?php echo esc_html($def['label']); ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -210,19 +344,19 @@ class Brikpanel_Products_List {
             <div class="brikpanel-pl-card">
                 <div class="brikpanel-pl-progress" id="bpl-progress"></div>
                 <div class="brikpanel-pl-table-wrap">
-                    <table class="brikpanel-pl-table" id="bpl-table">
+                    <table class="brikpanel-pl-table" id="bpl-table"<?php echo $table_attrs; // already-escaped attrs ?>>
                         <thead>
                             <tr>
                                 <th class="brikpanel-pl-th-check">
                                     <input type="checkbox" id="bpl-check-all" class="brikpanel-pl-checkbox">
                                 </th>
-                                <th class="brikpanel-pl-th-image"></th>
-                                <th class="brikpanel-pl-th-name"><?php esc_html_e('Product', 'brikpanel'); ?></th>
-                                <th class="brikpanel-pl-th-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></th>
-                                <th class="brikpanel-pl-th-price"><?php esc_html_e('Price', 'brikpanel'); ?></th>
-                                <th class="brikpanel-pl-th-stock"><?php esc_html_e('Stock', 'brikpanel'); ?></th>
-                                <th class="brikpanel-pl-th-cat"><?php esc_html_e('Category', 'brikpanel'); ?></th>
-                                <th class="brikpanel-pl-th-status"><?php esc_html_e('Status', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-image brikpanel-pl-col brikpanel-pl-col-image"></th>
+                                <th class="brikpanel-pl-th-name brikpanel-pl-col brikpanel-pl-col-name"><?php esc_html_e('Product', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-sku brikpanel-pl-col brikpanel-pl-col-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-price brikpanel-pl-col brikpanel-pl-col-price"><?php esc_html_e('Price', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-stock brikpanel-pl-col brikpanel-pl-col-stock"><?php esc_html_e('Stock', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-cat brikpanel-pl-col brikpanel-pl-col-category"><?php esc_html_e('Category', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-status brikpanel-pl-col brikpanel-pl-col-status"><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-actions"></th>
                             </tr>
                         </thead>
@@ -659,23 +793,8 @@ class Brikpanel_Products_List {
             $image_id  = $product->get_image_id();
             $image_url = $image_id ? wp_get_attachment_image_url($image_id, 'thumbnail') : wc_placeholder_img_src('thumbnail');
 
-            $stock_qty = null;
-            if ($product->is_type('variable')) {
-                $has_managed = false;
-                $stock_qty = 0;
-                foreach ($product->get_children() as $cid) {
-                    $v = wc_get_product($cid);
-                    if ($v && $v->get_manage_stock()) {
-                        $has_managed = true;
-                        $stock_qty += (int) $v->get_stock_quantity();
-                    }
-                }
-                if (!$has_managed) {
-                    $stock_qty = null;
-                }
-            } else {
-                $stock_qty = $product->get_manage_stock() ? $product->get_stock_quantity() : null;
-            }
+            $stock_info = self::compute_stock_info($product);
+            $stock_qty  = $stock_info['qty'];
 
             $cats = wp_get_post_terms($post->ID, 'product_cat', ['fields' => 'all']);
             $cat_names = [];
@@ -696,6 +815,8 @@ class Brikpanel_Products_List {
                 'price_html'    => $product->get_price_html(),
                 'stock'         => $stock_qty,
                 'stock_status'  => $product->get_stock_status(),
+                'manage_stock'  => $stock_info['manage_stock'],
+                'backorders'    => $stock_info['backorders'],
                 'status'        => $post->post_status,
                 'image'         => $image_url,
                 'categories'    => $cat_names,
@@ -819,12 +940,42 @@ class Brikpanel_Products_List {
         // on the change still see it.
         if (isset($_POST['stock_status'])) {
             $requested_status = sanitize_key($_POST['stock_status']);
-            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
-                && get_post_meta($product_id, '_stock_status', true) !== $requested_status) {
-                update_post_meta($product_id, '_stock_status', $requested_status);
-                wp_cache_delete('product-' . $product_id, 'products');
-                clean_post_cache($product_id);
-                do_action('woocommerce_product_set_stock_status', $product_id, $requested_status, wc_get_product($product_id));
+            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)) {
+                global $wpdb;
+                $backorders = $requested_status === 'onbackorder' ? 'yes' : 'no';
+
+                // Collect every post that must mirror the requested status.
+                // Variable products: storefront availability is derived from
+                // the *variations*, and WC's deferred `do_deferred_product_sync`
+                // on shutdown reads `wc_product_meta_lookup.stock_status` to
+                // recompute the parent — updating only the parent meta
+                // without the children (and without the lookup table) leaves
+                // the shop out of sync with what the admin just clicked.
+                $targets = [$product_id];
+                if ($product->is_type('variable')) {
+                    foreach ($product->get_children() as $child_id) {
+                        $targets[] = (int) $child_id;
+                    }
+                }
+
+                foreach ($targets as $pid) {
+                    update_post_meta($pid, '_stock_status', $requested_status);
+                    update_post_meta($pid, '_backorders', $backorders);
+                    // Keep the meta lookup table in lockstep so WC's sync
+                    // check and product-query filters both see the new
+                    // value.
+                    $wpdb->update(
+                        $wpdb->wc_product_meta_lookup,
+                        ['stock_status' => $requested_status],
+                        ['product_id'   => $pid],
+                        ['%s'],
+                        ['%d']
+                    );
+                    clean_post_cache($pid);
+                    wp_cache_delete('product-' . $pid, 'products');
+                    wc_delete_product_transients($pid);
+                    do_action('woocommerce_product_set_stock_status', $pid, $requested_status, wc_get_product($pid));
+                }
             }
         }
 
@@ -843,6 +994,8 @@ class Brikpanel_Products_List {
             }
         }
 
+        $stock_info_qe = self::compute_stock_info($product);
+
         wp_send_json_success([
             'message' => __('Product updated!', 'brikpanel'),
             'product' => [
@@ -852,8 +1005,10 @@ class Brikpanel_Products_List {
                 'regular_price' => $product->get_regular_price(),
                 'sale_price'    => $product->get_sale_price(),
                 'price_html'    => $product->get_price_html(),
-                'stock'         => $product->get_manage_stock() ? $product->get_stock_quantity() : null,
+                'stock'         => $stock_info_qe['qty'],
                 'stock_status'  => $product->get_stock_status(),
+                'manage_stock'  => $stock_info_qe['manage_stock'],
+                'backorders'    => $stock_info_qe['backorders'],
                 'status'        => get_post_status($product_id),
                 'image'         => $image_url,
                 'categories'    => $cat_names,

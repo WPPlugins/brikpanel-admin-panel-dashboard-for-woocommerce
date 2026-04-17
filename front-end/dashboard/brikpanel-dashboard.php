@@ -92,7 +92,65 @@ class Brikpanel_Dashboard {
     // RENDER PAGE
     // =========================================================================
 
+    /**
+     * Ordered list of dashboard section keys the customer can reorder via
+     * the `brikpanel_dashboard_section_order` filter or the Settings UI.
+     * Callables map each key to its renderer.
+     */
+    private function get_sections() {
+        return [
+            'kpis'            => [ $this, 'render_section_kpis' ],
+            'sales_live'      => [ $this, 'render_section_sales_live' ],
+            'funnel_rates'    => [ $this, 'render_section_funnel_rates' ],
+            'locations'       => [ $this, 'render_section_locations' ],
+            'products_orders' => [ $this, 'render_section_products_orders' ],
+            'views_cart'      => [ $this, 'render_section_views_cart' ],
+            'wp_widgets'      => [ $this, 'render_embedded_wp_widgets' ],
+        ];
+    }
+
+    /**
+     * Resolve the final section order from (1) the Settings UI and (2) the
+     * filter hook. Unknown keys are discarded; known keys missing from the
+     * saved order are appended in their default position so newly added
+     * sections remain visible after a plugin update.
+     */
+    private function resolve_section_order( array $sections ) {
+        $default = array_keys( $sections );
+
+        // Simple UI toggle: "WordPress widgets position" (top|bottom). When
+        // `top`, move the wp_widgets key in front of kpis so shop managers
+        // see their shortcut widgets without scrolling past analytics.
+        $wp_pos = get_option( 'brikpanel_dashboard_wp_widgets_position', 'bottom' );
+        $order  = $default;
+        if ( $wp_pos === 'top' ) {
+            $order = array_values( array_filter( $order, function ( $k ) { return $k !== 'wp_widgets'; } ) );
+            array_unshift( $order, 'wp_widgets' );
+        }
+
+        $order = apply_filters( 'brikpanel_dashboard_section_order', $order, $sections );
+        if ( ! is_array( $order ) ) {
+            $order = $default;
+        }
+
+        // Allowlist + preserve discovery of new defaults.
+        $clean = [];
+        foreach ( $order as $k ) {
+            if ( isset( $sections[ $k ] ) && ! in_array( $k, $clean, true ) ) {
+                $clean[] = $k;
+            }
+        }
+        foreach ( $default as $k ) {
+            if ( ! in_array( $k, $clean, true ) ) {
+                $clean[] = $k;
+            }
+        }
+        return $clean;
+    }
+
     public function render_page() {
+        $sections = $this->get_sections();
+        $order    = $this->resolve_section_order( $sections );
         ?>
         <div id="brikpanel-dashboard" class="brikpanel-dashboard">
             <?php wp_nonce_field( 'brikpanel_dashboard_nonce', 'security' ); ?>
@@ -114,6 +172,24 @@ class Brikpanel_Dashboard {
                 </div>
             </div>
 
+            <?php
+            foreach ( $order as $section_key ) {
+                if ( isset( $sections[ $section_key ] ) && is_callable( $sections[ $section_key ] ) ) {
+                    call_user_func( $sections[ $section_key ] );
+                }
+            }
+            ?>
+
+        </div>
+        <?php
+    }
+
+    // =========================================================================
+    // DASHBOARD SECTIONS (reorderable)
+    // =========================================================================
+
+    public function render_section_kpis() {
+        ?>
             <!-- Summary Cards -->
             <div class="brikpanel-dash-cards">
                 <div class="brikpanel-dash-card" data-metric="total_sales">
@@ -142,7 +218,11 @@ class Brikpanel_Dashboard {
                     <span class="brikpanel-dash-card-delta" id="delta-conversion"></span>
                 </div>
             </div>
+        <?php
+    }
 
+    public function render_section_sales_live() {
+        ?>
             <!-- Row: Sales Chart + Live Visitors -->
             <div class="brikpanel-dash-row brikpanel-dash-row-2-1">
                 <div class="brikpanel-dash-panel">
@@ -161,7 +241,11 @@ class Brikpanel_Dashboard {
                     </div>
                 </div>
             </div>
+        <?php
+    }
 
+    public function render_section_funnel_rates() {
+        ?>
             <!-- Row: Conversion Funnel + Order Rates -->
             <div class="brikpanel-dash-row brikpanel-dash-row-1-1">
                 <div class="brikpanel-dash-panel">
@@ -177,7 +261,11 @@ class Brikpanel_Dashboard {
                     </div>
                 </div>
             </div>
+        <?php
+    }
 
+    public function render_section_locations() {
+        ?>
             <!-- Row: Order Locations Globe + Tables -->
             <div class="brikpanel-dash-row brikpanel-dash-row-2-1">
                 <div class="brikpanel-dash-panel brikpanel-dash-globe-panel" id="globe-panel">
@@ -202,7 +290,11 @@ class Brikpanel_Dashboard {
                     </div>
                 </div>
             </div>
+        <?php
+    }
 
+    public function render_section_products_orders() {
+        ?>
             <!-- Row: Top Products + Recent Orders -->
             <div class="brikpanel-dash-row brikpanel-dash-row-1-1">
                 <div class="brikpanel-dash-panel">
@@ -218,7 +310,11 @@ class Brikpanel_Dashboard {
                     </div>
                 </div>
             </div>
+        <?php
+    }
 
+    public function render_section_views_cart() {
+        ?>
             <!-- Row: Most Viewed + Most Added to Cart -->
             <div class="brikpanel-dash-row brikpanel-dash-row-1-1">
                 <div class="brikpanel-dash-panel">
@@ -234,10 +330,6 @@ class Brikpanel_Dashboard {
                     </div>
                 </div>
             </div>
-
-            <?php $this->render_embedded_wp_widgets(); ?>
-
-        </div>
         <?php
     }
 
@@ -249,7 +341,7 @@ class Brikpanel_Dashboard {
      * Render user-selected WordPress dashboard widgets inside the BrikPanel
      * dashboard, styled as BrikPanel cards in a responsive 3-column grid.
      */
-    private function render_embedded_wp_widgets() {
+    public function render_embedded_wp_widgets() {
         $selected = (array) get_option( 'brikpanel_dashboard_wp_widgets', [] );
         if ( empty( $selected ) ) {
             return;

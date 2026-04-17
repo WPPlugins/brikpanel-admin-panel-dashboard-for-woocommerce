@@ -431,22 +431,23 @@ body.login {
 .brikpanel-toast {
     position: fixed;
     top: 1.25rem;
-    right: 1.25rem;
+    left: 50%;
     z-index: 100000;
     padding: 0.75rem 1.25rem;
     border-radius: 0.5rem;
     font-size: 0.8125rem;
     font-weight: 550;
     line-height: 1.5;
-    max-width: 340px;
-    transform: translateX(110%);
+    max-width: min(340px, calc(100vw - 2rem));
+    text-align: center;
+    transform: translate(-50%, -150%);
     opacity: 0;
     transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     pointer-events: none;
 }
 
 .brikpanel-toast.is-visible {
-    transform: translateX(0);
+    transform: translate(-50%, 0);
     opacity: 1;
     pointer-events: auto;
 }

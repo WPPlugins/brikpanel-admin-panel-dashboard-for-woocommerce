@@ -96,6 +96,60 @@
             fetchProducts();
         });
 
+        // Column visibility dropdown
+        var $colsBtn     = $('#bpl-columns-btn');
+        var $colsPopover = $('#bpl-columns-popover');
+        var $table       = $('#bpl-table');
+        var colsSaveTimer = null;
+
+        function applyColumnVisibility(colId, visible) {
+            if (visible) {
+                $table.removeAttr('data-hide-' + colId);
+            } else {
+                $table.attr('data-hide-' + colId, '1');
+            }
+        }
+
+        function saveColumns() {
+            clearTimeout(colsSaveTimer);
+            colsSaveTimer = setTimeout(function () {
+                var payload = { action: 'brikpanel_pl_save_columns', security: PL.nonce, columns: {} };
+                $colsPopover.find('input[type="checkbox"][data-col]').each(function () {
+                    payload.columns[$(this).data('col')] = this.checked ? 1 : 0;
+                });
+                $.post(PL.ajax_url, payload);
+            }, 400);
+        }
+
+        $colsBtn.on('click', function (e) {
+            e.stopPropagation();
+            var willOpen = $colsPopover.prop('hidden');
+            $colsPopover.prop('hidden', !willOpen);
+            $colsBtn.attr('aria-expanded', willOpen ? 'true' : 'false');
+        });
+
+        $colsPopover.on('click', function (e) { e.stopPropagation(); });
+
+        $colsPopover.on('change', 'input[type="checkbox"][data-col]', function () {
+            var col = $(this).data('col');
+            applyColumnVisibility(col, this.checked);
+            saveColumns();
+        });
+
+        $(document).on('click', function () {
+            if (!$colsPopover.prop('hidden')) {
+                $colsPopover.prop('hidden', true);
+                $colsBtn.attr('aria-expanded', 'false');
+            }
+        });
+
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && !$colsPopover.prop('hidden')) {
+                $colsPopover.prop('hidden', true);
+                $colsBtn.attr('aria-expanded', 'false');
+            }
+        });
+
         // Check all
         $('#bpl-check-all').on('change', function () {
             var checked = this.checked;
@@ -210,6 +264,69 @@
             $grp.find('.brikpanel-pl-toggle-opt').removeClass('is-active').attr('aria-checked', 'false');
             $(this).addClass('is-active').attr('aria-checked', 'true');
             $('#bpl-qe-stock-status').val(v);
+        });
+
+        // Inline stock-status toggle in the Stock status column. Flips state
+        // optimistically, fires ajax_quick_edit, and reverts on failure so a
+        // failed save cannot silently desync the UI from the database.
+        $(document).on('click', '.brikpanel-pl-ss-toggle', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $btn = $(this);
+            if ($btn.prop('disabled')) return;
+
+            var productId = parseInt($btn.closest('td').data('id'));
+            if (!productId) return;
+
+            var wasOn     = $btn.hasClass('is-on');
+            var nextOn    = !wasOn;
+            var nextValue = nextOn ? 'instock' : 'outofstock';
+            var labelOn   = PL.i18n.in_stock || 'In stock';
+            var labelOff  = PL.i18n.out_of_stock || 'Out of stock';
+            var nextLabel = nextOn ? labelOn : labelOff;
+
+            // Optimistic UI: flip immediately so the click feels instant.
+            $btn.toggleClass('is-on', nextOn)
+                .attr('aria-checked', nextOn ? 'true' : 'false')
+                .attr('data-status', nextValue)
+                .attr('title', nextLabel)
+                .attr('aria-label', nextLabel)
+                .prop('disabled', true);
+
+            $.ajax({
+                url: PL.ajax_url,
+                type: 'POST',
+                data: {
+                    action: 'brikpanel_quick_edit_product',
+                    security: PL.nonce,
+                    product_id: productId,
+                    stock_status: nextValue
+                },
+                success: function (res) {
+                    $btn.prop('disabled', false);
+                    if (res && res.success) {
+                        updateProductInState(res.data.product);
+                        showToast(PL.i18n.saved, 'success');
+                    } else {
+                        // Revert.
+                        $btn.toggleClass('is-on', wasOn)
+                            .attr('aria-checked', wasOn ? 'true' : 'false')
+                            .attr('data-status', wasOn ? 'instock' : 'outofstock')
+                            .attr('title', wasOn ? labelOn : labelOff)
+                            .attr('aria-label', wasOn ? labelOn : labelOff);
+                        showToast((res && res.data && res.data.message) || PL.i18n.error, 'error');
+                    }
+                },
+                error: function () {
+                    $btn.prop('disabled', false);
+                    $btn.toggleClass('is-on', wasOn)
+                        .attr('aria-checked', wasOn ? 'true' : 'false')
+                        .attr('data-status', wasOn ? 'instock' : 'outofstock')
+                        .attr('title', wasOn ? labelOn : labelOff);
+                    $btn.find('.brikpanel-pl-ss-label').text(wasOn ? labelOn : labelOff);
+                    showToast(PL.i18n.error, 'error');
+                }
+            });
         });
 
         // Delete product
@@ -368,6 +485,27 @@
             stockHtml = '<span class="brikpanel-pl-stock-na">—</span>';
         }
 
+        // Inline stock-status toggle rendered beside the quantity inside the
+        // same Stock cell — on = instock, off = outofstock. Backorder is a
+        // niche state, kept out of the binary toggle. Variable products go
+        // through ajax_quick_edit which persists the parent status via
+        // update_post_meta regardless of WC's auto-sync.
+        var isInStock = p.stock_status !== 'outofstock';
+        var statusLabelOn  = PL.i18n.in_stock || 'In stock';
+        var statusLabelOff = PL.i18n.out_of_stock || 'Out of stock';
+        var toggleTitle = isInStock ? statusLabelOn : statusLabelOff;
+        var stockStatusHtml =
+            '<button type="button" class="brikpanel-pl-ss-toggle' + (isInStock ? ' is-on' : '') + '" ' +
+                'data-status="' + (isInStock ? 'instock' : 'outofstock') + '" ' +
+                'role="switch" aria-checked="' + (isInStock ? 'true' : 'false') + '" ' +
+                'aria-label="' + escAttr(toggleTitle) + '" ' +
+                'title="' + escAttr(toggleTitle) + '">' +
+                '<span class="brikpanel-pl-ss-track"><span class="brikpanel-pl-ss-thumb"></span></span>' +
+            '</button>';
+
+        var stockCellHtml =
+            '<div class="brikpanel-pl-stock-wrap">' + stockHtml + stockStatusHtml + '</div>';
+
         var priceDisplay = p.price_html || '—';
         var isVariable = p.type === 'variable';
 
@@ -394,13 +532,13 @@
 
         return '<tr class="brikpanel-pl-row" data-id="' + p.id + '" data-edit-url="' + escAttr(p.edit_url) + '">' +
             '<td class="brikpanel-pl-cell-check"><input type="checkbox" class="brikpanel-pl-row-check brikpanel-pl-checkbox" value="' + p.id + '"' + checked + '></td>' +
-            '<td class="brikpanel-pl-cell-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
-            '<td class="brikpanel-pl-cell-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + '</td>' +
-            '<td class="brikpanel-pl-cell-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
-            '<td class="brikpanel-pl-cell-price">' + priceEditable + '</td>' +
-            '<td class="brikpanel-pl-cell-stock">' + stockHtml + '</td>' +
-            '<td class="brikpanel-pl-cell-cat">' + catText + '</td>' +
-            '<td class="brikpanel-pl-cell-status"><span class="brikpanel-pl-status-badge ' + statusClass + '" title="' + escAttr(PL.i18n.click_to_toggle) + '">' + escHtml(statusLabel) + '</span></td>' +
+            '<td class="brikpanel-pl-cell-image brikpanel-pl-col brikpanel-pl-col-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
+            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + '</td>' +
+            '<td class="brikpanel-pl-cell-sku brikpanel-pl-col brikpanel-pl-col-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
+            '<td class="brikpanel-pl-cell-price brikpanel-pl-col brikpanel-pl-col-price">' + priceEditable + '</td>' +
+            '<td class="brikpanel-pl-cell-stock brikpanel-pl-col brikpanel-pl-col-stock" data-id="' + p.id + '">' + stockCellHtml + '</td>' +
+            '<td class="brikpanel-pl-cell-cat brikpanel-pl-col brikpanel-pl-col-category">' + catText + '</td>' +
+            '<td class="brikpanel-pl-cell-status brikpanel-pl-col brikpanel-pl-col-status"><span class="brikpanel-pl-status-badge ' + statusClass + '" title="' + escAttr(PL.i18n.click_to_toggle) + '">' + escHtml(statusLabel) + '</span></td>' +
             '<td class="brikpanel-pl-actions-cell">' +
                 (p.status !== 'trash' ?
                 '<div class="brikpanel-pl-actions">' +

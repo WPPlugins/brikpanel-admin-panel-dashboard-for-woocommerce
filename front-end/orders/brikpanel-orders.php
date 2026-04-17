@@ -408,6 +408,18 @@ function brikpanel_settings_fields() {
             'default'  => [],
         ],
         [
+            'name'     => __('WordPress widgets position', 'brikpanel'),
+            'id'       => 'brikpanel_dashboard_wp_widgets_position',
+            'type'     => 'select',
+            'desc'     => __('Where the WordPress widgets block appears relative to BrikPanel analytics. Choose "Top" if the selected widgets include frequently-used shortcuts that should be visible without scrolling.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => [
+                'bottom' => __('Bottom (below analytics)', 'brikpanel'),
+                'top'    => __('Top (above analytics)', 'brikpanel'),
+            ],
+            'default'  => 'bottom',
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_dashboard_title',
         ],
@@ -477,6 +489,44 @@ add_action('woocommerce_settings_tabs_brikpanel', function () {
 // Update tab settings
 add_action('woocommerce_update_options_brikpanel', function () {
     woocommerce_update_options(brikpanel_settings_fields());
+    // Flag a branded "settings saved" toast for the next page load.
+    set_transient('brikpanel_settings_saved_' . get_current_user_id(), 1, 30);
+});
+
+// Suppress WooCommerce's native "Your settings have been saved." banner on
+// our settings tab. The `.updated.inline` notice is printed by
+// WC_Admin_Settings::show_messages() from a private static array, not via
+// the admin_notices hook — the foreign-notice suppressor therefore can't
+// intercept it. Reflection is the least invasive way to clear it while
+// leaving notices on other tabs untouched.
+add_action('woocommerce_settings_saved', function () {
+    if (!isset($_GET['tab']) || sanitize_key($_GET['tab']) !== 'brikpanel') return;
+    if (!class_exists('WC_Admin_Settings')) return;
+    try {
+        $ref = new ReflectionProperty('WC_Admin_Settings', 'messages');
+        $ref->setAccessible(true);
+        $ref->setValue(null, []);
+    } catch (ReflectionException $e) {
+        // Leave WC's message visible if reflection is disabled.
+    }
+});
+
+// Render the branded save confirmation inside the BrikPanel settings tab.
+// The `brikpanel-notice` class whitelists the element in the foreign-notice
+// suppressor so this is the only admin notice that survives on this screen.
+add_action('admin_notices', function () {
+    if (!is_admin()) return;
+    if (!isset($_GET['page'], $_GET['tab'])) return;
+    if (sanitize_key($_GET['page']) !== 'wc-settings') return;
+    if (sanitize_key($_GET['tab']) !== 'brikpanel') return;
+
+    $key = 'brikpanel_settings_saved_' . get_current_user_id();
+    if (!get_transient($key)) return;
+    delete_transient($key);
+
+    echo '<div class="notice notice-success brikpanel-notice is-dismissible"><p>'
+        . esc_html__('BrikPanel settings saved.', 'brikpanel')
+        . '</p></div>';
 });
 
 // Custom order statuses are registered in the main brikpanel.php file

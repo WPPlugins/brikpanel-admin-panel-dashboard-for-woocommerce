@@ -75,8 +75,29 @@
         }
     }
 
+    /* ---- Fallback to native WP login flow ----
+     * When the AJAX call fails for reasons unrelated to credentials (404 on
+     * admin-ajax.php due to WP Hide/similar plugins, network error, timeout,
+     * non-JSON response, etc.), release our interception and let the browser
+     * post the form to wp-login.php the normal way. The user sees the real
+     * outcome instead of a generic "An error occurred" toast.
+     */
+    var fallbackFired = false;
+    function nativeSubmitFallback() {
+        if (fallbackFired) return;
+        fallbackFired = true;
+        form.removeEventListener('submit', onSubmit, false);
+        // Keep loading state; the page will navigate immediately.
+        try {
+            form.submit();
+        } catch (err) {
+            setLoading(false);
+            showToast(brikpanelLogin.i18n.error_generic, 'error');
+        }
+    }
+
     /* ---- Intercept form submit ---- */
-    form.addEventListener('submit', function (e) {
+    function onSubmit(e) {
         e.preventDefault();
         clearErrors();
         clearWPErrors();
@@ -127,48 +148,61 @@
 
         var xhr = new XMLHttpRequest();
         xhr.open('POST', brikpanelLogin.ajaxurl, true);
+        xhr.timeout = 8000;
+
+        xhr.ontimeout = function () { nativeSubmitFallback(); };
+        xhr.onerror   = function () { nativeSubmitFallback(); };
 
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
-
-            setLoading(false);
+            if (fallbackFired) return;
 
             if (xhr.status === 200) {
+                var response;
                 try {
-                    var response = JSON.parse(xhr.responseText);
-
-                    if (response.success) {
-                        showToast(response.data.message, 'success');
-                        submit.value = response.data.message;
-                        submit.disabled = true;
-
-                        setTimeout(function () {
-                            window.location.href = response.data.redirect;
-                        }, 600);
-                    } else {
-                        var msg = response.data && response.data.message
-                            ? response.data.message
-                            : brikpanelLogin.i18n.error_generic;
-
-                        showToast(msg, 'error');
-
-                        // Highlight relevant field based on error
-                        if (msg.toLowerCase().indexOf('username') !== -1 || msg.toLowerCase().indexOf('email') !== -1) {
-                            highlightField('user_login');
-                        } else if (msg.toLowerCase().indexOf('password') !== -1) {
-                            highlightField('user_pass');
-                        } else {
-                            highlightField('user_login');
-                        }
-                    }
+                    response = JSON.parse(xhr.responseText);
                 } catch (err) {
-                    showToast(brikpanelLogin.i18n.error_generic, 'error');
+                    // Non-JSON response (HTML error page, WP Hide interception,
+                    // or similar). Hand off to the native login flow.
+                    nativeSubmitFallback();
+                    return;
+                }
+
+                setLoading(false);
+
+                if (response && response.success) {
+                    showToast(response.data.message, 'success');
+                    submit.value = response.data.message;
+                    submit.disabled = true;
+
+                    setTimeout(function () {
+                        window.location.href = response.data.redirect;
+                    }, 600);
+                } else {
+                    var msg = response && response.data && response.data.message
+                        ? response.data.message
+                        : brikpanelLogin.i18n.error_generic;
+
+                    showToast(msg, 'error');
+
+                    // Highlight relevant field based on error
+                    if (msg.toLowerCase().indexOf('username') !== -1 || msg.toLowerCase().indexOf('email') !== -1) {
+                        highlightField('user_login');
+                    } else if (msg.toLowerCase().indexOf('password') !== -1) {
+                        highlightField('user_pass');
+                    } else {
+                        highlightField('user_login');
+                    }
                 }
             } else {
-                showToast(brikpanelLogin.i18n.error_generic, 'error');
+                // Any non-200 (404 from WP Hide, 500 from plugin conflict,
+                // 0 from aborted request, etc.) → native form submit.
+                nativeSubmitFallback();
             }
         };
 
         xhr.send(data);
-    });
+    }
+
+    form.addEventListener('submit', onSubmit, false);
 })();

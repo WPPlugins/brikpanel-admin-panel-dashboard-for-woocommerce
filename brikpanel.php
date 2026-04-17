@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.1.0
+ * Version: 2.1.1
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.1.0');
+define('BRIKPANEL_VERSION', '2.1.1');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -191,13 +191,11 @@ function brikpanel_suppress_foreign_notices() {
     if (get_option('brikpanel_hide_foreign_notices', 'yes') !== 'yes') {
         return;
     }
-    // Never touch notices inside our own WC settings tab — the admin may be
-    // toggling the option and needs to see feedback like "Your settings have
-    // been saved".
-    if (isset($_GET['page']) && sanitize_key($_GET['page']) === 'wc-settings'
-        && isset($_GET['tab']) && sanitize_key($_GET['tab']) === 'brikpanel') {
-        return;
-    }
+    // Notices *are* suppressed on our own WC settings tab too. The tab
+    // replaces WooCommerce's generic "Your settings have been saved" with
+    // a branded `.brikpanel-notice` variant (registered below) so the
+    // admin still gets save confirmation without seeing every other
+    // plugin's marketing banners bleed through.
 
     $capture = function () {
         ob_start();
