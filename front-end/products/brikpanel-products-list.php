@@ -192,6 +192,36 @@ class Brikpanel_Products_List {
         ];
     }
 
+    /**
+     * Renders a hierarchical checkbox tree for product categories inside the
+     * quick-edit drawer. Inputs have no `name` attribute; the JS layer reads
+     * the checked values via the `.bpl-qe-cat-cb` selector when saving.
+     */
+    private function render_qe_category_checklist($categories, $parent = 0, $depth = 0) {
+        $children = [];
+        foreach ($categories as $cat) {
+            if ((int) $cat->parent === (int) $parent) {
+                $children[] = $cat;
+            }
+        }
+        if (empty($children)) {
+            if ($depth === 0) {
+                echo '<p class="brikpanel-pl-qe-term-empty">' . esc_html__('No categories found.', 'brikpanel') . '</p>';
+            }
+            return;
+        }
+
+        $class = $parent === 0 ? 'brikpanel-pl-qe-term-tree' : 'brikpanel-pl-qe-term-children';
+        echo '<ul class="' . esc_attr($class) . '">';
+        foreach ($children as $cat) {
+            echo '<li data-name="' . esc_attr(mb_strtolower($cat->name)) . '" class="brikpanel-pl-qe-term-depth-' . esc_attr($depth) . '">';
+            echo '<label class="brikpanel-pl-qe-term-item"><input type="checkbox" class="bpl-qe-cat-cb" value="' . esc_attr($cat->term_id) . '"> ' . esc_html($cat->name) . '</label>';
+            $this->render_qe_category_checklist($categories, $cat->term_id, $depth + 1);
+            echo '</li>';
+        }
+        echo '</ul>';
+    }
+
     // =========================================================================
     // RENDER PAGE
     // =========================================================================
@@ -200,6 +230,10 @@ class Brikpanel_Products_List {
         $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false, 'orderby' => 'name']);
         if (is_wp_error($categories)) {
             $categories = [];
+        }
+        $tags = get_terms(['taxonomy' => 'product_tag', 'hide_empty' => false, 'orderby' => 'name']);
+        if (is_wp_error($tags)) {
+            $tags = [];
         }
 
         $currency     = get_woocommerce_currency_symbol();
@@ -435,23 +469,38 @@ class Brikpanel_Products_List {
                     </div>
                     <!-- Variations (loaded via AJAX for variable products) -->
                     <div id="bpl-qe-variations" style="display:none;"></div>
-                    <div class="brikpanel-pl-qe-row">
-                        <div class="brikpanel-pl-qe-field">
-                            <label for="bpl-qe-status"><?php esc_html_e('Status', 'brikpanel'); ?></label>
-                            <select id="bpl-qe-status" class="brikpanel-pl-select">
-                                <option value="publish"><?php esc_html_e('Published', 'brikpanel'); ?></option>
-                                <option value="draft"><?php esc_html_e('Draft', 'brikpanel'); ?></option>
-                                <option value="private"><?php esc_html_e('Private', 'brikpanel'); ?></option>
-                            </select>
+                    <div class="brikpanel-pl-qe-field">
+                        <label for="bpl-qe-status"><?php esc_html_e('Status', 'brikpanel'); ?></label>
+                        <select id="bpl-qe-status" class="brikpanel-pl-select">
+                            <option value="publish"><?php esc_html_e('Published', 'brikpanel'); ?></option>
+                            <option value="draft"><?php esc_html_e('Draft', 'brikpanel'); ?></option>
+                            <option value="private"><?php esc_html_e('Private', 'brikpanel'); ?></option>
+                        </select>
+                    </div>
+                    <div class="brikpanel-pl-qe-field">
+                        <label><?php esc_html_e('Categories', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pl-qe-term-wrap">
+                            <input type="text" class="brikpanel-pl-qe-term-search" id="bpl-qe-cat-search" placeholder="<?php esc_attr_e('Search categories...', 'brikpanel'); ?>">
+                            <div class="brikpanel-pl-qe-term-list" id="bpl-qe-cat-list">
+                                <?php $this->render_qe_category_checklist($categories); ?>
+                            </div>
                         </div>
-                        <div class="brikpanel-pl-qe-field">
-                            <label for="bpl-qe-cat"><?php esc_html_e('Category', 'brikpanel'); ?></label>
-                            <select id="bpl-qe-cat" class="brikpanel-pl-select">
-                                <option value=""><?php esc_html_e('— None —', 'brikpanel'); ?></option>
-                                <?php foreach ($categories as $cat) : ?>
-                                    <option value="<?php echo esc_attr($cat->term_id); ?>"><?php echo esc_html($cat->name); ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                    </div>
+                    <div class="brikpanel-pl-qe-field">
+                        <label><?php esc_html_e('Tags', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pl-qe-term-wrap">
+                            <input type="text" class="brikpanel-pl-qe-term-search" id="bpl-qe-tag-search" placeholder="<?php esc_attr_e('Search tags...', 'brikpanel'); ?>">
+                            <div class="brikpanel-pl-qe-term-list brikpanel-pl-qe-term-list-flat" id="bpl-qe-tag-list">
+                                <?php if (empty($tags)) : ?>
+                                    <p class="brikpanel-pl-qe-term-empty"><?php esc_html_e('No tags found.', 'brikpanel'); ?></p>
+                                <?php else : ?>
+                                    <?php foreach ($tags as $tag) : ?>
+                                        <label class="brikpanel-pl-qe-term-item" data-name="<?php echo esc_attr(mb_strtolower($tag->name)); ?>">
+                                            <input type="checkbox" class="bpl-qe-tag-cb" value="<?php echo esc_attr($tag->term_id); ?>"> <?php echo esc_html($tag->name); ?>
+                                        </label>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -813,6 +862,14 @@ class Brikpanel_Products_List {
                 }
             }
 
+            $tag_terms = wp_get_post_terms($post->ID, 'product_tag', ['fields' => 'all']);
+            $tag_ids   = [];
+            if (!is_wp_error($tag_terms)) {
+                foreach ($tag_terms as $tg) {
+                    $tag_ids[] = (int) $tg->term_id;
+                }
+            }
+
             $products[] = [
                 'id'            => $post->ID,
                 'name'          => $product->get_name() ?? '',
@@ -828,6 +885,7 @@ class Brikpanel_Products_List {
                 'image'         => $image_url,
                 'categories'    => $cat_names,
                 'category_ids'  => $cat_ids,
+                'tag_ids'       => $tag_ids,
                 'type'          => $product->get_type(),
                 'edit_url'      => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $post->ID),
                 'view_url'      => get_permalink($post->ID),
@@ -927,13 +985,32 @@ class Brikpanel_Products_List {
             }
         }
 
-        if (isset($_POST['category_id'])) {
+        // Categories: prefer the drawer's CSV payload (which round-trips empty
+        // selections so "deselect all" actually clears the taxonomy). Fall
+        // back to the legacy array or single-id payloads for older callers.
+        if (isset($_POST['category_ids_csv'])) {
+            $csv = sanitize_text_field(wp_unslash($_POST['category_ids_csv']));
+            $cat_ids = $csv === '' ? [] : array_values(array_unique(array_filter(array_map('intval', explode(',', $csv)))));
+            wp_set_object_terms($product_id, $cat_ids, 'product_cat');
+        } elseif (isset($_POST['category_ids']) && is_array($_POST['category_ids'])) {
+            $cat_ids = array_values(array_unique(array_filter(array_map('intval', $_POST['category_ids']))));
+            wp_set_object_terms($product_id, $cat_ids, 'product_cat');
+        } elseif (isset($_POST['category_id'])) {
             $cat_id = intval($_POST['category_id']);
             if ($cat_id > 0) {
                 wp_set_object_terms($product_id, [$cat_id], 'product_cat');
             } else {
                 wp_set_object_terms($product_id, [], 'product_cat');
             }
+        }
+
+        if (isset($_POST['tag_ids_csv'])) {
+            $csv = sanitize_text_field(wp_unslash($_POST['tag_ids_csv']));
+            $tag_ids_in = $csv === '' ? [] : array_values(array_unique(array_filter(array_map('intval', explode(',', $csv)))));
+            wp_set_object_terms($product_id, $tag_ids_in, 'product_tag');
+        } elseif (isset($_POST['tag_ids']) && is_array($_POST['tag_ids'])) {
+            $tag_ids_in = array_values(array_unique(array_filter(array_map('intval', $_POST['tag_ids']))));
+            wp_set_object_terms($product_id, $tag_ids_in, 'product_tag');
         }
 
         $product->save();
@@ -1001,6 +1078,14 @@ class Brikpanel_Products_List {
             }
         }
 
+        $tag_terms_qe = wp_get_post_terms($product_id, 'product_tag', ['fields' => 'all']);
+        $tag_ids_qe   = [];
+        if (!is_wp_error($tag_terms_qe)) {
+            foreach ($tag_terms_qe as $tg) {
+                $tag_ids_qe[] = (int) $tg->term_id;
+            }
+        }
+
         $stock_info_qe = self::compute_stock_info($product);
 
         wp_send_json_success([
@@ -1020,6 +1105,7 @@ class Brikpanel_Products_List {
                 'image'         => $image_url,
                 'categories'    => $cat_names,
                 'category_ids'  => $cat_ids,
+                'tag_ids'       => $tag_ids_qe,
                 'type'          => $product->get_type(),
                 'edit_url'      => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $product_id),
                 'view_url'      => get_permalink($product_id),

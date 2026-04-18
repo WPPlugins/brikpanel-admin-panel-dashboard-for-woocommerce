@@ -96,8 +96,27 @@
         }
     }
 
+    /* ---- CAPTCHA detection ----
+     * Cloudflare Turnstile, hCaptcha and reCAPTCHA issue short-lived, single-
+     * use tokens bound to the wp-login.php submission context. Routing that
+     * login through admin-ajax.php confuses the validating plugin, and any
+     * retry reuses an already-spent token — Cloudflare then returns
+     * `timeout-or-duplicate` and a genuine user is flagged as a bot. When a
+     * captcha widget is present on the form, step aside and let WordPress
+     * submit natively so the captcha plugin sees its expected environment.
+     */
+    function hasCaptcha() {
+        return !!form.querySelector(
+            '.cf-turnstile, .h-captcha, .g-recaptcha, [data-sitekey], ' +
+            '[name="cf-turnstile-response"], [name="h-captcha-response"], [name="g-recaptcha-response"]'
+        );
+    }
+
     /* ---- Intercept form submit ---- */
     function onSubmit(e) {
+        if (hasCaptcha()) {
+            return;
+        }
         e.preventDefault();
         clearErrors();
         clearWPErrors();

@@ -24,18 +24,23 @@ class Brikpanel_Login {
      * Enqueue login page assets.
      */
     public function enqueue_assets() {
+        $css_path = __DIR__ . '/brikpanel-login.css';
+        $js_path  = __DIR__ . '/brikpanel-login.js';
+        $css_ver  = BRIKPANEL_VERSION . ( file_exists( $css_path ) ? '.' . filemtime( $css_path ) : '' );
+        $js_ver   = BRIKPANEL_VERSION . ( file_exists( $js_path )  ? '.' . filemtime( $js_path )  : '' );
+
         wp_enqueue_style(
             'brikpanel-login',
             BRIKPANEL_URL . 'front-end/login/brikpanel-login.css',
             array(),
-            BRIKPANEL_VERSION
+            $css_ver
         );
 
         wp_enqueue_script(
             'brikpanel-login',
             BRIKPANEL_URL . 'front-end/login/brikpanel-login.js',
             array(),
-            BRIKPANEL_VERSION,
+            $js_ver,
             true
         );
 

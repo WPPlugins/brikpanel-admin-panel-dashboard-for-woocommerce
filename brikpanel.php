@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.1.3
+ * Version: 2.1.4
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.1.3');
+define('BRIKPANEL_VERSION', '2.1.4');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -366,6 +366,16 @@ function brikpanel_create_table() {
 }
 register_activation_hook(__FILE__, 'brikpanel_create_table');
 
+
+// =============================================================================
+// PLUGIN ACTION LINKS — add "Settings" next to the Deactivate link
+// =============================================================================
+add_filter('plugin_action_links_' . BRIKPANEL_BASENAME, function ($links) {
+    $settings_url = admin_url('admin.php?page=wc-settings&tab=brikpanel');
+    $settings_link = '<a href="' . esc_url($settings_url) . '">' . esc_html__('Settings', 'brikpanel') . '</a>';
+    $links[] = $settings_link;
+    return $links;
+});
 
 // =============================================================================
 // CONFLICT WARNING

@@ -257,6 +257,16 @@
         $('#bpl-drawer-close, #bpl-qe-cancel, #bpl-drawer-overlay').on('click', closeDrawer);
         $('#bpl-qe-save').on('click', saveDrawer);
 
+        // Quick-edit category / tag search — hides non-matching entries while
+        // preserving the existing checkbox state so a filter never wipes a
+        // selection the user already made.
+        $('#bpl-qe-cat-search').on('input', function () {
+            filterTermList($('#bpl-qe-cat-list'), $(this).val());
+        });
+        $('#bpl-qe-tag-search').on('input', function () {
+            filterTermList($('#bpl-qe-tag-list'), $(this).val());
+        });
+
         // Quick-edit stock status toggle
         $(document).on('click', '#bpl-qe-stock-status-toggle .brikpanel-pl-toggle-opt', function () {
             var v = $(this).data('value');
@@ -513,7 +523,7 @@
             '<span class="brikpanel-pl-editable brikpanel-pl-price-cell" data-field="price" data-value="">' + priceDisplay + '</span>' :
             '<span class="brikpanel-pl-editable brikpanel-pl-price-cell" data-field="price" data-value="' + escAttr(p.regular_price || '') + '">' + priceDisplay + '</span>';
 
-        var catText = p.categories.length ? escHtml(p.categories.join(', ')) : '<span class="brikpanel-pl-text-muted">—</span>';
+        var catText = p.categories.length ? escHtml(p.categories[0]) : '<span class="brikpanel-pl-text-muted">—</span>';
 
         var typeLabel = '';
         if (isVariable) {
@@ -813,6 +823,37 @@
     // QUICK EDIT DRAWER
     // =========================================================================
 
+    /**
+     * Filter a quick-edit term list (category tree or flat tag list) by a
+     * case-insensitive name match. For the hierarchical category tree we
+     * also re-show every ancestor of a matching node so deeply nested
+     * matches don't look orphaned.
+     */
+    function filterTermList($list, query) {
+        query = (query || '').trim().toLowerCase();
+        var isFlat = $list.hasClass('brikpanel-pl-qe-term-list-flat');
+        if (isFlat) {
+            $list.find('.brikpanel-pl-qe-term-item').each(function () {
+                var name = ($(this).data('name') || '').toString();
+                $(this).toggle(!query || name.indexOf(query) !== -1);
+            });
+            return;
+        }
+        var $items = $list.find('li');
+        if (!query) {
+            $items.show();
+            return;
+        }
+        $items.hide();
+        $items.each(function () {
+            var name = ($(this).data('name') || '').toString();
+            if (name.indexOf(query) !== -1) {
+                $(this).show();
+                $(this).parents('li').show();
+            }
+        });
+    }
+
     function openDrawer(id) {
         var product = null;
         for (var i = 0; i < state.products.length; i++) {
@@ -827,7 +868,22 @@
         $('#bpl-qe-name').val(product.name);
         $('#bpl-qe-sku').val(product.sku || '');
         $('#bpl-qe-status').val(product.status);
-        $('#bpl-qe-cat').val(product.category_ids.length ? product.category_ids[0] : '');
+
+        // Sync category / tag checkboxes with current selection
+        var catIdSet = {};
+        (product.category_ids || []).forEach(function (cid) { catIdSet[String(cid)] = true; });
+        $('#bpl-qe-cat-list .bpl-qe-cat-cb').each(function () {
+            this.checked = !!catIdSet[String(this.value)];
+        });
+
+        var tagIdSet = {};
+        (product.tag_ids || []).forEach(function (tid) { tagIdSet[String(tid)] = true; });
+        $('#bpl-qe-tag-list .bpl-qe-tag-cb').each(function () {
+            this.checked = !!tagIdSet[String(this.value)];
+        });
+
+        // Reset term search fields so filters don't carry over between edits
+        $('#bpl-qe-cat-search, #bpl-qe-tag-search').val('').trigger('input');
 
         // Variable vs Simple product handling
         if (product.type === 'variable') {
@@ -871,7 +927,14 @@
 
         $btn.prop('disabled', true).text(PL.i18n.saving);
 
-        // Save main product fields (name, sku, status, category)
+        // Save main product fields (name, sku, status, categories, tags)
+        var selectedCats = $('#bpl-qe-cat-list .bpl-qe-cat-cb:checked').map(function () {
+            return parseInt(this.value, 10);
+        }).get();
+        var selectedTags = $('#bpl-qe-tag-list .bpl-qe-tag-cb:checked').map(function () {
+            return parseInt(this.value, 10);
+        }).get();
+
         var mainData = {
             action: 'brikpanel_quick_edit_product',
             security: PL.nonce,
@@ -879,7 +942,10 @@
             name: $('#bpl-qe-name').val(),
             sku: $('#bpl-qe-sku').val(),
             status: $('#bpl-qe-status').val(),
-            category_id: $('#bpl-qe-cat').val()
+            // CSV strings (rather than array[]=) so an empty selection still
+            // round-trips to the server and clears the taxonomy.
+            category_ids_csv: selectedCats.join(','),
+            tag_ids_csv: selectedTags.join(',')
         };
 
         if (!isVariable) {
