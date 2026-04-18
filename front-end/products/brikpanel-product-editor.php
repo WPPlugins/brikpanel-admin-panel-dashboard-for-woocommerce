@@ -92,6 +92,21 @@ class Brikpanel_Product_Editor {
         // on this request, which would otherwise retrigger the post.php path
         // below and cause an infinite redirect loop.
         if (isset($_GET['page']) && sanitize_key($_GET['page']) === 'brikpanel-product-editor') {
+            // "Add new product" visits land here without a product_id. Mirror
+            // WP's native /wp-admin/post-new.php flow by creating an auto-draft
+            // up front — this gives third-party metaboxes a real post row to
+            // attach to, matches the assumptions marketplace / SEO plugins are
+            // written against, and prevents the first save from having to
+            // special-case the create path. WP already cleans stale
+            // auto-drafts after a week via its built-in cron.
+            if (empty($_GET['product_id']) && !isset($_REQUEST['action'])
+                && function_exists('get_default_post_to_edit') && current_user_can('edit_products')) {
+                $draft = get_default_post_to_edit('product', true);
+                if ($draft && !is_wp_error($draft) && !empty($draft->ID)) {
+                    wp_safe_redirect(admin_url('admin.php?page=brikpanel-product-editor&product_id=' . (int) $draft->ID));
+                    exit;
+                }
+            }
             return;
         }
 
@@ -171,7 +186,11 @@ class Brikpanel_Product_Editor {
             $categories = [];
         }
 
-        $is_edit     = !empty($product);
+        // Treat auto-drafts as "new" in the UI — WP creates the row on first
+        // visit so our metabox compat layer has something to attach to, but
+        // the user hasn't committed yet.
+        $is_auto_draft = $product && $product->get_status() === 'auto-draft';
+        $is_edit     = !empty($product) && !$is_auto_draft;
         $page_title  = $is_edit ? __('Edit product', 'brikpanel') : __('Add product', 'brikpanel');
 
         // COGS feature detection
@@ -767,10 +786,12 @@ class Brikpanel_Product_Editor {
 
                 <?php
                 // Third-party metaboxes — now driven by an explicit picker
-                // instead of a catch-all "show all" toggle.
+                // instead of a catch-all "show all" toggle. Also runs for
+                // brand-new products (product_id = 0) so users can prefill
+                // marketplace / SEO fields before the first save.
                 $selected_metaboxes = (array) get_option('brikpanel_pe_selected_metaboxes', []);
-                if ($product_id && !empty($selected_metaboxes)) {
-                    $this->render_third_party_metaboxes($product_id, $selected_metaboxes);
+                if (!empty($selected_metaboxes)) {
+                    $this->render_third_party_metaboxes((int) $product_id, $selected_metaboxes);
                 }
                 ?>
 
@@ -1195,8 +1216,15 @@ class Brikpanel_Product_Editor {
             } catch (\Throwable $e) { /* skip */ }
         }
 
+        // WP's auto-draft creation stamps post_title = "AUTO-DRAFT" — we
+        // treat that as empty so the field doesn't show it literally.
+        $name = $product->get_name() ?? '';
+        if ($name === 'AUTO-DRAFT' && $product->get_status() === 'auto-draft') {
+            $name = '';
+        }
+
         return [
-            'name'              => $product->get_name() ?? '',
+            'name'              => $name,
             'regular_price'     => $regular_price,
             'sale_price'        => $sale_price,
             'stock_quantity'    => $stock_qty,
@@ -1208,7 +1236,10 @@ class Brikpanel_Product_Editor {
             'width'             => $product->get_width() ?? '',
             'height'            => $product->get_height() ?? '',
             'category_ids'      => $product->get_category_ids(),
-            'status'            => $product->get_status(),
+            // Auto-drafts are an internal transition state — surface them as
+            // "draft" so the status dropdown highlights the correct option
+            // and the hidden input submits a value the save path accepts.
+            'status'            => ($product->get_status() === 'auto-draft') ? 'draft' : $product->get_status(),
             'is_variable'       => $is_variable,
             'attributes'        => $attributes_data,
             'variations'        => $variations_data,
