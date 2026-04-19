@@ -106,6 +106,52 @@ function brikpanel_collect_dashboard_widgets() {
  *
  * @return array<string,string>
  */
+/**
+ * Register taxonomy metaboxes for the `product` post type, mirroring the
+ * logic WordPress core runs inside wp-admin/edit-form-advanced.php.
+ *
+ * Core registers one metabox per object-taxonomy directly (not via the
+ * `add_meta_boxes` action), so a screen that only fires `add_meta_boxes`
+ * — like our spoofed metabox enumeration and our custom product editor —
+ * never sees these registrations. Call this after the `add_meta_boxes`
+ * action has fired and before reading $wp_meta_boxes.
+ *
+ * Built-in `product_cat` and `product_tag` are skipped because BrikPanel
+ * renders them in dedicated cards.
+ *
+ * @param WP_Post|object $post Probe or real product post.
+ */
+function brikpanel_register_product_taxonomy_metaboxes($post) {
+    if (!$post) {
+        return;
+    }
+    $taxonomies = get_object_taxonomies('product', 'objects');
+    foreach ($taxonomies as $tax_name => $taxonomy) {
+        if (empty($taxonomy->show_ui) || false === $taxonomy->meta_box_cb) {
+            continue;
+        }
+        if (in_array($tax_name, ['product_cat', 'product_tag'], true)) {
+            continue;
+        }
+        $label = isset($taxonomy->labels->name) ? $taxonomy->labels->name : $tax_name;
+        $box_id = is_taxonomy_hierarchical($tax_name)
+            ? $tax_name . 'div'
+            : 'tagsdiv-' . $tax_name;
+        add_meta_box(
+            $box_id,
+            $label,
+            $taxonomy->meta_box_cb,
+            null,
+            'side',
+            'core',
+            [
+                'taxonomy'               => $tax_name,
+                '__back_compat_meta_box' => true,
+            ]
+        );
+    }
+}
+
 function brikpanel_collect_product_metaboxes() {
     static $cache = null;
     if ($cache !== null) {
@@ -193,6 +239,19 @@ function brikpanel_collect_product_metaboxes() {
     do_action('add_meta_boxes', 'product', $probe_post);
     do_action('add_meta_boxes_product', $probe_post);
 
+    // WP core registers taxonomy metaboxes inside edit-form-advanced.php (which
+    // we never include), *not* via the add_meta_boxes action. That means any
+    // custom taxonomy attached to `product` (e.g. Orderable's Product Labels)
+    // is invisible to our enumeration unless we replicate that registration
+    // here with the same id/context/priority pattern as core. The default
+    // callbacks (post_categories_meta_box / post_tags_meta_box) live in
+    // wp-admin/includes/meta-boxes.php — include it so is_callable checks and
+    // later rendering succeed.
+    if (!function_exists('post_categories_meta_box')) {
+        require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+    }
+    brikpanel_register_product_taxonomy_metaboxes($probe_post);
+
     $known_core = [
         'woocommerce-product-data', 'woocommerce-product-images',
         'postcustom', 'postexcerpt', 'submitdiv', 'postimagediv',
@@ -245,6 +304,12 @@ function brikpanel_settings_fields() {
     }
 
     $product_metabox_options = brikpanel_collect_product_metaboxes();
+    $wc_product_data_sections = class_exists('Brikpanel_Product_Editor')
+        ? Brikpanel_Product_Editor::collect_wc_product_data_sections()
+        : [];
+    $wc_variation_sections = class_exists('Brikpanel_Product_Editor')
+        ? Brikpanel_Product_Editor::collect_wc_variation_sections()
+        : [];
 
     return [
         [
@@ -339,6 +404,39 @@ function brikpanel_settings_fields() {
             'desc'     => __('Pick individual metaboxes registered by other plugins (Yoast SEO, Rank Math, All in One SEO, SEOPress, ACF, custom post types, etc.) to bring into the BrikPanel product editor. Only the ones selected here will render. Leave empty to hide all third-party metaboxes.', 'brikpanel'),
             'desc_tip' => true,
             'options'  => $product_metabox_options,
+            'default'  => [],
+        ],
+        [
+            'name'     => __('Additional product data sections', 'brikpanel'),
+            'id'       => 'brikpanel_pe_wc_tabs_selected',
+            'type'     => 'multiselect',
+            'class'    => 'wc-enhanced-select',
+            'desc'     => __('Pick which sections from WooCommerce\'s native "Product data" tabs (General, Inventory, Shipping, and custom tabs added by Subscriptions, Memberships, Bookings, swatches, SEO plugins…) should appear as "Additional product data" inside the BrikPanel editor. Leave empty to hide all — hidden by default.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => $wc_product_data_sections,
+            'default'  => [],
+        ],
+        [
+            'name'     => __('Additional product data position', 'brikpanel'),
+            'id'       => 'brikpanel_pe_wc_tabs_position',
+            'type'     => 'select',
+            'desc'     => __('Where the "Additional product data" card appears inside the BrikPanel product editor.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => [
+                'top'    => __('Top — right under the product name', 'brikpanel'),
+                'middle' => __('Middle — between pricing and inventory', 'brikpanel'),
+                'bottom' => __('Bottom — end of the editor', 'brikpanel'),
+            ],
+            'default'  => 'middle',
+        ],
+        [
+            'name'     => __('Additional variation data sections', 'brikpanel'),
+            'id'       => 'brikpanel_pe_wc_variation_sections',
+            'type'     => 'multiselect',
+            'class'    => 'wc-enhanced-select',
+            'desc'     => __('Pick which per-variation fields added by third-party plugins (pricing extensions, subscriptions, inventory add-ons…) should appear inside each variation row. Leave empty to hide all — hidden by default.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => $wc_variation_sections,
             'default'  => [],
         ],
         [

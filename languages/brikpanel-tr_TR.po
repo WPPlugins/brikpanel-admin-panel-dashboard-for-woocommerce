@@ -1662,6 +1662,14 @@ msgstr "Basitleştirilmiş ürün düzenleyici"
 msgid "Site management"
 msgstr "Site yönetimi"
 
+#: includes/brikpanel-enqueue.php:699
+msgid "Size"
+msgstr "Beden"
+
+#: includes/brikpanel-enqueue.php:700
+msgid "Color"
+msgstr "Renk"
+
 #: front-end/products/brikpanel-product-editor.php:431
 msgid "Size + Color"
 msgstr "Beden + Renk"

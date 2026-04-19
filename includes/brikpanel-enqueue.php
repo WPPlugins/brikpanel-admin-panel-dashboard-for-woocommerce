@@ -695,6 +695,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'schedule_start'   => __('Schedule start', 'brikpanel'),
                 'schedule_end'     => __('Schedule end', 'brikpanel'),
                 'schedule_hint'    => __('Optional — leave empty to keep the sale active indefinitely.', 'brikpanel'),
+                'size'             => __('Size', 'brikpanel'),
+                'color'            => __('Color', 'brikpanel'),
             ],
         ]);
     }

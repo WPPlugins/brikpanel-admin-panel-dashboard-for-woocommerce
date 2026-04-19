@@ -20,6 +20,12 @@ class Brikpanel_Product_Editor {
         // when someone navigates to the URL while the editor is disabled.
         add_action('admin_menu', [$this, 'register_page']);
 
+        // Duplicate + inline edit are used by the BrikPanel products list, which
+        // is shown even when the simplified editor is disabled. Register them
+        // unconditionally so those buttons keep working.
+        add_action('wp_ajax_brikpanel_duplicate_product', [$this, 'ajax_duplicate_product']);
+        add_action('wp_ajax_brikpanel_inline_edit', [$this, 'ajax_inline_edit']);
+
         if (get_option('brikpanel_simple_product_editor', 'yes') !== 'yes') {
             add_action('admin_init', [$this, 'handle_disabled_redirects']);
             return;
@@ -53,8 +59,6 @@ class Brikpanel_Product_Editor {
         add_action('wp_ajax_brikpanel_save_product', [$this, 'ajax_save_product']);
         add_action('wp_ajax_brikpanel_add_category', [$this, 'ajax_add_category']);
         add_action('wp_ajax_brikpanel_upload_image', [$this, 'ajax_upload_image']);
-        add_action('wp_ajax_brikpanel_duplicate_product', [$this, 'ajax_duplicate_product']);
-        add_action('wp_ajax_brikpanel_inline_edit', [$this, 'ajax_inline_edit']);
     }
 
     // =========================================================================
@@ -232,6 +236,16 @@ class Brikpanel_Product_Editor {
             $all_tags = [];
         }
 
+        // Per-variation third-party fields (if any plugin added any, and admin
+        // opted in via brikpanel_pe_wc_variation_sections). The HTML preserves
+        // original `name="field[<loop>]"` attributes so the save handler can
+        // re-post them under the same indices.
+        $variation_extras = [];
+        if (!empty($data['variations']) && $product && $product->is_type('variable')) {
+            $variation_ids = array_map(function ($v) { return isset($v['id']) ? (int) $v['id'] : 0; }, $data['variations']);
+            $variation_extras = $this->capture_wc_variation_fields($product, $variation_ids);
+        }
+
         // JS data for existing product
         $js_data = wp_json_encode([
             'id'                => $product_id,
@@ -245,7 +259,27 @@ class Brikpanel_Product_Editor {
             'tags'              => $data['tags'],
             'all_tags'          => array_values($all_tags),
             'cogs_enabled'      => $cogs_enabled,
+            'variation_extras'  => $variation_extras,
         ]);
+
+        // Pre-compute the "Additional product data" card once so we can echo
+        // it at the top, middle, or bottom of the editor based on the
+        // `brikpanel_pe_wc_tabs_position` setting. Middle = default, matches
+        // the historical layout.
+        $wc_extras_card     = '';
+        $wc_extras_position = get_option('brikpanel_pe_wc_tabs_position', 'middle');
+        if (!in_array($wc_extras_position, ['top', 'middle', 'bottom'], true)) {
+            $wc_extras_position = 'middle';
+        }
+        if ($product_id) {
+            $wc_extras = $this->capture_wc_product_data_fields($product_id, $product);
+            if ($wc_extras !== '') {
+                $wc_extras_card = '<div class="brikpanel-pe-card brikpanel-pe-wc-fields">'
+                    . '<label>' . esc_html__('Additional product data', 'brikpanel') . '</label>'
+                    . '<div class="brikpanel-pe-wc-fields-content">' . $wc_extras . '</div>'
+                    . '</div>';
+            }
+        }
         ?>
         <div class="wrap">
         <div class="brikpanel-pe">
@@ -379,6 +413,8 @@ class Brikpanel_Product_Editor {
                     </div>
                 </div>
 
+                <?php if ($wc_extras_position === 'top') echo $wc_extras_card; ?>
+
                 <?php if (in_array('images', $visible, true)) : ?>
                 <!-- Product Images -->
                 <div class="brikpanel-pe-card">
@@ -445,15 +481,11 @@ class Brikpanel_Product_Editor {
                 <?php endif; ?>
 
                 <?php
-                // Capture WooCommerce Product Data custom fields from third-party plugins
-                if (in_array('metaboxes', $visible, true) && $product_id) {
-                    $wc_extras = $this->capture_wc_product_data_fields($product_id, $product);
-                    if ($wc_extras) {
-                        echo '<div class="brikpanel-pe-card brikpanel-pe-wc-fields">';
-                        echo '<label>' . esc_html__('Additional product data', 'brikpanel') . '</label>';
-                        echo '<div class="brikpanel-pe-wc-fields-content">' . $wc_extras . '</div>';
-                        echo '</div>';
-                    }
+                // Render the "Additional product data" card at the position
+                // the admin picked in settings. `middle` is the default and
+                // keeps the historical layout.
+                if ($wc_extras_position === 'middle') {
+                    echo $wc_extras_card;
                 }
                 ?>
 
@@ -762,6 +794,7 @@ class Brikpanel_Product_Editor {
                                     <table class="brikpanel-pe-var-table" id="bpe-var-table">
                                         <thead>
                                             <tr>
+                                                <th class="var-expand-col" aria-hidden="true"></th>
                                                 <th><?php esc_html_e('Variation', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Price', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Sale Price', 'brikpanel'); ?></th>
@@ -793,6 +826,8 @@ class Brikpanel_Product_Editor {
                 if (!empty($selected_metaboxes)) {
                     $this->render_third_party_metaboxes((int) $product_id, $selected_metaboxes);
                 }
+
+                if ($wc_extras_position === 'bottom') echo $wc_extras_card;
                 ?>
 
             </div><!-- .brikpanel-pe-content -->
@@ -874,6 +909,19 @@ class Brikpanel_Product_Editor {
         do_action('add_meta_boxes', 'product', $post);
         do_action('add_meta_boxes_product', $post);
 
+        // Register taxonomy metaboxes the same way wp-admin/edit-form-advanced.php
+        // does, so Orderable's Product Labels and similar custom taxonomies
+        // attached to `product` join $wp_meta_boxes alongside the plugins that
+        // self-register via add_meta_boxes. Their default callbacks live in
+        // wp-admin/includes/meta-boxes.php, which our custom admin page never
+        // includes — pull it in so the callbacks are resolvable.
+        if (!function_exists('post_categories_meta_box')) {
+            require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+        }
+        if (function_exists('brikpanel_register_product_taxonomy_metaboxes')) {
+            brikpanel_register_product_taxonomy_metaboxes($post);
+        }
+
         // Flatten the tree and keep only the user-selected IDs.
         $flat = [];
         foreach (['normal', 'side', 'advanced'] as $context) {
@@ -938,9 +986,248 @@ class Brikpanel_Product_Editor {
     }
 
     /**
-     * Capture third-party fields added to WooCommerce Product Data tabs via hooks.
+     * Enumerate available "Additional product data" sections without emitting
+     * their HTML — used by the settings page to populate the multiselect.
+     *
+     * Returns a keyed array: [section_key => human_label]. Section keys:
+     *   - `core:<label_slug>`  — fields that 3rd-party plugins inject into a
+     *     native WC product-data tab (General, Inventory, …). We keep the
+     *     native tab's label so the selector reads naturally.
+     *   - `tab:<panel_id>`     — a standalone custom tab registered via
+     *     `woocommerce_product_data_tabs`, keyed by its panel target id.
+     *
+     * Safe to call during settings render (multi-call cached).
+     */
+    public static function collect_wc_product_data_sections() {
+        static $cache = null;
+        if ($cache !== null) return $cache;
+
+        if (!function_exists('woocommerce_wp_text_input')) {
+            if (defined('WC_ABSPATH')) {
+                include_once WC_ABSPATH . 'includes/admin/wc-meta-box-functions.php';
+            }
+        }
+
+        $core_sub_hooks = self::core_product_data_sub_hooks();
+        $out = [];
+
+        // Spoof product context briefly so plugins evaluate their hooks
+        // correctly (many read $_GET['page']/$pagenow inside their boot).
+        global $post, $thepostid, $product_object, $current_screen, $pagenow;
+        $orig = [
+            'post' => $post, 'tp' => $thepostid ?? null, 'po' => $product_object ?? null,
+            'cs' => $current_screen, 'pn' => $pagenow ?? null,
+        ];
+        $probe = get_posts([
+            'post_type' => 'product', 'posts_per_page' => 1, 'post_status' => 'any',
+            'no_found_rows' => true, 'suppress_filters' => true,
+        ]);
+        if (!empty($probe)) {
+            $post = $probe[0];
+            $thepostid = $post->ID;
+            $product_object = wc_get_product($post->ID);
+        }
+        if (function_exists('set_current_screen')) set_current_screen('product');
+        $GLOBALS['pagenow'] = 'post.php';
+
+        // Core tab groups — include if any registered hook returns non-empty HTML.
+        foreach ($core_sub_hooks as $label => $hooks) {
+            $section = '';
+            foreach ($hooks as $hook) {
+                if (!has_action($hook)) continue;
+                ob_start(); do_action($hook); $section .= trim(ob_get_clean());
+            }
+            if ($section !== '') {
+                $out['core:' . sanitize_key($label)] = $label;
+            }
+        }
+
+        // Custom panels registered on woocommerce_product_data_panels.
+        if (has_action('woocommerce_product_data_panels')) {
+            $tabs_meta = apply_filters('woocommerce_product_data_tabs', []);
+            $target_to_label = [];
+            if (is_array($tabs_meta)) {
+                foreach ($tabs_meta as $key => $tab) {
+                    $target = isset($tab['target']) ? (string) $tab['target'] : (string) $key;
+                    $target_to_label[$target] = isset($tab['label']) ? (string) $tab['label'] : ucfirst((string) $key);
+                }
+            }
+            ob_start(); do_action('woocommerce_product_data_panels');
+            $panels_html = trim(ob_get_clean());
+
+            if ($panels_html !== '') {
+                $core_targets = self::core_panel_targets();
+                $skip_ids = ['marketplace_suggestions'];
+                $dom = new \DOMDocument();
+                $loaded = @$dom->loadHTML('<?xml encoding="UTF-8"><div id="bpe-wrap">' . $panels_html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+                if ($loaded) {
+                    $wrap = $dom->getElementById('bpe-wrap');
+                    if ($wrap) {
+                        foreach (iterator_to_array($wrap->childNodes) as $node) {
+                            if (!($node instanceof \DOMElement)) continue;
+                            if (!in_array(strtolower($node->tagName), ['div', 'section'], true)) continue;
+                            $id = $node->getAttribute('id');
+                            if ($id === '' || in_array($id, $core_targets, true) || in_array($id, $skip_ids, true)) continue;
+                            $has_controls = false;
+                            foreach (['input', 'select', 'textarea'] as $tag) {
+                                if ($node->getElementsByTagName($tag)->length > 0) { $has_controls = true; break; }
+                            }
+                            if (!$has_controls) continue;
+                            $label = $target_to_label[$id] ?? ucfirst(str_replace('_', ' ', $id));
+                            $out['tab:' . $id] = $label;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Restore globals
+        $post = $orig['post']; $thepostid = $orig['tp']; $product_object = $orig['po'];
+        if ($orig['cs'] instanceof \WP_Screen) $current_screen = $orig['cs'];
+        if ($orig['pn'] !== null) $GLOBALS['pagenow'] = $orig['pn'];
+
+        $cache = $out;
+        return $out;
+    }
+
+    /** Core WC product-data tab targets (panel id's BrikPanel already renders natively). */
+    private static function core_panel_targets() {
+        return [
+            'general_product_data', 'inventory_product_data', 'shipping_product_data',
+            'linked_product_data', 'product_attributes', 'variable_product_options',
+            'advanced_product_data',
+        ];
+    }
+
+    /**
+     * WC-emitted hooks that render per-variation 3rd-party fields.
+     * Each action receives ($loop_index, $variation_data, $variation_post).
+     */
+    private static function variation_field_hooks() {
+        return [
+            'woocommerce_variation_options'                   => __('Variation options', 'brikpanel'),
+            'woocommerce_variation_options_pricing'           => __('Pricing', 'brikpanel'),
+            'woocommerce_variation_options_inventory'         => __('Inventory', 'brikpanel'),
+            'woocommerce_variation_options_dimensions'        => __('Shipping & dimensions', 'brikpanel'),
+            'woocommerce_variation_options_download'          => __('Downloadable', 'brikpanel'),
+            'woocommerce_variation_options_tax'               => __('Tax', 'brikpanel'),
+            'woocommerce_product_after_variable_attributes'   => __('After attributes', 'brikpanel'),
+        ];
+    }
+
+    /**
+     * Enumerate which per-variation hooks actually have listeners attached.
+     * Used by the settings page so admins only see sections a plugin extended.
+     */
+    public static function collect_wc_variation_sections() {
+        static $cache = null;
+        if ($cache !== null) return $cache;
+
+        $out = [];
+        foreach (self::variation_field_hooks() as $hook => $label) {
+            if (has_action($hook)) {
+                $out['varhook:' . $hook] = $label;
+            }
+        }
+        $cache = $out;
+        return $out;
+    }
+
+    /**
+     * Capture per-variation 3rd-party fields for a product.
+     *
+     * Returns `[ variation_id => html ]` keyed by variation post ID. The HTML
+     * preserves the original `name="field[{$loop}]"` attributes that WC and
+     * plugins use — at save time we re-emit those into $_POST with the same
+     * loop index so `woocommerce_save_product_variation` handlers see the
+     * values they expect.
+     *
+     * @param WC_Product $product   Parent variable product.
+     * @param array      $variations Ordered list of variation posts/ids.
+     * @return array<int, string>
+     */
+    private function capture_wc_variation_fields($product, $variations) {
+        $selected = (array) get_option('brikpanel_pe_wc_variation_sections', []);
+        if (empty($selected) || empty($variations)) return [];
+
+        if (!function_exists('woocommerce_wp_text_input')) {
+            include_once WC_ABSPATH . 'includes/admin/wc-meta-box-functions.php';
+        }
+
+        $selected_hooks = [];
+        foreach (self::variation_field_hooks() as $hook => $_) {
+            if (in_array('varhook:' . $hook, $selected, true)) $selected_hooks[] = $hook;
+        }
+        if (empty($selected_hooks)) return [];
+
+        global $post, $thepostid, $product_object;
+        $orig = [$post, $thepostid ?? null, $product_object ?? null];
+
+        $out = [];
+        foreach ($variations as $loop => $variation) {
+            $variation_post = get_post($variation);
+            if (!$variation_post) continue;
+
+            // Mirror what WC's Meta_Box_Product_Data_Variations::output_variations()
+            // sets up before firing these hooks — $post + globals must match
+            // the variation being rendered so plugins read correct meta.
+            $post = $variation_post;
+            $thepostid = $variation_post->ID;
+            $product_object = wc_get_product($variation_post->ID);
+            $variation_data = array_map(function ($v) {
+                return is_array($v) ? $v[0] ?? '' : $v;
+            }, get_post_meta($variation_post->ID));
+
+            $html = '';
+            foreach ($selected_hooks as $hook) {
+                if (!has_action($hook)) continue;
+                ob_start();
+                do_action($hook, $loop, $variation_data, $variation_post);
+                $html .= trim(ob_get_clean());
+            }
+            if ($html !== '') {
+                $out[$variation_post->ID] = $html;
+            }
+        }
+
+        // Restore globals
+        $post = $orig[0]; $thepostid = $orig[1]; $product_object = $orig[2];
+
+        return $out;
+    }
+
+    /** Core sub-hooks grouped by native tab label — 3rd parties inject into these. */
+    private static function core_product_data_sub_hooks() {
+        return [
+            __('General', 'brikpanel')         => [
+                'woocommerce_product_options_general_product_data',
+                'woocommerce_product_options_pricing',
+                'woocommerce_product_options_sku',
+            ],
+            __('Inventory', 'brikpanel')       => ['woocommerce_product_options_inventory_product_data'],
+            __('Shipping', 'brikpanel')        => ['woocommerce_product_options_shipping_product_data'],
+            __('Linked Products', 'brikpanel') => [
+                'woocommerce_product_options_grouping',
+                'woocommerce_product_options_related',
+            ],
+            __('Attributes', 'brikpanel')      => ['woocommerce_product_options_attributes'],
+            __('Advanced', 'brikpanel')        => [
+                'woocommerce_product_options_advanced',
+                'woocommerce_product_options_reviews',
+            ],
+        ];
+    }
+
+    /**
+     * Render selected "Additional product data" sections for a product.
+     *
+     * Sections come from `brikpanel_pe_wc_tabs_selected`; if the option is
+     * empty, nothing is emitted (default-off behaviour requested by admins).
      */
     private function capture_wc_product_data_fields($product_id, $product) {
+        $selected = (array) get_option('brikpanel_pe_wc_tabs_selected', []);
+        if (empty($selected)) return '';
+
         if (!function_exists('woocommerce_wp_text_input')) {
             include_once WC_ABSPATH . 'includes/admin/wc-meta-box-functions.php';
         }
@@ -954,27 +1241,85 @@ class Brikpanel_Product_Editor {
         $thepostid       = $product_id;
         $product_object  = $product;
 
-        $hooks = [
-            'woocommerce_product_options_general_product_data',
-            'woocommerce_product_options_inventory_product_data',
-            'woocommerce_product_options_shipping_product_data',
-        ];
-
+        $core_targets   = self::core_panel_targets();
+        $core_sub_hooks = self::core_product_data_sub_hooks();
         $output = '';
-        foreach ($hooks as $hook) {
-            if (!has_action($hook)) continue;
-            ob_start();
-            do_action($hook);
-            $html = trim(ob_get_clean());
-            if ($html) $output .= $html;
+
+        // Core sub-hook sections — keyed `core:<label_slug>`.
+        foreach ($core_sub_hooks as $label => $hooks) {
+            $key = 'core:' . sanitize_key($label);
+            if (!in_array($key, $selected, true)) continue;
+
+            $section = '';
+            foreach ($hooks as $hook) {
+                if (!has_action($hook)) continue;
+                ob_start();
+                do_action($hook);
+                $html = trim(ob_get_clean());
+                if ($html !== '') $section .= $html;
+            }
+            if ($section !== '') {
+                $output .= '<div class="brikpanel-pe-wc-tab-group" data-tab="' . esc_attr($label) . '">'
+                    . '<h4 class="brikpanel-pe-wc-tab-title">' . esc_html($label) . '</h4>'
+                    . $section
+                    . '</div>';
+            }
         }
 
-        // Custom tabs via woocommerce_product_data_panels
+        // Custom 3rd-party panels — keyed `tab:<panel_id>`.
         if (has_action('woocommerce_product_data_panels')) {
             ob_start();
             do_action('woocommerce_product_data_panels');
-            $panels = trim(ob_get_clean());
-            if ($panels) $output .= $panels;
+            $panels_html = trim(ob_get_clean());
+
+            if ($panels_html !== '') {
+                $tabs_meta = apply_filters('woocommerce_product_data_tabs', []);
+                $target_to_label = [];
+                if (is_array($tabs_meta)) {
+                    foreach ($tabs_meta as $key => $tab) {
+                        $target = isset($tab['target']) ? (string) $tab['target'] : (string) $key;
+                        $target_to_label[$target] = isset($tab['label']) ? (string) $tab['label'] : ucfirst((string) $key);
+                    }
+                }
+
+                $dom = new \DOMDocument();
+                $loaded = @$dom->loadHTML('<?xml encoding="UTF-8"><div id="bpe-wrap">' . $panels_html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+
+                if ($loaded) {
+                    $wrap = $dom->getElementById('bpe-wrap');
+                    if ($wrap) {
+                        $skip_ids = ['marketplace_suggestions'];
+                        foreach (iterator_to_array($wrap->childNodes) as $node) {
+                            if (!($node instanceof \DOMElement)) continue;
+                            if (!in_array(strtolower($node->tagName), ['div', 'section'], true)) continue;
+
+                            $id = $node->getAttribute('id');
+                            if ($id === '' || in_array($id, $core_targets, true) || in_array($id, $skip_ids, true)) continue;
+
+                            $tab_key = 'tab:' . $id;
+                            if (!in_array($tab_key, $selected, true)) continue;
+
+                            $has_controls = false;
+                            foreach (['input', 'select', 'textarea', 'button'] as $tag) {
+                                if ($node->getElementsByTagName($tag)->length > 0) { $has_controls = true; break; }
+                            }
+                            if (!$has_controls) continue;
+
+                            $inner = '';
+                            foreach ($node->childNodes as $child) {
+                                $inner .= $dom->saveHTML($child);
+                            }
+                            if (trim($inner) === '') continue;
+
+                            $label = $target_to_label[$id] ?? ucfirst(str_replace('_', ' ', $id));
+                            $output .= '<div class="brikpanel-pe-wc-tab-group" data-tab="' . esc_attr($label) . '">'
+                                . '<h4 class="brikpanel-pe-wc-tab-title">' . esc_html($label) . '</h4>'
+                                . $inner
+                                . '</div>';
+                        }
+                    }
+                }
+            }
         }
 
         // Restore globals
@@ -1050,10 +1395,48 @@ class Brikpanel_Product_Editor {
         $is_variable     = $product->is_type('variable');
 
         if ($is_variable) {
+            // Surface only variation attributes in the editor; non-variation
+            // attributes (product specs like "Brand", "Material") are managed
+            // elsewhere and would be wrongly flipped to variation=true on save
+            // if we loaded them here. Position is respected by WC's own
+            // get_attributes() sort, so DOM order = position order.
             foreach ($product->get_attributes() as $attr) {
+                if (!$attr->get_variation()) continue;
+
+                $attr_name = $attr->get_name();
+                // Some legacy products store the taxonomy slug as the name
+                // without setting the attribute id. Treat anything whose name
+                // resolves to a real `pa_*` taxonomy as a taxonomy attribute.
+                $is_tax = $attr->is_taxonomy() || (is_string($attr_name) && strpos($attr_name, 'pa_') === 0 && taxonomy_exists($attr_name));
+
+                if ($is_tax) {
+                    $taxonomy = $attr_name;
+                    $values = [];
+                    // get_terms against the attached product first so pre-saved
+                    // relationships survive; fall back to get_options() when
+                    // terms are stored as ids/slugs on the attribute itself.
+                    $assigned_terms = wp_get_post_terms($product->get_id(), $taxonomy, ['fields' => 'all']);
+                    if (!is_wp_error($assigned_terms) && !empty($assigned_terms)) {
+                        foreach ($assigned_terms as $term) {
+                            $values[] = $term->name;
+                        }
+                    } else {
+                        foreach ((array) $attr->get_options() as $opt) {
+                            $term = is_numeric($opt) ? get_term((int) $opt, $taxonomy) : get_term_by('slug', $opt, $taxonomy);
+                            $values[] = ($term && !is_wp_error($term)) ? $term->name : $opt;
+                        }
+                    }
+                    $display_name = wc_attribute_label($taxonomy);
+                } else {
+                    $taxonomy = '';
+                    $display_name = $attr_name;
+                    $values = $attr->get_options();
+                }
+
                 $attributes_data[] = [
-                    'name'   => $attr->get_name(),
-                    'values' => $attr->get_options(),
+                    'name'     => $display_name,
+                    'values'   => $values,
+                    'taxonomy' => $taxonomy,
                 ];
             }
 
@@ -1061,9 +1444,18 @@ class Brikpanel_Product_Editor {
                 $variation = wc_get_product($child_id);
                 if (!$variation) continue;
 
+                // WC stores taxonomy variation attributes as term slugs, but
+                // the editor compares against term NAMES (what the tag group
+                // displays). Translate slug → name for taxonomy keys so the
+                // variation table row matches the selected attribute value.
                 $var_attrs = [];
                 foreach ($variation->get_attributes() as $key => $val) {
-                    $var_attrs[$key] = $val;
+                    if (strpos($key, 'pa_') === 0 && $val !== '' && taxonomy_exists($key)) {
+                        $term = get_term_by('slug', $val, $key);
+                        $var_attrs[$key] = $term ? $term->name : $val;
+                    } else {
+                        $var_attrs[$key] = $val;
+                    }
                 }
 
                 // Variation images: thumbnail + custom gallery
@@ -1558,6 +1950,50 @@ class Brikpanel_Product_Editor {
             wp_set_object_terms($saved_id, [], 'product_tag');
         }
 
+        // Process custom-taxonomy assignments posted from third-party metaboxes
+        // (e.g. Orderable's Product Labels). WP core normally handles this in
+        // edit_post() / wp_insert_post() based on $_POST['tax_input'], but
+        // since our save path uses WC_Product::save() we must replicate it.
+        if (!empty($_POST['tax_input']) && is_array($_POST['tax_input'])) {
+            foreach ($_POST['tax_input'] as $raw_tax => $raw_terms) {
+                $tax = sanitize_key($raw_tax);
+                if ($tax === '' || in_array($tax, ['product_cat', 'product_tag'], true)) {
+                    // product_cat + product_tag are saved explicitly above;
+                    // skip to avoid double-writes.
+                    continue;
+                }
+                $taxonomy_obj = get_taxonomy($tax);
+                if (!$taxonomy_obj) {
+                    continue;
+                }
+                $cap = $taxonomy_obj->cap->assign_terms ?? 'edit_posts';
+                if (!current_user_can($cap)) {
+                    continue;
+                }
+                if (is_taxonomy_hierarchical($tax)) {
+                    // Hierarchical taxonomies post an array of term IDs.
+                    $term_ids = array_values(array_unique(array_filter(
+                        array_map('intval', (array) $raw_terms)
+                    )));
+                    wp_set_object_terms($saved_id, $term_ids, $tax);
+                } else {
+                    // Flat taxonomies post either a comma-separated string or
+                    // an array of term names/IDs.
+                    if (!is_array($raw_terms)) {
+                        $raw_terms = explode(',', (string) $raw_terms);
+                    }
+                    $names = [];
+                    foreach ($raw_terms as $name) {
+                        $name = trim(sanitize_text_field(wp_unslash((string) $name)));
+                        if ($name !== '') {
+                            $names[] = $name;
+                        }
+                    }
+                    wp_set_object_terms($saved_id, $names, $tax);
+                }
+            }
+        }
+
         // Forward third-party metabox data via save_post hooks.
         // SEO plugins (Yoast, Rank Math, AIOSEO, SEOPress) hook into
         // `save_post_product` / `save_post` / `wp_insert_post` and read their
@@ -1608,6 +2044,27 @@ class Brikpanel_Product_Editor {
         // Yoast bails. Re-dispatch the hook now that everything is in place.
         do_action('wp_insert_post', $saved_id, $post_obj, true);
 
+        // WooCommerce Product Data tab extensions (Subscriptions, Memberships,
+        // Bookings, shipping add-ons, SEO Product Boxes, etc.) register their
+        // save handlers on these WC-specific hooks rather than save_post. Fire
+        // them explicitly so fields captured by capture_wc_product_data_fields()
+        // round-trip through the 3rd-party plugin's own save pipeline.
+        $post_type_key = 'simple';
+        if ($product && method_exists($product, 'get_type')) {
+            $type = $product->get_type();
+            if ($type) $post_type_key = $type;
+        }
+        do_action('woocommerce_process_product_meta', $saved_id, $post_obj);
+        do_action('woocommerce_process_product_meta_' . $post_type_key, $saved_id);
+        // `woocommerce_admin_process_product_object` lets plugins mutate the
+        // WC_Product instance itself before the caller persists it. We fetch
+        // a fresh product, let listeners mutate, then re-save.
+        $refreshed = wc_get_product($saved_id);
+        if ($refreshed) {
+            do_action('woocommerce_admin_process_product_object', $refreshed);
+            $refreshed->save();
+        }
+
         // Restore context
         if ($saved_ctx['screen'] instanceof WP_Screen) {
             $current_screen = $saved_ctx['screen'];
@@ -1655,19 +2112,65 @@ class Brikpanel_Product_Editor {
             return;
         }
 
-        // Build WC attributes
+        // Preserve non-variation attributes (e.g. spec-style "Brand",
+        // "Material") that the BrikPanel editor doesn't expose. Without this
+        // merge, saving a product from BrikPanel would silently drop every
+        // non-variation attribute that WC stores on the product.
+        $existing_non_variation = [];
+        $existing_variation_keys = [];
+        foreach ($product->get_attributes() as $existing_attr) {
+            if ($existing_attr->get_variation()) {
+                $existing_variation_keys[] = $existing_attr->is_taxonomy()
+                    ? $existing_attr->get_name()
+                    : strtolower($existing_attr->get_name());
+            } else {
+                $existing_non_variation[] = $existing_attr;
+            }
+        }
+
+        // Build WC attributes from submitted data. Order = insertion index =
+        // position, so the sequence the user arranged in the UI is preserved.
         $wc_attributes = [];
         $position = 0;
 
         foreach ($attributes_data as $attr_data) {
             $name   = sanitize_text_field($attr_data['name'] ?? '');
             $values = array_map('sanitize_text_field', (array) ($attr_data['values'] ?? []));
+            $taxonomy = sanitize_text_field($attr_data['taxonomy'] ?? '');
 
             if (empty($name) || empty($values)) continue;
 
             $attribute = new WC_Product_Attribute();
-            $attribute->set_name($name);
-            $attribute->set_options($values);
+
+            if ($taxonomy && taxonomy_exists($taxonomy)) {
+                // Global taxonomy attribute — resolve term names to term IDs
+                // and wire up id/name so WC stores it as a real taxonomy
+                // attribute rather than silently degrading to a custom one.
+                $attribute_id = (int) wc_attribute_taxonomy_id_by_name(str_replace('pa_', '', $taxonomy));
+                $term_ids = [];
+                foreach ($values as $term_name) {
+                    $term = get_term_by('name', $term_name, $taxonomy);
+                    if (!$term) {
+                        $term = get_term_by('slug', sanitize_title($term_name), $taxonomy);
+                    }
+                    if (!$term) {
+                        $inserted = wp_insert_term($term_name, $taxonomy);
+                        if (!is_wp_error($inserted) && isset($inserted['term_id'])) {
+                            $term_ids[] = (int) $inserted['term_id'];
+                        }
+                    } else {
+                        $term_ids[] = (int) $term->term_id;
+                    }
+                }
+                wp_set_object_terms($product->get_id(), $term_ids, $taxonomy);
+                $attribute->set_id($attribute_id);
+                $attribute->set_name($taxonomy);
+                $attribute->set_options($term_ids);
+            } else {
+                $attribute->set_name($name);
+                $attribute->set_options($values);
+            }
+
             $attribute->set_position($position++);
             $attribute->set_visible(true);
             $attribute->set_variation(true);
@@ -1675,13 +2178,25 @@ class Brikpanel_Product_Editor {
             $wc_attributes[] = $attribute;
         }
 
+        // Append preserved non-variation attributes after variation ones —
+        // positions are renumbered so WC's position-sort stays stable.
+        foreach ($existing_non_variation as $preserved) {
+            $preserved->set_position($position++);
+            $wc_attributes[] = $preserved;
+        }
+
         $product->set_attributes($wc_attributes);
         $product->save();
 
-        // Track submitted variation IDs
+        // Track submitted variation IDs. `$loop_index` mirrors WC's own
+        // variation-metabox loop counter — 3rd-party per-variation save
+        // handlers read `$_POST['field_name'][$loop]` so the index here must
+        // match the one used when the fields were originally rendered.
         $submitted_ids = [];
+        $loop_index = -1;
 
         foreach ($variations_data as $var_data) {
+            $loop_index++;
             $var_id = intval($var_data['id'] ?? 0);
 
             if ($var_id) {
@@ -1695,11 +2210,25 @@ class Brikpanel_Product_Editor {
                 $variation->set_parent_id($product->get_id());
             }
 
-            // Set attributes
+            // Set attributes. For taxonomy attributes (`pa_*`) the variation
+            // must store the term SLUG, not the display name — WC's frontend
+            // lookup compares against slugs. For custom (non-taxonomy) attrs
+            // we keep the sanitized display value so the variation table and
+            // frontend render identically.
             $var_attrs = [];
             if (isset($var_data['attributes']) && is_array($var_data['attributes'])) {
                 foreach ($var_data['attributes'] as $key => $val) {
-                    $var_attrs[sanitize_title($key)] = sanitize_text_field($val);
+                    $key = sanitize_text_field($key);
+                    $val = sanitize_text_field($val);
+                    if (strpos($key, 'pa_') === 0 && taxonomy_exists($key)) {
+                        $term = get_term_by('name', $val, $key);
+                        if (!$term) {
+                            $term = get_term_by('slug', sanitize_title($val), $key);
+                        }
+                        $var_attrs[$key] = $term ? $term->slug : sanitize_title($val);
+                    } else {
+                        $var_attrs[sanitize_title($key)] = $val;
+                    }
                 }
             }
             $variation->set_attributes($var_attrs);
@@ -1744,24 +2273,32 @@ class Brikpanel_Product_Editor {
                 $variation->set_cogs_value($var_cogs);
             }
 
-            // Images: first = WC thumbnail, rest = custom gallery meta
+            // Images: first = WC thumbnail, rest = custom gallery meta.
+            // Filter out any non-image attachments the client may have sent
+            // (defensive: the media picker is image-only, but validating here
+            // avoids persisting broken references if the client is tampered).
             $var_image_ids = [];
             if (isset($var_data['image_ids']) && is_array($var_data['image_ids'])) {
-                $var_image_ids = array_map('intval', $var_data['image_ids']);
+                foreach ($var_data['image_ids'] as $aid) {
+                    $aid = intval($aid);
+                    if ($aid > 0 && wp_attachment_is_image($aid)) {
+                        $var_image_ids[] = $aid;
+                    }
+                }
             }
-            if (!empty($var_image_ids)) {
-                $variation->set_image_id($var_image_ids[0]);
-                $gallery_ids_for_var = array_slice($var_image_ids, 1);
-                update_post_meta($variation->get_id() ?: 0, '_brikpanel_variation_gallery', $gallery_ids_for_var);
-            } else {
-                $variation->set_image_id(0);
-                delete_post_meta($variation->get_id() ?: 0, '_brikpanel_variation_gallery');
-            }
+            $variation->set_image_id(!empty($var_image_ids) ? $var_image_ids[0] : 0);
 
             $variation->save();
-            // Save gallery meta after save (in case of new variation)
-            if (!empty($var_image_ids) && count($var_image_ids) > 1) {
-                update_post_meta($variation->get_id(), '_brikpanel_variation_gallery', array_slice($var_image_ids, 1));
+
+            // Gallery meta must be written after save() so new variations have a real ID.
+            $var_id_for_meta = $variation->get_id();
+            if ($var_id_for_meta) {
+                $gallery_ids_for_var = array_slice($var_image_ids, 1);
+                if (!empty($gallery_ids_for_var)) {
+                    update_post_meta($var_id_for_meta, '_brikpanel_variation_gallery', $gallery_ids_for_var);
+                } else {
+                    delete_post_meta($var_id_for_meta, '_brikpanel_variation_gallery');
+                }
             }
 
             // WC core's validate_props() resets stock_status back to "instock"
@@ -1776,6 +2313,15 @@ class Brikpanel_Product_Editor {
             }
 
             $submitted_ids[] = $vid;
+
+            // Let 3rd-party plugins persist their per-variation fields. $_POST
+            // already has the flattened bracketed values (the client shipped
+            // them as `field[<loop>]=...`), so the plugin's handler reads
+            // `$_POST['field'][$loop_index]` the same way it does inside WC's
+            // native variation metabox save.
+            if ($vid) {
+                do_action('woocommerce_save_product_variation', $vid, $loop_index);
+            }
         }
 
         // Delete removed variations

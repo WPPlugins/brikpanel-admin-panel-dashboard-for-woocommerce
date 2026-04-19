@@ -443,8 +443,8 @@
         var $attrs = $('#bpe-var-attributes').empty();
 
         if (template === 'size-color') {
-            $attrs.append(createTagGroup('Size', ['S', 'M', 'L', 'XL', 'XXL']));
-            $attrs.append(createTagGroup('Color', []));
+            $attrs.append(createTagGroup(PE.i18n.size || 'Size', ['S', 'M', 'L', 'XL', 'XXL']));
+            $attrs.append(createTagGroup(PE.i18n.color || 'Color', []));
         } else if (template === 'custom') {
             $attrs.append(createCustomAttrUI());
         }
@@ -460,17 +460,19 @@
             var $selectWrap = $('<div class="brikpanel-pe-attr-select-wrap">');
             var $select = $('<select class="brikpanel-pe-attr-select"><option value="">' + (PE.i18n.select_attribute || 'Select existing attribute...') + '</option></select>');
             globalAttrs.forEach(function (a) {
-                $select.append('<option value="' + esc(a.name) + '" data-terms=\'' + JSON.stringify(a.terms) + '\'>' + esc(a.name) + '</option>');
+                $select.append('<option value="' + esc(a.name) + '" data-taxonomy="' + esc(a.taxonomy || '') + '" data-terms=\'' + JSON.stringify(a.terms) + '\'>' + esc(a.name) + '</option>');
             });
             $select.on('change', function () {
                 var name = this.value;
                 if (!name) return;
-                var rawTerms = $(this).find(':selected').data('terms');
+                var $opt = $(this).find(':selected');
+                var taxonomy = $opt.data('taxonomy') || '';
+                var rawTerms = $opt.data('terms');
                 var terms = Array.isArray(rawTerms) ? rawTerms : [];
                 if (typeof rawTerms === 'string') { try { terms = JSON.parse(rawTerms); } catch (e) { terms = []; } }
                 // Prevent duplicate
                 if ($('#bpe-custom-attrs-list .brikpanel-pe-tag-group[data-attr-name="' + name + '"]').length) { this.value = ''; return; }
-                $('#bpe-custom-attrs-list').append(createTagGroup(name, terms));
+                $('#bpe-custom-attrs-list').append(createTagGroup(name, terms, taxonomy));
                 this.value = '';
             });
             $selectWrap.append($select);
@@ -495,8 +497,9 @@
         return $wrap;
     }
 
-    function createTagGroup(name, defaults) {
-        var $group = $('<div class="brikpanel-pe-tag-group" data-attr-name="' + esc(name) + '">');
+    function createTagGroup(name, defaults, taxonomy) {
+        var taxAttr = taxonomy ? ' data-attr-taxonomy="' + esc(taxonomy) + '"' : '';
+        var $group = $('<div class="brikpanel-pe-tag-group" data-attr-name="' + esc(name) + '"' + taxAttr + '>');
         $group.append('<label>' + esc(name) + '</label>');
         var $inputWrap = $('<div class="brikpanel-pe-attr-input-container">');
         var $wrap = $('<div class="brikpanel-pe-tag-input-wrap">');
@@ -578,11 +581,19 @@
     function showVarStep(s) { $('.brikpanel-pe-var-step').hide(); $('.brikpanel-pe-var-step[data-step="' + s + '"]').show(); }
 
     function collectAttributes() {
-        var a = [];
-        $('.brikpanel-pe-tag-group').each(function () {
-            var name = $(this).data('attr-name'), vals = [];
-            $(this).find('.brikpanel-pe-tag').each(function () { vals.push($(this).clone().children().remove().end().text().trim()); });
-            if (name && vals.length) a.push({ name: name, values: vals });
+        var a = [], seen = {};
+        // Scope to the variations container so unrelated tag-groups (if any
+        // ever appear elsewhere) can't interleave with attribute order, and
+        // de-dupe by name in case the same attribute was inserted twice.
+        $('#bpe-var-attributes .brikpanel-pe-tag-group').each(function () {
+            var $g = $(this);
+            var name = $g.attr('data-attr-name'), vals = [];
+            $g.find('.brikpanel-pe-tag').each(function () { vals.push($(this).clone().children().remove().end().text().trim()); });
+            if (!name || !vals.length) return;
+            var key = String(name).toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            a.push({ name: name, values: vals, taxonomy: $g.attr('data-attr-taxonomy') || '' });
         });
         return a;
     }
@@ -609,7 +620,9 @@
 
     function genCombinations(attrs) {
         return attrs.reduce(function (combos, attr) {
-            var slug = slugify(attr.name);
+            // Taxonomy attributes must key on their taxonomy slug (e.g. `pa_renk`)
+            // so the variation's attribute keys match WC's internal lookup.
+            var slug = attr.taxonomy ? attr.taxonomy : slugify(attr.name);
             if (!combos.length) return attr.values.map(function (v) { var o = {}; o[slug] = v; return o; });
             var r = [];
             combos.forEach(function (c) { attr.values.forEach(function (v) { var n = $.extend({}, c); n[slug] = v; r.push(n); }); });
@@ -627,6 +640,9 @@
     function renderVarTable() {
         var $tb = $('#bpe-var-table-body').empty(), sep = PE.decimal_sep || ',';
         var hasCogs = productData.cogs_enabled || false;
+        var extras = productData.variation_extras || {};
+        // colspan for the extras row — main row has 9 base cols + optional cogs + image
+        var baseCols = 9 + (hasCogs ? 1 : 0) + 1; // +1 expander toggle cell
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
@@ -640,7 +656,12 @@
                 '<option value="outofstock"' + (varStatus === 'outofstock' ? ' selected' : '') + '>' + (PE.i18n.out_of_stock || 'Out of stock') + '</option>' +
                 '<option value="onbackorder"' + (varStatus === 'onbackorder' ? ' selected' : '') + '>' + (PE.i18n.on_backorder || 'On backorder') + '</option>' +
                 '</select></td>';
-            $tb.append('<tr data-idx="' + idx + '">' +
+            var hasExtra = v.id && extras[v.id];
+            var expanderTd = hasExtra
+                ? '<td class="var-expand-cell"><button type="button" class="var-expand-btn" data-idx="' + idx + '" aria-label="' + esc(PE.i18n.more_fields || 'More fields') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button></td>'
+                : '<td class="var-expand-cell"></td>';
+            $tb.append('<tr data-idx="' + idx + '" class="var-main-row' + (hasExtra ? ' has-extra' : '') + '">' +
+                expanderTd +
                 '<td class="var-name">' + esc(v.name) + '</td>' +
                 '<td><input type="text" class="var-price" value="' + esc(pv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
                 '<td><input type="text" class="var-sale-price" value="' + esc(sv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
@@ -651,8 +672,21 @@
                 cogsTd +
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
                 '<td>' + imgCellHtml + '</td></tr>');
+            if (hasExtra) {
+                $tb.append('<tr class="var-extras-row" data-idx="' + idx + '" data-variation-id="' + v.id + '" hidden>' +
+                    '<td colspan="' + baseCols + '" class="var-extras-cell">' +
+                    '<div class="brikpanel-pe-var-extras">' + extras[v.id] + '</div>' +
+                    '</td></tr>');
+            }
         });
         $tb.find('.var-image-btn').on('click', function () { openVarImagePicker($(this).data('idx')); });
+        $tb.find('.var-expand-btn').on('click', function () {
+            var idx = $(this).data('idx');
+            var $row = $tb.find('.var-extras-row[data-idx="' + idx + '"]');
+            var open = $row.is('[hidden]');
+            if (open) { $row.removeAttr('hidden'); $(this).addClass('open'); }
+            else      { $row.attr('hidden', 'hidden'); $(this).removeClass('open'); }
+        });
 
         // Flatpickr on every per-variation sale date input
         if (typeof flatpickr === 'function') {
@@ -814,21 +848,85 @@
         // Tags
         data.tag_names = state.tags.join(',');
 
-        // Third-party metabox + WC Product Data custom fields
-        $('.brikpanel-pe-metaboxes-wrap :input[name], .brikpanel-pe-wc-fields :input[name]').each(function () {
+        // Third-party metabox + WC Product Data custom fields.
+        // Array-style names (`tax_input[orderable_product_label][]`, groups of
+        // checkboxes, etc.) must accumulate into a JS array — otherwise each
+        // repeated name overwrites the previous one and only the last checked
+        // term makes it to the server. We strip the trailing `[]` so jQuery's
+        // default serializer re-emits it for every array element.
+        //
+        // .brikpanel-pe-var-extras inputs are per-variation 3rd-party fields
+        // whose names look like `field_name[<loop_idx>]`. Posting them at the
+        // top level lets PHP assemble `$_POST['field_name'][<loop_idx>]`
+        // natively — exactly what `woocommerce_save_product_variation` handlers
+        // expect to read from.
+        $('.brikpanel-pe-metaboxes-wrap :input[name], .brikpanel-pe-wc-fields :input[name], .brikpanel-pe-var-extras :input[name]').each(function () {
             var $el = $(this), name = $el.attr('name');
-            if (!name || data.hasOwnProperty(name)) return;
-            if ($el.is(':checkbox') || $el.is(':radio')) {
-                if ($el.is(':checked')) data[name] = $el.val();
+            if (!name) return;
+            if (($el.is(':checkbox') || $el.is(':radio')) && !$el.is(':checked')) return;
+            var val = $el.val();
+            // Extract bracket groups: name="a[b][c]" → key="a", suffixes=["b","c"].
+            var m = /^([^\[]+)((?:\[[^\]]*\])*)$/.exec(name);
+            if (!m) return;
+            var key = m[1];
+            var suffix = m[2] || '';
+            if (suffix === '') {
+                if (!data.hasOwnProperty(key)) data[key] = val;
+                return;
+            }
+            // Walk bracket chain into data[key] as a nested array/object.
+            if (!data.hasOwnProperty(key) || (typeof data[key] !== 'object' || data[key] === null)) {
+                data[key] = {};
+            }
+            var parts = [];
+            suffix.replace(/\[([^\]]*)\]/g, function (_, p) { parts.push(p); return ''; });
+            var cursor = data[key];
+            for (var i = 0; i < parts.length - 1; i++) {
+                var p = parts[i];
+                if (p === '') p = (Array.isArray(cursor) ? cursor.length : Object.keys(cursor).length).toString();
+                if (typeof cursor[p] !== 'object' || cursor[p] === null) cursor[p] = {};
+                cursor = cursor[p];
+            }
+            var last = parts[parts.length - 1];
+            if (last === '') {
+                if (!Array.isArray(cursor.__arr)) cursor.__arr = [];
+                cursor.__arr.push(val);
             } else {
-                data[name] = $el.val();
+                cursor[last] = val;
             }
         });
+        // Flatten nested containers back to URL-encoded bracket notation so
+        // URLSearchParams serialises them correctly. `{a: {0: 'x', 1: 'y'}}`
+        // becomes `a[0]=x&a[1]=y` — which is what PHP unpacks into
+        // `$_POST['a'] = ['x','y']`.
+        function flattenPost(target, prefix, val) {
+            if (val === null || val === undefined) return;
+            if (typeof val !== 'object') { target.push([prefix, val]); return; }
+            if (Array.isArray(val)) {
+                val.forEach(function (v, i) { flattenPost(target, prefix + '[' + i + ']', v); });
+                return;
+            }
+            Object.keys(val).forEach(function (k) {
+                flattenPost(target, prefix + '[' + k + ']', val[k]);
+            });
+        }
+        // Unwrap anything we nested into plain data keys and emit bracketed pairs.
+        var flattened = [];
+        Object.keys(data).forEach(function (k) {
+            var v = data[k];
+            if (v && typeof v === 'object' && !Array.isArray(v)) {
+                flattenPost(flattened, k, v);
+                delete data[k];
+            }
+        });
+        data.__flat_extra_pairs = flattened;
 
         if (isVar) {
             data.attributes = JSON.stringify(state.varAttributes);
             var tv = [];
-            $('#bpe-var-table-body tr').each(function (idx) {
+            // Iterate only the main rows — extras rows sit between them and
+            // would otherwise shift the idx → state.variations mapping.
+            $('#bpe-var-table-body tr.var-main-row').each(function (idx) {
                 var v = state.variations[idx]; if (!v) return;
                 var varObj = { id: v.id || 0, attributes: v.attributes,
                     regular_price: parsePrice($(this).find('.var-price').val(), sep),
@@ -846,7 +944,27 @@
             data.variations = JSON.stringify(tv);
         }
 
-        $.post(PE.ajax_url, data, function (r) {
+        // Build FormData so bracketed repeat keys (`field[0]`, `field[1]`…)
+        // from third-party variation fields stay intact. $.post uses jQuery's
+        // param serializer which can't emit the same key twice or our nested
+        // flattened pairs reliably.
+        var fd = new FormData();
+        var _extraPairs = data.__flat_extra_pairs || [];
+        delete data.__flat_extra_pairs;
+        Object.keys(data).forEach(function (k) {
+            var v = data[k];
+            if (Array.isArray(v)) {
+                v.forEach(function (item) { fd.append(k + '[]', item); });
+            } else if (v === undefined || v === null) {
+                fd.append(k, '');
+            } else {
+                fd.append(k, v);
+            }
+        });
+        _extraPairs.forEach(function (pair) { fd.append(pair[0], pair[1]); });
+
+        $.ajax({ url: PE.ajax_url, type: 'POST', data: fd, processData: false, contentType: false, dataType: 'json' })
+        .done(function (r) {
             state.saving = false; $pub.prop('disabled', false).text(op);
             if (r.success) {
                 state.dirty = false;
@@ -998,7 +1116,7 @@
                 v.name = p.join(' - ');
             });
             var $a = $('#bpe-var-attributes').empty();
-            productData.attributes.forEach(function (attr) { $a.append(createTagGroup(attr.name, attr.values)); });
+            productData.attributes.forEach(function (attr) { $a.append(createTagGroup(attr.name, attr.values, attr.taxonomy || '')); });
             if (state.variations.length) { renderVarTable(); showVarStep(3); }
         }
     }
