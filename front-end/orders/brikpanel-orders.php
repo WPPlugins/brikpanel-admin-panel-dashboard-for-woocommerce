@@ -564,6 +564,13 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'name'    => __('Force native login submission', 'brikpanel'),
+            'id'      => 'brikpanel_login_force_native',
+            'type'    => 'checkbox',
+            'desc'    => __('Enable when using a 2FA, SSO, or custom authentication plugin (Wordfence Login Security, Two Factor, WP 2FA, miniOrange, Solid Security, Duo, Rublon, etc.). The modern login design is preserved, but the form is submitted to wp-login.php natively so multi-step authentication flows work as expected. Common 2FA plugins are auto-detected — enable this only for plugins not recognised automatically.', 'brikpanel'),
+            'default' => 'no',
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_login_title',
         ],

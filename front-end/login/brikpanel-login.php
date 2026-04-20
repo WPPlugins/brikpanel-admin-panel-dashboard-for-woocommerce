@@ -16,8 +16,76 @@ class Brikpanel_Login {
         add_filter( 'login_headerurl', array( $this, 'logo_url' ) );
         add_filter( 'login_headertext', array( $this, 'logo_title' ) );
         add_action( 'login_footer', array( $this, 'render_custom_footer' ) );
+
+        // Register the AJAX endpoint on `plugins_loaded` so that class/constant
+        // probes for 3rd-party 2FA plugins (Wordfence LS, Two Factor, WP 2FA,
+        // …) run AFTER every plugin has had a chance to declare its symbols.
+        // Registering from the constructor is too early — brikpanel.php is
+        // require'd during the initial plugin include phase, before most
+        // plugins have loaded their classes.
+        add_action( 'plugins_loaded', array( $this, 'maybe_register_ajax_actions' ), 100 );
+    }
+
+    /**
+     * Conditionally expose the AJAX login endpoint.
+     *
+     * Skipping the action registration when a 2FA / SSO plugin is active
+     * also removes a redundant attack surface — the endpoint literally does
+     * not exist, so there is nothing for a stale cached script or a hand-
+     * crafted POST to bypass.
+     */
+    public function maybe_register_ajax_actions() {
+        if ( $this->should_disable_ajax_login() ) {
+            return;
+        }
         add_action( 'wp_ajax_nopriv_brikpanel_ajax_login', array( $this, 'handle_ajax_login' ) );
         add_action( 'wp_ajax_brikpanel_ajax_login', array( $this, 'handle_ajax_login' ) );
+    }
+
+    /**
+     * Detect whether AJAX login interception must stand down.
+     *
+     * Intercepting wp-login.php via AJAX is incompatible with plugins that
+     * alter the multi-step authentication flow — either by injecting extra
+     * fields into the login form (Wordfence LS) or by redirecting to a
+     * dedicated challenge page after primary auth (Two Factor, WP 2FA,
+     * miniOrange). In both cases the AJAX path either breaks the UX or,
+     * worse, silently bypasses the second factor.
+     *
+     * When this returns true we only restyle wp-login.php; the browser
+     * submits the form natively and the 3rd-party plugin sees its expected
+     * environment.
+     */
+    private function should_disable_ajax_login() {
+        // Manual override — always wins over auto-detection.
+        if ( get_option( 'brikpanel_login_force_native', 'no' ) === 'yes' ) {
+            return true;
+        }
+
+        // Known login-flow-modifying plugins. Class / function / constant
+        // existence checks are cheap and don't depend on is_plugin_active(),
+        // which isn't loaded on the front-end.
+        $detected =
+            class_exists( '\\WordfenceLS\\Controller_WordfenceLS' )    // Wordfence Login Security
+            || class_exists( 'Two_Factor_Core' )                        // Two Factor (official)
+            || defined( 'WP_2FA_VERSION' )                              // WP 2FA by Melapress
+            || class_exists( 'Miniorange_Authentication' )              // miniOrange 2FA
+            || class_exists( 'ITSEC_Two_Factor' )                       // Solid Security / iThemes
+            || function_exists( 'duo_start_session' )                   // Duo Two-Factor
+            || class_exists( 'RublonWordPress' )                        // Rublon
+            || class_exists( 'GoogleAuthenticator' );                   // Google Authenticator (Henrik Schack)
+
+        /**
+         * Filters whether BrikPanel should skip AJAX login interception.
+         *
+         * Lets site owners or 3rd-party plugins force native wp-login.php
+         * submission when their custom `authenticate` / `wp_login` flow is
+         * incompatible with AJAX — for example multi-step 2FA challenges
+         * or SSO redirects.
+         *
+         * @param bool $disabled Default based on auto-detection of known plugins.
+         */
+        return (bool) apply_filters( 'brikpanel_disable_ajax_login', $detected );
     }
 
     /**
@@ -35,6 +103,14 @@ class Brikpanel_Login {
             array(),
             $css_ver
         );
+
+        // Style-only mode when a 2FA / SSO plugin is active or the site
+        // owner has forced native submission. wp-login.php keeps its native
+        // POST flow so multi-step authentication works as the plugin author
+        // intended.
+        if ( $this->should_disable_ajax_login() ) {
+            return;
+        }
 
         wp_enqueue_script(
             'brikpanel-login',
