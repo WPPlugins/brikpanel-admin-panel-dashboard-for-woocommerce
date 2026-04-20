@@ -26,6 +26,39 @@
 
         // Move search box into the table card header
         repositionSearch();
+
+        // Set data-description for hover tooltip
+        setupDescriptionTooltips();
+    }
+
+    // =========================================================================
+    // DESCRIPTION TOOLTIP
+    // =========================================================================
+
+    function setupDescriptionTooltips() {
+        $('#the-list td.column-description').each(function () {
+            var $td = $(this);
+            // WP renders empty descriptions as: <span aria-hidden="true">—</span><span class="screen-reader-text">No description</span>
+            // If any such placeholder exists, treat the cell as empty.
+            var hasPlaceholder = $td.find('.screen-reader-text').length > 0 || $td.find('[aria-hidden="true"]').length > 0;
+            var text = hasPlaceholder ? '' : $.trim($td.text());
+            // Safety: also treat bare em-dash/dash as empty
+            if (text === '\u2014' || text === '—' || text === '-') text = '';
+
+            if (text) {
+                // Wrap in a span so td stays overflow:visible (for tooltip) while text truncates
+                $td.empty().append(
+                    $('<span class="brikpanel-desc-text"></span>').text(text)
+                );
+                $td.attr('data-description', text);
+                $td.attr('title', text);
+            } else {
+                // Show a muted dash, no tooltip
+                $td.html('<span class="brikpanel-desc-empty">—</span>');
+                $td.attr('data-description', '');
+                $td.removeAttr('title');
+            }
+        });
     }
 
     // =========================================================================

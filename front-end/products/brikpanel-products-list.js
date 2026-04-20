@@ -368,7 +368,7 @@
         // Click row to go to edit page (excluding clicks on the product name link,
         // which is a real <a> and handles its own navigation / new-tab behavior).
         $(document).on('click', '.brikpanel-pl-row', function (e) {
-            if ($(e.target).closest('input, button, a, .brikpanel-pl-editable, .brikpanel-pl-actions-cell, .brikpanel-pl-status-badge, .brikpanel-pl-stock-badge, .brikpanel-pl-product-name-link').length) return;
+            if ($(e.target).closest('input, button, a, .brikpanel-pl-editable, .brikpanel-pl-actions-cell, .brikpanel-pl-status-badge, .brikpanel-pl-stock-badge, .brikpanel-pl-product-name-link, .brikpanel-pl-cat-more').length) return;
             var url = $(this).data('edit-url');
             if (url) window.location.href = url;
         });
@@ -379,6 +379,55 @@
                 closeDrawer();
             }
         });
+
+        // Category "+N" hover/focus popover — floating on <body> so it
+        // escapes the table wrapper's overflow clipping.
+        $(document)
+            .on('mouseenter focusin', '.brikpanel-pl-cat-more', function () {
+                showCatMorePopover(this);
+            })
+            .on('mouseleave focusout', '.brikpanel-pl-cat-more', function () {
+                hideCatMorePopover();
+            });
+        $(window).on('scroll resize', hideCatMorePopover);
+    }
+
+    var $catMorePop = null;
+    function showCatMorePopover(el) {
+        var raw = el.getAttribute('data-others') || '[]';
+        var others;
+        try { others = JSON.parse(raw); } catch (err) { others = []; }
+        if (!others.length) return;
+
+        if (!$catMorePop) {
+            $catMorePop = $('<div class="brikpanel-pl-cat-popover" role="tooltip"></div>').appendTo(document.body);
+        }
+        var html = '<ul class="brikpanel-pl-cat-popover-list">';
+        for (var i = 0; i < others.length; i++) {
+            html += '<li>' + escHtml(others[i]) + '</li>';
+        }
+        html += '</ul>';
+        $catMorePop.html(html).addClass('is-visible');
+
+        var rect = el.getBoundingClientRect();
+        var popWidth = $catMorePop.outerWidth();
+        var popHeight = $catMorePop.outerHeight();
+        var top = rect.bottom + 6;
+        var left = rect.left + (rect.width / 2) - (popWidth / 2);
+        // Keep within viewport
+        var margin = 8;
+        if (left < margin) left = margin;
+        if (left + popWidth > window.innerWidth - margin) {
+            left = window.innerWidth - popWidth - margin;
+        }
+        // Flip above if no room below
+        if (top + popHeight > window.innerHeight - margin && rect.top - popHeight - 6 > margin) {
+            top = rect.top - popHeight - 6;
+        }
+        $catMorePop.css({ top: top + 'px', left: left + 'px' });
+    }
+    function hideCatMorePopover() {
+        if ($catMorePop) $catMorePop.removeClass('is-visible');
     }
 
     // =========================================================================
@@ -523,7 +572,16 @@
             '<span class="brikpanel-pl-editable brikpanel-pl-price-cell" data-field="price" data-value="">' + priceDisplay + '</span>' :
             '<span class="brikpanel-pl-editable brikpanel-pl-price-cell" data-field="price" data-value="' + escAttr(p.regular_price || '') + '">' + priceDisplay + '</span>';
 
-        var catText = p.categories.length ? escHtml(p.categories[0]) : '<span class="brikpanel-pl-text-muted">—</span>';
+        var catText;
+        if (!p.categories.length) {
+            catText = '<span class="brikpanel-pl-text-muted">—</span>';
+        } else if (p.categories.length === 1) {
+            catText = '<span class="brikpanel-pl-cat-main">' + escHtml(p.categories[0]) + '</span>';
+        } else {
+            var others = p.categories.slice(1);
+            catText = '<span class="brikpanel-pl-cat-main">' + escHtml(p.categories[0]) + '</span>' +
+                '<span class="brikpanel-pl-cat-more" data-others="' + escAttr(JSON.stringify(others)) + '" tabindex="0" aria-label="' + escAttr((PL.i18n.more_categories || '%d more').replace('%d', others.length)) + '">+' + others.length + '</span>';
+        }
 
         var typeLabel = '';
         if (isVariable) {
@@ -1249,6 +1307,26 @@
         $('[data-count="publish"]').text(counts.publish);
         $('[data-count="draft"]').text(counts.draft);
         $('#bpl-total-count').text(counts.all);
+
+        // Show/hide private tab (inserted before trash tab if present)
+        if (counts.private > 0) {
+            if (!$('[data-count="private"]').length) {
+                var $privateTab = $(
+                    '<button class="brikpanel-pl-tab' + (state.status === 'private' ? ' active' : '') + '" data-status="private">' +
+                    (PL.i18n.private_status || 'Private') + ' <span class="brikpanel-pl-tab-count" data-count="private">' + counts.private + '</span></button>'
+                );
+                var $trashTab = $('[data-status="trash"]');
+                if ($trashTab.length) {
+                    $privateTab.insertBefore($trashTab);
+                } else {
+                    $('.brikpanel-pl-tabs').append($privateTab);
+                }
+            } else {
+                $('[data-count="private"]').text(counts.private);
+            }
+        } else {
+            $('[data-status="private"]').remove();
+        }
 
         // Show/hide trash tab
         if (counts.trash > 0) {

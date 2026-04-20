@@ -557,10 +557,20 @@ class Brikpanel_Product_Editor {
                 <?php if (in_array('short_desc', $visible, true)) : ?>
                 <!-- Short Description -->
                 <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-field">
-                        <label for="bpe-short-desc"><?php esc_html_e('Short description', 'brikpanel'); ?></label>
-                        <textarea id="bpe-short-desc" rows="3" maxlength="500" placeholder="<?php esc_attr_e('Brief product summary...', 'brikpanel'); ?>"><?php echo esc_textarea($data['short_description']); ?></textarea>
-                        <div class="brikpanel-pe-char-count"><span id="bpe-short-desc-count"><?php echo strlen($data['short_description']); ?></span>/500</div>
+                    <div class="brikpanel-pe-field" data-editor-field="short-desc">
+                        <label><?php esc_html_e('Short description', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pe-editor-toolbar">
+                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
+                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
+                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
+                            </button>
+                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            </button>
+                        </div>
+                        <div class="brikpanel-pe-editor" id="bpe-short-desc" contenteditable="true" data-placeholder="<?php esc_attr_e('Brief product summary...', 'brikpanel'); ?>"><?php echo wp_kses_post($data['short_description']); ?></div>
+                        <textarea class="brikpanel-pe-editor-source" id="bpe-short-desc-source" spellcheck="false" hidden><?php echo esc_textarea($data['short_description']); ?></textarea>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -568,7 +578,7 @@ class Brikpanel_Product_Editor {
                 <?php if (in_array('description', $visible, true)) : ?>
                 <!-- Description -->
                 <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-field">
+                    <div class="brikpanel-pe-field" data-editor-field="description">
                         <label><?php esc_html_e('Product description', 'brikpanel'); ?></label>
                         <div class="brikpanel-pe-editor-toolbar">
                             <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
@@ -576,8 +586,12 @@ class Brikpanel_Product_Editor {
                             <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
                                 <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
                             </button>
+                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            </button>
                         </div>
                         <div class="brikpanel-pe-editor" id="bpe-description" contenteditable="true"><?php echo wp_kses_post($data['description']); ?></div>
+                        <textarea class="brikpanel-pe-editor-source" id="bpe-description-source" spellcheck="false" hidden><?php echo esc_textarea($data['description']); ?></textarea>
                     </div>
                 </div>
                 <?php endif; ?>
@@ -906,6 +920,13 @@ class Brikpanel_Product_Editor {
             } catch (\Throwable $e) { /* skip */ }
         }
 
+        // ACF only hooks add_meta_boxes during load-post.php / load-post-new.php,
+        // which never fires on the BrikPanel product editor page. Without this
+        // bridge every ACF field group targeting `product` is silently dropped.
+        if (function_exists('brikpanel_bootstrap_acf_post_metaboxes')) {
+            brikpanel_bootstrap_acf_post_metaboxes($post, 'product');
+        }
+
         do_action('add_meta_boxes', 'product', $post);
         do_action('add_meta_boxes_product', $post);
 
@@ -978,6 +999,18 @@ class Brikpanel_Product_Editor {
         if ($boxes_html) {
             echo '<div class="brikpanel-pe-card brikpanel-pe-metaboxes-wrap">';
             echo '<label>' . esc_html__('Additional fields', 'brikpanel') . '</label>';
+            // Emit ACF's hidden form-data block (_acf_nonce, _acf_post_id,
+            // _acf_screen, _acf_changed) so that when the BrikPanel save
+            // endpoint forwards this subtree's inputs, ACF's save_post handler
+            // can verify the `post` nonce and run acf_save_post() against the
+            // correct target post. Without this block ACF silently drops the
+            // entire `$_POST['acf']` payload on save.
+            if (function_exists('acf_form_data')) {
+                acf_form_data([
+                    'screen'  => 'post',
+                    'post_id' => (int) $product_id,
+                ]);
+            }
             echo '<div id="poststuff"><div id="post-body" class="metabox-holder columns-1"><div id="postbox-container-2" class="postbox-container"><div id="normal-sortables" class="meta-box-sortables ui-sortable">';
             echo $boxes_html;
             echo '</div></div></div></div>';
@@ -1757,7 +1790,7 @@ class Brikpanel_Product_Editor {
         }
         $product->set_catalog_visibility($catalog_vis);
 
-        $product->set_short_description(sanitize_textarea_field(wp_unslash($_POST['short_description'] ?? '')));
+        $product->set_short_description(wp_kses_post(wp_unslash($_POST['short_description'] ?? '')));
         $product->set_description(wp_kses_post(wp_unslash($_POST['description'] ?? '')));
 
         // Price (simple products only)
@@ -2054,7 +2087,22 @@ class Brikpanel_Product_Editor {
             $type = $product->get_type();
             if ($type) $post_type_key = $type;
         }
+        // WooCommerce registers WC_Meta_Box_Product_Data::save and
+        // WC_Meta_Box_Product_Images::save on woocommerce_process_product_meta
+        // at priority 10/20. Those handlers read the *full* WC metabox form
+        // from $_POST and reset any property whose field is missing — which
+        // would wipe our downloadable/virtual/images/etc. since we post a
+        // condensed payload. Unhook them for the duration of the hook so only
+        // third-party extensions (which only read their own $_POST fields) run.
+        $_wc_data_save = ['WC_Meta_Box_Product_Data', 'save'];
+        $_wc_img_save  = ['WC_Meta_Box_Product_Images', 'save'];
+        $_removed = [
+            'data'   => remove_action('woocommerce_process_product_meta', $_wc_data_save, 10),
+            'images' => remove_action('woocommerce_process_product_meta', $_wc_img_save, 20),
+        ];
         do_action('woocommerce_process_product_meta', $saved_id, $post_obj);
+        if ($_removed['data'])   add_action('woocommerce_process_product_meta', $_wc_data_save, 10, 2);
+        if ($_removed['images']) add_action('woocommerce_process_product_meta', $_wc_img_save, 20, 2);
         do_action('woocommerce_process_product_meta_' . $post_type_key, $saved_id);
         // `woocommerce_admin_process_product_object` lets plugins mutate the
         // WC_Product instance itself before the caller persists it. We fetch

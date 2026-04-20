@@ -302,6 +302,12 @@ class Brikpanel_Products_List {
                         <?php esc_html_e('Draft', 'brikpanel'); ?>
                         <span class="brikpanel-pl-tab-count" data-count="draft"><?php echo esc_html($draft); ?></span>
                     </button>
+                    <?php if ($private_c > 0) : ?>
+                    <button class="brikpanel-pl-tab" data-status="private">
+                        <?php esc_html_e('Private', 'brikpanel'); ?>
+                        <span class="brikpanel-pl-tab-count" data-count="private"><?php echo esc_html($private_c); ?></span>
+                    </button>
+                    <?php endif; ?>
                     <?php if ($trash > 0) : ?>
                     <button class="brikpanel-pl-tab" data-status="trash">
                         <?php esc_html_e('Trash', 'brikpanel'); ?>

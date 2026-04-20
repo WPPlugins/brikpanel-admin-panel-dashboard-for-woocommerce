@@ -412,7 +412,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_taxonomy_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-taxonomy.css',
             [],
-            BRIKPANEL_VERSION . '.2'
+            BRIKPANEL_VERSION . '.5'
         );
     }
 
@@ -423,7 +423,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_category_enhancements',
             BRIKPANEL_URL . 'front-end/products/brikpanel-category-enhancements.js',
             ['jquery'],
-            BRIKPANEL_VERSION . '.1',
+            BRIKPANEL_VERSION . '.4',
             true
         );
 
@@ -446,14 +446,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION
+            BRIKPANEL_VERSION . '.1'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery'],
-            BRIKPANEL_VERSION,
+            BRIKPANEL_VERSION . '.1',
             true
         );
 
@@ -542,6 +542,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'tax_only_confirm'    => __('Wipe the selected taxonomies (categories/tags/attributes/brands)? This cannot be undone.', 'brikpanel'),
                 'export_starting'     => __('Preparing export...', 'brikpanel'),
                 'export_no_selection' => __('No products selected for export.', 'brikpanel'),
+                'more_categories'     => __('%d more categories', 'brikpanel'),
             ],
         ]);
     }
@@ -601,6 +602,23 @@ function brikpanel_enqueue_woo_assets($hook) {
                     // directly here loads the editor bundle.
                     do_action('rank_math/admin/enqueue_scripts');
                 } catch (\Throwable $e) { /* skip */ }
+            }
+
+            // ACF — if any `acf-*` metabox is picked, enqueue ACF's input +
+            // uploader assets so file/image/gallery/repeater fields actually
+            // function inside the BrikPanel editor. ACF's own enqueue runs at
+            // priority 20 which has already fired by the time this block runs
+            // at priority 99; brikpanel_bootstrap_acf_assets() therefore calls
+            // the assets instance synchronously.
+            $has_acf_selected = false;
+            foreach ($selected_metaboxes as $sid) {
+                if (is_string($sid) && strpos($sid, 'acf-') === 0) {
+                    $has_acf_selected = true;
+                    break;
+                }
+            }
+            if ($has_acf_selected && function_exists('brikpanel_bootstrap_acf_assets')) {
+                brikpanel_bootstrap_acf_assets();
             }
 
             // Restore real page context so the rest of our own enqueues and
@@ -684,6 +702,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'select_file'      => __('Select downloadable file', 'brikpanel'),
                 'no_files'         => __('No files added yet.', 'brikpanel'),
                 'file_name'        => __('File name', 'brikpanel'),
+                'choose_file'      => __('Choose from media library', 'brikpanel'),
                 'remove'           => __('Remove', 'brikpanel'),
                 'tag_placeholder'  => __('Type and press Enter to add a tag...', 'brikpanel'),
                 'in_stock'         => __('In stock', 'brikpanel'),

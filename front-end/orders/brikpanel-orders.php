@@ -236,6 +236,13 @@ function brikpanel_collect_product_metaboxes() {
     // SEOPress — similar, registers via add_meta_boxes with screen check
     // inside callback. Nothing extra needed here.
 
+    // ACF only hooks add_meta_boxes during load-post.php / load-post-new.php,
+    // which never fires on the BrikPanel settings page. Bridge it explicitly
+    // so ACF field groups targeting `product` become pickable here.
+    if (function_exists('brikpanel_bootstrap_acf_post_metaboxes')) {
+        brikpanel_bootstrap_acf_post_metaboxes($probe_post, 'product');
+    }
+
     do_action('add_meta_boxes', 'product', $probe_post);
     do_action('add_meta_boxes_product', $probe_post);
 

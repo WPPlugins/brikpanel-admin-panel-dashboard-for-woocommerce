@@ -67,3 +67,61 @@ function brikpanel_admin_order_exclusion_sql( $hpos, $id_column = '' ) {
         'args' => $admin_ids,
     ];
 }
+
+/**
+ * Force ACF to register its per-field-group metaboxes against the given
+ * product post object. ACF only hooks `add_meta_boxes` from inside
+ * `load-post.php` / `load-post-new.php`, neither of which fires on the
+ * BrikPanel custom product editor page — so without this bridge any ACF
+ * field group targeting `product` is silently dropped from the metabox
+ * picker and from the rendered editor.
+ *
+ * Calls ACF_Form_Post::add_meta_boxes() directly so we do not add a
+ * duplicate listener on `add_meta_boxes` (which would re-emit boxes on
+ * every subsequent call during the same request).
+ *
+ * @param WP_Post|object $post A product post (or stub with ID/post_type).
+ * @param string         $post_type The post type to register boxes against. Default 'product'.
+ * @return void
+ */
+function brikpanel_bootstrap_acf_post_metaboxes( $post, $post_type = 'product' ) {
+    if ( ! function_exists( 'acf_get_instance' ) ) {
+        return;
+    }
+    $form_post = acf_get_instance( 'ACF_Form_Post' );
+    if ( ! $form_post || ! method_exists( $form_post, 'add_meta_boxes' ) ) {
+        return;
+    }
+    try {
+        $form_post->add_meta_boxes( $post_type, $post );
+    } catch ( \Throwable $e ) {
+        // Swallow — ACF misconfiguration should not break the editor page.
+    }
+}
+
+/**
+ * Enqueue ACF's input + uploader assets on a page that is not the native
+ * post edit screen. ACF's `admin_enqueue_scripts` callback runs at
+ * priority 20; BrikPanel's product-editor enqueue runs at priority 99,
+ * so by the time we call `acf_enqueue_scripts()` the native enqueue hook
+ * has already fired. We therefore also force the assets class to run
+ * enqueue_scripts() synchronously.
+ *
+ * @return void
+ */
+function brikpanel_bootstrap_acf_assets() {
+    if ( ! function_exists( 'acf_enqueue_scripts' ) ) {
+        return;
+    }
+    acf_enqueue_scripts( array( 'uploader' => true ) );
+    if ( function_exists( 'acf_get_instance' ) ) {
+        $assets = acf_get_instance( 'ACF_Assets' );
+        if ( $assets && method_exists( $assets, 'enqueue_scripts' ) ) {
+            try {
+                $assets->enqueue_scripts();
+            } catch ( \Throwable $e ) {
+                // Skip — asset loading failure should not break the editor page.
+            }
+        }
+    }
+}

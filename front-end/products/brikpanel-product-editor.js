@@ -310,7 +310,12 @@
             $row.append('<svg class="brikpanel-pe-download-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>');
             var $info = $('<div class="brikpanel-pe-download-info">');
             $info.append('<input type="text" class="brikpanel-pe-download-name" value="' + esc(d.name) + '" placeholder="' + (PE.i18n.file_name || 'File name') + '">');
-            $info.append('<span class="brikpanel-pe-download-url" title="' + esc(d.file) + '">' + esc(d.file) + '</span>');
+            var $urlRow = $('<div class="brikpanel-pe-download-url-row">');
+            $urlRow.append('<input type="url" class="brikpanel-pe-download-url" value="' + esc(d.file) + '" placeholder="https://…" spellcheck="false">');
+            $urlRow.append('<button type="button" class="brikpanel-pe-download-browse" title="' + (PE.i18n.choose_file || 'Choose file') + '">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>' +
+                '</button>');
+            $info.append($urlRow);
             $row.append($info);
             var $rm = $('<button type="button" class="brikpanel-pe-download-remove" title="' + (PE.i18n.remove || 'Remove') + '">&times;</button>');
             $rm.on('click', function () { removeDownload(idx); });
@@ -325,6 +330,40 @@
                 state.downloads[idx].name = this.value;
                 state.dirty = true;
             }
+        });
+
+        // Update URL on input — lets users correct or replace a link in place.
+        $list.find('.brikpanel-pe-download-url').on('input', function () {
+            var idx = parseInt($(this).closest('.brikpanel-pe-download-item').data('idx'), 10);
+            if (state.downloads[idx]) {
+                state.downloads[idx].file = this.value;
+                state.dirty = true;
+            }
+        });
+
+        // Media library picker to replace the current file URL.
+        $list.find('.brikpanel-pe-download-browse').on('click', function (e) {
+            e.preventDefault();
+            var $item = $(this).closest('.brikpanel-pe-download-item');
+            var idx = parseInt($item.data('idx'), 10);
+            if (!state.downloads[idx]) return;
+            var frame = wp.media({
+                title: PE.i18n.select_file || 'Select downloadable file',
+                multiple: false,
+                button: { text: PE.i18n.select || 'Select' }
+            });
+            frame.on('open', enableClickToToggle);
+            frame.on('close', disableClickToToggle);
+            frame.on('select', function () {
+                var att = frame.state().get('selection').first().toJSON();
+                state.downloads[idx].file = att.url;
+                if (!state.downloads[idx].name) {
+                    state.downloads[idx].name = att.title || att.filename || 'File';
+                }
+                state.dirty = true;
+                renderDownloads();
+            });
+            frame.open();
         });
     }
 
@@ -394,7 +433,26 @@
         });
     }
 
-    function initCharCounter() { $('#bpe-short-desc').on('input', function () { $('#bpe-short-desc-count').text(this.value.length); }); }
+    function initCharCounter() { /* char counter removed — short description now supports HTML with no length limit */ }
+
+    /* Keep editor contenteditable in sync with its HTML-source textarea. */
+    function syncEditorFromSource($field) {
+        var $editor = $field.find('.brikpanel-pe-editor');
+        var $source = $field.find('.brikpanel-pe-editor-source');
+        if ($source.is(':visible') || !$source.prop('hidden')) {
+            $editor.html($source.val());
+        }
+    }
+
+    function getEditorHtml(id) {
+        var $field = $('#' + id).closest('[data-editor-field]');
+        var $source = $field.find('.brikpanel-pe-editor-source');
+        if (!$source.prop('hidden')) {
+            // HTML source mode is active — trust the textarea value.
+            return $source.val();
+        }
+        return $('#' + id).html();
+    }
 
     function initCategorySearch() {
         $('#bpe-cat-search').on('input', function () {
@@ -431,7 +489,44 @@
 
     function initEditor() {
         $('.brikpanel-pe-editor-toolbar button').on('click', function (e) {
-            e.preventDefault(); document.execCommand($(this).data('cmd'), false, null); $('#bpe-description').focus();
+            e.preventDefault();
+            var cmd = $(this).data('cmd');
+            var $field = $(this).closest('[data-editor-field]');
+            var $editor = $field.find('.brikpanel-pe-editor');
+            var $source = $field.find('.brikpanel-pe-editor-source');
+
+            if (cmd === 'html') {
+                var isSource = !$source.prop('hidden');
+                if (isSource) {
+                    // Switch back to visual
+                    $editor.html($source.val());
+                    $source.prop('hidden', true);
+                    $editor.prop('hidden', false);
+                    $(this).removeClass('is-active');
+                    $field.find('.brikpanel-pe-editor-toolbar button').not(this).prop('disabled', false);
+                    $editor.focus();
+                } else {
+                    // Switch to HTML source
+                    $source.val($editor.html());
+                    $editor.prop('hidden', true);
+                    $source.prop('hidden', false);
+                    $(this).addClass('is-active');
+                    $field.find('.brikpanel-pe-editor-toolbar button').not(this).prop('disabled', true);
+                    $source.focus();
+                }
+                state.dirty = true;
+                return;
+            }
+
+            // Regular formatting commands operate on visual editor only.
+            if (!$source.prop('hidden')) return;
+            document.execCommand(cmd, false, null);
+            $editor.focus();
+        });
+
+        // Keep textarea value live so autosave/submit always reads fresh HTML.
+        $(document).on('input', '.brikpanel-pe-editor-source', function () {
+            state.dirty = true;
         });
     }
 
@@ -795,7 +890,7 @@
         var sep = PE.decimal_sep || ',';
         var data = { action: 'brikpanel_save_product', security: PE.nonce,
             product_id: $('#bpe-product-id').val() || 0, status: status, name: name,
-            short_description: $('#bpe-short-desc').val(), description: $('#bpe-description').html(),
+            short_description: getEditorHtml('bpe-short-desc'), description: getEditorHtml('bpe-description'),
             sku: $('#bpe-sku').val(), is_variable: isVar ? 1 : 0 };
 
         // Password protected
@@ -1158,7 +1253,7 @@
             $('#bpe-seo-title-count').text(this.value.length);
         });
         $('#bpe-seo-desc').on('input', function () {
-            var val = this.value || $('#bpe-short-desc').val() || '';
+            var val = this.value || ($('#bpe-short-desc').text() || '').trim();
             $('#bpe-seo-preview-desc').text(val);
             $('#bpe-seo-desc-count').text(this.value.length);
         });

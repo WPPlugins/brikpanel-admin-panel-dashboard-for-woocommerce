@@ -3,18 +3,18 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.1.5
+Stable tag: 2.1.6
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Free WooCommerce dashboard plugin: bulk editor, inventory management, order management, live visitors & conversion tracking. No subscription.
+Free WooCommerce dashboard plugin & Shopify alternative: bulk editor, inventory management, order management, live visitors & conversion tracking.
 
 == Description ==
 
 https://www.youtube.com/watch?v=cBJYPE1akJk
 
-**BrikPanel turns the default WooCommerce admin into a clean, fast, all-in-one store cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions.
+**BrikPanel turns the default WooCommerce admin into a clean, fast, all-in-one store cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions. A self-hosted **Shopify alternative for WooCommerce** store owners who want to own their data, their products, and their customer list — no monthly platform fee, no transaction fee.
 
 It is a free WooCommerce admin plugin built by a developer who shipped 1000+ WooCommerce stores and got tired of every workflow taking five extra clicks.
 
@@ -26,6 +26,7 @@ It is a free WooCommerce admin plugin built by a developer who shipped 1000+ Woo
 * Agencies handing off stores to non-technical clients who need a **simplified WooCommerce admin**
 * Anyone who needs to **bulk edit WooCommerce products** — including variations — without a premium plugin
 * Developers who want a **WooCommerce dashboard plugin** that does not slow down the storefront
+* Shop owners migrating from Shopify who want a familiar, modern admin for their WooCommerce store — a free, self-hosted **Shopify alternative**
 
 == What you get (all free) ==
 
@@ -207,6 +208,7 @@ Many store owners pay monthly subscriptions to external SaaS tools that do parts
 * **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, and geographic data without sending any data to a third-party service.
 * **ATUM** is the most popular WooCommerce inventory plugin — excellent but heavy. BrikPanel is a simpler **ATUM alternative** built into a full admin redesign.
 * Works as a free alternative to Metorik for store owners who want their analytics to stay on their own server.
+* **Shopify alternative for WooCommerce** — if you want the clean, focused admin experience of Shopify but your data, your customers, and your products to stay on your own server, BrikPanel is the free, self-hosted way to get there.
 
 Your data stays on your server. No external account, no monthly fee, no premium upgrade path — every feature on this page is in the free version.
 
@@ -243,6 +245,10 @@ Yes. Every feature on this page is in the free version. There is no premium tier
 = Is BrikPanel a self-hosted WooCommerce analytics solution? =
 
 Yes. BrikPanel gives you a complete WooCommerce analytics suite that runs entirely on your own server with no external dependencies. Sales analytics, product reports, conversion tracking, and customer data are all included — nothing is sent to any third-party SaaS.
+
+= Is BrikPanel a free Shopify alternative for WooCommerce? =
+
+Yes, for store owners who want to stay self-hosted. BrikPanel gives your WooCommerce store the clean, modern admin experience of Shopify — product list with inline editing, bulk price and stock updates, live visitors, conversion tracking, geographic analytics, a branded login page — but your storefront, your customer data, and your orders stay on your own server. No monthly platform fee, no transaction fee, no vendor lock-in. If you were evaluating Shopify but want to own your stack, this is the **Shopify alternative for WooCommerce** we built for that exact use case.
 
 = Is BrikPanel an ATUM alternative for inventory management? =
 
@@ -325,6 +331,15 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
+= 2.1.6 (2026-04-20) =
+* New: "Private" status filter on the product list — quickly isolate products that are published privately alongside the existing All / Published / Draft / Trash tabs
+* New: Hover popover for the Category column in the product list — the main category stays inline and a "+N" badge reveals every remaining category on hover, so products assigned to multiple categories no longer hide their taxonomy
+* New: Visual / HTML toggle on both the short description and full description editors in the simplified product editor — paste raw HTML without losing formatting, switch back to the rich-text view at any time
+* Improvement: ACF (Advanced Custom Fields) and other third-party metabox compatibility hardened — ACF field groups targeting the `product` post type now bootstrap, render, and save correctly on the BrikPanel product editor (file, image, gallery, repeater, true/false and text fields all tested). The `_acf_nonce` / `_acf_post_id` payload is emitted so save round-trips validate. Applies to both simple and variable products
+* Improvement: "Additional fields" / third-party metabox card redesigned — inputs no longer overflow the right edge of the card, JavaScript-driven fields (ACF, custom pickers) receive their init payload, and text/number inputs are now fully editable across every registered metabox
+* Improvement: Category list rows on the categories page are now more compact — reduced vertical padding and tighter line-height so more categories fit on screen without scrolling
+* Improvement: Downloadable product file URLs are now editable in place — the file input accepts direct edits and the media library browse button replaces the existing file instead of requiring a delete-and-reupload cycle
+
 = 2.1.5 (2026-04-17) =
 * New: Inline stock-status toggle in the product list — flip "In stock / Out of stock" directly from the row without opening a popup, for both simple and variable products
 * New: "Columns" dropdown above the product list — hide the columns you don't need (SKU, Price, Stock, Category, Status, Image) and the preference is remembered per user
@@ -342,7 +357,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 * New: Product tags support in the simplified product editor with autocomplete suggestions
 * New: Cost of Goods Sold (COGS) field support when enabled in WooCommerce settings
 * Improvement: Enhanced SEO plugin compatibility — Yoast SEO, Rank Math, AIOSEO, and SEOPress metaboxes now load correctly on the BrikPanel product editor
-,* Improvement: Better admin body class handling for modern product edit and classic navigation modes
+* Improvement: Better admin body class handling for modern product edit and classic navigation modes
 
 = 2.0.7 (2026-04-12) =
 * Comprehensive settings have been added to the product editing page.
@@ -413,14 +428,3 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 * Improvement: WooCommerce 9.4 compatibility
 * Improvement: Redesigned UI with enhanced navigation
 * Bug fix: Various minor fixes
-
-== Upgrade Notice ==
-
-= 2.1.5 =
-Inline stock-status toggle, hideable product list columns, dashboard widgets repositioning, login fallback for WP Hide compatibility, and a cleaner admin notices experience on the BrikPanel settings tab.
-
-= 2.1.0 =
-New review request notices, redesigned welcome tour, admin notice suppression, product tags, shipping weight/dimensions, COGS support, and improved SEO plugin compatibility.
-
-= 2.0.0 =
-Major release. New modern WooCommerce dashboard, full bulk editor with variation support, inventory management workspace, custom login page, coupon manager, conversion tracking, and 3D geographic analytics. Backup before upgrading.
