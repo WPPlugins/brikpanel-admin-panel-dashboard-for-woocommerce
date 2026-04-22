@@ -29,6 +29,22 @@
 
         // Set data-description for hover tooltip
         setupDescriptionTooltips();
+
+        // Wrap row-actions children so the grid 0fr -> 1fr hover expansion
+        // animates to natural content height without clipping wrapped actions.
+        wrapRowActions();
+    }
+
+    // =========================================================================
+    // ROW ACTIONS WRAPPER
+    // =========================================================================
+
+    function wrapRowActions() {
+        $('#the-list .row-actions').each(function () {
+            var $ra = $(this);
+            if ($ra.children('.brikpanel-row-actions-inner').length) return;
+            $ra.contents().wrapAll('<span class="brikpanel-row-actions-inner"></span>');
+        });
     }
 
     // =========================================================================

@@ -328,23 +328,33 @@ body.taxonomy-product_tag .wp-list-table .column-name a:hover {
     color: var(--bpl-primary);
 }
 
-/* Row actions - collapsed by default, expand on hover */
+/* Row actions - collapsed by default, expand to natural content height on hover.
+   Uses grid-template-rows 0fr -> 1fr so any number of wrapped action lines fit. */
 body.taxonomy-product_cat .row-actions,
 body.taxonomy-product_tag .row-actions,
 body.product_page_product_attributes .row-actions {
+    display: grid;
+    grid-template-rows: 0fr;
     opacity: 0;
-    max-height: 0;
-    overflow: hidden;
     margin: 0 !important;
     padding: 0 !important;
-    transition: opacity 0.15s, max-height 0.2s, padding 0.2s;
+    transition: grid-template-rows 0.25s cubic-bezier(.4,0,.2,1),
+                opacity 0.15s,
+                padding 0.2s;
+}
+
+body.taxonomy-product_cat .row-actions > .brikpanel-row-actions-inner,
+body.taxonomy-product_tag .row-actions > .brikpanel-row-actions-inner,
+body.product_page_product_attributes .row-actions > .brikpanel-row-actions-inner {
+    overflow: hidden;
+    min-height: 0;
 }
 
 body.taxonomy-product_cat tr:hover .row-actions,
 body.taxonomy-product_tag tr:hover .row-actions,
 body.product_page_product_attributes tr:hover .row-actions {
+    grid-template-rows: 1fr;
     opacity: 1;
-    max-height: 2rem;
     padding-top: 0.25rem !important;
 }
 

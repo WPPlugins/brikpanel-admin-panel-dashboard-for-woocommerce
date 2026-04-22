@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.1.7
+Stable tag: 2.1.8
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -331,7 +331,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 2.1.7 (2026-04-20) =
+= 2.1.8 (2026-04-20) =
 * Improvement: New "Force native login submission" toggle under WooCommerce → Settings → BrikPanel → Login Page for custom authentication plugins that aren't auto-detected, plus a `brikpanel_disable_ajax_login` filter hook for developers. When any of these conditions trigger, the AJAX login endpoint is no longer registered at all, reducing the attack surface
 
 = 2.1.6 (2026-04-20) =
