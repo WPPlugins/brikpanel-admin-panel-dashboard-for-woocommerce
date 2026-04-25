@@ -91,10 +91,10 @@
         $heading.wrap($header);
         $header = $heading.parent();
 
-        // Move search into header
-        var $searchBox = $searchForm.find('.search-box');
-        $searchBox.appendTo($header);
-        $searchForm.remove();
+        // Move the whole <form> into the header. Moving only `.search-box`
+        // strands the input+submit outside any form, so clicking the button
+        // or pressing Enter no longer triggers a GET to edit-tags.php.
+        $searchForm.appendTo($header);
 
         // Style adjustments via class
         $header.addClass('brikpanel-cat-header');

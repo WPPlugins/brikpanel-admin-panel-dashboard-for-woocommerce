@@ -58,7 +58,7 @@ class Brikpanel_Login {
      */
     private function should_disable_ajax_login() {
         // Manual override — always wins over auto-detection.
-        if ( get_option( 'brikpanel_login_force_native', 'no' ) === 'yes' ) {
+        if ( get_option( 'brikpanel_login_force_native', 'yes' ) === 'yes' ) {
             return true;
         }
 

@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
  * @param string|null $end_date_gmt   End date in GMT (Y-m-d H:i:s format).
  * @return int Successful order count.
  */
-function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_gmt = null) {
+function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false) {
     global $wpdb;
 
     $include_statuses = ['wc-processing', 'wc-completed'];
@@ -39,6 +39,12 @@ function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_
     $query_sql .= $exclusion['sql'];
     $query_args = array_merge( $query_args, $exclusion['args'] );
 
+    if ( $exclude_marketplace ) {
+        $mp_exclusion = brikpanel_marketplace_order_exclusion_sql( $is_hpos );
+        $query_sql   .= $mp_exclusion['sql'];
+        $query_args   = array_merge( $query_args, $mp_exclusion['args'] );
+    }
+
     if ($start_date_gmt) {
         $query_sql .= " AND {$date_column_name} >= %s";
         $query_args[] = $start_date_gmt;
@@ -61,7 +67,7 @@ function brikpanel_get_successful_order_count($start_date_gmt = null, $end_date_
  * @param string|null $end_date_gmt   End date in GMT (Y-m-d H:i:s format).
  * @return int Order count matching the given statuses.
  */
-function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = null, $end_date_gmt = null) {
+function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false) {
     global $wpdb;
 
     if (empty($statuses)) {
@@ -88,6 +94,12 @@ function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = n
     $query_sql .= $exclusion['sql'];
     $query_args = array_merge( $query_args, $exclusion['args'] );
 
+    if ( $exclude_marketplace ) {
+        $mp_exclusion = brikpanel_marketplace_order_exclusion_sql( $is_hpos );
+        $query_sql   .= $mp_exclusion['sql'];
+        $query_args   = array_merge( $query_args, $mp_exclusion['args'] );
+    }
+
     if ($start_date_gmt) {
         $query_sql .= " AND {$date_column_name} >= %s";
         $query_args[] = $start_date_gmt;
@@ -109,7 +121,7 @@ function brikpanel_get_order_count_by_status($statuses = [], $start_date_gmt = n
  * @param string|null $end_date_gmt   End date in GMT (Y-m-d H:i:s format).
  * @return int Total order count.
  */
-function brikpanel_get_total_orders_count($start_date_gmt = null, $end_date_gmt = null) {
+function brikpanel_get_total_orders_count($start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false) {
     global $wpdb;
 
     $exclude_statuses = ['trash', 'auto-draft'];
@@ -133,6 +145,12 @@ function brikpanel_get_total_orders_count($start_date_gmt = null, $end_date_gmt 
     $exclusion = brikpanel_admin_order_exclusion_sql( $is_hpos, 'ID' );
     $query_sql .= $exclusion['sql'];
     $query_args = array_merge( $query_args, $exclusion['args'] );
+
+    if ( $exclude_marketplace ) {
+        $mp_exclusion = brikpanel_marketplace_order_exclusion_sql( $is_hpos );
+        $query_sql   .= $mp_exclusion['sql'];
+        $query_args   = array_merge( $query_args, $mp_exclusion['args'] );
+    }
 
     if ($start_date_gmt) {
         $query_sql .= " AND {$date_column_name} >= %s";

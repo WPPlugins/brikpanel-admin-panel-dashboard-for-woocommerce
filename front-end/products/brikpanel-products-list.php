@@ -63,6 +63,32 @@ class Brikpanel_Products_List {
             'category' => ['label' => __('Category', 'brikpanel'), 'default' => true],
             'status'   => ['label' => __('Status', 'brikpanel'),   'default' => true],
         ];
+
+        // Surface columns contributed by SEO / 3rd-party plugins (Yoast, Rank
+        // Math, ASE, etc.) in the Columns dropdown so they can be toggled.
+        // Keys are the original column IDs from the manage_{post_type}_posts_columns
+        // filter; collisions with native keys keep the native definition.
+        //
+        // Restricted to AJAX context: many plugins register their column
+        // callbacks only during edit.php / wp_doing_ajax(), and replaying
+        // those filters on a non-edit admin page can trigger PHP notices
+        // from callbacks that assume an edit-screen baseline. The Columns
+        // dropdown picks up extras dynamically from the AJAX response on
+        // the JS side, so omitting them here costs nothing.
+        if (class_exists('Brikpanel_ASE_Bridge') && wp_doing_ajax()) {
+            $extras = Brikpanel_ASE_Bridge::get_extra_columns('product');
+            foreach ($extras as $col_id => $label) {
+                if (isset($defs[$col_id])) {
+                    continue;
+                }
+                $defs[$col_id] = [
+                    'label'   => ($label !== '' ? $label : $col_id),
+                    'default' => true,
+                    'extra'   => true,
+                ];
+            }
+        }
+
         return apply_filters('brikpanel_products_columns', $defs, get_current_user_id());
     }
 
@@ -105,9 +131,14 @@ class Brikpanel_Products_List {
         wp_send_json_success(['columns' => self::get_user_columns()]);
     }
 
-    const BULK_BATCH_UPDATE      = 50;
-    const BULK_BATCH_DELETE      = 50;
-    const BULK_BATCH_DELETE_FAST = 200;
+    // Conservative defaults sized for shared hosting (low memory_limit and
+    // short max_execution_time). Filterable per-job via brikpanel_bulk_batch_size.
+    // Update touches WooCommerce object cache + variations per product, so it
+    // is the heaviest path; fast-delete uses raw SQL so can run wider batches.
+    const BULK_BATCH_UPDATE      = 20;
+    const BULK_BATCH_DELETE      = 20;
+    const BULK_BATCH_DELETE_FAST = 100;
+    const BULK_MAX_IDS           = 50000;
     const BULK_JOB_TRANSIENT     = 'brikpanel_bulk_job_';
     const BULK_JOB_TTL           = HOUR_IN_SECONDS;
 
@@ -241,7 +272,13 @@ class Brikpanel_Products_List {
         $column_state = self::get_user_columns();
         $table_attrs  = '';
         foreach ($column_state as $col_id => $visible) {
-            if (!$visible) {
+            if ($visible) {
+                continue;
+            }
+            // Native columns hide via `data-hide-<id>` + matching CSS rule.
+            // Extra (3rd-party) columns have dynamic IDs, so JS toggles a
+            // `bpl-col-hidden` class on their <th>/<td> instead.
+            if (empty($column_defs[$col_id]['extra'])) {
                 $table_attrs .= ' data-hide-' . esc_attr($col_id) . '="1"';
             }
         }
@@ -342,12 +379,21 @@ class Brikpanel_Products_List {
                             <?php esc_html_e('Columns', 'brikpanel'); ?>
                         </button>
                         <div class="brikpanel-pl-columns-popover" id="bpl-columns-popover" role="menu" hidden>
-                            <?php foreach ($column_defs as $col_id => $def) :
+                            <?php
+                            $has_extra = false;
+                            foreach ($column_defs as $col_id => $def) :
                                 $locked  = !empty($def['locked']);
                                 $checked = !empty($column_state[$col_id]);
-                                ?>
-                                <label class="brikpanel-pl-columns-item<?php echo $locked ? ' is-locked' : ''; ?>">
+                                $extra   = !empty($def['extra']);
+                                if ($extra && !$has_extra) :
+                                    $has_extra = true; ?>
+                                    <div class="brikpanel-pl-columns-divider" role="separator" aria-hidden="true">
+                                        <?php esc_html_e('Plugin columns', 'brikpanel'); ?>
+                                    </div>
+                                <?php endif; ?>
+                                <label class="brikpanel-pl-columns-item<?php echo $locked ? ' is-locked' : ''; ?><?php echo $extra ? ' is-extra' : ''; ?>">
                                     <input type="checkbox" data-col="<?php echo esc_attr($col_id); ?>"
+                                        <?php if ($extra) echo ' data-extra="1"'; ?>
                                         <?php checked($checked); ?>
                                         <?php disabled($locked); ?>>
                                     <span><?php echo esc_html($def['label']); ?></span>
@@ -848,6 +894,12 @@ class Brikpanel_Products_List {
         $query = new WP_Query($args);
         $products = [];
 
+        // Resolve once per request: third-party (ASE etc.) extra columns
+        // contributed via manage_{post_type}_posts_columns filter.
+        $extra_columns = class_exists('Brikpanel_ASE_Bridge')
+            ? Brikpanel_ASE_Bridge::get_extra_columns('product')
+            : [];
+
         foreach ($query->posts as $post) {
             $product = wc_get_product($post->ID);
             if (!$product) continue;
@@ -876,6 +928,18 @@ class Brikpanel_Products_List {
                 }
             }
 
+            // Render extra column cells contributed by ASE / other plugins.
+            $extra_cells = [];
+            if ($extra_columns) {
+                foreach ($extra_columns as $col_id => $col_label) {
+                    $extra_cells[$col_id] = Brikpanel_ASE_Bridge::render_cell('product', $col_id, $post->ID);
+                }
+            }
+
+            $extra_actions = class_exists('Brikpanel_ASE_Bridge')
+                ? Brikpanel_ASE_Bridge::get_row_actions($post)
+                : [];
+
             $products[] = [
                 'id'            => $post->ID,
                 'name'          => $product->get_name() ?? '',
@@ -895,6 +959,8 @@ class Brikpanel_Products_List {
                 'type'          => $product->get_type(),
                 'edit_url'      => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $post->ID),
                 'view_url'      => get_permalink($post->ID),
+                'extra_cells'   => (object) $extra_cells,
+                'extra_actions' => $extra_actions,
             ];
         }
 
@@ -905,12 +971,25 @@ class Brikpanel_Products_List {
         $private_count = isset($counts->private) ? (int) $counts->private : 0;
         $trash_count   = isset($counts->trash) ? (int) $counts->trash : 0;
 
+        // Visibility state for the extra (3rd-party) columns. Resolved here
+        // because AJAX context has those plugin hooks registered (some, like
+        // SEOPress, only register during wp_doing_ajax() / edit.php).
+        $extra_state = [];
+        if (!empty($extra_columns)) {
+            $col_state_now = self::get_user_columns();
+            foreach ($extra_columns as $col_id => $col_label) {
+                $extra_state[$col_id] = !empty($col_state_now[$col_id]);
+            }
+        }
+
         wp_send_json_success([
-            'products'   => $products,
-            'total'      => (int) $query->found_posts,
-            'pages'      => (int) $query->max_num_pages,
-            'page'       => $page,
-            'counts'     => [
+            'products'      => $products,
+            'total'         => (int) $query->found_posts,
+            'pages'         => (int) $query->max_num_pages,
+            'page'          => $page,
+            'extra_columns' => (object) $extra_columns,
+            'extra_columns_state' => (object) $extra_state,
+            'counts'        => [
                 'all'     => $publish_count + $draft_count + $private_count,
                 'publish' => $publish_count,
                 'draft'   => $draft_count,
@@ -1330,6 +1409,13 @@ class Brikpanel_Products_List {
             wp_send_json_error(['message' => __('No products found.', 'brikpanel')]);
         }
 
+        // Hard cap to keep the job transient and per-batch slicing bounded on
+        // very large stores. Operators on huge catalogs can raise via filter.
+        $max_ids = (int) apply_filters('brikpanel_bulk_max_ids', self::BULK_MAX_IDS, $job_type);
+        if (count($ids) > $max_ids) {
+            $ids = array_slice($ids, 0, $max_ids);
+        }
+
         // Collect and validate params per job type.
         $params = [];
         if ($job_type === 'update') {
@@ -1420,7 +1506,12 @@ class Brikpanel_Products_List {
 
         $slice = array_slice($payload['ids'], $offset, $batch_size);
 
-        @set_time_limit(0);
+        // Try to extend time limit but don't depend on it — many shared hosts
+        // disable set_time_limit entirely (disable_functions or safe_mode
+        // residue). Batch sizes are tuned to fit a 30s window without it.
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
         wp_suspend_cache_addition(true);
         wp_defer_term_counting(true);
 

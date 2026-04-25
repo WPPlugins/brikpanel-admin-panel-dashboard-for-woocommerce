@@ -204,6 +204,31 @@
         $('#bpe-var-toggle').on('change', syncVariableMode);
         syncVariableMode();
 
+        // Product type selector (enabled via "Product type selector" setting).
+        // The dropdown is the canonical source of truth for which WC product
+        // type the editor is creating. For backward compatibility, we keep
+        // #bpe-var-toggle mirrored to the variable-or-not derived flag so the
+        // existing pricing/inventory/variations show/hide logic continues to
+        // work unchanged.
+        var $productType = $('#bpe-product-type');
+        if ($productType.length) {
+            function isVariableType(t) {
+                if (!t) return false;
+                if (t === 'variable') return true;
+                return t.indexOf('variable-') === 0 || t.indexOf('variable_') === 0;
+            }
+            function syncProductType() {
+                var t = $productType.val();
+                var shouldBeVariable = isVariableType(t);
+                var $vt = $('#bpe-var-toggle');
+                if ($vt.is(':checked') !== shouldBeVariable) {
+                    $vt.prop('checked', shouldBeVariable).trigger('change');
+                }
+            }
+            $productType.on('change', syncProductType);
+            syncProductType();
+        }
+
         // When digital is on, hide shipping (no physical shipping)
         $('#bpe-digital-toggle').on('change', function () {
             var on = this.checked;
@@ -468,22 +493,62 @@
     }
 
     function addCategory() {
+        var $btn = $('#bpe-add-cat-btn');
+        if ($btn.prop('disabled')) return;
+
         var name = $.trim($('#bpe-new-cat-name').val());
         var parent = parseInt($('#bpe-new-cat-parent').val(), 10) || 0;
         if (!name) return;
-        $.post(PE.ajax_url, { action: 'brikpanel_add_category', security: PE.nonce, name: name, parent: parent }, function (r) {
-            if (r.success) {
-                var d = r.data, $li = $('<li data-name="' + esc(d.name.toLowerCase()) + '">');
-                $li.append('<label><input type="checkbox" name="category_ids[]" value="' + d.term_id + '" checked> ' + esc(d.name) + '</label>');
-                if (d.parent > 0) {
-                    var $p = $('.brikpanel-pe-cat-tree li').filter(function () { return $(this).find('> label input').val() == d.parent; });
-                    if ($p.length) { var $sub = $p.find('> ul.brikpanel-pe-cat-children'); if (!$sub.length) { $sub = $('<ul class="brikpanel-pe-cat-children">'); $p.append($sub); } $sub.append($li); }
-                    else $('.brikpanel-pe-cat-tree').append($li);
-                } else $('.brikpanel-pe-cat-tree').append($li);
-                $('#bpe-new-cat-parent').append('<option value="' + d.term_id + '">' + esc(d.name) + '</option>');
-                $('#bpe-new-cat-name').val('');
-                showToast(PE.i18n.category_added || 'Category added', 'success');
-            } else showToast(r.data.message || 'Error', 'error');
+
+        // Current client-side selection — preserved across the re-render so
+        // the user doesn't lose pending checkbox changes.
+        var selected = $('input[name="category_ids[]"]:checked').map(function () {
+            return this.value;
+        }).get();
+
+        $btn.prop('disabled', true);
+        $.post(PE.ajax_url, {
+            action: 'brikpanel_add_category',
+            security: PE.nonce,
+            name: name,
+            parent: parent,
+            selected_ids: selected
+        }, function (r) {
+            $btn.prop('disabled', false);
+            if (!r.success) {
+                showToast((r.data && r.data.message) || 'Error', 'error');
+                return;
+            }
+            var d = r.data;
+
+            // Swap checklist — server-rendered HTML keeps depth classes,
+            // hierarchical order, and the newly created term pre-checked.
+            $('.brikpanel-pe-cat-list').html(d.checklist_html);
+
+            // Rebuild parent dropdown while preserving the "— No parent —"
+            // sentinel and keeping the user's previously-selected parent
+            // if it still exists.
+            var prevParent = $('#bpe-new-cat-parent').val();
+            var $select = $('#bpe-new-cat-parent');
+            $select.find('option').not('[value="0"]').remove();
+            $select.append(d.options_html);
+            if (prevParent && $select.find('option[value="' + prevParent + '"]').length) {
+                $select.val(prevParent);
+            } else {
+                $select.val('0');
+            }
+
+            $('#bpe-new-cat-name').val('').focus();
+
+            // Re-run the search filter so the fresh DOM respects the
+            // active query instead of showing every item again.
+            var $search = $('#bpe-cat-search');
+            if ($search.val()) $search.trigger('input');
+
+            showToast(PE.i18n.category_added || 'Category added', 'success');
+        }).fail(function () {
+            $btn.prop('disabled', false);
+            showToast('Error', 'error');
         });
     }
 
@@ -893,6 +958,18 @@
             short_description: getEditorHtml('bpe-short-desc'), description: getEditorHtml('bpe-description'),
             sku: $('#bpe-sku').val(), is_variable: isVar ? 1 : 0 };
 
+        // Product type — only when the selector is enabled. Server falls
+        // back to the is_variable flag when missing. We send the selected
+        // type verbatim even if zero variations exist; the user may be
+        // setting up the parent first and adding variations later.
+        var $ptSel = $('#bpe-product-type');
+        if ($ptSel.length) {
+            var ptVal = $ptSel.val();
+            if (ptVal) {
+                data.product_type = ptVal;
+            }
+        }
+
         // Password protected
         data.post_password = status === 'password' ? ($('#bpe-post-password').val() || '') : '';
 
@@ -1001,10 +1078,77 @@
                 val.forEach(function (v, i) { flattenPost(target, prefix + '[' + i + ']', v); });
                 return;
             }
+            // {__arr: [...]} is the collector's internal marker for inputs
+            // whose names end in `[]` (e.g. `tax_input[tax][]` for hierarchical
+            // taxonomy checkboxes). Emit the array values under the original
+            // prefix so the `__arr` key never leaks into the POST payload.
+            if (Array.isArray(val.__arr)) {
+                val.__arr.forEach(function (v, i) { flattenPost(target, prefix + '[' + i + ']', v); });
+                Object.keys(val).forEach(function (k) {
+                    if (k === '__arr') return;
+                    flattenPost(target, prefix + '[' + k + ']', val[k]);
+                });
+                return;
+            }
             Object.keys(val).forEach(function (k) {
                 flattenPost(target, prefix + '[' + k + ']', val[k]);
             });
         }
+        // Rank Math — drains its Redux store into the POST payload. Rank
+        // Math's React metabox keeps the user's edits in a wp.data store and
+        // only persists them via a REST call wired to the classic-editor
+        // form submit event. Our BrikPanel Update button isn't a form
+        // submit, so without this hand-off the user's SEO edits are
+        // abandoned when they leave the page.
+        try {
+            var rmSel = window.wp && window.wp.data && window.wp.data.select && window.wp.data.select('rank-math');
+            if (rmSel && typeof rmSel.getTitle === 'function') {
+                var _rmPick = function (getter, key) {
+                    try { var v = rmSel[getter] && rmSel[getter](); if (v !== undefined && v !== null) data[key] = v; } catch (e) {}
+                };
+                _rmPick('getTitle',           'bpe_rm_title');
+                _rmPick('getDescription',     'bpe_rm_description');
+                _rmPick('getCanonicalUrl',    'bpe_rm_canonical_url');
+                _rmPick('getBreadcrumbTitle', 'bpe_rm_breadcrumb_title');
+                _rmPick('getPillarContent',   'bpe_rm_pillar_content');
+                _rmPick('getFacebookTitle',       'bpe_rm_facebook_title');
+                _rmPick('getFacebookDescription', 'bpe_rm_facebook_description');
+                _rmPick('getFacebookImage',       'bpe_rm_facebook_image');
+                _rmPick('getFacebookImageID',     'bpe_rm_facebook_image_id');
+                _rmPick('getTwitterTitle',        'bpe_rm_twitter_title');
+                _rmPick('getTwitterDescription',  'bpe_rm_twitter_description');
+                _rmPick('getTwitterImage',        'bpe_rm_twitter_image');
+                _rmPick('getTwitterImageID',      'bpe_rm_twitter_image_id');
+                _rmPick('getTwitterUseFacebook',  'bpe_rm_twitter_use_facebook');
+                _rmPick('getTwitterCardType',     'bpe_rm_twitter_card_type');
+                // Keywords: Rank Math stores them as a comma-separated string.
+                try { var kw = rmSel.getKeywords && rmSel.getKeywords(); if (typeof kw === 'string') data.bpe_rm_focus_keyword = kw; } catch (e) {}
+                // Robots array (noindex, nofollow, etc.) — JSON-encode so PHP
+                // receives an intact list regardless of jQuery's serializer.
+                try {
+                    var robots = rmSel.getRobots && rmSel.getRobots();
+                    if (Array.isArray(robots)) data.bpe_rm_robots = JSON.stringify(robots);
+                } catch (e) {}
+                try {
+                    var adv = rmSel.getAdvancedRobots && rmSel.getAdvancedRobots();
+                    if (adv && typeof adv === 'object') data.bpe_rm_advanced_robots = JSON.stringify(adv);
+                } catch (e) {}
+                data.bpe_rm_active = 1;
+            }
+        } catch (e) { /* Rank Math not active — skip */ }
+
+        // AIOSEO — mirrors the Rank Math approach. AIOSEO's Vue app stores
+        // the user's edits in a hidden `#aioseo-post-settings` input as a
+        // JSON blob; capture the current value so it round-trips through
+        // our save endpoint (AIOSEO's own save_post hook reads it from the
+        // same hidden input on submit).
+        try {
+            var aioHidden = document.getElementById('aioseo-post-settings');
+            if (aioHidden && aioHidden.value) {
+                data.aioseo_post_settings = aioHidden.value;
+            }
+        } catch (e) {}
+
         // Unwrap anything we nested into plain data keys and emit bracketed pairs.
         var flattened = [];
         Object.keys(data).forEach(function (k) {

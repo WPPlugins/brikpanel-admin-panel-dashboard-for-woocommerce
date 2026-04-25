@@ -197,16 +197,36 @@ class Brikpanel_Product_Editor {
         $is_edit     = !empty($product) && !$is_auto_draft;
         $page_title  = $is_edit ? __('Edit product', 'brikpanel') : __('Add product', 'brikpanel');
 
-        // COGS feature detection
-        $cogs_enabled = in_array('cogs', $visible, true)
-            && get_option('woocommerce_feature_cost_of_goods_sold_enabled') === 'yes';
+        // COGS: always available in BrikPanel regardless of WC feature flag.
+        // WC 9.5+ native COGS is used when available; otherwise falls back to
+        // the BrikPanel-native _brikpanel_cogs meta key so profit tracking
+        // works on any WooCommerce version.
+        $cogs_enabled    = true;
+        $cogs_wc_native  = get_option('woocommerce_feature_cost_of_goods_sold_enabled') === 'yes';
+
+        // Product type selector — shows a dropdown of all registered product
+        // types (including subscription / variable-subscription / bundle / etc.
+        // registered by 3rd-party plugins) when the admin has opted in. The
+        // default auto-flips based on whether any such plugin is active.
+        $product_type_selector_enabled = function_exists('brikpanel_product_type_selector_enabled')
+            && brikpanel_product_type_selector_enabled();
+        $product_type_options = $product_type_selector_enabled && function_exists('brikpanel_editor_product_types')
+            ? brikpanel_editor_product_types()
+            : [];
+        $product_type_current = (string) ($data['product_type'] ?: 'simple');
+        // Existing product whose type was registered by a plugin that's no
+        // longer active: still show the current value as an option so we
+        // don't silently coerce on save.
+        if ($product_type_selector_enabled && $product_type_current !== '' && !isset($product_type_options[$product_type_current])) {
+            $product_type_options[$product_type_current] = ucwords(str_replace(['-', '_'], ' ', $product_type_current));
+        }
 
         // Format prices for display
         $reg_price  = $data['regular_price'] !== '' ? str_replace('.', $decimal_sep, $data['regular_price']) : '';
         $sale_price = $data['sale_price'] !== '' ? str_replace('.', $decimal_sep, $data['sale_price']) : '';
         $weight_val = $data['weight'] !== '' ? str_replace('.', $decimal_sep, $data['weight']) : '';
-        $cogs_val   = '';
-        if ($cogs_enabled && $data['cogs_value'] !== '' && $data['cogs_value'] !== null) {
+        $cogs_val = '';
+        if ($data['cogs_value'] !== '' && $data['cogs_value'] !== null) {
             $cogs_val = str_replace('.', $decimal_sep, (string) $data['cogs_value']);
         }
 
@@ -250,6 +270,8 @@ class Brikpanel_Product_Editor {
         $js_data = wp_json_encode([
             'id'                => $product_id,
             'is_variable'       => $data['is_variable'],
+            'product_type'      => $product_type_current,
+            'type_selector'     => $product_type_selector_enabled,
             'attributes'        => $data['attributes'],
             'variations'        => $data['variations'],
             'gallery'           => $data['gallery'],
@@ -411,9 +433,28 @@ class Brikpanel_Product_Editor {
                         <input type="text" id="bpe-name" value="<?php echo esc_attr($data['name']); ?>" placeholder="<?php esc_attr_e('E.g.: Cotton White T-Shirt - M Size', 'brikpanel'); ?>" data-required="1">
                         <div class="brikpanel-pe-field-error"></div>
                     </div>
+                    <?php if ($product_type_selector_enabled && !empty($product_type_options)) : ?>
+                    <div class="brikpanel-pe-field brikpanel-pe-type-field">
+                        <label for="bpe-product-type"><?php esc_html_e('Product type', 'brikpanel'); ?></label>
+                        <select id="bpe-product-type" class="brikpanel-pe-select">
+                            <?php foreach ($product_type_options as $type_key => $type_label) : ?>
+                                <option value="<?php echo esc_attr($type_key); ?>" <?php selected($product_type_current, $type_key); ?>><?php echo esc_html($type_label); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="brikpanel-pe-help-text"><?php esc_html_e('Pick how this product is sold. Third-party plugins (subscriptions, bookings, bundles) register their own types here.', 'brikpanel'); ?></p>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <?php if ($wc_extras_position === 'top') echo $wc_extras_card; ?>
+
+                <?php
+                // Developer-registered cards, top slot. See the
+                // `brikpanel_product_editor_boxes` filter.
+                if (function_exists('brikpanel_render_editor_boxes')) {
+                    brikpanel_render_editor_boxes('top', (int) $product_id, $product);
+                }
+                ?>
 
                 <?php if (in_array('images', $visible, true)) : ?>
                 <!-- Product Images -->
@@ -682,10 +723,46 @@ class Brikpanel_Product_Editor {
                 </div>
                 <?php endif; ?>
 
-                <?php if (in_array('seo', $visible, true)) : ?>
-                <!-- SEO — always visible, unified fields that save to Yoast,
-                     Rank Math, All in One SEO and SEOPress meta keys at once -->
-                <div class="brikpanel-pe-card">
+                <?php if (in_array('seo', $visible, true)) :
+                    // When a supported SEO plugin is active, surface its full
+                    // native metabox inside the BrikPanel SEO card so users
+                    // keep every feature (schema, social, redirects, analysis,
+                    // readability score, etc.) the plugin ships with. When
+                    // no plugin is active, fall back to a unified 5-field form
+                    // whose values write to all four SEO plugins at once —
+                    // future-proofs the data whichever plugin is installed
+                    // later. The admin can also hand-pick the SEO metabox
+                    // in the "Additional fields" settings; in that case we
+                    // skip the SEO card entirely to avoid rendering twice.
+                    $active_seo = self::get_active_seo_plugin();
+                    $manual_seo_ids = (array) get_option('brikpanel_pe_selected_metaboxes', []);
+                    $seo_in_manual = false;
+                    if ($active_seo) {
+                        foreach ($active_seo['metabox_ids'] as $mid) {
+                            if (in_array($mid, $manual_seo_ids, true)) { $seo_in_manual = true; break; }
+                        }
+                    }
+                    if ($active_seo && !$seo_in_manual) : ?>
+                <!-- SEO — rendered by active plugin (<?php echo esc_html($active_seo['label']); ?>) -->
+                <div class="brikpanel-pe-card brikpanel-pe-seo-card brikpanel-pe-seo-card--plugin brikpanel-pe-metaboxes-wrap" data-seo-plugin="<?php echo esc_attr($active_seo['slug']); ?>">
+                    <label>
+                        <?php esc_html_e('SEO', 'brikpanel'); ?>
+                        <span class="brikpanel-pe-seo-plugin-badge"><?php echo esc_html($active_seo['label']); ?></span>
+                    </label>
+                    <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
+                        <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
+                    </div>
+                    <div class="brikpanel-pe-seo-plugin-inner">
+                        <?php $this->render_seo_plugin_metaboxes((int) $product_id, $active_seo); ?>
+                    </div>
+                </div>
+                    <?php else : ?>
+                <!-- SEO — unified fields that save to Yoast, Rank Math, All in
+                     One SEO and SEOPress meta keys at once. Shown when none of
+                     those plugins are active. -->
+                <div class="brikpanel-pe-card brikpanel-pe-seo-card">
                     <label><?php esc_html_e('SEO', 'brikpanel'); ?></label>
                     <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
                         <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
@@ -724,12 +801,20 @@ class Brikpanel_Product_Editor {
                     </div>
                     <p class="brikpanel-pe-help-text"><?php esc_html_e('These fields are saved to Yoast SEO, Rank Math, All in One SEO and SEOPress simultaneously, so switching SEO plugins never loses your work.', 'brikpanel'); ?></p>
                 </div>
+                    <?php endif; ?>
                 <?php endif; ?>
+
+                <?php
+                // Developer-registered cards, middle slot.
+                if (function_exists('brikpanel_render_editor_boxes')) {
+                    brikpanel_render_editor_boxes('middle', (int) $product_id, $product);
+                }
+                ?>
 
                 <?php if (in_array('variations', $visible, true)) : ?>
                 <!-- Variations -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-toggle-row">
+                <div class="brikpanel-pe-card" id="bpe-var-card">
+                    <div class="brikpanel-pe-toggle-row" id="bpe-var-toggle-row"<?php echo $product_type_selector_enabled ? ' style="display:none"' : ''; ?>>
                         <span><?php esc_html_e('Does this product have sizes/colors?', 'brikpanel'); ?></span>
                         <label class="brikpanel-pe-switch">
                             <input type="checkbox" id="bpe-var-toggle" <?php checked($data['is_variable']); ?>>
@@ -836,12 +921,24 @@ class Brikpanel_Product_Editor {
                 // instead of a catch-all "show all" toggle. Also runs for
                 // brand-new products (product_id = 0) so users can prefill
                 // marketplace / SEO fields before the first save.
+                //
+                // When an active SEO plugin's metabox is already being
+                // surfaced inside the SEO card above, strip its IDs from the
+                // hand-picked list so it does not render twice.
                 $selected_metaboxes = (array) get_option('brikpanel_pe_selected_metaboxes', []);
+                if (in_array('seo', $visible, true) && !empty($active_seo)) {
+                    $selected_metaboxes = array_values(array_diff($selected_metaboxes, $active_seo['metabox_ids']));
+                }
                 if (!empty($selected_metaboxes)) {
                     $this->render_third_party_metaboxes((int) $product_id, $selected_metaboxes);
                 }
 
                 if ($wc_extras_position === 'bottom') echo $wc_extras_card;
+
+                // Developer-registered cards, bottom slot.
+                if (function_exists('brikpanel_render_editor_boxes')) {
+                    brikpanel_render_editor_boxes('bottom', (int) $product_id, $product);
+                }
                 ?>
 
             </div><!-- .brikpanel-pe-content -->
@@ -862,7 +959,15 @@ class Brikpanel_Product_Editor {
         if ($visible === false || !is_array($visible)) {
             $visible = $default;
         }
-        return $visible;
+        $product_id = isset($_GET['product_id']) ? intval($_GET['product_id']) : 0;
+        /**
+         * Filter which built-in BrikPanel editor sections are rendered.
+         *
+         * @param array $visible    Section slugs currently set to render.
+         * @param int   $product_id Product ID being edited (0 for new).
+         */
+        $visible = apply_filters('brikpanel_editor_visible_sections', $visible, $product_id);
+        return is_array($visible) ? $visible : $default;
     }
 
     /**
@@ -1019,6 +1124,198 @@ class Brikpanel_Product_Editor {
     }
 
     /**
+     * Detect which of the four supported SEO plugins is active and the
+     * metabox IDs it registers on the native product edit screen.
+     *
+     * Returns:
+     *   [
+     *     'slug'         => 'yoast'|'rank_math'|'aioseo'|'seopress',
+     *     'label'        => human-readable plugin name,
+     *     'metabox_ids'  => ['wpseo_meta', ...],
+     *   ]
+     * or null when none of them is active.
+     *
+     * Detection is by capability/function/class — not by the plugins-list
+     * option — so it works even when the plugin is loaded via a must-use
+     * loader or symlinked. Filter `brikpanel_pe_active_seo_plugin` lets
+     * site owners override the result (e.g. to force a specific plugin
+     * when several are active simultaneously).
+     */
+    public static function get_active_seo_plugin() {
+        $detected = null;
+
+        if (defined('WPSEO_VERSION') || class_exists('WPSEO_Metabox')) {
+            $detected = [
+                'slug'        => 'yoast',
+                'label'       => __('Yoast SEO', 'brikpanel'),
+                'metabox_ids' => ['wpseo_meta'],
+            ];
+        } elseif (class_exists('RankMath') || function_exists('rank_math') || defined('RANK_MATH_VERSION')) {
+            $detected = [
+                'slug'        => 'rank_math',
+                'label'       => __('Rank Math SEO', 'brikpanel'),
+                'metabox_ids' => ['rank_math_metabox', 'rank_math_metabox_link_suggestions'],
+            ];
+        } elseif (function_exists('aioseo') || defined('AIOSEO_FILE') || defined('AIOSEO_VERSION')) {
+            $detected = [
+                'slug'        => 'aioseo',
+                'label'       => __('All in One SEO', 'brikpanel'),
+                'metabox_ids' => ['aioseo-settings'],
+            ];
+        } elseif (defined('SEOPRESS_VERSION') || function_exists('seopress_get_service')) {
+            $detected = [
+                'slug'        => 'seopress',
+                'label'       => __('SEOPress', 'brikpanel'),
+                'metabox_ids' => ['seopress_cpt', 'seopress_content_analysis'],
+            ];
+        }
+
+        return apply_filters('brikpanel_pe_active_seo_plugin', $detected);
+    }
+
+    /**
+     * Render the active SEO plugin's native metabox(es) inline inside the
+     * BrikPanel SEO card.
+     *
+     * Same screen + globals spoof that render_third_party_metaboxes() uses,
+     * but wraps each box in a lighter template (no postbox chrome, no
+     * "Additional fields" grouping) so the metabox blends into the SEO
+     * card. Output markup is emitted inside `.brikpanel-pe-metaboxes-wrap`
+     * (set by the caller on the wrapping card), so the save-time JS that
+     * scoops `:input[name]` values already picks up the plugin fields and
+     * forwards them with the BrikPanel save AJAX payload.
+     *
+     * Empty-product safe: an auto-draft is created elsewhere before the
+     * page renders, so third-party metaboxes always get a real post row
+     * to read meta from.
+     *
+     * @param int   $product_id
+     * @param array $active_seo  Output of get_active_seo_plugin().
+     */
+    private function render_seo_plugin_metaboxes($product_id, array $active_seo) {
+        $post = get_post($product_id);
+        if (!$post) {
+            return;
+        }
+
+        // Screen spoof: third-party SEO plugins gate their metabox
+        // registration + JS bundle on `pagenow === 'post.php'` and
+        // `get_current_screen()->id === 'product'`. Without this, Yoast's
+        // metabox class short-circuits and Rank Math's Screen class
+        // construction returns null for its internal `$this->screen`.
+        global $current_screen, $post_type, $typenow, $pagenow, $wp_meta_boxes;
+        $saved = [
+            'screen'    => $current_screen,
+            'post'      => isset($GLOBALS['post']) ? $GLOBALS['post'] : null,
+            'post_type' => isset($GLOBALS['post_type']) ? $GLOBALS['post_type'] : null,
+            'typenow'   => isset($GLOBALS['typenow']) ? $GLOBALS['typenow'] : null,
+            'pagenow'   => isset($GLOBALS['pagenow']) ? $GLOBALS['pagenow'] : null,
+            'boxes'     => isset($wp_meta_boxes['product']) ? $wp_meta_boxes['product'] : null,
+        ];
+        set_current_screen('product');
+        $GLOBALS['post']      = $post;
+        $GLOBALS['post_type'] = 'product';
+        $GLOBALS['typenow']   = 'product';
+        $GLOBALS['pagenow']   = 'post.php';
+        $wp_meta_boxes['product'] = [];
+
+        // Yoast — its WPSEO_Metabox class self-registers on construction.
+        if ($active_seo['slug'] === 'yoast' && class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
+            $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
+        }
+
+        // Rank Math — its Metabox::hooks() early-returns when the current
+        // screen isn't a post-edit page. We've spoofed pagenow above so
+        // instantiating + calling hooks() now registers add_main_metabox().
+        if ($active_seo['slug'] === 'rank_math' && class_exists('\\RankMath\\Admin\\Metabox\\Metabox')) {
+            try {
+                $rm_metabox = new \RankMath\Admin\Metabox\Metabox();
+                if (method_exists($rm_metabox, 'hooks')) {
+                    $rm_metabox->hooks();
+                }
+            } catch (\Throwable $e) { /* skip */ }
+        }
+
+        do_action('add_meta_boxes', 'product', $post);
+        do_action('add_meta_boxes_product', $post);
+
+        // Collect the boxes the plugin registered, keeping only the IDs we
+        // expect so stray unrelated metaboxes never slip into the SEO card.
+        $render_queue = [];
+        foreach (['normal', 'side', 'advanced'] as $context) {
+            foreach (['high', 'core', 'default', 'low'] as $priority) {
+                if (empty($wp_meta_boxes['product'][$context][$priority])) {
+                    continue;
+                }
+                foreach ($wp_meta_boxes['product'][$context][$priority] as $id => $box) {
+                    if (!$box || !in_array($id, $active_seo['metabox_ids'], true)) {
+                        continue;
+                    }
+                    $render_queue[$id] = $box;
+                }
+            }
+        }
+
+        // Preserve the order declared in get_active_seo_plugin() so the
+        // primary metabox (the big one) always renders before secondary
+        // boxes like Rank Math's link-suggestions panel.
+        $ordered = [];
+        foreach ($active_seo['metabox_ids'] as $mid) {
+            if (isset($render_queue[$mid])) {
+                $ordered[$mid] = $render_queue[$mid];
+            }
+        }
+
+        $boxes_html = '';
+        foreach ($ordered as $id => $box) {
+            ob_start();
+            echo '<div class="brikpanel-pe-seo-plugin-box postbox" id="' . esc_attr($id) . '">';
+            echo '<div class="inside">';
+            try {
+                call_user_func($box['callback'], $post, $box);
+            } catch (\Throwable $e) {
+                echo '<p class="brikpanel-pe-help-text">' . esc_html__('SEO metabox failed to load.', 'brikpanel') . '</p>';
+            }
+            echo '</div></div>';
+            $boxes_html .= ob_get_clean();
+        }
+
+        // Restore globals before echoing — keeps the page render pristine
+        // for anything that runs after this helper returns.
+        if ($saved['boxes'] !== null) {
+            $wp_meta_boxes['product'] = $saved['boxes'];
+        } else {
+            unset($wp_meta_boxes['product']);
+        }
+        if ($saved['screen'] instanceof WP_Screen) {
+            $current_screen = $saved['screen'];
+        }
+        $GLOBALS['post']      = $saved['post'];
+        $GLOBALS['post_type'] = $saved['post_type'];
+        $GLOBALS['typenow']   = $saved['typenow'];
+        $GLOBALS['pagenow']   = $saved['pagenow'];
+
+        if ($boxes_html === '') {
+            // The plugin is active but refused to register its metabox —
+            // usually because the post type is disabled in its settings.
+            // Fall back to a helpful message rather than silently printing
+            // nothing, which would look like a broken page.
+            echo '<p class="brikpanel-pe-help-text">'
+                . esc_html(sprintf(
+                    /* translators: %s: SEO plugin name */
+                    __('%s is installed but did not register its SEO fields for products. Enable SEO for the Product post type in the plugin settings.', 'brikpanel'),
+                    $active_seo['label']
+                ))
+                . '</p>';
+            return;
+        }
+
+        echo '<div id="poststuff" class="brikpanel-pe-seo-plugin-poststuff"><div id="normal-sortables" class="meta-box-sortables ui-sortable">';
+        echo $boxes_html;
+        echo '</div></div>';
+    }
+
+    /**
      * Enumerate available "Additional product data" sections without emitting
      * their HTML — used by the settings page to populate the multiselect.
      *
@@ -1034,6 +1331,25 @@ class Brikpanel_Product_Editor {
     public static function collect_wc_product_data_sections() {
         static $cache = null;
         if ($cache !== null) return $cache;
+
+        // Bail gracefully when called from the WC settings SAVE path
+        // (woocommerce_update_options_brikpanel → brikpanel_settings_fields).
+        // That hook fires during `wp_loaded`, BEFORE wp-admin/admin.php has
+        // required wp-admin/includes/admin.php — so screen.php,
+        // class-wp-screen.php and convert_to_screen() are not yet defined.
+        // Firing `woocommerce_product_data_panels` here causes themes/plugins
+        // that instantiate a WP_List_Table in that hook (e.g. Woodmart's
+        // Frequently Bought Together) to fatal with
+        //   "Call to undefined function convert_to_screen()".
+        // The save handler (woocommerce_update_options) only needs field ids
+        // and types to process $_POST — it never reads the options list — so
+        // returning an empty map here is safe. Do NOT assign to $cache: the
+        // render path on the post-save redirect must still enumerate fully.
+        if (!function_exists('convert_to_screen')
+            || !function_exists('set_current_screen')
+            || !class_exists('WP_Screen')) {
+            return [];
+        }
 
         if (!function_exists('woocommerce_wp_text_input')) {
             if (defined('WC_ABSPATH')) {
@@ -1383,6 +1699,7 @@ class Brikpanel_Product_Editor {
             'category_ids'      => [],
             'status'            => 'publish',
             'is_variable'       => false,
+            'product_type'      => 'simple',
             'attributes'        => [],
             'variations'        => [],
             'gallery'           => [],
@@ -1521,7 +1838,7 @@ class Brikpanel_Product_Editor {
                     'stock_quantity' => $variation->get_stock_quantity(),
                     'sku'            => $variation->get_sku() ?? '',
                     'images'         => $var_images,
-                    'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? '') : '',
+                    'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? get_post_meta($variation->get_id(), '_brikpanel_cogs', true)) : get_post_meta($variation->get_id(), '_brikpanel_cogs', true),
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
                     'sale_from'      => $variation->get_date_on_sale_from() ? $variation->get_date_on_sale_from()->date('Y-m-d') : '',
                     'sale_to'        => $variation->get_date_on_sale_to()   ? $variation->get_date_on_sale_to()->date('Y-m-d')   : '',
@@ -1666,6 +1983,7 @@ class Brikpanel_Product_Editor {
             // and the hidden input submits a value the save path accepts.
             'status'            => ($product->get_status() === 'auto-draft') ? 'draft' : $product->get_status(),
             'is_variable'       => $is_variable,
+            'product_type'      => (string) $product->get_type(),
             'attributes'        => $attributes_data,
             'variations'        => $variations_data,
             'seo_title'         => $seo_title,
@@ -1678,7 +1996,7 @@ class Brikpanel_Product_Editor {
             'gallery'           => $gallery,
             'tags'              => wp_get_object_terms($product->get_id(), 'product_tag', ['fields' => 'names']),
             'stock_status'      => $product->get_stock_status() ?: 'instock',
-            'cogs_value'        => method_exists($product, 'get_cogs_value') ? ($product->get_cogs_value() ?? '') : '',
+            'cogs_value'        => method_exists($product, 'get_cogs_value') ? ($product->get_cogs_value() ?? get_post_meta($product->get_id(), '_brikpanel_cogs', true)) : get_post_meta($product->get_id(), '_brikpanel_cogs', true),
             'sale_from'         => $product->get_date_on_sale_from() ? $product->get_date_on_sale_from()->date('Y-m-d') : '',
             'sale_to'           => $product->get_date_on_sale_to()   ? $product->get_date_on_sale_to()->date('Y-m-d')   : '',
             'post_password'     => get_post_field('post_password', $product->get_id()),
@@ -1731,9 +2049,46 @@ class Brikpanel_Product_Editor {
         }
 
         $product_id  = intval($_POST['product_id'] ?? 0);
+
+        /**
+         * Fires before the BrikPanel editor persists a product.
+         *
+         * Listeners can validate or mutate posted data, or short-circuit the
+         * save by calling wp_send_json_error().
+         *
+         * @param int   $product_id Product ID being saved (0 for new products).
+         * @param array $post_data  Raw $_POST payload.
+         */
+        do_action('brikpanel_before_product_save', $product_id, $_POST);
+
         $is_variable = !empty($_POST['is_variable']);
         $status      = sanitize_key($_POST['status'] ?? 'draft');
         $post_password = sanitize_text_field($_POST['post_password'] ?? '');
+
+        // Product type resolution:
+        //   1. If the JS posted `product_type` (selector is on), validate against
+        //      `wc_get_product_types()` and use it.
+        //   2. Else derive from the legacy `is_variable` flag.
+        // Any plugin-registered type (subscription, variable-subscription,
+        // booking, bundle, …) flows through this path unchanged.
+        $posted_type = isset($_POST['product_type']) ? sanitize_key($_POST['product_type']) : '';
+        $valid_types = function_exists('wc_get_product_types') ? array_keys((array) wc_get_product_types()) : ['simple', 'variable'];
+        // BrikPanel's simplified editor has first-class UI only for the base
+        // types and for `variable-*`-family types — grouped/external are core
+        // types that share the product post type but need different forms,
+        // so coerce them back to simple rather than silently breaking.
+        if (in_array($posted_type, ['grouped', 'external'], true)) {
+            $posted_type = '';
+        }
+        $product_type = in_array($posted_type, $valid_types, true)
+            ? $posted_type
+            : ($is_variable ? 'variable' : 'simple');
+        $treat_as_variable = function_exists('brikpanel_is_variable_product_type')
+            ? brikpanel_is_variable_product_type($product_type)
+            : ($product_type === 'variable');
+        // Keep $is_variable aligned with the resolved product type so the
+        // downstream pricing/variation branches behave consistently.
+        $is_variable = $treat_as_variable;
 
         // "password" is a virtual status — the real WP status is "publish"
         // with a non-empty post_password.
@@ -1759,8 +2114,11 @@ class Brikpanel_Product_Editor {
                 wp_send_json_error(['message' => __('Product not found.', 'brikpanel')]);
             }
 
-            // Variable to simple: clean up variations
-            if ($existing->is_type('variable') && !$is_variable) {
+            // Any variable-family → non-variable transition: wipe orphan variations.
+            $was_variable = function_exists('brikpanel_is_variable_product_type')
+                ? brikpanel_is_variable_product_type($existing->get_type())
+                : $existing->is_type('variable');
+            if ($was_variable && !$treat_as_variable) {
                 foreach ($existing->get_children() as $child_id) {
                     $child = wc_get_product($child_id);
                     if ($child) $child->delete(true);
@@ -1768,11 +2126,26 @@ class Brikpanel_Product_Editor {
             }
         }
 
-        // Create product with correct type
-        if ($is_variable) {
-            $product = $product_id ? new WC_Product_Variable($product_id) : new WC_Product_Variable();
-        } else {
-            $product = $product_id ? new WC_Product_Simple($product_id) : new WC_Product_Simple();
+        // Instantiate the correct WC_Product_* subclass for the resolved
+        // type. WC_Product_Factory::get_product_classname() honours the
+        // `woocommerce_product_class` filter plugins use to register their
+        // own classes (e.g. WC_Product_Subscription).
+        $classname = class_exists('WC_Product_Factory')
+            ? WC_Product_Factory::get_product_classname($product_id, $product_type)
+            : ($treat_as_variable ? 'WC_Product_Variable' : 'WC_Product_Simple');
+        if (!class_exists($classname)) {
+            $classname = $treat_as_variable ? 'WC_Product_Variable' : 'WC_Product_Simple';
+        }
+        $product = $product_id ? new $classname($product_id) : new $classname();
+
+        // WC_Product::save() persists the `product_type` taxonomy term via
+        // the data store, but only for types it recognises natively. Force-
+        // set the term after save() so plugin-registered types always end
+        // up on the object. We do it here as a pre-save safety net too — if
+        // the product already exists and the type changes, the term needs
+        // to flip *before* downstream hooks fire their own type-aware logic.
+        if ($product_id) {
+            wp_set_object_terms($product_id, $product_type, 'product_type', false);
         }
 
         // Basic data
@@ -1886,10 +2259,17 @@ class Brikpanel_Product_Editor {
             $product->set_downloads([]);
         }
 
-        // COGS — must be set before save (applies to both simple and variable)
-        if (method_exists($product, 'set_cogs_value')) {
-            $cogs = sanitize_text_field($_POST['cogs_value'] ?? '');
-            $product->set_cogs_value($cogs !== '' ? wc_format_decimal($cogs) : null);
+        // COGS — always saved to _brikpanel_cogs for BrikPanel reports.
+        // Also writes to WC native COGS (9.5+) when available.
+        $cogs_raw = sanitize_text_field( $_POST['cogs_value'] ?? '' );
+        $cogs_decimal = $cogs_raw !== '' ? wc_format_decimal( $cogs_raw ) : '';
+        if ( $cogs_decimal !== '' ) {
+            update_post_meta( $product->get_id(), '_brikpanel_cogs', $cogs_decimal );
+        } else {
+            delete_post_meta( $product->get_id(), '_brikpanel_cogs' );
+        }
+        if ( method_exists( $product, 'set_cogs_value' ) ) {
+            $product->set_cogs_value( $cogs_decimal !== '' ? $cogs_decimal : null );
         }
 
         // Save parent product
@@ -1918,61 +2298,119 @@ class Brikpanel_Product_Editor {
             }
         }
 
-        // SEO meta — save to all four major SEO plugins so switching between
-        // them (Yoast / Rank Math / AIOSEO / SEOPress) never loses the data.
-        $seo_title     = sanitize_text_field(wp_unslash($_POST['seo_title'] ?? ''));
-        $seo_desc      = sanitize_textarea_field(wp_unslash($_POST['seo_description'] ?? ''));
-        $seo_focus_kw  = sanitize_text_field(wp_unslash($_POST['seo_focus_kw'] ?? ''));
-        $seo_canonical = esc_url_raw(wp_unslash($_POST['seo_canonical'] ?? ''));
-        $seo_noindex   = !empty($_POST['seo_noindex']);
-
-        // Yoast SEO
-        update_post_meta($saved_id, '_yoast_wpseo_title', $seo_title);
-        update_post_meta($saved_id, '_yoast_wpseo_metadesc', $seo_desc);
-        update_post_meta($saved_id, '_yoast_wpseo_focuskw', $seo_focus_kw);
-        update_post_meta($saved_id, '_yoast_wpseo_canonical', $seo_canonical);
-        update_post_meta($saved_id, '_yoast_wpseo_meta-robots-noindex', $seo_noindex ? '1' : '0');
-
-        // Rank Math
-        update_post_meta($saved_id, 'rank_math_title', $seo_title);
-        update_post_meta($saved_id, 'rank_math_description', $seo_desc);
-        update_post_meta($saved_id, 'rank_math_focus_keyword', $seo_focus_kw);
-        update_post_meta($saved_id, 'rank_math_canonical_url', $seo_canonical);
-        $rm_robots = (array) get_post_meta($saved_id, 'rank_math_robots', true);
-        $rm_robots = array_values(array_filter($rm_robots, function ($v) { return $v !== 'noindex'; }));
-        if ($seo_noindex) {
-            $rm_robots[] = 'noindex';
-        }
-        update_post_meta($saved_id, 'rank_math_robots', $rm_robots);
-
-        // All in One SEO — stores data in a custom table (wp_aioseo_posts),
-        // not post meta. Use its own savePost API when the plugin is active
-        // so our changes appear in the AIOSEO UI and sitemap.
-        if (function_exists('aioseo') && class_exists('\\AIOSEO\\Plugin\\Common\\Models\\Post')) {
-            try {
-                $aio_keyphrases = new \stdClass();
-                $aio_keyphrases->focus = (object) [ 'keyphrase' => $seo_focus_kw ];
-                \AIOSEO\Plugin\Common\Models\Post::savePost($saved_id, [
-                    'title'           => $seo_title ?: null,
-                    'description'    => $seo_desc ?: null,
-                    'keyphrases'     => wp_json_encode($aio_keyphrases),
-                    'canonical_url'  => $seo_canonical ?: null,
-                    'robots_default' => $seo_noindex ? false : true,
-                    'robots_noindex' => $seo_noindex ? true : false,
-                ]);
-            } catch (\Throwable $e) {
-                // Fallback to meta if AIOSEO's model API fails for any reason.
-                update_post_meta($saved_id, '_aioseo_title', $seo_title);
-                update_post_meta($saved_id, '_aioseo_description', $seo_desc);
+        // Rank Math — forwarded from the client via `bpe_rm_*` fields because
+        // its React metabox stores user edits in a wp.data store and only
+        // persists them via a REST call tied to the classic post-form
+        // submit. We're an AJAX handler, so that save never fires; mirror
+        // the values into the meta keys Rank Math reads on the frontend.
+        if (!empty($_POST['bpe_rm_active'])) {
+            $rm_map = [
+                'bpe_rm_title'                => 'rank_math_title',
+                'bpe_rm_description'          => 'rank_math_description',
+                'bpe_rm_canonical_url'        => 'rank_math_canonical_url',
+                'bpe_rm_breadcrumb_title'     => 'rank_math_breadcrumb_title',
+                'bpe_rm_focus_keyword'        => 'rank_math_focus_keyword',
+                'bpe_rm_pillar_content'       => 'rank_math_pillar_content',
+                'bpe_rm_facebook_title'       => 'rank_math_facebook_title',
+                'bpe_rm_facebook_description' => 'rank_math_facebook_description',
+                'bpe_rm_facebook_image'       => 'rank_math_facebook_image',
+                'bpe_rm_facebook_image_id'    => 'rank_math_facebook_image_id',
+                'bpe_rm_twitter_title'        => 'rank_math_twitter_title',
+                'bpe_rm_twitter_description'  => 'rank_math_twitter_description',
+                'bpe_rm_twitter_image'        => 'rank_math_twitter_image',
+                'bpe_rm_twitter_image_id'     => 'rank_math_twitter_image_id',
+                'bpe_rm_twitter_use_facebook' => 'rank_math_twitter_use_facebook',
+                'bpe_rm_twitter_card_type'    => 'rank_math_twitter_card_type',
+            ];
+            foreach ($rm_map as $post_key => $meta_key) {
+                if (!isset($_POST[$post_key])) continue;
+                $val = wp_unslash($_POST[$post_key]);
+                if (in_array($post_key, ['bpe_rm_canonical_url', 'bpe_rm_facebook_image', 'bpe_rm_twitter_image'], true)) {
+                    $val = esc_url_raw($val);
+                } elseif (in_array($post_key, ['bpe_rm_description', 'bpe_rm_facebook_description', 'bpe_rm_twitter_description'], true)) {
+                    $val = sanitize_textarea_field($val);
+                } else {
+                    $val = sanitize_text_field($val);
+                }
+                update_post_meta($saved_id, $meta_key, $val);
+            }
+            if (isset($_POST['bpe_rm_robots'])) {
+                $robots = json_decode(wp_unslash($_POST['bpe_rm_robots']), true);
+                if (is_array($robots)) {
+                    $clean = array_values(array_filter(array_map('sanitize_key', $robots)));
+                    update_post_meta($saved_id, 'rank_math_robots', $clean);
+                }
+            }
+            if (isset($_POST['bpe_rm_advanced_robots'])) {
+                $adv = json_decode(wp_unslash($_POST['bpe_rm_advanced_robots']), true);
+                if (is_array($adv)) {
+                    $clean = [];
+                    foreach ($adv as $k => $v) {
+                        $clean[sanitize_key($k)] = is_numeric($v) ? (int) $v : sanitize_text_field((string) $v);
+                    }
+                    update_post_meta($saved_id, 'rank_math_advanced_robots', $clean);
+                }
             }
         }
 
-        // SEOPress
-        update_post_meta($saved_id, '_seopress_titles_title', $seo_title);
-        update_post_meta($saved_id, '_seopress_titles_desc', $seo_desc);
-        update_post_meta($saved_id, '_seopress_analysis_target_kw', $seo_focus_kw);
-        update_post_meta($saved_id, '_seopress_robots_canonical', $seo_canonical);
-        update_post_meta($saved_id, '_seopress_robots_index', $seo_noindex ? 'yes' : '');
+        // AIOSEO — the Vue app mirrors all edits into the hidden
+        // `#aioseo-post-settings` input as a single JSON payload, which we
+        // forward as `aioseo_post_settings`. AIOSEO's own save_post listener
+        // (fired below via do_action('save_post_product')) reads it from
+        // $_POST and persists to the AIOSEO posts table.
+        if (!empty($_POST['aioseo_post_settings']) && !isset($_POST['aioseoPostSettings'])) {
+            // AIOSEO's frontend code posts the payload under a CamelCase
+            // key on classic editor submit. Re-emit both names so whichever
+            // the current AIOSEO version reads will find it.
+            $_POST['aioseoPostSettings'] = wp_unslash($_POST['aioseo_post_settings']);
+        }
+
+        // SEO meta
+        //
+        // When one of the four supported SEO plugins is active its own native
+        // metabox was rendered inside the SEO card — its fields + nonces are
+        // already in $_POST, and its save hook fires later in this handler
+        // (see do_action('save_post'/'wp_insert_post') below). Don't blank
+        // its meta keys here or we'd clobber values that the plugin's save
+        // then has no reason to restore (e.g. unchanged schema settings).
+        //
+        // When no supported plugin is active we fall back to writing the
+        // BrikPanel unified fields to all four meta-key layouts so switching
+        // SEO plugins later never loses the data.
+        $active_seo_save = self::get_active_seo_plugin();
+        if ($active_seo_save === null) {
+            $seo_title     = sanitize_text_field(wp_unslash($_POST['seo_title'] ?? ''));
+            $seo_desc      = sanitize_textarea_field(wp_unslash($_POST['seo_description'] ?? ''));
+            $seo_focus_kw  = sanitize_text_field(wp_unslash($_POST['seo_focus_kw'] ?? ''));
+            $seo_canonical = esc_url_raw(wp_unslash($_POST['seo_canonical'] ?? ''));
+            $seo_noindex   = !empty($_POST['seo_noindex']);
+
+            // Yoast SEO
+            update_post_meta($saved_id, '_yoast_wpseo_title', $seo_title);
+            update_post_meta($saved_id, '_yoast_wpseo_metadesc', $seo_desc);
+            update_post_meta($saved_id, '_yoast_wpseo_focuskw', $seo_focus_kw);
+            update_post_meta($saved_id, '_yoast_wpseo_canonical', $seo_canonical);
+            update_post_meta($saved_id, '_yoast_wpseo_meta-robots-noindex', $seo_noindex ? '1' : '0');
+
+            // Rank Math
+            update_post_meta($saved_id, 'rank_math_title', $seo_title);
+            update_post_meta($saved_id, 'rank_math_description', $seo_desc);
+            update_post_meta($saved_id, 'rank_math_focus_keyword', $seo_focus_kw);
+            update_post_meta($saved_id, 'rank_math_canonical_url', $seo_canonical);
+            $rm_robots = (array) get_post_meta($saved_id, 'rank_math_robots', true);
+            $rm_robots = array_values(array_filter($rm_robots, function ($v) { return $v !== 'noindex'; }));
+            if ($seo_noindex) {
+                $rm_robots[] = 'noindex';
+            }
+            update_post_meta($saved_id, 'rank_math_robots', $rm_robots);
+
+            // SEOPress (meta-key based)
+            update_post_meta($saved_id, '_seopress_titles_title', $seo_title);
+            update_post_meta($saved_id, '_seopress_titles_desc', $seo_desc);
+            update_post_meta($saved_id, '_seopress_analysis_target_kw', $seo_focus_kw);
+            update_post_meta($saved_id, '_seopress_robots_canonical', $seo_canonical);
+            update_post_meta($saved_id, '_seopress_robots_index', $seo_noindex ? 'yes' : '');
+        }
 
         // Tags
         $tag_names_raw = sanitize_text_field(wp_unslash($_POST['tag_names'] ?? ''));
@@ -2061,10 +2499,28 @@ class Brikpanel_Product_Editor {
         $_POST['ID']        = $saved_id;
         $_POST['post_ID']   = $saved_id;
         $_POST['post_type'] = 'product';
+        // WC's native post.php form posts the product type under the
+        // dash-key `product-type` (WC_Meta_Box_Product_Data's <select>).
+        // Subscription/booking/bundle plugins gate their save handlers on
+        // this exact key (e.g. WC_Subscriptions_Admin::save_subscription_meta
+        // bails unless `$_POST['product-type'] === 'subscription'`). BrikPanel
+        // posts the same value under `product_type` — mirror it into the
+        // WC-native key so those handlers recognise the save.
+        $_POST['product-type']    = $product_type;
+        $_REQUEST['product-type'] = $product_type;
 
         // Ensure 3rd-party metabox classes exist so save hooks fire.
         if (class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
             $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
+        }
+        // AIOSEO skips registering save_post during AJAX (see PostSettings
+        // constructor's `wp_doing_ajax()` early-return). Bind the save
+        // handler manually so the JSON blob we forwarded persists to the
+        // AIOSEO posts table.
+        if (function_exists('aioseo') && isset(aioseo()->postSettings)
+            && method_exists(aioseo()->postSettings, 'saveSettingsMetabox')
+            && !has_action('save_post', [aioseo()->postSettings, 'saveSettingsMetabox'])) {
+            add_action('save_post', [aioseo()->postSettings, 'saveSettingsMetabox']);
         }
 
         do_action('save_post', $saved_id, $post_obj, true);
@@ -2140,6 +2596,20 @@ class Brikpanel_Product_Editor {
         // Handle variable product attributes and variations
         if ($is_variable) {
             $this->save_variations($product, $_POST);
+        }
+
+        /**
+         * Fires after the BrikPanel editor has fully persisted a product,
+         * including its variations. Hook in here to sync to external systems,
+         * write audit logs, or flush caches.
+         *
+         * @param int        $saved_id  Saved product ID.
+         * @param WC_Product $product   Fresh WC_Product instance (after save).
+         * @param array      $post_data Raw $_POST payload used for the save.
+         */
+        $final_product = wc_get_product($saved_id);
+        if ($final_product) {
+            do_action('brikpanel_after_product_save', $saved_id, $final_product, $_POST);
         }
 
         wp_send_json_success([
@@ -2315,10 +2785,16 @@ class Brikpanel_Product_Editor {
                 // Ignore duplicate SKU
             }
 
-            // COGS per variation
-            if (method_exists($variation, 'set_cogs_value')) {
-                $var_cogs = isset($var_data['cogs_value']) && $var_data['cogs_value'] !== '' ? wc_format_decimal(sanitize_text_field($var_data['cogs_value'])) : null;
-                $variation->set_cogs_value($var_cogs);
+            // COGS per variation — always save to _brikpanel_cogs, also WC native if available.
+            $var_cogs_raw     = isset( $var_data['cogs_value'] ) ? sanitize_text_field( $var_data['cogs_value'] ) : '';
+            $var_cogs_decimal = $var_cogs_raw !== '' ? wc_format_decimal( $var_cogs_raw ) : '';
+            if ( $var_cogs_decimal !== '' ) {
+                update_post_meta( $variation->get_id(), '_brikpanel_cogs', $var_cogs_decimal );
+            } else {
+                delete_post_meta( $variation->get_id(), '_brikpanel_cogs' );
+            }
+            if ( method_exists( $variation, 'set_cogs_value' ) ) {
+                $variation->set_cogs_value( $var_cogs_decimal !== '' ? $var_cogs_decimal : null );
             }
 
             // Images: first = WC thumbnail, rest = custom gallery meta.
@@ -2408,10 +2884,36 @@ class Brikpanel_Product_Editor {
             wp_send_json_error(['message' => $result->get_error_message()]);
         }
 
+        $term_id = intval($result['term_id']);
+
+        // Re-render the full checklist + parent dropdown so the client
+        // DOM mirrors the server render exactly — hierarchical ordering,
+        // depth classes, and `—` indent prefixes. The newly created term
+        // is auto-checked. We trust the client's current selection list
+        // so in-page toggles aren't lost.
+        $selected_ids_raw = isset($_POST['selected_ids']) ? (array) $_POST['selected_ids'] : [];
+        $selected_ids = array_values(array_unique(array_filter(array_map('intval', $selected_ids_raw))));
+        $selected_ids[] = $term_id;
+
+        $categories = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false]);
+        if (is_wp_error($categories)) {
+            $categories = [];
+        }
+
+        ob_start();
+        $this->render_category_checklist($categories, $selected_ids);
+        $checklist_html = ob_get_clean();
+
+        ob_start();
+        $this->render_category_parent_options($categories);
+        $options_html = ob_get_clean();
+
         wp_send_json_success([
-            'term_id' => $result['term_id'],
-            'name'    => $name,
-            'parent'  => $parent,
+            'term_id'        => $term_id,
+            'name'           => $name,
+            'parent'         => $parent,
+            'checklist_html' => $checklist_html,
+            'options_html'   => $options_html,
         ]);
     }
 

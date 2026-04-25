@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION
+        BRIKPANEL_VERSION . '.d5'
     );
 
     // Dashboard scripts
@@ -137,7 +137,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION,
+        BRIKPANEL_VERSION . '.d5',
         true
     );
 
@@ -202,7 +202,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'checkout'      => __('Checkout', 'brikpanel'),
             'successful'    => __('Successful', 'brikpanel'),
             'failed'        => __('Failed', 'brikpanel'),
-            'refunded'      => __('Refunded', 'brikpanel'),
+            'refunded'      => __('Returns & Refunds', 'brikpanel'),
             'cancelled'     => __('Cancelled', 'brikpanel'),
             'no_orders'     => __('No orders', 'brikpanel'),
             'no_data'       => __('No data for this period', 'brikpanel'),
@@ -223,19 +223,208 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'browsing'       => __('Browsing', 'brikpanel'),
             'added_to_cart'  => __('Added to Cart', 'brikpanel'),
             'order_received' => __('Order Received', 'brikpanel'),
+            'aov'            => __('AOV', 'brikpanel'),
+            'category'       => __('Category', 'brikpanel'),
+            'share'          => __('Share', 'brikpanel'),
+            'vs_prev'        => __('vs. prev.', 'brikpanel'),
+            'mp_of_total'    => __('of', 'brikpanel'),
+            'mp_combined'    => __('combined revenue', 'brikpanel'),
+            'mp_no_categories' => __('No category data — marketplace items must be linked to your WooCommerce catalog (by product or SKU) for category breakdown to appear.', 'brikpanel'),
+            'device_desktop'   => __('Desktop', 'brikpanel'),
+            'device_mobile'    => __('Mobile', 'brikpanel'),
+            'device_tablet'    => __('Tablet', 'brikpanel'),
+            'ctype_new'        => __('New customers', 'brikpanel'),
+            'ctype_repeat'     => __('Repeat customers', 'brikpanel'),
+            'all_stocked'      => __('All products are sufficiently stocked', 'brikpanel'),
+            'return_rate'      => __('return & refund rate', 'brikpanel'),
+            'returns_refunds'  => __('Returns & refunds', 'brikpanel'),
+            'total_orders'     => __('Total orders', 'brikpanel'),
+            'average_ltv'      => __('Average customer LTV', 'brikpanel'),
+            'total_customers'  => __('Total customers', 'brikpanel'),
+            'repeat_customers' => __('Repeat customers', 'brikpanel'),
+            'total_lifetime_value' => __('Total lifetime value', 'brikpanel'),
+            'top_customer_ltv' => __('Top customer LTV', 'brikpanel'),
+            'ltv_empty'        => __('Customer metrics will appear after the nightly recompute.', 'brikpanel'),
+            'sku'                  => __('SKU', 'brikpanel'),
+            'stock'                => __('Remaining', 'brikpanel'),
+            'total_subscriptions'  => __('total subscriptions', 'brikpanel'),
+            'loc_orders'           => __('Orders', 'brikpanel'),
+            'loc_customers'        => __('Customers', 'brikpanel'),
+            'loc_order_locations'  => __('Order Locations', 'brikpanel'),
+            'loc_cust_locations'   => __('Customer Locations', 'brikpanel'),
+            'loc_top_countries_orders'    => __('Top Countries by Orders', 'brikpanel'),
+            'loc_top_countries_customers' => __('Top Countries by Customers', 'brikpanel'),
+            'loc_top_cities_orders'       => __('Top Cities by Orders', 'brikpanel'),
+            'loc_top_cities_customers'    => __('Top Cities by Customers', 'brikpanel'),
+            'customers'            => __('customers', 'brikpanel'),
         ],
     ]);
 }
 add_action('admin_enqueue_scripts', 'brikpanel_enqueue_custom_dashboard_assets');
 
 // =============================================================================
+// SEGMENTS PAGE ASSETS
+// =============================================================================
+function brikpanel_enqueue_segments_assets($hook) {
+    // WP registers submenu pages of WooCommerce under the hook
+    // "woocommerce_page_<slug>".
+    if ($hook !== 'toplevel_page_brikpanel-segments') {
+        return;
+    }
+
+    wp_enqueue_style(
+        'brikpanel_segments_styles',
+        BRIKPANEL_URL . 'front-end/segments/brikpanel-segments.css',
+        [],
+        BRIKPANEL_VERSION
+    );
+
+    wp_enqueue_script(
+        'brikpanel_segments_scripts',
+        BRIKPANEL_URL . 'front-end/segments/brikpanel-segments.js',
+        [],
+        BRIKPANEL_VERSION,
+        true
+    );
+
+    wp_localize_script('brikpanel_segments_scripts', 'brikpanelSegments', [
+        'ajax_url' => admin_url('admin-ajax.php'),
+        'nonce'    => wp_create_nonce('brikpanel_segments_nonce'),
+        'currency' => function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$',
+        'i18n'     => [
+            'error'              => __('Something went wrong.', 'brikpanel'),
+            'no_results'         => __('No orders match these filters.', 'brikpanel'),
+            'no_customers'       => __('No customers match these filters.', 'brikpanel'),
+            'no_products'        => __('No products found.', 'brikpanel'),
+            'guest'              => __('Guest', 'brikpanel'),
+            'total_revenue'      => __('Total revenue', 'brikpanel'),
+            'total_spent'        => __('Total spent', 'brikpanel'),
+            'col_order'          => __('Order', 'brikpanel'),
+            'col_date'           => __('Date', 'brikpanel'),
+            'col_status'         => __('Status', 'brikpanel'),
+            'col_customer'       => __('Customer', 'brikpanel'),
+            'col_email'          => __('Email', 'brikpanel'),
+            'col_location'       => __('Location', 'brikpanel'),
+            'col_payment'        => __('Payment', 'brikpanel'),
+            'col_total'          => __('Total', 'brikpanel'),
+            'col_registered'     => __('Registered', 'brikpanel'),
+            'col_orders'         => __('Orders', 'brikpanel'),
+            'col_spent'          => __('Total spent', 'brikpanel'),
+            'col_aov'            => __('AOV', 'brikpanel'),
+            'col_last_order'     => __('Last order', 'brikpanel'),
+            'preset_all'           => __('All', 'brikpanel'),
+            'preset_today'         => __('Today', 'brikpanel'),
+            'preset_last7'         => __('Last 7 days', 'brikpanel'),
+            'preset_last30'        => __('Last 30 days', 'brikpanel'),
+            'preset_last90'        => __('Last 90 days', 'brikpanel'),
+            'preset_completed'     => __('Completed', 'brikpanel'),
+            'preset_processing'    => __('Processing', 'brikpanel'),
+            'preset_pending'       => __('Pending payment', 'brikpanel'),
+            'preset_on_hold'       => __('On hold', 'brikpanel'),
+            'preset_refunded'      => __('Refunded', 'brikpanel'),
+            'preset_cancelled'     => __('Cancelled', 'brikpanel'),
+            'preset_returns'       => __('Returns', 'brikpanel'),
+            'preset_free_shipping' => __('Free shipping', 'brikpanel'),
+            'preset_paid_shipping' => __('Paid shipping', 'brikpanel'),
+            'preset_high_value'    => __('High value', 'brikpanel'),
+            'preset_vip'           => __('VIP (5+ orders)', 'brikpanel'),
+            'preset_new_customers' => __('New (30 days)', 'brikpanel'),
+            'preset_one_time'      => __('One-time buyers', 'brikpanel'),
+            'preset_dormant'       => __('Dormant (90+ days)', 'brikpanel'),
+            'preset_repeat'        => __('Repeat buyers', 'brikpanel'),
+        ],
+    ]);
+}
+add_action('admin_enqueue_scripts', 'brikpanel_enqueue_segments_assets');
+
+// =============================================================================
+// CUSTOMER ANALYTICS PAGE ASSETS
+// =============================================================================
+function brikpanel_enqueue_customer_analytics_assets($hook) {
+    if ($hook !== 'toplevel_page_brikpanel-customer-analytics') {
+        return;
+    }
+
+    // Chart.js — register with the same handle the dashboard uses so a
+    // user navigating between Dashboard ↔ Customer Analytics doesn't fetch
+    // the bundle twice.
+    wp_enqueue_script(
+        'chart-js',
+        BRIKPANEL_URL . 'assets/js/chart.js',
+        [],
+        BRIKPANEL_VERSION,
+        true
+    );
+
+    wp_enqueue_style(
+        'brikpanel_customer_analytics_styles',
+        BRIKPANEL_URL . 'front-end/customer-analytics/brikpanel-customer-analytics.css',
+        [],
+        BRIKPANEL_VERSION
+    );
+
+    wp_enqueue_script(
+        'brikpanel_customer_analytics_scripts',
+        BRIKPANEL_URL . 'front-end/customer-analytics/brikpanel-customer-analytics.js',
+        [ 'chart-js' ],
+        BRIKPANEL_VERSION,
+        true
+    );
+
+    $nonce = wp_create_nonce('brikpanel_customer_analytics_nonce');
+    wp_localize_script('brikpanel_customer_analytics_scripts', 'brikpanelCA', [
+        'ajax_url'       => admin_url('admin-ajax.php'),
+        'nonce'          => $nonce,
+        'export_url'     => add_query_arg([
+            'action'   => 'brikpanel_ca_ltv_export',
+            '_wpnonce' => $nonce,
+        ], admin_url('admin-ajax.php')),
+        'rfm_export_url' => add_query_arg([
+            'action'   => 'brikpanel_ca_rfm_export',
+            '_wpnonce' => $nonce,
+        ], admin_url('admin-ajax.php')),
+        'cohort_export_url' => add_query_arg([
+            'action'   => 'brikpanel_ca_cohort_export',
+            '_wpnonce' => $nonce,
+        ], admin_url('admin-ajax.php')),
+        'currency'       => function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$',
+        'i18n'           => [
+            'loading'           => __('Loading…', 'brikpanel'),
+            'error'             => __('Something went wrong.', 'brikpanel'),
+            'empty'             => __('No customers yet.', 'brikpanel'),
+            'guest'             => __('Guest', 'brikpanel'),
+            'customers'         => __('Customers', 'brikpanel'),
+            'repeat_customers'  => __('repeat', 'brikpanel'),
+            'today'             => __('Today', 'brikpanel'),
+            'yesterday'         => __('1 day', 'brikpanel'),
+            'days_ago'          => _x('d', 'short for days', 'brikpanel'),
+            'refreshing'        => __('Refreshing…', 'brikpanel'),
+            'recomputed'        => __('Customer metrics recomputed', 'brikpanel'),
+            'rows'              => __('rows', 'brikpanel'),
+            'avg_ltv_short'     => __('LTV', 'brikpanel'),
+            'avg_orders_short'  => __('Orders', 'brikpanel'),
+            'cohort_month'      => __('Cohort', 'brikpanel'),
+            'cohort_size'       => __('Size', 'brikpanel'),
+            'cohort_empty'      => __('Not enough order history to build cohorts yet.', 'brikpanel'),
+            'avg_retention'     => __('Avg retention', 'brikpanel'),
+        ],
+    ]);
+}
+add_action('admin_enqueue_scripts', 'brikpanel_enqueue_customer_analytics_assets');
+
+// =============================================================================
 // GLOBAL ADMIN STYLES & SCRIPTS
 // =============================================================================
 function brikpanel_enqueue_global_assets() {
-    
-    // -----------------------------------------
-    // FREE - always load
-    // -----------------------------------------
+    // The admin-bar search and the BrikPanel navigation are only useful to
+    // users who can actually manage WooCommerce. Skipping the enqueue for
+    // shop managers / authors / subscribers saves a JS+CSS round-trip on
+    // every admin page load — meaningful on weak hosts where every avoided
+    // 304 still costs a PHP boot.
+    if ( ! current_user_can( 'manage_woocommerce' ) ) {
+        return;
+    }
+
     wp_enqueue_script(
         'brikpanel_search_scripts',
         BRIKPANEL_URL . 'front-end/search/brikpanel-search.js',
@@ -332,6 +521,8 @@ function brikpanel_enqueue_woo_assets($hook) {
             $all_statuses   = wc_get_order_statuses();
             $status_label   = $order ? ( $all_statuses[ 'wc-' . $current_status ] ?? $current_status ) : '';
 
+            $item_downloads = $order ? brikpanel_collect_order_item_downloads( $order ) : [];
+
             wp_localize_script( 'brikpanel_order_edit', 'brikpanelOrderEdit', [
                 'ajax_url'       => admin_url( 'admin-ajax.php' ),
                 'nonce'          => wp_create_nonce( 'brikpanel_order_status_nonce' ),
@@ -341,15 +532,24 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'order_date'     => ($order && $order->get_date_created()) ? $order->get_date_created()->date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) : '',
                 'statuses'       => $all_statuses,
                 'orders_url'     => admin_url( 'admin.php?page=wc-orders' ),
+                'item_downloads' => (object) $item_downloads,
                 'i18n'           => [
-                    'orders'         => __( 'Orders', 'brikpanel' ),
-                    'save'           => __( 'Save', 'brikpanel' ),
-                    'copy'           => __( 'Copy', 'brikpanel' ),
-                    'copied'         => __( 'Copied!', 'brikpanel' ),
-                    'address_copied' => __( 'Address copied to clipboard', 'brikpanel' ),
-                    'status_changed' => __( 'Status changed to %s', 'brikpanel' ),
-                    'note_added'     => __( 'Note added', 'brikpanel' ),
-                    'error'          => __( 'An error occurred. Please try again.', 'brikpanel' ),
+                    'orders'              => __( 'Orders', 'brikpanel' ),
+                    'save'                => __( 'Save', 'brikpanel' ),
+                    'copy'                => __( 'Copy', 'brikpanel' ),
+                    'copied'              => __( 'Copied!', 'brikpanel' ),
+                    'address_copied'      => __( 'Address copied to clipboard', 'brikpanel' ),
+                    'status_changed'      => __( 'Status changed to %s', 'brikpanel' ),
+                    'note_added'          => __( 'Note added', 'brikpanel' ),
+                    'error'               => __( 'An error occurred. Please try again.', 'brikpanel' ),
+                    'downloads'           => __( 'Downloads', 'brikpanel' ),
+                    'download_one'        => __( '%d download', 'brikpanel' ),
+                    'download_many'       => __( '%d downloads', 'brikpanel' ),
+                    'remaining'           => __( '%s left', 'brikpanel' ),
+                    'unlimited'           => __( 'Unlimited', 'brikpanel' ),
+                    'expires'             => __( 'Expires %s', 'brikpanel' ),
+                    'never_expires'       => __( 'Never expires', 'brikpanel' ),
+                    'never_downloaded'    => __( 'Never downloaded', 'brikpanel' ),
                 ],
             ] );
         }
@@ -412,7 +612,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_taxonomy_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-taxonomy.css',
             [],
-            BRIKPANEL_VERSION . '.5'
+            BRIKPANEL_VERSION . '.6'
         );
     }
 
@@ -423,7 +623,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_category_enhancements',
             BRIKPANEL_URL . 'front-end/products/brikpanel-category-enhancements.js',
             ['jquery'],
-            BRIKPANEL_VERSION . '.4',
+            BRIKPANEL_VERSION . '.5',
             true
         );
 
@@ -446,14 +646,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.1'
+            BRIKPANEL_VERSION . '.2'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery'],
-            BRIKPANEL_VERSION . '.1',
+            BRIKPANEL_VERSION . '.2',
             true
         );
 
@@ -543,16 +743,37 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'export_starting'     => __('Preparing export...', 'brikpanel'),
                 'export_no_selection' => __('No products selected for export.', 'brikpanel'),
                 'more_categories'     => __('%d more categories', 'brikpanel'),
+                'plugin_columns'      => __('Plugin columns', 'brikpanel'),
             ],
         ]);
     }
 
     // Simplified Product Editor
     if ('admin_page_brikpanel-product-editor' === $hook && get_option('brikpanel_simple_product_editor', 'yes') === 'yes') {
-        // Only fire the SEO-plugin bootstrap if the admin picked at least
-        // one 3rd-party metabox in settings, so we don't pay the cost (or
-        // risk side effects) when no metabox is selected.
+        // Run the screen-spoof + asset bootstrap whenever EITHER:
+        //   - the admin picked at least one 3rd-party metabox in settings, OR
+        //   - a supported SEO plugin (Yoast, Rank Math, AIOSEO, SEOPress) is
+        //     active — the BrikPanel SEO card renders its native metabox and
+        //     relies on the plugin's own JS/CSS bundles to drive it.
         $selected_metaboxes = (array) get_option('brikpanel_pe_selected_metaboxes', []);
+        $auto_seo = class_exists('Brikpanel_Product_Editor')
+            ? Brikpanel_Product_Editor::get_active_seo_plugin()
+            : null;
+        $visible_sections = get_option('brikpanel_pe_visible_sections');
+        if (!is_array($visible_sections)) {
+            $visible_sections = ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'variations'];
+        }
+        $seo_auto_rendered = $auto_seo && in_array('seo', $visible_sections, true);
+        if ($seo_auto_rendered) {
+            // Merge the auto-rendered SEO plugin's metabox IDs into the list
+            // the bootstrap walks, so ACF / taxonomy helpers below still
+            // behave correctly and SEO plugin assets (Yoast analysis JS,
+            // Rank Math editor bundle, etc.) get enqueued.
+            $selected_metaboxes = array_values(array_unique(array_merge(
+                $selected_metaboxes,
+                (array) $auto_seo['metabox_ids']
+            )));
+        }
         if (!empty($selected_metaboxes)) {
             // Spoof screen + post globals as if we were on /wp-admin/post.php
             // so SEO plugins (Yoast, Rank Math, AIOSEO, SEOPress) register
@@ -584,6 +805,24 @@ function brikpanel_enqueue_woo_assets($hook) {
             if (class_exists('WPSEO_Metabox') && empty($GLOBALS['wpseo_metabox'])) {
                 $GLOBALS['wpseo_metabox'] = new WPSEO_Metabox();
             }
+            // Rank Math — Metabox::hooks() short-circuits unless its Screen
+            // class resolved a loader, which it does only when $pagenow is
+            // post.php / post-new.php (we've spoofed that above). Instantiate
+            // and call hooks() so add_meta_boxes + rank_math/admin/enqueue_scripts
+            // listeners attach before we fire those actions.
+            $rm_metabox = null;
+            if (class_exists('\\RankMath\\Admin\\Metabox\\Metabox')) {
+                try {
+                    $rm_metabox = $GLOBALS['brikpanel_rm_metabox_instance'] ?? null;
+                    if (!$rm_metabox) {
+                        $rm_metabox = new \RankMath\Admin\Metabox\Metabox();
+                        if (method_exists($rm_metabox, 'hooks')) {
+                            $rm_metabox->hooks();
+                        }
+                        $GLOBALS['brikpanel_rm_metabox_instance'] = $rm_metabox;
+                    }
+                } catch (\Throwable $e) { /* skip */ }
+            }
 
             // Re-fire admin_enqueue_scripts with the post.php hook suffix so
             // listeners that guard on hook/screen will now register their
@@ -593,15 +832,45 @@ function brikpanel_enqueue_woo_assets($hook) {
             // Rank Math — the natural + re-fired admin_enqueue_scripts above
             // may still miss enqueueing the metabox assets because the Assets
             // class checks `get_admin_screen_ids()` and the Metabox enqueue()
-            // has further Gutenberg/Elementor guards. Call its metabox hook
-            // directly to force-queue the editor JS/CSS bundle.
-            if (!empty($GLOBALS['rank_math']) && function_exists('rank_math')) {
+            // has further Gutenberg/Elementor guards. Drive the enqueue
+            // pipeline directly so the editor bundle ships.
+            if (function_exists('rank_math') && !empty($rm_metabox) && method_exists($rm_metabox, 'enqueue')) {
                 try {
-                    // rank_math/admin/enqueue_scripts is Rank Math's internal
-                    // hook that Metabox::enqueue() listens on. Firing it
-                    // directly here loads the editor bundle.
-                    do_action('rank_math/admin/enqueue_scripts');
-                } catch (\Throwable $e) { /* skip */ }
+                    // Rank Math's full Admin_Init (and thus its Assets runner)
+                    // only bootstraps when the site has completed its Rank Math
+                    // "connect account" registration OR the admin dismissed it
+                    // (rank_math_registration_skip). When invalid, admin_assets
+                    // is null — the metabox bundle's dependencies (rank-math-common,
+                    // rank-math-app) never get registered, so `wp_enqueue_script`
+                    // emits the enqueue-with-missing-deps notice and ships nothing.
+                    // If we're rendering the metabox, we've already committed to
+                    // surfacing Rank Math's UI, so instantiate Assets directly
+                    // when the plugin hasn't.
+                    if (empty(rank_math()->admin_assets) && class_exists('\\RankMath\\Admin\\Assets')) {
+                        rank_math()->admin_assets = new \RankMath\Admin\Assets();
+                    }
+                    $aa = rank_math()->admin_assets;
+                    if ($aa) {
+                        if (method_exists($aa, 'register')) {
+                            $aa->register();
+                        }
+                        if (method_exists($aa, 'enqueue')) {
+                            $aa->enqueue();
+                        }
+                    }
+                    // Rank Math's Metabox::enqueue() calls rank_math()->variables->setup().
+                    // On some admin pages (including our custom page) the
+                    // plugin skips registering the Replace_Variables Manager,
+                    // so variables resolves to null and enqueue() fatals.
+                    // Re-create it via the plugin's __set magic (which stores
+                    // the value into its private container array).
+                    if (empty(rank_math()->variables) && class_exists('\\RankMath\\Replace_Variables\\Manager')) {
+                        rank_math()->variables = new \RankMath\Replace_Variables\Manager();
+                    }
+                    $rm_metabox->enqueue();
+                } catch (\Throwable $e) {
+                    error_log('[BrikPanel] Rank Math metabox enqueue failed: ' . $e->getMessage());
+                }
             }
 
             // ACF — if any `acf-*` metabox is picked, enqueue ACF's input +
@@ -636,6 +905,65 @@ function brikpanel_enqueue_woo_assets($hook) {
 
         wp_enqueue_media();
         wp_enqueue_script('jquery-ui-sortable');
+
+        // Product taxonomy metaboxes picked by the admin use WP core's
+        // `post_tags_meta_box` (non-hierarchical) or `post_categories_meta_box`
+        // (hierarchical) as their render callback. That markup is inert on
+        // our custom admin page because the core JS bundles that drive it
+        // (`tags-box.js`, `suggest.js`, `wp-lists`) are only auto-loaded on
+        // `post.php` / `post-new.php`. Detect the two id patterns WP uses
+        // for these boxes and enqueue what each one needs.
+        $has_flat_tax_box = false;
+        $has_hier_tax_box = false;
+        foreach ($selected_metaboxes as $sid) {
+            if (!is_string($sid)) continue;
+            if (strpos($sid, 'tagsdiv-') === 0) {
+                $has_flat_tax_box = true;
+            } elseif (substr($sid, -3) === 'div'
+                && $sid !== 'product_catdiv'
+                && $sid !== 'tagsdiv-product_tag') {
+                // Hierarchical taxonomy metaboxes WP registers with the id
+                // pattern `{taxonomy}div`. Built-in product_cat / product_tag
+                // are filtered out elsewhere; everything else is a plugin
+                // taxonomy we need to wire up.
+                $has_hier_tax_box = true;
+            }
+        }
+        if ($has_flat_tax_box) {
+            wp_enqueue_script('tags-box');
+            wp_enqueue_script('suggest');
+            // tags-box.js ships its own `jQuery(function(){ tagBox.init(); })`
+            // bootstrap, but on our custom admin page that internal ready
+            // callback fires without binding — the click / keypress handlers
+            // never attach to the taxonomy metabox. Re-fire init after DOM
+            // ready, guarded so the script's own bootstrap (if it also runs)
+            // doesn't cause double-bound handlers and double-added tags.
+            wp_add_inline_script(
+                'tags-box',
+                'jQuery(function(){ if (!window.tagBox || window.__bpeTagBoxInited) return; window.__bpeTagBoxInited = true; window.tagBox.init(); });'
+            );
+        }
+        if ($has_hier_tax_box) {
+            // post_categories_meta_box is driven on core post.php by
+            // wp-admin/js/post.js (tab switching, "+ Add New" toggle, wpList-
+            // backed AJAX submission to `add-{taxonomy}`). We don't enqueue
+            // post.js because it also binds to #post / #submitdiv / #visibility
+            // which would collide with BrikPanel's own status + visibility UI.
+            // Ship a self-contained shim that only drives `.categorydiv` markup
+            // and parses the WP_Ajax_Response XML via DOMParser (no wp-lists
+            // dependency). Scoped to `.brikpanel-pe-metaboxes-wrap` so it
+            // never interferes with other screens.
+            wp_enqueue_script(
+                'brikpanel_pe_hier_tax_shim',
+                BRIKPANEL_URL . 'front-end/products/brikpanel-pe-hier-tax.js',
+                ['jquery'],
+                BRIKPANEL_VERSION,
+                true
+            );
+            wp_localize_script('brikpanel_pe_hier_tax_shim', 'brikpanelPEHierTax', [
+                'ajax_url' => admin_url('admin-ajax.php'),
+            ]);
+        }
 
         wp_enqueue_style(
             'brikpanel_flatpickr_styles',
@@ -726,14 +1054,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_coupons_styles',
             BRIKPANEL_URL . 'front-end/coupons/brikpanel-coupons.css',
             [],
-            BRIKPANEL_VERSION
+            BRIKPANEL_VERSION . '.1'
         );
 
         wp_enqueue_script(
             'brikpanel_coupons_scripts',
             BRIKPANEL_URL . 'front-end/coupons/brikpanel-coupons.js',
             ['jquery'],
-            BRIKPANEL_VERSION,
+            BRIKPANEL_VERSION . '.1',
             true
         );
 
@@ -804,3 +1132,53 @@ function brikpanel_admin_body_class( $classes ) {
     return $classes;
 }
 add_filter( 'admin_body_class', 'brikpanel_admin_body_class' );
+
+// =============================================================================
+// EXPENSES PAGE ASSETS
+// =============================================================================
+function brikpanel_enqueue_expenses_assets( $hook ) {
+    if ( $hook !== 'woocommerce_page_brikpanel-expenses' ) {
+        return;
+    }
+
+    wp_enqueue_style(
+        'brikpanel_expenses_styles',
+        BRIKPANEL_URL . 'front-end/expenses/brikpanel-expenses.css',
+        [],
+        BRIKPANEL_VERSION
+    );
+
+    wp_enqueue_script(
+        'brikpanel_expenses_scripts',
+        BRIKPANEL_URL . 'front-end/expenses/brikpanel-expenses.js',
+        [],
+        BRIKPANEL_VERSION,
+        true
+    );
+}
+add_action( 'admin_enqueue_scripts', 'brikpanel_enqueue_expenses_assets' );
+
+// =============================================================================
+// SCHEDULED TASKS (CRON) PAGE ASSETS
+// =============================================================================
+function brikpanel_enqueue_cron_assets( $hook ) {
+    if ( $hook !== 'woocommerce_page_brikpanel-cron' ) {
+        return;
+    }
+
+    wp_enqueue_style(
+        'brikpanel_cron_styles',
+        BRIKPANEL_URL . 'includes/cron/brikpanel-cron-page.css',
+        [],
+        BRIKPANEL_VERSION
+    );
+
+    wp_enqueue_script(
+        'brikpanel_cron_scripts',
+        BRIKPANEL_URL . 'includes/cron/brikpanel-cron-page.js',
+        [],
+        BRIKPANEL_VERSION,
+        true
+    );
+}
+add_action( 'admin_enqueue_scripts', 'brikpanel_enqueue_cron_assets' );

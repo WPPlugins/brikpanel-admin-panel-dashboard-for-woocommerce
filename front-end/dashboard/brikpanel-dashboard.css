@@ -534,6 +534,229 @@
     100% { background-position: -200% 0; }
 }
 
+/* ===== Device breakdown widget ===== */
+.brikpanel-device-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.5rem 0;
+}
+
+.brikpanel-device-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 40px 56px;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.brikpanel-device-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--bp-text);
+}
+
+.brikpanel-device-bar-wrap {
+    background: var(--bp-border);
+    border-radius: 999px;
+    height: 6px;
+    overflow: hidden;
+}
+
+.brikpanel-device-bar {
+    background: var(--bp-text);
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+    min-width: 2px;
+}
+
+.brikpanel-device-pct {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bp-text);
+    text-align: right;
+}
+
+.brikpanel-device-count {
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+/* ===== Returns & Refunds widget ===== */
+.brikpanel-dash-returns {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+
+.brikpanel-dash-returns-kpi {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.brikpanel-dash-returns-rate {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.brikpanel-dash-returns-label {
+    font-size: 0.8125rem;
+    color: var(--bp-text-secondary);
+}
+
+.brikpanel-dash-badge-ok      { color: var(--bp-success, #1a8917); }
+.brikpanel-dash-badge-warning  { color: #d07000; }
+.brikpanel-dash-badge-danger   { color: var(--bp-error, #d72c0d); }
+
+/* ===== Customer LTV widget (replaces Returns & Refunds panel) ===== */
+.brikpanel-dash-ltv {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+
+.brikpanel-dash-ltv-headline {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.brikpanel-dash-ltv-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #303030;
+}
+
+.brikpanel-dash-ltv-label {
+    font-size: 0.8125rem;
+    color: var(--bp-text-secondary, #616161);
+}
+
+/* ===== Globe location view tabs ===== */
+.brikpanel-dash-globe-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.brikpanel-loc-tabs {
+    display: inline-flex;
+    background: var(--bp-bg, #f1f1f1);
+    border: 1px solid var(--bp-border);
+    border-radius: 0.375rem;
+    padding: 2px;
+    gap: 2px;
+}
+
+.brikpanel-loc-tab {
+    font-size: 0.75rem;
+    font-weight: 550;
+    padding: 0.25rem 0.625rem;
+    border: none;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: var(--bp-text-secondary);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    line-height: 1.4;
+}
+
+.brikpanel-loc-tab:hover {
+    background: var(--bp-card, #fff);
+    color: var(--bp-text);
+}
+
+.brikpanel-loc-tab--active {
+    background: var(--bp-card, #fff);
+    color: var(--bp-text);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+
+/* ===== Subscriptions widget ===== */
+.brikpanel-subs-total {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.25rem 0 0.875rem;
+    border-bottom: 1px solid var(--bp-border);
+    margin-bottom: 0.875rem;
+}
+
+.brikpanel-subs-total-num {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--bp-text);
+    line-height: 1;
+}
+
+.brikpanel-subs-total-label {
+    font-size: 0.8125rem;
+    color: var(--bp-text-secondary);
+}
+
+.brikpanel-subs-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+}
+
+.brikpanel-subs-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+    background: var(--bp-bg, #f7f7f7);
+    border: 1px solid var(--bp-border);
+    border-radius: 0.5rem;
+    padding: 0.625rem 0.75rem;
+}
+
+.brikpanel-subs-card-icon {
+    font-size: 0.75rem;
+    color: var(--bp-text-muted, #8a8a8a);
+    line-height: 1;
+    margin-bottom: 0.125rem;
+}
+
+.brikpanel-subs-card-count {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--bp-text);
+    line-height: 1;
+}
+
+.brikpanel-subs-card-label {
+    font-size: 0.75rem;
+    color: var(--bp-text-secondary);
+    line-height: 1.3;
+}
+
+.brikpanel-subs-card-pct {
+    font-size: 0.75rem;
+    color: var(--bp-text-muted, #8a8a8a);
+    margin-top: 0.125rem;
+}
+
+/* Status accent — left border only */
+.brikpanel-subs-card--active         { border-left: 3px solid #1a8917; }
+.brikpanel-subs-card--hold           { border-left: 3px solid #d07000; }
+.brikpanel-subs-card--cancelled      { border-left: 3px solid #d72c0d; }
+.brikpanel-subs-card--expired        { border-left: 3px solid #8a8a8a; }
+.brikpanel-subs-card--pending        { border-left: 3px solid #616161; }
+.brikpanel-subs-card--pending-cancel { border-left: 3px solid #c0392b; }
+
+@media (max-width: 600px) {
+    .brikpanel-subs-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 1200px) {
     .brikpanel-dash-cards {
@@ -580,7 +803,13 @@
     .brikpanel-dash-table-wrap {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
     }
+    .brikpanel-dash-table-wrap::-webkit-scrollbar { height: 6px; }
+    .brikpanel-dash-table-wrap::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 3px; }
+    /* Keep cells from wrapping awkwardly so the table reads cleanly when scrolled. */
+    .brikpanel-dash-table th,
+    .brikpanel-dash-table td { white-space: nowrap; }
 
     .brikpanel-dash-globe-wrap {
         min-height: 300px;
@@ -931,3 +1160,173 @@
     padding-bottom: 0.375rem;
 }
 
+
+/* =============================================================================
+   Marketplace Analytics (BrikMarket integration)
+   ============================================================================= */
+
+.brikpanel-dash-marketplace {
+    margin-bottom: 1.25rem;
+}
+
+.brikpanel-dash-header-suffix {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--bp-text-muted);
+    margin-left: 0.25rem;
+    letter-spacing: 0.005em;
+}
+
+.brikpanel-dash-mp-cards {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.brikpanel-dash-card-delta-static {
+    color: var(--bp-text-muted);
+    font-weight: 500;
+}
+
+/* Per-marketplace list */
+.brikpanel-dash-mp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.brikpanel-dash-mp-item {
+    border: 1px solid var(--bp-border);
+    border-radius: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    background: #fafafa;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.brikpanel-dash-mp-item:hover {
+    background: #ffffff;
+    border-color: #cfcfcf;
+}
+
+.brikpanel-dash-mp-item-head {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.brikpanel-dash-mp-badge {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 0.5rem;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.18);
+}
+
+.brikpanel-dash-mp-name {
+    flex: 1;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--bp-text);
+}
+
+.brikpanel-dash-mp-share {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--bp-text-secondary);
+    background: #ffffff;
+    border: 1px solid var(--bp-border);
+    padding: 0.125rem 0.4375rem;
+    border-radius: 999px;
+}
+
+.brikpanel-dash-mp-bar {
+    width: 100%;
+    height: 6px;
+    background: #ececec;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.brikpanel-dash-mp-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.3s cubic-bezier(.4,0,.2,1);
+}
+
+.brikpanel-dash-mp-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+}
+
+.brikpanel-dash-mp-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.brikpanel-dash-mp-stats span {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--bp-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.brikpanel-dash-mp-stats strong {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bp-text);
+}
+
+.brikpanel-dash-mp-stats strong .woocommerce-Price-amount {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.brikpanel-dash-mp-delta.positive {
+    color: var(--bp-success);
+}
+
+.brikpanel-dash-mp-delta.negative {
+    color: var(--bp-error);
+}
+
+.brikpanel-dash-mp-delta.neutral {
+    color: var(--bp-text-muted);
+}
+
+.brikpanel-dash-mp-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3125rem;
+    margin-top: 0.125rem;
+}
+
+.brikpanel-dash-mp-cat {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--bp-text-secondary);
+    background: #ffffff;
+    border: 1px solid var(--bp-border);
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+}
+
+@media (max-width: 1100px) {
+    .brikpanel-dash-mp-cards { grid-template-columns: repeat(2, 1fr); }
+    .brikpanel-dash-mp-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 782px) {
+    .brikpanel-dash-mp-cards { grid-template-columns: 1fr; }
+    .brikpanel-dash-mp-stats { grid-template-columns: 1fr 1fr; }
+}

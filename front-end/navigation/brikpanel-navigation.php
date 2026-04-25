@@ -154,7 +154,7 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 			'wc-orders',
 			'edit.php?post_type=shop_order',
 			'wc-orders--shop_subscription',
-			'wc-admin&path=/customers'
+			'wc-admin&path=/customers',
 		);
 
 		foreach ( $submenu_items as $sub_key => $sub_item ) {
@@ -203,6 +203,11 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 				$menu = brikpanel_move_item_after( $menu, 'admin.php?page=wc-settings', 'woocommerce-marketing' );
 				$menu = brikpanel_move_item_after( $menu, 'admin.php?page=wc-settings&tab=checkout', 'edit.php?post_type=product' );
 				$menu = brikpanel_move_item_after( $menu, 'wf_woocommerce_packing_list', 'edit.php?post_type=product' );
+
+				// BrikPanel custom analytics: Segments and Customer Analytics
+				// sit directly under Products in the sidebar.
+				$menu = brikpanel_move_item_after( $menu, 'brikpanel-segments', 'edit.php?post_type=product' );
+				$menu = brikpanel_move_item_after( $menu, 'brikpanel-customer-analytics', 'brikpanel-segments' );
 			}
 
 			$first = true;
@@ -362,6 +367,8 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 		// Özel ikon atamaları:
 		$has_custom_icon = array(
 			'edit.php?post_type=product' => 'products',
+			'brikpanel-segments' => 'payments',
+			'brikpanel-customer-analytics' => 'credit-card',
 			'wf_woocommerce_packing_list' => 'invoice',
 			'admin.php?page=wc-settings&tab=checkout' => 'payments',
 			'wc-admin&path=/wc-pay-welcome-page' => 'payments',

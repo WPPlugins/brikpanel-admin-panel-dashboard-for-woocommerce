@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.1.8
+ * Version: 2.5.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.1.8');
+define('BRIKPANEL_VERSION', '2.5.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -147,6 +147,7 @@ function brikpanel_init_admin() {
 
     // Front-end files (for admin)
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.php';
+    require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard-topbar.php';
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
         require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
     }
@@ -157,12 +158,14 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-products-list.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-category-enhancements.php';
     require_once BRIKPANEL_PATH . 'front-end/coupons/brikpanel-coupons.php';
+    require_once BRIKPANEL_PATH . 'front-end/segments/brikpanel-segments.php';
+    require_once BRIKPANEL_PATH . 'front-end/customer-analytics/brikpanel-customer-analytics.php';
+    require_once BRIKPANEL_PATH . 'front-end/expenses/brikpanel-expenses.php';
 
     // Back-end files
     require_once BRIKPANEL_PATH . 'back-end/total-sales/brikpanel-total-sales.php';
     require_once BRIKPANEL_PATH . 'back-end/conversion-count/brikpanel-total-orders.php';
     require_once BRIKPANEL_PATH . 'back-end/order-value/brikpanel-order-value.php';
-    require_once BRIKPANEL_PATH . 'back-end/product-sales/brikpanel-product-sales.php';
     require_once BRIKPANEL_PATH . 'back-end/order-rates/brikpanel-order-rates.php';
 }
 add_action('init', 'brikpanel_init_admin');
@@ -309,14 +312,30 @@ require_once BRIKPANEL_PATH . 'front-end/welcome/brikpanel-welcome.php';
 require_once BRIKPANEL_PATH . 'includes/brikpanel-helpers.php';
 
 // =============================================================================
+// THIRD-PARTY COMPATIBILITY: ASE (Admin and Site Enhancements) bridge
+// =============================================================================
+require_once BRIKPANEL_PATH . 'includes/brikpanel-ase-bridge.php';
+
+// =============================================================================
 // ENQUEUE SCRIPTS & STYLES
 // =============================================================================
 require_once BRIKPANEL_PATH . 'includes/brikpanel-enqueue.php';
 
 // =============================================================================
+// DEVELOPER HOOKS API (public actions/filters + docs modal)
+// =============================================================================
+require_once BRIKPANEL_PATH . 'includes/brikpanel-hooks-api.php';
+
+// =============================================================================
 // REVIEW REQUEST NOTICES (14 days / 50 completed orders)
 // =============================================================================
 require_once BRIKPANEL_PATH . 'includes/brikpanel-review-notices.php';
+
+// =============================================================================
+// CRON / BACKGROUND JOBS (Action Scheduler wrapper + admin page)
+// =============================================================================
+require_once BRIKPANEL_PATH . 'includes/cron/brikpanel-cron.php';
+require_once BRIKPANEL_PATH . 'includes/cron/customer-analytics-jobs.php';
 
 // =============================================================================
 // DATABASE TABLE CREATION
@@ -336,6 +355,9 @@ function brikpanel_create_table() {
         product_count INT DEFAULT 0,
         add_to_cart_count INT DEFAULT 0,
         checkout_count INT DEFAULT 0,
+        mobile_count INT DEFAULT 0,
+        tablet_count INT DEFAULT 0,
+        desktop_count INT DEFAULT 0,
         KEY idx_date (date_column)
     ) $charset_collate;";
 
@@ -359,12 +381,101 @@ function brikpanel_create_table() {
         KEY idx_page_date (page_id, date_column)
     ) $charset_collate;";
 
+    $expenses_table = $wpdb->prefix . "brikpanel_expenses";
+    $sql_expenses = "CREATE TABLE $expenses_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        expense_date DATE NOT NULL,
+        category VARCHAR(100) NOT NULL DEFAULT '',
+        description TEXT,
+        amount DECIMAL(20,4) NOT NULL DEFAULT 0,
+        recurring VARCHAR(20) NOT NULL DEFAULT 'none',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY idx_date (expense_date),
+        KEY idx_category (category)
+    ) $charset_collate;";
+
+    // Cohort retention — monthly cohort × period_offset matrix (populated nightly)
+    $cohort_table = $wpdb->prefix . "brikpanel_cohort_retention";
+    $sql_cohort = "CREATE TABLE $cohort_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        cohort_month DATE NOT NULL,
+        period_offset TINYINT UNSIGNED NOT NULL,
+        cohort_size INT UNSIGNED NOT NULL DEFAULT 0,
+        retained_customers INT UNSIGNED NOT NULL DEFAULT 0,
+        retention_rate DECIMAL(5,2) NOT NULL DEFAULT 0,
+        computed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_cohort_period (cohort_month, period_offset),
+        KEY idx_cohort_month (cohort_month)
+    ) $charset_collate;";
+
+    // Customer metrics — precomputed per-customer LTV + RFM (populated nightly by Action Scheduler)
+    $customer_metrics_table = $wpdb->prefix . "brikpanel_customer_metrics";
+    $sql_customer_metrics = "CREATE TABLE $customer_metrics_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        customer_key VARCHAR(191) NOT NULL,
+        user_id BIGINT(20) UNSIGNED DEFAULT 0,
+        customer_email VARCHAR(190) NOT NULL DEFAULT '',
+        first_order_date DATETIME NULL DEFAULT NULL,
+        last_order_date DATETIME NULL DEFAULT NULL,
+        order_count INT UNSIGNED NOT NULL DEFAULT 0,
+        total_spent DECIMAL(20,4) NOT NULL DEFAULT 0,
+        aov DECIMAL(20,4) NOT NULL DEFAULT 0,
+        recency_days INT UNSIGNED NULL DEFAULT NULL,
+        r_score TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        f_score TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        m_score TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        rfm_segment VARCHAR(40) NULL DEFAULT NULL,
+        computed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_customer_key (customer_key),
+        KEY idx_user_id (user_id),
+        KEY idx_total_spent (total_spent),
+        KEY idx_rfm_segment (rfm_segment),
+        KEY idx_last_order (last_order_date)
+    ) $charset_collate;";
+
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta($sql_visitors);
     dbDelta($sql_cart_tracking);
     dbDelta($sql_visited_pages);
+    dbDelta($sql_expenses);
+    dbDelta($sql_customer_metrics);
+    dbDelta($sql_cohort);
 }
 register_activation_hook(__FILE__, 'brikpanel_create_table');
+
+/**
+ * Run table creation on plugin upgrade so existing installs pick up new
+ * tables without requiring a manual deactivate/reactivate. dbDelta is
+ * idempotent — re-running on every version bump only emits ALTERs when
+ * the schema actually drifted.
+ *
+ * On version transitions that introduce the customer_metrics table, also
+ * enqueue an async Action Scheduler job so the user sees populated
+ * analytics immediately rather than having to wait for the nightly cron.
+ */
+function brikpanel_maybe_upgrade_db() {
+    $stored = get_option('brikpanel_db_version');
+    if ($stored === BRIKPANEL_VERSION) {
+        return;
+    }
+    brikpanel_create_table();
+    update_option('brikpanel_db_version', BRIKPANEL_VERSION);
+
+    // Trigger an immediate first computation of customer metrics + cohort
+    // retention. Both handlers are idempotent (UPSERT keyed on unique cols),
+    // so kicking them off async is safe even if the recurring jobs also
+    // run soon after.
+    if (class_exists('Brikpanel_Cron')) {
+        add_action('init', function () {
+            if (Brikpanel_Cron::is_available()) {
+                Brikpanel_Cron::enqueue_async('brikpanel_recompute_customer_metrics', [], ['unique' => true]);
+                Brikpanel_Cron::enqueue_async('brikpanel_recompute_cohort_retention', [], ['unique' => true]);
+            }
+        }, 25);
+    }
+}
+add_action('plugins_loaded', 'brikpanel_maybe_upgrade_db', 5);
 
 
 // =============================================================================

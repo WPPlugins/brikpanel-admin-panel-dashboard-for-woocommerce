@@ -70,8 +70,8 @@
 .brikpanel-pe-switch input:checked+.brikpanel-pe-slider::before{transform:translateX(18px)}
 
 /* Collapse — GPU-accelerated via transform for smooth feel */
-.brikpanel-pe-collapse{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .25s cubic-bezier(.4,0,.2,1),opacity .2s ease;margin-top:0}
-.brikpanel-pe-collapse>*{overflow:hidden}
+.brikpanel-pe-collapse{display:grid;grid-template-rows:0fr;grid-template-columns:minmax(0,1fr);opacity:0;transition:grid-template-rows .25s cubic-bezier(.4,0,.2,1),opacity .2s ease;margin-top:0}
+.brikpanel-pe-collapse>*{overflow:hidden;min-width:0}
 .brikpanel-pe-collapse.open{grid-template-rows:1fr;opacity:1;margin-top:.75rem}
 .brikpanel-pe-collapse.open>.brikpanel-pe-var-wizard{overflow:visible}
 
@@ -156,7 +156,8 @@
 .brikpanel-pe-editor[hidden]{display:none!important}
 
 /* Variation Wizard */
-.brikpanel-pe-var-wizard{position:relative}
+.brikpanel-pe-var-wizard{position:relative;min-width:0;max-width:100%}
+.brikpanel-pe-var-step{min-width:0;max-width:100%}
 .brikpanel-pe-var-step{animation:bpe-slide-in .2s cubic-bezier(.4,0,.2,1)}
 @keyframes bpe-slide-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
 .brikpanel-pe-var-step h3{font-size:.875rem;font-weight:600;margin:0 0 .75rem;color:var(--pe-text)}
@@ -204,8 +205,11 @@
 .brikpanel-pe-select:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
 
 /* Select styling */
-.brikpanel-pe-select{width:100%;padding:.625rem .75rem;font-size:.875rem;color:var(--pe-text);background:var(--pe-card);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center}
+.brikpanel-pe-select{width:100%;padding:.625rem .75rem;font-size:.875rem;color:var(--pe-text);background:var(--pe-card);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center;padding-right:2rem}
 .brikpanel-pe-select:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+
+/* Product type field — sits right under the name inside the first card */
+.brikpanel-pe-type-field{margin-top:.75rem}
 
 /* ============================================================
    Third-party metabox + WC Product Data — full design override
@@ -317,6 +321,30 @@
 .brikpanel-pe-metaboxes-wrap .postbox .toggle-indicator{display:none!important}
 .brikpanel-pe-metaboxes-wrap .postbox .inside,
 .brikpanel-pe-metaboxes-wrap .postbox .inside.brikpanel-pe-metabox-content{margin:0!important;padding:0!important;background:transparent!important;border:none!important}
+
+/* SEO card — active-plugin variant. The SEO section renders the active plugin's
+   native metabox (Yoast / Rank Math / AIOSEO / SEOPress) inline. Share the same
+   `.brikpanel-pe-metaboxes-wrap` reset so the plugin's markup lays out inside
+   the BrikPanel card frame instead of its own postbox chrome. */
+.brikpanel-pe-seo-card--plugin > label{display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem}
+.brikpanel-pe-seo-plugin-badge{display:inline-flex;align-items:center;padding:.125rem .5rem;border-radius:999px;background:#f1f1f1;color:var(--pe-text-secondary);font-size:.6875rem;font-weight:550;text-transform:none;letter-spacing:normal}
+.brikpanel-pe-seo-plugin-inner{margin-top:.75rem}
+.brikpanel-pe-seo-plugin-inner .brikpanel-pe-seo-plugin-box{margin:0!important}
+.brikpanel-pe-seo-plugin-inner .brikpanel-pe-seo-plugin-box + .brikpanel-pe-seo-plugin-box{margin-top:1rem!important;padding-top:1rem!important;border-top:1px solid var(--pe-border)!important}
+.brikpanel-pe-seo-plugin-inner #poststuff{padding:0!important;margin:0!important;min-width:0!important}
+/* Yoast SEO: mute its own tabbed chrome so the big analysis/readability pills
+   and Yoast's internal borders don't double-frame our card. */
+.brikpanel-pe-seo-plugin-inner .wpseo-metabox-sidebar{display:none!important}
+.brikpanel-pe-seo-plugin-inner #wpseo_meta .inside{padding:0!important}
+.brikpanel-pe-seo-plugin-inner .wpseo-meta-section{border:none!important;padding:0!important;margin:0!important}
+/* Rank Math: its app renders a React shell; just contain the canvas so it
+   doesn't break out of the card width on mobile. */
+.brikpanel-pe-seo-plugin-inner .rank-math-metabox-wrap{margin:0!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important}
+.brikpanel-pe-seo-plugin-inner #rank-math-metabox-wrapper{max-width:100%}
+/* AIOSEO: Vue app root — ensure loader + settings shell fill the card width. */
+.brikpanel-pe-seo-plugin-inner #aioseo-post-settings-metabox{margin:0!important}
+/* SEOPress: its tabbed metabox — normalize spacing so it sits inside our card. */
+.brikpanel-pe-seo-plugin-inner #seopress_cpt_fields{padding:0!important;margin:0!important;border:none!important}
 
 /* ACF field containers — flatten padding + borders so fields align with the
    outer card edge and stack with consistent BrikPanel spacing. */
@@ -492,6 +520,13 @@
 .brikpanel-pe-list-status--draft{background:#f0f0f0;color:#616161}
 
 /* Responsive */
+/* Prevent absolutely-positioned descendants (3rd-party tooltips like SEOPress,
+   etc.) from blowing out the page width on mobile. `overflow-x: clip` clips
+   the box without creating a scroll container, so popovers/dropdowns that
+   open downward still work. */
+body.admin_page_brikpanel-product-editor{overflow-x:clip}
+.brikpanel-pe{overflow-x:clip}
+
 @media screen and (max-width:782px){
 .brikpanel-pe-header{top:46px;padding:.625rem 1rem;flex-wrap:wrap}
 .brikpanel-pe-content{padding:1rem}
@@ -571,3 +606,67 @@
   .brikpanel-pe-status-trigger{min-width:0;padding:.4375rem .5rem .4375rem .625rem}
   .brikpanel-pe-status-menu{right:auto;left:0;min-width:calc(100vw - 2rem);max-width:320px}
 }
+
+/* Non-hierarchical taxonomy metaboxes rendered by WP core's
+   `post_tags_meta_box` (Orderable Pro Product Labels, Polylang post_tag
+   look-alikes, …). Without admin styles loaded the Add button wraps below
+   and the chip X-icon overlaps the term name. Restyle to match the
+   BrikPanel design system: input + Add inline on one row, chips as small
+   pills with the remove icon on the right. */
+.brikpanel-pe-metaboxes-wrap .tagsdiv .jaxtag{display:block}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag{display:flex;gap:.5rem;align-items:center}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.newtag{flex:1;min-width:0;padding:.625rem .75rem;border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);font-size:.875rem;line-height:1.4;background:#fff;color:var(--pe-text);box-shadow:none;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.newtag:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.button.tagadd{flex:0 0 auto;padding:.5rem 1rem;background:#fff;color:var(--pe-text);border-radius:var(--pe-radius-sm);border:none;box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05);font-size:.8125rem;font-weight:550;cursor:pointer;transition:background .15s ease}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.button.tagadd:hover{background:#f7f7f7}
+.brikpanel-pe-metaboxes-wrap .tagsdiv p.howto{margin:.375rem 0 0;color:var(--pe-text-muted);font-size:.75rem}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist{display:flex;flex-wrap:wrap;gap:.375rem;margin:.75rem 0 0;padding:0;list-style:none}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist li{display:inline-flex;align-items:center;gap:.25rem;float:none;max-width:none;margin:0;padding:.25rem .625rem .25rem .5rem;background:#f7f7f7;color:var(--pe-text);border:1px solid var(--pe-border);border-radius:999px;font-size:.75rem;font-weight:500;line-height:1.3;white-space:nowrap;overflow:visible;text-overflow:clip}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist li button.ntdelbutton{display:inline-flex!important;align-items:center!important;justify-content:center!important;position:static!important;width:16px!important;height:16px!important;margin:0!important;padding:0!important;background:transparent!important;border:none!important;border-radius:50%!important;color:var(--pe-text-muted)!important;cursor:pointer!important;line-height:1!important;gap:0!important;box-shadow:none!important;text-indent:0!important;font-size:inherit!important;flex:0 0 16px!important;transition:background .15s ease,color .15s ease}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist li button.ntdelbutton:hover{background:#e3e3e3;color:var(--pe-text)}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist li button.ntdelbutton .screen-reader-text{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist li button.ntdelbutton .remove-tag-icon{position:static;display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;background:none;font:inherit;color:inherit}
+.brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist li button.ntdelbutton .remove-tag-icon:before{content:"\00d7";display:inline-block;width:auto;height:auto;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;font-weight:600;line-height:1;color:currentColor;background:none;border:0;border-radius:0;position:static;margin:0;padding:0;text-align:center}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .tagcloud-link{display:inline-block;margin-top:.625rem;padding:.5rem 1rem;background:#fff;color:var(--pe-text);border:none;border-radius:var(--pe-radius-sm);box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05);font-size:.8125rem;font-weight:550;text-decoration:underline;cursor:pointer;transition:background .15s ease}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .tagcloud-link:hover{background:#f7f7f7}
+/* Hierarchical product taxonomy metaboxes rendered by WP core's
+   `post_categories_meta_box` (plugin-registered hierarchical product
+   taxonomies). Without admin styles the tabs, checklist tree and
+   add-new form render as unstyled HTML. Match the BrikPanel design
+   system so the output is consistent with the rest of the editor. */
+.brikpanel-pe-metaboxes-wrap .categorydiv{display:block}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.category-tabs{display:flex;gap:.25rem;margin:0 0 .5rem;padding:.25rem;background:#f7f7f7;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);list-style:none}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.category-tabs li{flex:1;margin:0;padding:0;list-style:none;text-align:center}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.category-tabs li a{display:block;padding:.375rem .625rem;color:var(--pe-text-secondary);font-size:.75rem;font-weight:550;text-decoration:none;border-radius:.3125rem;transition:background .15s ease,color .15s ease}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.category-tabs li a:hover{color:var(--pe-text)}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.category-tabs li.tabs a{background:var(--pe-card);color:var(--pe-text);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.brikpanel-pe-metaboxes-wrap .categorydiv div.tabs-panel{max-height:220px;overflow:auto;padding:.5rem .75rem;background:var(--pe-card);border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm)}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.categorychecklist,
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.categorychecklist ul{margin:0;padding:0;list-style:none}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.categorychecklist ul.children{margin-left:1.25rem}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.categorychecklist li{margin:.25rem 0;padding:0;list-style:none;font-size:.8125rem;line-height:1.4;color:var(--pe-text)}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.categorychecklist li label.selectit{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer}
+.brikpanel-pe-metaboxes-wrap .categorydiv ul.categorychecklist li input[type="checkbox"]{margin:0;accent-color:var(--pe-primary)}
+/* "+ Add New X" toggle + inline form. WP core hides the form via the
+   `wp-hidden-child` class until the link is clicked — mirror that. */
+.brikpanel-pe-metaboxes-wrap .categorydiv p.category-add.wp-hidden-child,
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add.wp-hidden-child{display:none}
+.brikpanel-pe-metaboxes-wrap .categorydiv h4,
+.brikpanel-pe-metaboxes-wrap .categorydiv .taxonomy-add-new{display:inline-block;margin:.625rem 0 0;padding:0;background:none;border:0;color:var(--pe-text);font-size:.8125rem;font-weight:550;text-decoration:underline;cursor:pointer}
+.brikpanel-pe-metaboxes-wrap .categorydiv .taxonomy-add-new:hover{color:var(--pe-primary)}
+.brikpanel-pe-metaboxes-wrap .categorydiv p.category-add,
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add{display:block;margin:.5rem 0 0;padding:.75rem;background:#fafafa;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm)}
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add label{display:block;margin-bottom:.25rem;color:var(--pe-text-secondary);font-size:.75rem;font-weight:600}
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add input[type="text"],
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add select{width:100%;margin:0 0 .5rem;padding:.5rem .75rem;background:#fff;color:var(--pe-text);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);font-size:.8125rem;line-height:1.4;box-shadow:none;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add input[type="text"]:focus,
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add select:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add input.category-add-submit{display:inline-flex!important;width:auto;margin:0;padding:.5rem 1rem!important;background:var(--pe-primary)!important;color:#fff!important;border:none!important;border-radius:var(--pe-radius-sm)!important;font-size:.8125rem!important;font-weight:550!important;cursor:pointer;box-shadow:inset 0 -1px 0 rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.1)!important;transition:background .15s ease!important}
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add input.category-add-submit:hover{background:var(--pe-primary-hover)!important}
+.brikpanel-pe-metaboxes-wrap .categorydiv .category-add input.category-add-submit:disabled{opacity:.6;cursor:not-allowed}
+/* jQuery UI autocomplete popup — match card aesthetic. */
+ul.ui-autocomplete.wp-tags-autocomplete{padding:.25rem;background:var(--pe-card);border:1px solid var(--pe-border);border-radius:var(--pe-radius);box-shadow:0 6px 20px rgba(0,0,0,.12),0 2px 4px rgba(0,0,0,.04);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:.8125rem;list-style:none}
+ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item{padding:0;margin:0;list-style:none}
+ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item-wrapper{padding:.375rem .625rem;border-radius:.3125rem;cursor:pointer;color:var(--pe-text);transition:background .1s ease}
+ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item-wrapper.ui-state-active,
+ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item-wrapper:hover{background:#f1f1f1;border:none;margin:0}

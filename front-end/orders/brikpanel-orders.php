@@ -318,7 +318,7 @@ function brikpanel_settings_fields() {
         ? Brikpanel_Product_Editor::collect_wc_variation_sections()
         : [];
 
-    return [
+    $fields = [
         [
             'name' => __('Navigation', 'brikpanel'),
             'type' => 'title',
@@ -378,6 +378,13 @@ function brikpanel_settings_fields() {
             'type'    => 'checkbox',
             'desc'    => __('Replace the default WooCommerce product editor with a simplified, easy-to-use interface', 'brikpanel'),
             'default' => 'yes',
+        ],
+        [
+            'name'    => __('Product type selector', 'brikpanel'),
+            'id'      => 'brikpanel_enable_product_types',
+            'type'    => 'checkbox',
+            'desc'    => __('Show a product type dropdown in the simplified editor so you can create subscription, variable subscription, bundle and other types registered by third-party plugins. When off, only simple and variable products can be created. Auto-enabled if a subscription/bookings/bundles plugin is active.', 'brikpanel'),
+            'default' => function_exists('brikpanel_has_custom_product_types') && brikpanel_has_custom_product_types() ? 'yes' : 'no',
         ],
         [
             'name'     => __('Visible editor sections', 'brikpanel'),
@@ -503,6 +510,13 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'name'    => __('Dashboard top bar', 'brikpanel'),
+            'id'      => 'brikpanel_dashboard_topbar',
+            'type'    => 'checkbox',
+            'desc'    => __('Hide the WordPress admin bar on the BrikPanel dashboard and replace it with a BrikPanel-styled e-commerce top bar featuring live revenue, live visitors, global search, quick-create actions, and order notifications.', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
             'name'     => __('Include WordPress dashboard widgets', 'brikpanel'),
             'id'       => 'brikpanel_dashboard_wp_widgets',
             'type'     => 'multiselect',
@@ -567,8 +581,8 @@ function brikpanel_settings_fields() {
             'name'    => __('Force native login submission', 'brikpanel'),
             'id'      => 'brikpanel_login_force_native',
             'type'    => 'checkbox',
-            'desc'    => __('Enable when using a 2FA, SSO, or custom authentication plugin (Wordfence Login Security, Two Factor, WP 2FA, miniOrange, Solid Security, Duo, Rublon, etc.). The modern login design is preserved, but the form is submitted to wp-login.php natively so multi-step authentication flows work as expected. Common 2FA plugins are auto-detected — enable this only for plugins not recognised automatically.', 'brikpanel'),
-            'default' => 'no',
+            'desc'    => __('Recommended. Submits the login form to wp-login.php natively while keeping the modern design, so any 2FA, SSO, or custom authentication plugin (Wordfence Login Security, Two Factor, WP 2FA, miniOrange, Solid Security, Duo, Rublon, etc.) works as expected. Disable only if you rely on the AJAX login endpoint and are certain no authentication plugin alters the login flow.', 'brikpanel'),
+            'default' => 'yes',
         ],
         [
             'type' => 'sectionend',
@@ -590,7 +604,28 @@ function brikpanel_settings_fields() {
             'type' => 'sectionend',
             'id'   => 'brk_notices_title',
         ],
+        [
+            'name' => __('Developers', 'brikpanel'),
+            'type' => 'title',
+            'id'   => 'brk_developers_title',
+            'desc' => __('Build on top of BrikPanel with public hooks and filters. The docs below are generated from the plugin source.', 'brikpanel'),
+        ],
+        [
+            'type' => 'brikpanel_dev_docs',
+            'id'   => 'brikpanel_dev_docs_field',
+        ],
+        [
+            'type' => 'sectionend',
+            'id'   => 'brk_developers_title',
+        ],
     ];
+
+    /**
+     * Filter the settings fields shown on the BrikPanel WC settings tab.
+     *
+     * @param array $fields WC settings field definitions.
+     */
+    return apply_filters('brikpanel_settings_fields', $fields);
 }
 
 // Tab content

@@ -20,7 +20,13 @@
         products: [],
         loading: false,
         total: 0,
-        pages: 0
+        pages: 0,
+        extraColumns: {},
+        // Map of extra (3rd-party) column id → true when hidden by user.
+        // Native columns use the data-hide-<id> attribute on the table; extras
+        // can't because their IDs are dynamic, so we toggle a class on each
+        // <th>/<td> instead.
+        extraHidden: {}
     };
 
     var searchTimer = null;
@@ -102,7 +108,28 @@
         var $table       = $('#bpl-table');
         var colsSaveTimer = null;
 
+        // Seed extraHidden from popover state (server-rendered with the
+        // user's saved preferences) so toggling works before the first
+        // products fetch resolves.
+        $colsPopover.find('input[type="checkbox"][data-extra="1"]').each(function () {
+            var id = String($(this).data('col') || '');
+            if (id) state.extraHidden[id] = !this.checked;
+        });
+
+        function isExtraColumn(colId) {
+            return $colsPopover
+                .find('input[type="checkbox"][data-col="' + colId + '"][data-extra="1"]')
+                .length > 0;
+        }
+
         function applyColumnVisibility(colId, visible) {
+            if (isExtraColumn(colId)) {
+                state.extraHidden[colId] = !visible;
+                $table.find(
+                    'th[data-ase-col="' + colId + '"], td[data-ase-col="' + colId + '"]'
+                ).toggleClass('bpl-col-hidden', !visible);
+                return;
+            }
             if (visible) {
                 $table.removeAttr('data-hide-' + colId);
             } else {
@@ -434,13 +461,120 @@
     // FETCH PRODUCTS
     // =========================================================================
 
+    /**
+     * Total visible columns including the dynamic ASE-contributed ones.
+     * Used for full-width loading / empty rows.
+     */
+    function totalColumnCount() {
+        // 8 native BrikPanel cols (check, image, name, sku, price, stock, cat,
+        // status) + 1 actions col + N ASE extras.
+        var extras = state.extraColumns ? Object.keys(state.extraColumns).length : 0;
+        return 9 + extras;
+    }
+
+    /**
+     * Sync the table <thead> with the latest set of ASE-contributed
+     * columns so plugin-added headers stay aligned with the row cells.
+     * Inserted right before the trailing actions column.
+     */
+    /**
+     * Append a checkbox row to the Columns dropdown for each extra
+     * (3rd-party) column reported by the server, removing any entries
+     * for columns that have since disappeared. Native column entries
+     * are server-rendered and never touched here.
+     *
+     * Some plugins (SEOPress, etc.) only register their column hooks
+     * during AJAX, so the list is only authoritative after a fetch —
+     * which is why this is called from the fetch success handler.
+     */
+    function syncExtraColumnsPopover() {
+        var $pop = $('#bpl-columns-popover');
+        if (!$pop.length) return;
+
+        var labels = state.extraColumns || {};
+        var ids    = Object.keys(labels);
+
+        // Remove popover entries for extras that are no longer present.
+        $pop.find('input[type="checkbox"][data-extra="1"]').each(function () {
+            var existingId = String($(this).data('col') || '');
+            if (existingId && labels.hasOwnProperty(existingId)) return;
+            $(this).closest('label').remove();
+            delete state.extraHidden[existingId];
+        });
+
+        if (!ids.length) {
+            $pop.find('.brikpanel-pl-columns-divider').remove();
+            return;
+        }
+
+        // Ensure the divider exists once, before the first extra entry.
+        if (!$pop.find('.brikpanel-pl-columns-divider').length) {
+            $pop.append(
+                '<div class="brikpanel-pl-columns-divider" role="separator" aria-hidden="true">' +
+                escHtml(PL.i18n.plugin_columns || 'Plugin columns') +
+                '</div>'
+            );
+        }
+
+        // Append missing extras and update labels for existing ones.
+        for (var i = 0; i < ids.length; i++) {
+            var colId    = ids[i];
+            var label    = labels[colId] || colId;
+            var hidden   = !!state.extraHidden[colId];
+            var $existing = $pop.find('input[type="checkbox"][data-col="' + colId + '"][data-extra="1"]');
+            if ($existing.length) {
+                $existing.prop('checked', !hidden);
+                $existing.closest('label').find('span').text(label);
+                continue;
+            }
+            var $row = $(
+                '<label class="brikpanel-pl-columns-item is-extra">' +
+                    '<input type="checkbox" data-extra="1">' +
+                    '<span></span>' +
+                '</label>'
+            );
+            $row.find('input')
+                .attr('data-col', colId)
+                .prop('checked', !hidden);
+            $row.find('span').text(label);
+            $pop.append($row);
+        }
+    }
+
+    function syncAseHeaders() {
+        var $headerRow = $('#bpl-table thead tr');
+        if (!$headerRow.length) return;
+
+        // Drop previously-injected ASE header cells so a column that has
+        // disappeared (option toggled off) leaves no stale <th>.
+        $headerRow.find('th.brikpanel-pl-th-ase').remove();
+
+        var cols = state.extraColumns || {};
+        var ids  = Object.keys(cols);
+        if (!ids.length) return;
+
+        var $actionsTh = $headerRow.find('th.brikpanel-pl-th-actions');
+        for (var i = 0; i < ids.length; i++) {
+            var colId = ids[i];
+            var label = cols[colId];
+            var hiddenCls = (state.extraHidden && state.extraHidden[colId]) ? ' bpl-col-hidden' : '';
+            var $th = $('<th class="brikpanel-pl-th-ase column-' + escAttr(colId) + hiddenCls + '" data-ase-col="' + escAttr(colId) + '"></th>')
+                .text(label);
+            if ($actionsTh.length) {
+                $actionsTh.before($th);
+            } else {
+                $headerRow.append($th);
+            }
+        }
+    }
+
     function fetchProducts() {
         if (state.loading) return;
         state.loading = true;
         showProgress();
 
         var $body = $('#bpl-table-body');
-        $body.html('<tr class="brikpanel-pl-loading-row"><td colspan="9"><div class="brikpanel-pl-spinner"></div></td></tr>');
+        $body.html('<tr class="brikpanel-pl-loading-row"><td colspan="' + totalColumnCount() + '"><div class="brikpanel-pl-spinner"></div></td></tr>');
 
         $.ajax({
             url: PL.ajax_url,
@@ -460,16 +594,28 @@
                 state.loading = false;
                 hideProgress();
                 if (!res.success) {
-                    $body.html('<tr><td colspan="9" class="brikpanel-pl-empty">' + escHtml(res.data.message || PL.i18n.error) + '</td></tr>');
+                    $body.html('<tr><td colspan="' + totalColumnCount() + '" class="brikpanel-pl-empty">' + escHtml(res.data.message || PL.i18n.error) + '</td></tr>');
                     return;
                 }
 
                 state.products = res.data.products;
                 state.total = res.data.total;
                 state.pages = res.data.pages;
+                state.extraColumns = res.data.extra_columns || {};
+
+                // Refresh extras-hidden state from server-resolved
+                // visibility (some 3rd-party plugins only register columns
+                // during AJAX, so the source of truth lives here).
+                var extraState = res.data.extra_columns_state || {};
+                Object.keys(state.extraColumns).forEach(function (colId) {
+                    state.extraHidden[colId] = !extraState[colId];
+                });
+
+                syncExtraColumnsPopover();
 
                 // Update counts
                 updateCounts(res.data.counts);
+                syncAseHeaders();
                 renderProducts();
                 renderPagination();
                 updateBulkBar();
@@ -480,7 +626,7 @@
             error: function () {
                 state.loading = false;
                 hideProgress();
-                $body.html('<tr><td colspan="9" class="brikpanel-pl-empty">' + escHtml(PL.i18n.error) + '</td></tr>');
+                $body.html('<tr><td colspan="' + totalColumnCount() + '" class="brikpanel-pl-empty">' + escHtml(PL.i18n.error) + '</td></tr>');
             }
         });
     }
@@ -493,7 +639,7 @@
         var $body = $('#bpl-table-body');
 
         if (!state.products.length) {
-            $body.html('<tr><td colspan="9" class="brikpanel-pl-empty">' +
+            $body.html('<tr><td colspan="' + totalColumnCount() + '" class="brikpanel-pl-empty">' +
                 '<div class="brikpanel-pl-empty-state">' +
                 '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27,6.96 12,12.01 20.73,6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' +
                 '<p>' + escHtml(PL.i18n.no_products) + '</p>' +
@@ -598,15 +744,42 @@
                 '</button>';
         }
 
+        // Cells contributed by third-party plugins (ASE etc.) via the
+        // manage_{post_type}_posts_custom_column action. HTML is already
+        // sanitised server-side via wp_kses_post.
+        var aseCellsHtml = '';
+        var extraCols    = state.extraColumns || {};
+        var extraIds     = Object.keys(extraCols);
+        if (extraIds.length && p.extra_cells) {
+            for (var ci = 0; ci < extraIds.length; ci++) {
+                var aseColId = extraIds[ci];
+                var aseHtml  = (typeof p.extra_cells[aseColId] !== 'undefined') ? p.extra_cells[aseColId] : '';
+                var aseHiddenCls = (state.extraHidden && state.extraHidden[aseColId]) ? ' bpl-col-hidden' : '';
+                aseCellsHtml += '<td class="brikpanel-pl-cell-ase column-' + escAttr(aseColId) + aseHiddenCls + '" data-ase-col="' + escAttr(aseColId) + '">' + aseHtml + '</td>';
+            }
+        }
+
+        // Row actions contributed via post_row_actions filter (e.g. ASE's
+        // "ID: N" badge).
+        var aseActionsHtml = '';
+        if (p.extra_actions && p.extra_actions.length) {
+            var parts = [];
+            for (var ai = 0; ai < p.extra_actions.length; ai++) {
+                parts.push('<span class="brikpanel-pl-row-action brikpanel-pl-row-action-' + escAttr(p.extra_actions[ai].id || '') + '">' + (p.extra_actions[ai].html || '') + '</span>');
+            }
+            aseActionsHtml = '<div class="brikpanel-pl-row-actions">' + parts.join('') + '</div>';
+        }
+
         return '<tr class="brikpanel-pl-row" data-id="' + p.id + '" data-edit-url="' + escAttr(p.edit_url) + '">' +
             '<td class="brikpanel-pl-cell-check"><input type="checkbox" class="brikpanel-pl-row-check brikpanel-pl-checkbox" value="' + p.id + '"' + checked + '></td>' +
             '<td class="brikpanel-pl-cell-image brikpanel-pl-col brikpanel-pl-col-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
-            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + '</td>' +
+            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
             '<td class="brikpanel-pl-cell-sku brikpanel-pl-col brikpanel-pl-col-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
             '<td class="brikpanel-pl-cell-price brikpanel-pl-col brikpanel-pl-col-price">' + priceEditable + '</td>' +
             '<td class="brikpanel-pl-cell-stock brikpanel-pl-col brikpanel-pl-col-stock" data-id="' + p.id + '">' + stockCellHtml + '</td>' +
             '<td class="brikpanel-pl-cell-cat brikpanel-pl-col brikpanel-pl-col-category">' + catText + '</td>' +
             '<td class="brikpanel-pl-cell-status brikpanel-pl-col brikpanel-pl-col-status"><span class="brikpanel-pl-status-badge ' + statusClass + '" title="' + escAttr(PL.i18n.click_to_toggle) + '">' + escHtml(statusLabel) + '</span></td>' +
+            aseCellsHtml +
             '<td class="brikpanel-pl-actions-cell">' +
                 (p.status !== 'trash' ?
                 '<div class="brikpanel-pl-actions">' +
