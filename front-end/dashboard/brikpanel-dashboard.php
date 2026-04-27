@@ -498,13 +498,16 @@ class Brikpanel_Dashboard {
             return [ 'new' => 0, 'repeat' => 0 ];
         }
 
+        // Use the same successful-status set as the rest of the dashboard KPIs.
+        // The previous NOT-IN list silently included wc-trash and wc-change
+        // (Subscriptions membership-change rows), inflating both counts.
         $row = $wpdb->get_row( $wpdb->prepare(
             "SELECT
                 COALESCE(SUM(CASE WHEN returning_customer = 0 THEN 1 ELSE 0 END), 0) AS new_count,
                 COALESCE(SUM(CASE WHEN returning_customer = 1 THEN 1 ELSE 0 END), 0) AS repeat_count
             FROM {$table}
             WHERE date_created_gmt BETWEEN %s AND %s
-            AND status NOT IN ('wc-pending', 'wc-cancelled', 'wc-failed')",
+            AND status IN ('wc-processing', 'wc-completed')",
             $start_gmt,
             $end_gmt
         ) );
@@ -1160,26 +1163,35 @@ class Brikpanel_Dashboard {
         if ( $is_hpos ) {
             $admin_sql = str_replace( 'customer_id', 'o.customer_id', $exclusion['sql'] );
             $query_args = array_merge( $query_args, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
+            // type='shop_order' excludes shop_order_refund rows in the lookup table
+            // (their negative qty would silently subtract from each parent's total).
+            // product_id > 0 drops orphaned line items whose product was deleted.
             $query = $wpdb->prepare(
                 "SELECT p.product_id, SUM(p.product_qty) AS total_sold
                  FROM {$wpdb->prefix}wc_order_product_lookup p
                  INNER JOIN {$wpdb->prefix}wc_orders o ON p.order_id = o.id
-                 WHERE o.status IN ({$status_placeholders}){$admin_sql}{$mp_excl['sql']}
+                 WHERE o.type = 'shop_order'
+                 AND o.status IN ({$status_placeholders}){$admin_sql}{$mp_excl['sql']}
                  AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
+                 AND p.product_id > 0
                  GROUP BY p.product_id ORDER BY total_sold DESC LIMIT 5",
                 $query_args
             );
         } else {
             $query_args = array_merge( $query_args, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
+            // Group by parent product. Joining itemmeta on _product_id alone (not also
+            // _variation_id) prevents variable products from being double-counted —
+            // every variation purchase rolls up to its parent, matching HPOS semantics.
             $query = $wpdb->prepare(
                 "SELECT m2.meta_value AS product_id, SUM(m1.meta_value) AS total_sold
                  FROM {$wpdb->posts} AS p
-                 INNER JOIN {$wpdb->prefix}woocommerce_order_items AS oi ON p.ID = oi.order_id
+                 INNER JOIN {$wpdb->prefix}woocommerce_order_items AS oi ON p.ID = oi.order_id AND oi.order_item_type = 'line_item'
                  INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta AS m1 ON oi.order_item_id = m1.order_item_id AND m1.meta_key = '_qty'
-                 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta AS m2 ON oi.order_item_id = m2.order_item_id AND m2.meta_key IN ('_product_id','_variation_id')
+                 INNER JOIN {$wpdb->prefix}woocommerce_order_itemmeta AS m2 ON oi.order_item_id = m2.order_item_id AND m2.meta_key = '_product_id'
                  WHERE p.post_type = 'shop_order'
                  AND p.post_status IN ({$status_placeholders}){$exclusion['sql']}{$mp_excl['sql']}
                  AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
+                 AND m2.meta_value > 0
                  GROUP BY m2.meta_value ORDER BY total_sold DESC LIMIT 5",
                 $query_args
             );
@@ -1316,7 +1328,7 @@ class Brikpanel_Dashboard {
             : [ 'sql' => '', 'args' => [] ];
 
         if ( $is_hpos ) {
-            $admin_sql  = str_replace( 'customer_id', 'customer_id', $exclusion['sql'] );
+            $admin_sql  = $exclusion['sql'];
             $query_args = array_merge( $include_statuses, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
             $query = $wpdb->prepare(
                 "SELECT DATE(date_created_gmt) AS order_date,
@@ -1376,14 +1388,26 @@ class Brikpanel_Dashboard {
             ? brikpanel_marketplace_order_exclusion_sql( $is_hpos, $is_hpos ? 'o.id' : 'p.ID' )
             : [ 'sql' => '', 'args' => [] ];
 
+        // Customer count formula: dedupe by customer_id for logged-in users, by lowercased
+        // billing email for guests, and fall back to the order id when an anonymous guest
+        // has no email at all. Raw COUNT(DISTINCT customer_id) collapsed every guest to a
+        // single "customer 0", which understated countries with many guest checkouts.
         if ( $is_hpos ) {
             $admin_sql   = str_replace( 'customer_id', 'o.customer_id', $exclusion['sql'] );
             $query_args  = array_merge( $include_statuses, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
 
+            $customer_count_expr = "COUNT(DISTINCT
+                IF(o.customer_id > 0,
+                    CONCAT('u-', o.customer_id),
+                    IF(ba.email IS NOT NULL AND ba.email <> '',
+                        CONCAT('e-', LOWER(ba.email)),
+                        CONCAT('o-', o.id))))";
+
+            // Countries: small dataset — fetch all, sort/slice on client per active metric.
             $country_query = $wpdb->prepare(
                 "SELECT ba.country AS code,
                         COUNT(DISTINCT o.id) AS order_count,
-                        COUNT(DISTINCT o.customer_id) AS customer_count,
+                        {$customer_count_expr} AS customer_count,
                         COALESCE(SUM(o.total_amount), 0) AS total_sales
                  FROM {$wpdb->prefix}wc_orders o
                  LEFT JOIN {$wpdb->prefix}wc_order_addresses ba ON o.id = ba.order_id AND ba.address_type = 'billing'
@@ -1391,15 +1415,16 @@ class Brikpanel_Dashboard {
                  AND o.status IN ({$status_placeholders}){$admin_sql}{$mp_excl['sql']}
                  AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
                  AND ba.country IS NOT NULL AND ba.country != ''
-                 GROUP BY ba.country
-                 ORDER BY order_count DESC LIMIT 10",
+                 GROUP BY ba.country",
                 $query_args
             );
 
-            $city_query = $wpdb->prepare(
+            // Cities: large dataset — run two LIMIT 10 passes (orders + customers) so both views
+            // get the correct top-N regardless of how the metrics rank cities.
+            $city_base = $wpdb->prepare(
                 "SELECT ba.city AS city, ba.country AS code,
                         COUNT(DISTINCT o.id) AS order_count,
-                        COUNT(DISTINCT o.customer_id) AS customer_count,
+                        {$customer_count_expr} AS customer_count,
                         SUM(ol.product_qty) AS total_quantity
                  FROM {$wpdb->prefix}wc_orders o
                  LEFT JOIN {$wpdb->prefix}wc_order_addresses ba ON o.id = ba.order_id AND ba.address_type = 'billing'
@@ -1408,21 +1433,28 @@ class Brikpanel_Dashboard {
                  AND o.status IN ({$status_placeholders}){$admin_sql}{$mp_excl['sql']}
                  AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
                  AND ba.city IS NOT NULL AND ba.city != ''
-                 GROUP BY ba.city, ba.country
-                 ORDER BY order_count DESC LIMIT 10",
+                 GROUP BY ba.city, ba.country",
                 $query_args
             );
         } else {
             $query_args = array_merge( $include_statuses, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
 
+            $customer_count_expr = "COUNT(DISTINCT
+                IF(CAST(COALESCE(pm_cust.meta_value, '0') AS UNSIGNED) > 0,
+                    CONCAT('u-', pm_cust.meta_value),
+                    IF(pm_email.meta_value IS NOT NULL AND pm_email.meta_value <> '',
+                        CONCAT('e-', LOWER(pm_email.meta_value)),
+                        CONCAT('o-', p.ID))))";
+
             $country_query = $wpdb->prepare(
                 "SELECT pm.meta_value AS code,
                         COUNT(DISTINCT p.ID) AS order_count,
-                        COUNT(DISTINCT pm_cust.meta_value) AS customer_count,
+                        {$customer_count_expr} AS customer_count,
                         CAST(COALESCE(SUM(CAST(oim.meta_value AS DECIMAL(10,2))), 0) AS DECIMAL(10,2)) AS total_sales
                  FROM {$wpdb->posts} p
                  LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_billing_country'
                  LEFT JOIN {$wpdb->postmeta} pm_cust ON p.ID = pm_cust.post_id AND pm_cust.meta_key = '_customer_user'
+                 LEFT JOIN {$wpdb->postmeta} pm_email ON p.ID = pm_email.post_id AND pm_email.meta_key = '_billing_email'
                  LEFT JOIN {$wpdb->postmeta} pm_total ON p.ID = pm_total.post_id AND pm_total.meta_key = '_order_total'
                  LEFT JOIN {$wpdb->posts} oi ON p.ID = oi.post_parent AND oi.post_type = 'shop_order_item'
                  LEFT JOIN {$wpdb->postmeta} oim ON oi.ID = oim.post_id AND oim.meta_key = '_qty'
@@ -1430,34 +1462,47 @@ class Brikpanel_Dashboard {
                  AND p.post_status IN ({$status_placeholders}){$exclusion['sql']}{$mp_excl['sql']}
                  AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
                  AND pm.meta_value IS NOT NULL AND pm.meta_value != ''
-                 GROUP BY pm.meta_value
-                 ORDER BY order_count DESC LIMIT 10",
+                 GROUP BY pm.meta_value",
                 $query_args
             );
 
-            $city_query = $wpdb->prepare(
+            $city_base = $wpdb->prepare(
                 "SELECT pm_city.meta_value AS city, pm_country.meta_value AS code,
                         COUNT(DISTINCT p.ID) AS order_count,
-                        COUNT(DISTINCT pm_cust.meta_value) AS customer_count,
+                        {$customer_count_expr} AS customer_count,
                         CAST(COALESCE(SUM(CAST(oim.meta_value AS UNSIGNED)), 0) AS UNSIGNED) AS total_quantity
                  FROM {$wpdb->posts} p
                  LEFT JOIN {$wpdb->postmeta} pm_city ON p.ID = pm_city.post_id AND pm_city.meta_key = '_billing_city'
                  LEFT JOIN {$wpdb->postmeta} pm_country ON p.ID = pm_country.post_id AND pm_country.meta_key = '_billing_country'
                  LEFT JOIN {$wpdb->postmeta} pm_cust ON p.ID = pm_cust.post_id AND pm_cust.meta_key = '_customer_user'
+                 LEFT JOIN {$wpdb->postmeta} pm_email ON p.ID = pm_email.post_id AND pm_email.meta_key = '_billing_email'
                  LEFT JOIN {$wpdb->posts} oi ON p.ID = oi.post_parent AND oi.post_type = 'shop_order_item'
                  LEFT JOIN {$wpdb->postmeta} oim ON oi.ID = oim.post_id AND oim.meta_key = '_qty'
                  WHERE p.post_type = 'shop_order'
                  AND p.post_status IN ({$status_placeholders}){$exclusion['sql']}{$mp_excl['sql']}
                  AND p.post_date_gmt >= %s AND p.post_date_gmt <= %s
                  AND pm_city.meta_value IS NOT NULL AND pm_city.meta_value != ''
-                 GROUP BY pm_city.meta_value, pm_country.meta_value
-                 ORDER BY order_count DESC LIMIT 10",
+                 GROUP BY pm_city.meta_value, pm_country.meta_value",
                 $query_args
             );
         }
 
         $country_results = $wpdb->get_results( $country_query );
-        $city_results    = $wpdb->get_results( $city_query );
+
+        // Cities: dedupe-merge top 10 by orders with top 10 by customers.
+        $cities_by_orders    = $wpdb->get_results( $city_base . ' ORDER BY order_count DESC LIMIT 10' );
+        $cities_by_customers = $wpdb->get_results( $city_base . ' ORDER BY customer_count DESC, order_count DESC LIMIT 10' );
+
+        $city_results = [];
+        $seen_cities  = [];
+        foreach ( array_merge( $cities_by_orders, $cities_by_customers ) as $row ) {
+            $key = strtolower( (string) $row->city ) . '|' . (string) $row->code;
+            if ( isset( $seen_cities[ $key ] ) ) {
+                continue;
+            }
+            $seen_cities[ $key ] = true;
+            $city_results[]      = $row;
+        }
 
         $wc_countries = WC()->countries->get_countries();
 

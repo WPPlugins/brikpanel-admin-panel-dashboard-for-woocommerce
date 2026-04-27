@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.5.0
+Stable tag: 2.5.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -14,16 +14,18 @@ Free WooCommerce dashboard plugin & Shopify alternative: bulk editor, inventory 
 
 https://www.youtube.com/watch?v=cBJYPE1akJk
 
-**BrikPanel turns the default WooCommerce admin into a clean, fast, all-in-one store cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions. A self-hosted **Shopify alternative for WooCommerce** — own your data, your products, and your customer list, with no monthly platform fee and no transaction fee.
+**BrikPanel turns the default WooCommerce admin into a clean, fast, all-in-one store cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions. A self-hosted **Shopify alternative for WooCommerce** store owners who want to own their data, their products, and their customer list — no monthly platform fee, no transaction fee.
 
-Built by a developer who shipped 1000+ WooCommerce stores and got tired of every workflow taking five extra clicks.
+It is a free WooCommerce admin plugin built by a developer who shipped 1000+ WooCommerce stores and got tired of every workflow taking five extra clicks.
 
 = Who is BrikPanel for? =
 
-* Store owners who want a **modern WooCommerce dashboard** with real numbers, not the slow built-in reports — and a **self-hosted WooCommerce analytics** solution instead of paying monthly fees to external SaaS tools
+* Store owners who want a **modern WooCommerce dashboard** with real numbers, not the slow built-in reports
+* Shop owners paying monthly fees for external SaaS analytics tools who want a **self-hosted WooCommerce analytics** solution on their own server
 * Stores using ATUM who want a lighter **ATUM alternative** built into a complete admin redesign
-* Anyone who needs to **bulk edit WooCommerce products** — including variations — without a premium plugin
 * Agencies handing off stores to non-technical clients who need a **simplified WooCommerce admin**
+* Anyone who needs to **bulk edit WooCommerce products** — including variations — without a premium plugin
+* Developers who want a **WooCommerce dashboard plugin** that does not slow down the storefront
 * Shop owners migrating from Shopify who want a familiar, modern admin for their WooCommerce store — a free, self-hosted **Shopify alternative**
 
 == What you get (all free) ==
@@ -32,9 +34,12 @@ Built by a developer who shipped 1000+ WooCommerce stores and got tired of every
 
 The heart of BrikPanel is a **modern WooCommerce dashboard** — a true **woocommerce admin dashboard plugin**, not a styling layer.
 
-* **Total Sales, Total Orders, Average Order Value (AOV)** — today, yesterday, last 7/30 days, or any custom range, with **±% period-over-period delta** on every metric
-* **Visitors** counted from your own database (admins excluded), and **Conversion Rate** computed live from real visitors and real orders
-* **Beautiful sales chart** powered by Chart.js, plus an **order status donut** (Completed, Processing, Cancelled, Refunded, Failed)
+* **Total Sales, Total Orders, Average Order Value (AOV)** — today, yesterday, last 7/30 days, or any custom range
+* **Visitors** counted from your own database (admins excluded)
+* **Conversion Rate** computed live from real visitors and real orders
+* **Period-over-period delta** — every metric shows ±% versus the previous equivalent period
+* **Beautiful sales chart** powered by Chart.js
+* **Order status donut** — Completed, Processing, Cancelled, Refunded, Failed
 * **WooCommerce conversion funnel** — Visitors → Add to Cart → Checkout → Orders, with the conversion percentage at every step
 
 This is the **best WooCommerce dashboard** for stores that need a **modern WooCommerce admin** and a **woocommerce custom dashboard** without paying for a SaaS.
@@ -54,168 +59,219 @@ A free **woocommerce LTV plugin**, **woocommerce RFM** tool, and **woocommerce c
 
 BrikPanel ships a built-in **WooCommerce live visitors** widget — see who is on your store right now, what page they are on, and whether they have items in the cart. Refreshes every 30 seconds. No external service, no Hotjar, no monthly fee.
 
-* **WooCommerce real time visitors** widget with cart status (*Browsing / Has items in cart / On thank-you page*), current page, and customer info
+* **WooCommerce real time visitors** widget with cart status, current page, and customer info
+* Visitor states: *Browsing / Has items in cart / On thank-you page*
 * **WooCommerce conversion tracking** in the same database that powers the dashboard
 * IP addresses SHA-256 hashed for privacy
 * Most-viewed pages and most added-to-cart products reports
 
-A free **woocommerce statistics plugin** and **woocommerce sales tracker** without any external SaaS.
+If you wanted a **woocommerce statistics plugin** or **woocommerce sales tracker** without an external SaaS, BrikPanel is the answer.
 
 = Geographic Analytics — WooCommerce Sales by Country =
 
-A 3D rotating globe (Cobe.js) plots every order on its real location — see **WooCommerce sales by country** and city without exporting a CSV, with **Top 10 Countries** and **Top 10 Cities** tables. Works with both HPOS and legacy order storage.
+A 3D rotating globe (Cobe.js) plots every order on its real location. See **WooCommerce sales by country** and city without exporting a CSV.
+
+* Interactive 3D globe with order dots, light/dark toggle
+* **Top 10 Countries** table with order count and flag emoji
+* **Top 10 Cities** table
+* Works with both HPOS and legacy order storage
 
 = Lightning-Fast Order Search — Cmd/Ctrl + K from Anywhere =
 
-Hit `Ctrl + K` (or `Cmd + K` on Mac) anywhere in wp-admin and a beautiful order search overlay opens — the free **woocommerce order search plugin** every store owner has been asking for. Searches across order ID, customer first/last name, email, phone, and product SKU inside order line items at once. True **woocommerce quick search** with results as you type, color-coded status badges, totals, and dates.
+Hit `Ctrl + K` (or `Cmd + K` on Mac) anywhere in wp-admin and a beautiful order search overlay opens. This is the free **woocommerce order search plugin** every store owner has been asking for.
+
+Search across order ID, customer first/last name, email, phone, and product SKU inside order line items — all at once. True **woocommerce quick search** with results as you type, color-coded status badges, totals, and dates. If you wanted to **search WooCommerce orders** fast, this feature alone is worth installing BrikPanel.
 
 = Modern WooCommerce Order Management =
 
-BrikPanel replaces the cluttered default orders page with a clean **woocommerce order list plugin** screen.
+BrikPanel replaces the cluttered default orders page with a clean **woocommerce order list plugin** screen. Real **order management**, not just CSS.
 
 * **30-day overview bar**: total orders, completed, refunded, cancelled, revenue
-* **Inline status change** without opening the edit page
+* **Inline status change** — change order status without opening the edit page
+* Custom columns and a clean grid layout
 * HPOS (`wc_get_orders`) and legacy storage (`WP_Query`) both supported
 * Two new statuses: **Return Draft** and **Change**
 * Reskinned order edit page with copy-to-clipboard for billing/shipping
-* **Sold downloadable products column** on the order edit page
+* **Sold downloadable products column** on the order edit page — see how many times each download has been redeemed by the customer
 * Optional BrikMarket marketplace stats integration
 
-A real **woocommerce order management plugin**, not a reskin. Disable from settings anytime.
+If you wanted a **woocommerce order management plugin** that does more than reskin the WC defaults, this is it. Disable from settings anytime.
 
 = WooCommerce Product List Plugin — Built for People Who Actually Edit Products =
 
 The default WooCommerce product list is fine for browsing, painful for editing. BrikPanel ships a complete **woocommerce product list plugin** that fixes it.
 
-* Thumbnail, name, SKU, regular/sale price, stock badge, category
+* Thumbnail, product name, SKU, regular/sale price, stock badge, category
 * **Publish status toggle** — flip draft ↔ published with one click, no reload
-* Edit, Duplicate, Delete actions; bulk publish, draft, delete
+* Edit, Duplicate, Delete actions
 * Status tabs (All / Published / Draft / Trash), live search by name or SKU
 * Configurable per-page (5–100, default 20), AJAX pagination
-* **Per-user toggles for any third-party / SEO column** added by Yoast, Rank Math, ASE and other plugins
+* Bulk publish, bulk draft, bulk delete
+* **Per-user toggles for any third-party / SEO column** — extra columns added by Yoast, Rank Math, ASE and other plugins can be hidden from the existing "Columns" dropdown
 * **Admin and Site Enhancements (ASE) custom columns** are respected in the BrikPanel product, order and customer lists
 
 = Quick Edit Sidebar — Edit Without Leaving the List =
 
-A slide-in panel from any product row to edit name, SKU, regular/sale price, stock, and category — save without leaving the list. The **woocommerce quick edit** experience WooCommerce should have shipped years ago. Update **woocommerce quick edit price**, stock, or category in two clicks.
+A slide-in panel from any product row. Edit name, SKU, regular price, sale price, stock, and category — save without leaving the list. The **woocommerce quick edit** experience WooCommerce should have shipped years ago. Update **woocommerce quick edit price**, stock, or category in two clicks.
 
 = Bulk Edit WooCommerce Products — With Full Variation Support =
 
-This is where BrikPanel pulls ahead of every other free **woocommerce bulk editor**. Most free plugins only handle simple products and only let you "increase price by X%". BrikPanel does much more — and does it for variable products too.
+This is where BrikPanel pulls ahead of every other free **woocommerce bulk editor**. Most free **woocommerce bulk product editor** plugins only handle simple products and only let you "increase price by X%" or "decrease by X%". BrikPanel does much more, and it does it for variable products too.
 
-* **Bulk edit WooCommerce products** prices (regular and sale) — by percentage, fixed amount, or absolute value, across the whole catalog or filtered by category
+What you can bulk update:
+
+* **Bulk edit WooCommerce products** prices (regular and sale) across the entire catalog or filtered by category
+* **WooCommerce bulk price update** by percentage, by fixed amount, or by absolute value
+* **WooCommerce bulk edit prices** for selected products only, or by category
 * **Bulk update WooCommerce products** stock quantities (in/out of stock, set quantity, add/subtract)
 * **WooCommerce bulk price by category** — pick a category, set a rule, every product updates
 * **WooCommerce bulk sale price** updates with a date range
-* Confirmation dialog on every bulk action
+* **WooCommerce mass price update** with a confirmation dialog so you never wreck your catalog by accident
 
 Now the part nobody else does for free: **variation support**.
 
 * **WooCommerce variation price editor** — open any variable product and edit every variation in one modal
-* **Bulk edit variation prices WooCommerce** — set the same price for all variations of an attribute (every "Red" variation, every "L" size), or apply a percentage rule
+* **Bulk edit variation prices WooCommerce** — set the same price for all variations of an attribute (every "Red" variation, every "L" size)
+* **WooCommerce variation bulk editor** — apply a percentage rule across all variations
 * **Bulk update variation stock** — set or adjust the stock of every variation in one click
 * Attribute filter to narrow visible variations when a product has 50+ combinations
 
-**How to bulk edit WooCommerce products** including variations without buying a $79/year plugin? BrikPanel handles both simple and variable products for free.
+**How to bulk edit WooCommerce products** including variations without buying a $79/year plugin? BrikPanel's free WooCommerce bulk editor handles both simple and variable products — more than most paid alternatives.
 
 = Simplified WooCommerce Product Editor =
 
 The default WooCommerce add-product screen has 11 metaboxes, 3 tabs, and 40+ fields. New owners give up before finishing their first product. BrikPanel ships a complete **woocommerce product editor plugin** with the noise removed.
 
-* **Featured image + product gallery** with drag-and-drop upload, unlimited images, drag-to-reorder
+* **Featured image** + **product gallery** with drag-and-drop upload, unlimited images, drag-to-reorder
 * Regular price, sale price with decimal validation
 * **Searchable category picker** with multi-select + **quick create category** without leaving the page
 * **Brand field** — the WooCommerce `product_brand` taxonomy is now first-class alongside categories and tags
 * Short description + full rich-text description (wp_editor)
 * **SEO fields** — custom slug, meta title, meta description, live Google SERP preview
-* **Full SEO plugin compatibility** — Yoast SEO, Rank Math, All in One SEO and SEOPress metaboxes (including the SEO score panel) render and save inside the BrikPanel product editor
+* **Full SEO plugin compatibility** — Yoast SEO, Rank Math, All in One SEO and SEOPress metaboxes (including the SEO score panel) render and save inside the BrikPanel product editor, with all of their features available from the simplified screen
 * Product type (Simple, Variable), **attribute management** with inline create
 * **Auto-generate variations** from attribute combinations, per-variation price/sale/SKU/stock
-* Duplicate any product in one click
+* Duplicate any product in one click, inline edit support
 
-Opt-in. Keep the default WooCommerce product page if you prefer.
+Opt-in. Keep the default WooCommerce product page if you prefer. Best for training new team members or onboarding non-technical clients.
 
 = WooCommerce Variation Gallery =
 
-Attach a separate image gallery to each product variation — the frontend swaps gallery automatically when a customer picks a variation. Image metadata (srcset, sizes, alt text) is fully preserved.
+Attach a separate image gallery to each product variation. The frontend swaps the gallery automatically when a customer picks a variation. Image metadata (srcset, sizes, alt text) is fully preserved.
 
 = WooCommerce Categories Page — Drag-and-Drop Parent/Child Management =
 
-The default WooCommerce category screen has not been redesigned in a decade. BrikPanel rebuilds it with per-page settings (5–200), **drag-and-drop parent/child nesting** with circular reference prevention, for both `product_cat` and `product_tag`.
+The default WooCommerce category screen has not been redesigned in a decade. BrikPanel rebuilds it.
+
+* Per-page setting (5–200, default 20)
+* **Drag-and-drop parent/child nesting** — change parents by dragging
+* Circular reference prevention
+* Works with both `product_cat` and `product_tag`
 
 = Best WooCommerce Coupon Plugin — Free Coupon Manager =
 
-A complete **WooCommerce coupon manager** that makes coupons a first-class part of the admin — we honestly think this is the **best WooCommerce coupon plugin** in the free repository.
+A complete **WooCommerce coupon manager** that makes coupons a first-class part of the admin. We honestly think this is the **best WooCommerce coupon plugin** in the free repository.
 
-* Coupon table with code copy-to-clipboard, discount type icon, amount, usage count, expiry highlighting, and status
+* Coupon table: code with copy-to-clipboard, discount type icon, amount, usage count, expiry (highlighted if expired), status
 * Status tabs, AJAX pagination, **slide-over coupon panel** — create/edit without a reload
-* Auto-generate random coupon codes; one-click duplicate
+* Auto-generate random coupon codes
 * Discount types: percentage, fixed cart, fixed product + free shipping toggle
-* Expiry date picker, total + per-customer usage limits, min/max spend, individual use toggle, product/category include/exclude rules
+* Expiry date picker, total + per-customer usage limits, min/max spend
+* Individual use toggle, product/category include/exclude rules
+* One-click duplicate
 
 = Custom WordPress Login Page — Custom WP Login Page for WooCommerce =
 
-BrikPanel ships a **custom WP login page** that fully replaces the default `wp-login.php` look — a real **WordPress login customizer** built for WooCommerce stores.
+BrikPanel ships a **custom WP login page** that fully replaces the default `wp-login.php` look. A real **WordPress login customizer** built for WooCommerce stores.
 
 * Centered card layout with your site name as logo
 * Minimal, distraction-free fields, AJAX submission (no reload)
 * Toast notification on errors, footer site branding
 * Default WordPress login styles fully hidden
 
+A complete **woocommerce custom login** and **wordpress login customizer** out of the box.
+
 = WooCommerce Inventory Management =
 
 BrikPanel includes a complete **woocommerce inventory management** workspace. The product list, bulk editor, variation editor, and quick edit sidebar work together as one inventory workflow.
 
-* Current stock for every product and variation in one place, with stock badges in the product list (in stock / low stock / out of stock)
-* Update stock inline from the quick edit sidebar, or bulk update across categories and variations
+* Current stock for every product and variation in one place
+* Stock status badges in the product list (in stock / low stock / out of stock)
+* Update stock inline from the quick edit sidebar
+* Bulk update stock for entire categories or all variations
+* Edit stock and prices in the same session — no tool switching
 * HPOS-enabled stores supported
 
 A free **woocommerce inventory management plugin** that covers the daily workflow without installing ATUM or another heavy stock control plugin.
 
-= Custom Top Admin Bar & Notifications =
+= Custom Top Admin Bar & Sound Notifications =
 
-A **Custom BrikPanel-styled top admin bar** replaces the default WordPress toolbar across the entire admin with a larger, e-commerce-focused notification bell and quick links — toggleable from settings. Notification sound, confetti animation and a top-right popup the moment a new completed order arrives, with no external services.
+* **Custom BrikPanel-styled top admin bar** that replaces the default WordPress toolbar across the entire admin (not only the dashboard) with a larger, e-commerce-focused notification bell and quick links — enabled by default and toggleable from settings
+* Notification sound the moment a new completed order arrives
+* Confetti animation and a top-right popup showing the order amount
+* Polls for the latest order ID, remembers the last seen ID in `localStorage`
+* No external services
 
 = BrikMarket Marketplace Analytics =
 
-When BrikMarket is active, marketplace orders are excluded from the storefront conversion rate, and a dedicated dashboard block shows orders per marketplace, share by marketplace, and top categories from marketplace orders.
+When the BrikMarket marketplace integration is active, BrikPanel keeps your storefront and marketplace numbers cleanly separated.
+
+* Marketplace orders are excluded from the storefront conversion rate
+* Dedicated marketplace block on the dashboard — orders per marketplace, share by marketplace, top categories from marketplace orders
 
 = Subscription & Membership Plugin Compatibility =
 
-Compatible with WooCommerce Subscriptions, Subscriptions for WooCommerce (WP Swings), MemberPress, Paid Memberships Pro, WooCommerce Memberships, YITH WooCommerce Subscription, SUMO Subscriptions, WebToffee Subscriptions for WooCommerce, and Restrict Content Pro — subscription products and member orders show up in the same product list, order screens and customer analytics.
+BrikPanel plays nicely with the major recurring-revenue plugins, so subscription orders and members appear in the same product list, order screens, and customer analytics as the rest of your store:
+
+* WooCommerce Subscriptions
+* Subscriptions for WooCommerce (WP Swings)
+* MemberPress
+* Paid Memberships Pro
+* WooCommerce Memberships
+* YITH WooCommerce Subscription
+* SUMO Subscriptions
+* WebToffee Subscriptions for WooCommerce
+* Restrict Content Pro
 
 = Developer Hooks & Filters =
 
-A **developer hooks and filters system** for agencies — `brikpanel_after_product_save` action, `brikpanel_product_editor_boxes` filter and many more, with a built-in developer documentation popup in settings (one-click copy buttons for every snippet).
+BrikPanel ships a **developer hooks and filters system** so agencies and shop developers can extend the admin without forking the plugin.
+
+* `brikpanel_after_product_save` action, `brikpanel_product_editor_boxes` filter and many more
+* Built-in developer documentation popup in settings with one-click copy buttons for every snippet
 
 = Navigation & Admin UI Cleanup =
 
-* BrikPanel dashboard becomes the first item in the WordPress admin menu; admin bar gains BrikPanel quick links, footer replaced with branding
+* BrikPanel dashboard becomes the first item in the WordPress admin menu
+* Admin bar gains BrikPanel quick links, footer replaced with branding
 * Optional **simplified mode** hides the full WordPress menu (Posts, Media, Plugins, Tools, Settings) and shows only BrikPanel + WooCommerce — for non-technical clients
 
 == A Free, Self-Hosted WooCommerce Analytics & Inventory Suite ==
 
 Many store owners pay monthly subscriptions to external SaaS tools that do parts of what BrikPanel does for free.
 
-* **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, geographic data, customer LTV, RFM segmentation, and cohort retention without sending any data to a third-party service
-* A simpler **ATUM alternative** for stores that only used ATUM for daily stock work
-* A free alternative to Metorik for store owners who want analytics on their own server
-* **Shopify alternative for WooCommerce** — the clean, focused admin experience of Shopify, but your storefront, customer data, and orders stay on your own server
+* **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, geographic data, customer LTV, RFM segmentation, and cohort retention without sending any data to a third-party service.
+* **ATUM** is the most popular WooCommerce inventory plugin — excellent but heavy. BrikPanel is a simpler **ATUM alternative** built into a full admin redesign.
+* Works as a free alternative to Metorik for store owners who want their analytics to stay on their own server.
+* **Shopify alternative for WooCommerce** — if you want the clean, focused admin experience of Shopify but your data, your customers, and your products to stay on your own server, BrikPanel is the free, self-hosted way to get there.
 
-Your data stays on your server. No external account, no monthly fee, no premium upgrade path.
+Your data stays on your server. No external account, no monthly fee, no premium upgrade path — every feature on this page is in the free version.
 
 == Why BrikPanel and not the default WooCommerce admin? ==
 
-WooCommerce's built-in analytics are slow, refresh hourly, and have no live visitor tracking, no conversion funnel, no geographic data, no customer LTV / RFM / cohort reports, no Cmd+K order search, no quick edit sidebar, no variation bulk editor, no custom login, and no coupon manager. BrikPanel fixes every one of those gaps inside a single **free WooCommerce admin plugin** — built across 1000+ WooCommerce stores.
+WooCommerce's built-in analytics are slow, refresh hourly, and have no live visitor tracking, no conversion funnel, no geographic data, no customer LTV / RFM / cohort reports, no Cmd+K order search, no quick edit sidebar, no variation bulk editor, no custom login, and no coupon manager. BrikPanel fixes every one of those gaps inside a single **free WooCommerce admin plugin**.
+
+If you wanted a **woocommerce dashboard plugin**, a **woocommerce admin dashboard plugin**, the **best woocommerce dashboard**, or a **woocommerce custom dashboard**, this is it. Built across 1000+ WooCommerce stores.
 
 == Performance & Compatibility ==
 
 * **Zero impact on storefront speed** — only loads inside wp-admin
 * **Hardened performance for low-resource hosting** — heavy queries are batched, cached and run through Action Scheduler so the dashboard, customer analytics and bulk editor stay responsive on shared hosting
 * **HPOS (High-Performance Order Storage)** fully supported with dual code paths
-* WooCommerce 7.x, 8.x, and newer; works alongside Admin Menu Editor, Slider Revolution, Yoast SEO, RankMath, WPML, Polylang
-* Translation-ready (`.pot` file included), with all JavaScript / jQuery strings routed through `wp_localize_script`
-* All AJAX actions verify nonces and `manage_woocommerce` capability; DB writes use prepared statements; IPs SHA-256 hashed; admin activity excluded from analytics
+* **WooCommerce 7.x, 8.x, and newer**
+* Works alongside Admin Menu Editor, Slider Revolution, Yoast SEO, RankMath, WPML, Polylang
+* Translation-ready (`.pot` file included), with all JavaScript and jQuery strings now routed through `wp_localize_script` so translators no longer miss strings hidden in scripts
+* All AJAX actions verify nonces and `manage_woocommerce` capability; all DB writes use prepared statements; IPs SHA-256 hashed; admin activity excluded from analytics
 
 == Installation ==
 
@@ -335,7 +391,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 2.5.0 (2026-04-25) =
+= 2.5.2 (2026-04-25) =
 * New: Full SEO plugin compatibility — Yoast SEO, Rank Math, All in One SEO and SEOPress metaboxes (including the SEO score panel) now render and save inside the BrikPanel product editor, with all of their features available from the simplified screen
 * New: Custom BrikPanel-styled top admin bar that replaces the default WordPress toolbar across the entire admin (not only the dashboard) with a larger, e-commerce-focused notification bell and quick links — enabled by default and toggleable from settings
 * New: Sold downloadable products column on the order edit page — see how many times each download has been redeemed by the customer, like the legacy panel used to show

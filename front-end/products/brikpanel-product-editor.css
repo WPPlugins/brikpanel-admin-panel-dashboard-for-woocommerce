@@ -321,6 +321,17 @@
 .brikpanel-pe-metaboxes-wrap .postbox .toggle-indicator{display:none!important}
 .brikpanel-pe-metaboxes-wrap .postbox .inside,
 .brikpanel-pe-metaboxes-wrap .postbox .inside.brikpanel-pe-metabox-content{margin:0!important;padding:0!important;background:transparent!important;border:none!important}
+.brikpanel-pe-metaboxes-wrap .postbox,
+.brikpanel-pe-metaboxes-wrap .postbox .inside,
+.brikpanel-pe-metaboxes-wrap .postbox .inside > *{max-width:100%;box-sizing:border-box}
+.brikpanel-pe-metaboxes-wrap .postbox input[type="text"],
+.brikpanel-pe-metaboxes-wrap .postbox input[type="search"],
+.brikpanel-pe-metaboxes-wrap .postbox input[type="email"],
+.brikpanel-pe-metaboxes-wrap .postbox input[type="url"],
+.brikpanel-pe-metaboxes-wrap .postbox input[type="tel"],
+.brikpanel-pe-metaboxes-wrap .postbox input[type="number"],
+.brikpanel-pe-metaboxes-wrap .postbox textarea,
+.brikpanel-pe-metaboxes-wrap .postbox select{max-width:100%;box-sizing:border-box}
 
 /* SEO card — active-plugin variant. The SEO section renders the active plugin's
    native metabox (Yoast / Rank Math / AIOSEO / SEOPress) inline. Share the same
@@ -613,11 +624,12 @@ body.admin_page_brikpanel-product-editor{overflow-x:clip}
    and the chip X-icon overlaps the term name. Restyle to match the
    BrikPanel design system: input + Add inline on one row, chips as small
    pills with the remove icon on the right. */
-.brikpanel-pe-metaboxes-wrap .tagsdiv .jaxtag{display:block}
-.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag{display:flex;gap:.5rem;align-items:center}
-.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.newtag{flex:1;min-width:0;padding:.625rem .75rem;border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);font-size:.875rem;line-height:1.4;background:#fff;color:var(--pe-text);box-shadow:none;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+.brikpanel-pe-metaboxes-wrap .tagsdiv{box-sizing:border-box;max-width:100%}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .jaxtag{display:block;box-sizing:border-box;max-width:100%}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch;width:100%;box-sizing:border-box}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.newtag{flex:1 1 200px;width:auto;max-width:100%;min-width:0;box-sizing:border-box;margin:0;padding:.625rem .75rem;border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);font-size:.875rem;line-height:1.4;background:#fff;color:var(--pe-text);box-shadow:none;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
 .brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.newtag:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
-.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.button.tagadd{flex:0 0 auto;padding:.5rem 1rem;background:#fff;color:var(--pe-text);border-radius:var(--pe-radius-sm);border:none;box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05);font-size:.8125rem;font-weight:550;cursor:pointer;transition:background .15s ease}
+.brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.button.tagadd{flex:0 0 auto;width:auto;margin:0;padding:.5rem 1rem;background:#fff;color:var(--pe-text);border-radius:var(--pe-radius-sm);border:none;box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05);font-size:.8125rem;font-weight:550;cursor:pointer;transition:background .15s ease}
 .brikpanel-pe-metaboxes-wrap .tagsdiv .ajaxtag input.button.tagadd:hover{background:#f7f7f7}
 .brikpanel-pe-metaboxes-wrap .tagsdiv p.howto{margin:.375rem 0 0;color:var(--pe-text-muted);font-size:.75rem}
 .brikpanel-pe-metaboxes-wrap .tagsdiv ul.tagchecklist{display:flex;flex-wrap:wrap;gap:.375rem;margin:.75rem 0 0;padding:0;list-style:none}

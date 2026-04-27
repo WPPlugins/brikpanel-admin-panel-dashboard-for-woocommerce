@@ -1239,13 +1239,14 @@
     function applyLocView(view) {
         if (!locationsData) return;
 
-        var countries = locationsData.countries || [];
-        var cities    = locationsData.cities    || [];
-
-        // Update globe marker sizes based on view
         var countField = view === 'customers' ? 'customers' : 'count';
-        var maxVal = 0;
-        countries.forEach(function (c) { if ((c[countField] || 0) > maxVal) maxVal = c[countField] || 0; });
+
+        // Sort copies by the active metric so globe hub + bar rankings reflect the chosen view.
+        var sortByMetric = function (a, b) { return (b[countField] || 0) - (a[countField] || 0); };
+        var countries = (locationsData.countries || []).slice().sort(sortByMetric);
+        var cities    = (locationsData.cities    || []).slice().sort(sortByMetric);
+
+        var maxVal = countries.length ? (countries[0][countField] || 0) : 0;
 
         // Rebuild global marker arrays
         globeMarkers = [];

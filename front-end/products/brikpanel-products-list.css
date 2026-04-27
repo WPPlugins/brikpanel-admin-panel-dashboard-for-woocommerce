@@ -663,12 +663,6 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.25rem;
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-
-.brikpanel-pl-row:hover .brikpanel-pl-actions {
-    opacity: 1;
 }
 
 .brikpanel-pl-actions button {
