@@ -595,6 +595,29 @@ class Brikpanel_Product_Editor {
                 </div>
                 <?php endif; ?>
 
+                <?php if (in_array('digital', $visible, true)) : ?>
+                <!-- Digital Product -->
+                <div class="brikpanel-pe-card">
+                    <div class="brikpanel-pe-toggle-row">
+                        <span><?php esc_html_e('Digital product (downloadable)', 'brikpanel'); ?></span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-digital-toggle" <?php checked($data['is_downloadable']); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-collapse <?php echo $data['is_downloadable'] ? 'open' : ''; ?>" id="bpe-digital-section">
+                        <div>
+                            <p class="brikpanel-pe-help-text"><?php esc_html_e('Customers will receive a download link after purchase. No physical shipping needed.', 'brikpanel'); ?></p>
+                            <div class="brikpanel-pe-downloads" id="bpe-downloads-list"></div>
+                            <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-download">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
                 <?php if (in_array('short_desc', $visible, true)) : ?>
                 <!-- Short Description -->
                 <div class="brikpanel-pe-card">
@@ -633,29 +656,6 @@ class Brikpanel_Product_Editor {
                         </div>
                         <div class="brikpanel-pe-editor" id="bpe-description" contenteditable="true"><?php echo wp_kses_post($data['description']); ?></div>
                         <textarea class="brikpanel-pe-editor-source" id="bpe-description-source" spellcheck="false" hidden><?php echo esc_textarea($data['description']); ?></textarea>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('digital', $visible, true)) : ?>
-                <!-- Digital Product -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-toggle-row">
-                        <span><?php esc_html_e('Digital product (downloadable)', 'brikpanel'); ?></span>
-                        <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-digital-toggle" <?php checked($data['is_downloadable']); ?>>
-                            <span class="brikpanel-pe-slider"></span>
-                        </label>
-                    </div>
-                    <div class="brikpanel-pe-collapse <?php echo $data['is_downloadable'] ? 'open' : ''; ?>" id="bpe-digital-section">
-                        <div>
-                            <p class="brikpanel-pe-help-text"><?php esc_html_e('Customers will receive a download link after purchase. No physical shipping needed.', 'brikpanel'); ?></p>
-                            <div class="brikpanel-pe-downloads" id="bpe-downloads-list"></div>
-                            <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-download">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
-                            </button>
-                        </div>
                     </div>
                 </div>
                 <?php endif; ?>

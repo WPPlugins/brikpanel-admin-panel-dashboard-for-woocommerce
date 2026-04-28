@@ -678,6 +678,20 @@
     box-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
 
+/* ===== Panel head row (h2 + inline tabs/actions) ===== */
+.brikpanel-dash-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+    flex-wrap: wrap;
+}
+
+.brikpanel-dash-panel-head h2 {
+    margin: 0;
+}
+
 /* ===== Subscriptions widget ===== */
 .brikpanel-subs-total {
     display: flex;
@@ -1329,4 +1343,154 @@
 @media (max-width: 782px) {
     .brikpanel-dash-mp-cards { grid-template-columns: 1fr; }
     .brikpanel-dash-mp-stats { grid-template-columns: 1fr 1fr; }
+}
+
+/* =========================================================================
+   COPY EVERYTHING BUTTON (store summary)
+   ========================================================================= */
+.brikpanel-dash-copy-summary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    line-height: 1;
+    color: #fff;
+    background: var(--bp-primary, #303030);
+    border: 0;
+    border-radius: 0.5rem;
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.1);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.05s ease;
+    overflow: hidden;
+    white-space: nowrap;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.brikpanel-dash-copy-summary:hover:not(:disabled) {
+    background: var(--bp-primary-hover, #1a1a1a);
+}
+
+.brikpanel-dash-copy-summary:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.brikpanel-dash-copy-summary:focus-visible {
+    outline: 2px solid var(--bp-primary, #303030);
+    outline-offset: 2px;
+}
+
+.brikpanel-dash-copy-summary:disabled {
+    cursor: progress;
+    opacity: 0.95;
+}
+
+.brikpanel-dash-copy-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    color: rgba(255,255,255,0.95);
+}
+
+.brikpanel-dash-copy-icon svg {
+    display: block;
+}
+
+.brikpanel-dash-copy-label {
+    pointer-events: none;
+}
+
+/* Progress bar — sits at the bottom edge, only visible while loading */
+.brikpanel-dash-copy-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: transparent;
+    pointer-events: none;
+}
+
+.brikpanel-dash-copy-progress > span {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: rgba(255,255,255,0.85);
+    transition: width 0.25s ease;
+}
+
+/* Loading: swap icon for a spinner */
+.brikpanel-dash-copy-summary.is-loading .brikpanel-dash-copy-icon svg {
+    display: none;
+}
+
+.brikpanel-dash-copy-summary.is-loading .brikpanel-dash-copy-icon::before {
+    content: '';
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(255,255,255,0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: brikpanel-summary-spin 0.7s linear infinite;
+}
+
+@keyframes brikpanel-summary-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Success state — green flash, hides spinner */
+.brikpanel-dash-copy-summary.is-success {
+    background: var(--bp-success, #1a8917);
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.15);
+}
+
+.brikpanel-dash-copy-summary.is-success .brikpanel-dash-copy-icon::before {
+    content: '';
+    width: 14px;
+    height: 14px;
+    border: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/contain no-repeat;
+    animation: none;
+    border-radius: 0;
+}
+
+.brikpanel-dash-copy-summary.is-success .brikpanel-dash-copy-icon svg {
+    display: none;
+}
+
+/* Error state */
+.brikpanel-dash-copy-summary.is-error {
+    background: var(--bp-error, #d72c0d);
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+
+.brikpanel-dash-copy-summary.is-error .brikpanel-dash-copy-icon::before {
+    content: '!';
+    width: 14px;
+    height: 14px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 14px;
+    text-align: center;
+    border: 0;
+    animation: none;
+    border-radius: 0;
+}
+
+.brikpanel-dash-copy-summary.is-error .brikpanel-dash-copy-icon svg {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .brikpanel-dash-copy-summary {
+        order: -1;
+        flex: 1 1 100%;
+        justify-content: center;
+    }
 }

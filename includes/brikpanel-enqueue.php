@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d5'
+        BRIKPANEL_VERSION . '.d8'
     );
 
     // Dashboard scripts
@@ -137,7 +137,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION . '.d5',
+        BRIKPANEL_VERSION . '.d8',
         true
     );
 
@@ -233,6 +233,8 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'device_desktop'   => __('Desktop', 'brikpanel'),
             'device_mobile'    => __('Mobile', 'brikpanel'),
             'device_tablet'    => __('Tablet', 'brikpanel'),
+            'device_title_visitors' => __('Visitors by Device', 'brikpanel'),
+            'device_title_orders'   => __('Orders by Device', 'brikpanel'),
             'ctype_new'        => __('New customers', 'brikpanel'),
             'ctype_repeat'     => __('Repeat customers', 'brikpanel'),
             'all_stocked'      => __('All products are sufficiently stocked', 'brikpanel'),
@@ -257,6 +259,10 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'loc_top_cities_orders'       => __('Top Cities by Orders', 'brikpanel'),
             'loc_top_cities_customers'    => __('Top Cities by Customers', 'brikpanel'),
             'customers'            => __('customers', 'brikpanel'),
+            'summary_button'        => __('Copy everything', 'brikpanel'),
+            'summary_collecting'    => __('Collecting data…', 'brikpanel'),
+            'summary_copied'        => __('Copied to clipboard!', 'brikpanel'),
+            'summary_failed'        => __('Failed — try again', 'brikpanel'),
         ],
     ]);
 }
@@ -642,18 +648,22 @@ function brikpanel_enqueue_woo_assets($hook) {
 
     // Products List (AJAX)
     if ('admin_page_brikpanel-products' === $hook && get_option('brikpanel_modern_products_list', 'yes') === 'yes') {
+        // Quick-edit drawer's "Digital product" section uses the WP media
+        // library to attach downloadable files, same as the product editor.
+        wp_enqueue_media();
+
         wp_enqueue_style(
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.2'
+            BRIKPANEL_VERSION . '.3'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery'],
-            BRIKPANEL_VERSION . '.2',
+            BRIKPANEL_VERSION . '.3',
             true
         );
 
@@ -744,6 +754,13 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'export_no_selection' => __('No products selected for export.', 'brikpanel'),
                 'more_categories'     => __('%d more categories', 'brikpanel'),
                 'plugin_columns'      => __('Plugin columns', 'brikpanel'),
+                // Digital product (downloadable) — quick edit drawer
+                'select_file'         => __('Select downloadable file', 'brikpanel'),
+                'select'              => __('Select', 'brikpanel'),
+                'no_files'            => __('No files added yet.', 'brikpanel'),
+                'file_name'           => __('File name', 'brikpanel'),
+                'choose_file'         => __('Choose file', 'brikpanel'),
+                'remove'              => __('Remove', 'brikpanel'),
             ],
         ]);
     }

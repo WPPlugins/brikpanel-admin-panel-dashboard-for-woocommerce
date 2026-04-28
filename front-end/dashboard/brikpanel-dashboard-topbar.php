@@ -57,9 +57,13 @@ class Brikpanel_Dashboard_Topbar {
 
     /**
      * Decide whether the topbar should render on the current admin request.
-     * We intentionally skip block-editor iframes (`post.php` / `post-new.php`
-     * in the block editor) because they load a minimal admin chrome, and any
-     * AJAX / customizer requests where there's no visible admin layout.
+     * We intentionally skip block-editor screens (Gutenberg post/page editor,
+     * site editor, navigation editor, widgets editor) because Gutenberg takes
+     * over the admin chrome with its own toolbar + fullscreen mode, and our
+     * fixed topbar would overlay its header and break its layout math (the
+     * `interface-interface-skeleton__html-container` class on <html> assumes
+     * no extra top padding). Also skipped: AJAX / customizer requests where
+     * there's no visible admin layout.
      */
     private function should_render() {
         if ( ! is_admin() ) {
@@ -71,6 +75,23 @@ class Brikpanel_Dashboard_Topbar {
         if ( ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
             return false;
         }
+
+        // Site editor (full-site editing). Its own page slug, not a screen
+        // we can detect via `is_block_editor()` reliably, so gate on $pagenow.
+        global $pagenow;
+        if ( isset( $pagenow ) && in_array( $pagenow, [ 'site-editor.php', 'customize.php' ], true ) ) {
+            return false;
+        }
+
+        // Block editor screens — covers post.php / post-new.php when the
+        // post type uses Gutenberg, the widgets block editor, and the
+        // navigation editor. Falls back to false on legacy classic-editor
+        // screens (where we still want the topbar to appear).
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+        if ( $screen && method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor() ) {
+            return false;
+        }
+
         return true;
     }
 
@@ -122,8 +143,14 @@ class Brikpanel_Dashboard_Topbar {
         );
 
         wp_localize_script( 'brikpanel_topbar_scripts', 'brikpanelTopbar', [
-            'ajax_url' => admin_url( 'admin-ajax.php' ),
-            'nonce'    => wp_create_nonce( self::NONCE_ACTION ),
+            'ajax_url'        => admin_url( 'admin-ajax.php' ),
+            'nonce'           => wp_create_nonce( self::NONCE_ACTION ),
+            'cache_nonce'     => class_exists( 'Brikpanel_Cache_Clear' ) ? wp_create_nonce( Brikpanel_Cache_Clear::NONCE_ACTION ) : '',
+            'cache_action'    => class_exists( 'Brikpanel_Cache_Clear' ) ? Brikpanel_Cache_Clear::AJAX_ACTION : '',
+            'i18n'            => [
+                'cache_clearing' => __( 'Clearing cache…', 'brikpanel' ),
+                'cache_failed'   => __( 'Cache could not be cleared.', 'brikpanel' ),
+            ],
         ] );
     }
 
@@ -245,6 +272,8 @@ class Brikpanel_Dashboard_Topbar {
                         </div>
                     </div>
 
+                    <?php $this->render_cache_clear_button(); ?>
+
                     <!-- View site -->
                     <a class="brikpanel-topbar-icon-btn" href="<?php echo esc_url( $site_url ); ?>" target="_blank" rel="noopener" title="<?php esc_attr_e( 'View store', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'View store', 'brikpanel' ); ?>">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -283,6 +312,95 @@ class Brikpanel_Dashboard_Topbar {
                 </div>
             </div>
         </header>
+        <?php
+    }
+
+    // =========================================================================
+    // CACHE CLEAR BUTTON
+    // =========================================================================
+
+    /**
+     * Renders a one-click "Clear cache" control in the topbar when one or more
+     * supported cache / optimization plugins are active.
+     *
+     * - 1 active plugin  → single icon button that purges that plugin.
+     * - 2+ active plugins → icon button + dropdown listing each plugin and a
+     *   "Clear all" entry.
+     * - 0 active plugins → nothing rendered (no DOM cost).
+     *
+     * Only users with `manage_options` see the control, mirroring the
+     * capability check enforced in the AJAX handler.
+     */
+    private function render_cache_clear_button() {
+        if ( ! class_exists( 'Brikpanel_Cache_Clear' ) ) {
+            return;
+        }
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        $active = Brikpanel_Cache_Clear::get_active_caches();
+        if ( empty( $active ) ) {
+            return;
+        }
+
+        $broom_svg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.36 2.72l1.42 1.42-5.72 5.71-1.42-1.42z"/><path d="M14.27 8.83l-2.12 2.12-1.42-1.41 2.13-2.13"/><path d="M5.5 12.5l4 4"/><path d="M3 21l3.5-3.5a3 3 0 0 1 4.24 0l1.76 1.76a3 3 0 0 1 0 4.24"/><path d="M8 22l1.5-1.5"/><path d="M11.5 18.5L13 17"/></svg>';
+
+        // Single plugin — render a flat icon button (no dropdown).
+        if ( count( $active ) === 1 ) {
+            $id    = key( $active );
+            $label = current( $active );
+            /* translators: %s: cache plugin name (e.g. "WP Rocket") */
+            $title = sprintf( __( 'Purge %s', 'brikpanel' ), $label );
+            ?>
+            <button type="button"
+                    class="brikpanel-topbar-icon-btn brikpanel-topbar-cache-btn"
+                    data-cache-id="<?php echo esc_attr( $id ); ?>"
+                    title="<?php echo esc_attr( $title ); ?>"
+                    aria-label="<?php echo esc_attr( $title ); ?>">
+                <?php echo $broom_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG markup ?>
+                <span class="brikpanel-topbar-cache-spinner" aria-hidden="true"></span>
+            </button>
+            <?php
+            return;
+        }
+
+        // Multiple plugins — icon button opens a dropdown listing each.
+        ?>
+        <div class="brikpanel-topbar-menu" data-topbar-menu="cache">
+            <button type="button"
+                    class="brikpanel-topbar-icon-btn brikpanel-topbar-cache-btn"
+                    data-topbar-toggle="cache"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    title="<?php esc_attr_e( 'Clear cache', 'brikpanel' ); ?>"
+                    aria-label="<?php esc_attr_e( 'Clear cache', 'brikpanel' ); ?>">
+                <?php echo $broom_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG markup ?>
+                <span class="brikpanel-topbar-cache-spinner" aria-hidden="true"></span>
+            </button>
+            <div class="brikpanel-topbar-dropdown brikpanel-topbar-dropdown-cache" role="menu">
+                <div class="brikpanel-topbar-dropdown-header">
+                    <?php esc_html_e( 'Clear cache', 'brikpanel' ); ?>
+                </div>
+                <button type="button"
+                        class="brikpanel-topbar-dropdown-item brikpanel-topbar-cache-item"
+                        role="menuitem"
+                        data-cache-id="all">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                    <span><?php esc_html_e( 'Clear all caches', 'brikpanel' ); ?></span>
+                </button>
+                <div class="brikpanel-topbar-dropdown-sep" aria-hidden="true"></div>
+                <?php foreach ( $active as $id => $label ) : ?>
+                    <button type="button"
+                            class="brikpanel-topbar-dropdown-item brikpanel-topbar-cache-item"
+                            role="menuitem"
+                            data-cache-id="<?php echo esc_attr( $id ); ?>">
+                        <?php echo $broom_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG markup ?>
+                        <span><?php echo esc_html( $label ); ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
         <?php
     }
 

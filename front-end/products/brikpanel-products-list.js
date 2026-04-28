@@ -26,7 +26,11 @@
         // Native columns use the data-hide-<id> attribute on the table; extras
         // can't because their IDs are dynamic, so we toggle a class on each
         // <th>/<td> instead.
-        extraHidden: {}
+        extraHidden: {},
+        // Quick-edit drawer's working copy of the product's downloadable
+        // files. Re-seeded from product.downloads on openDrawer; serialized
+        // back to JSON on saveDrawer.
+        qeDownloads: []
     };
 
     var searchTimer = null;
@@ -301,6 +305,17 @@
             $grp.find('.brikpanel-pl-toggle-opt').removeClass('is-active').attr('aria-checked', 'false');
             $(this).addClass('is-active').attr('aria-checked', 'true');
             $('#bpl-qe-stock-status').val(v);
+        });
+
+        // Quick-edit digital product toggle — collapses/expands the file list.
+        $('#bpl-qe-digital-toggle').on('change', function () {
+            $('#bpl-qe-digital-section').toggleClass('open', this.checked);
+        });
+
+        // Quick-edit "Add downloadable file" — opens WP media library.
+        $('#bpl-qe-add-download').on('click', function (e) {
+            e.preventDefault();
+            openQeFilePicker();
         });
 
         // Inline stock-status toggle in the Stock status column. Flips state
@@ -1051,6 +1066,104 @@
     }
 
     // =========================================================================
+    // QUICK EDIT — DIGITAL DOWNLOADS
+    // =========================================================================
+
+    // Opens the WP media library to attach one or more downloadable files
+    // to the product currently being quick-edited. Mirrors the editor flow,
+    // de-duped by file URL so the same asset cannot be added twice.
+    function openQeFilePicker() {
+        if (typeof wp === 'undefined' || !wp.media) {
+            showToast(PL.i18n.error, 'error');
+            return;
+        }
+        var frame = wp.media({
+            title: PL.i18n.select_file || 'Select downloadable file',
+            multiple: true,
+            button: { text: PL.i18n.select || 'Select' }
+        });
+        frame.on('select', function () {
+            frame.state().get('selection').toJSON().forEach(function (att) {
+                addQeDownload({
+                    id: '',
+                    name: att.title || att.filename || 'File',
+                    file: att.url
+                });
+            });
+        });
+        frame.open();
+    }
+
+    function addQeDownload(d) {
+        if (!d || !d.file) return;
+        if (state.qeDownloads.some(function (x) { return x.file === d.file; })) return;
+        state.qeDownloads.push(d);
+        renderQeDownloads();
+    }
+
+    function removeQeDownload(idx) {
+        state.qeDownloads.splice(idx, 1);
+        renderQeDownloads();
+    }
+
+    function renderQeDownloads() {
+        var $list = $('#bpl-qe-downloads-list').empty();
+        if (!state.qeDownloads.length) {
+            $list.append('<p class="brikpanel-pl-text-muted">' + escHtml(PL.i18n.no_files || 'No files added yet.') + '</p>');
+            return;
+        }
+        state.qeDownloads.forEach(function (d, idx) {
+            var $row = $('<div class="brikpanel-pl-download-item" data-idx="' + idx + '">');
+            $row.append('<svg class="brikpanel-pl-download-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>');
+            var $info = $('<div class="brikpanel-pl-download-info">');
+            $info.append('<input type="text" class="brikpanel-pl-download-name" value="' + escHtml(d.name) + '" placeholder="' + escHtml(PL.i18n.file_name || 'File name') + '">');
+            var $urlRow = $('<div class="brikpanel-pl-download-url-row">');
+            $urlRow.append('<input type="url" class="brikpanel-pl-download-url" value="' + escHtml(d.file) + '" placeholder="https://…" spellcheck="false">');
+            $urlRow.append('<button type="button" class="brikpanel-pl-download-browse" title="' + escHtml(PL.i18n.choose_file || 'Choose file') + '">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>' +
+                '</button>');
+            $info.append($urlRow);
+            $row.append($info);
+            var $rm = $('<button type="button" class="brikpanel-pl-download-remove" title="' + escHtml(PL.i18n.remove || 'Remove') + '">&times;</button>');
+            $rm.on('click', function () { removeQeDownload(idx); });
+            $row.append($rm);
+            $list.append($row);
+        });
+
+        $list.find('.brikpanel-pl-download-name').on('input', function () {
+            var idx = parseInt($(this).closest('.brikpanel-pl-download-item').data('idx'), 10);
+            if (state.qeDownloads[idx]) state.qeDownloads[idx].name = this.value;
+        });
+
+        $list.find('.brikpanel-pl-download-url').on('input', function () {
+            var idx = parseInt($(this).closest('.brikpanel-pl-download-item').data('idx'), 10);
+            if (state.qeDownloads[idx]) state.qeDownloads[idx].file = this.value;
+        });
+
+        $list.find('.brikpanel-pl-download-browse').on('click', function (e) {
+            e.preventDefault();
+            if (typeof wp === 'undefined' || !wp.media) return;
+            var $item = $(this).closest('.brikpanel-pl-download-item');
+            var idx = parseInt($item.data('idx'), 10);
+            if (!state.qeDownloads[idx]) return;
+            var frame = wp.media({
+                title: PL.i18n.select_file || 'Select downloadable file',
+                multiple: false,
+                button: { text: PL.i18n.select || 'Select' }
+            });
+            frame.on('select', function () {
+                var att = frame.state().get('selection').first().toJSON();
+                state.qeDownloads[idx].file = att.url;
+                if (!state.qeDownloads[idx].name) {
+                    state.qeDownloads[idx].name = att.title || att.filename || 'File';
+                }
+                renderQeDownloads();
+            });
+            frame.open();
+        });
+    }
+
+    // =========================================================================
     // QUICK EDIT DRAWER
     // =========================================================================
 
@@ -1134,6 +1247,15 @@
                 var active = $(this).data('value') === st;
                 $(this).toggleClass('is-active', active).attr('aria-checked', active ? 'true' : 'false');
             });
+
+            // Digital / downloadable fields
+            var isDownloadable = !!product.is_downloadable;
+            $('#bpl-qe-digital-toggle').prop('checked', isDownloadable);
+            $('#bpl-qe-digital-section').toggleClass('open', isDownloadable);
+            state.qeDownloads = (product.downloads || []).map(function (d) {
+                return { id: d.id || '', name: d.name || '', file: d.file || '' };
+            });
+            renderQeDownloads();
         }
 
         $('#bpl-drawer, #bpl-drawer-overlay').addClass('open');
@@ -1184,6 +1306,13 @@
             mainData.sale_price = $('#bpl-qe-sale-price').val();
             mainData.stock = $('#bpl-qe-stock').val();
             mainData.stock_status = $('#bpl-qe-stock-status').val();
+
+            // Digital / downloadable. Only send fields when toggle is rendered
+            // (drawer state — variable products don't render this section).
+            mainData.is_downloadable = $('#bpl-qe-digital-toggle').is(':checked') ? 1 : 0;
+            mainData.downloads = mainData.is_downloadable
+                ? JSON.stringify(state.qeDownloads)
+                : '[]';
         }
 
         // Save main product

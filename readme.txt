@@ -1,14 +1,14 @@
-=== BrikPanel — WooCommerce Dashboard, Inventory Management & Bulk Editor ===
+=== BrikPanel — WooCommerce Dashboard, Sales Report, Inventory Management & Bulk Editor ===
 Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.5.3
+Stable tag: 2.6.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Free WooCommerce dashboard plugin & Shopify alternative: bulk editor, inventory management, customer analytics (LTV, RFM, cohort) & live visitors.
+Free WooCommerce sales report dashboard, Shopify alternative: bulk editor, inventory management, customer analytics (LTV, RFM, cohort) & live visitors
 
 == Description ==
 
@@ -37,7 +37,7 @@ The heart of BrikPanel is a **modern WooCommerce dashboard** — a true **woocom
 * **Beautiful sales chart** powered by Chart.js, plus an **order status donut** (Completed, Processing, Cancelled, Refunded, Failed)
 * **WooCommerce conversion funnel** — Visitors → Add to Cart → Checkout → Orders, with the conversion percentage at every step
 
-This is the **best WooCommerce dashboard** for stores that need a **modern WooCommerce admin** and a **woocommerce custom dashboard** without paying for a SaaS.
+This is the **best WooCommerce dashboard** and a complete **WooCommerce sales report** for stores that need a **modern WooCommerce admin** and a **woocommerce custom dashboard** without paying for a SaaS.
 
 = Customer Analytics — LTV, RFM Segmentation & Cohort Retention =
 
@@ -236,6 +236,10 @@ Yes. Every feature on this page is in the free version. There is no premium tier
 
 Yes. BrikPanel gives you a complete WooCommerce analytics suite that runs entirely on your own server with no external dependencies. Sales analytics, product reports, conversion tracking, customer LTV, RFM segmentation, cohort retention and customer data are all included — nothing is sent to any third-party SaaS.
 
+= Does BrikPanel include a WooCommerce sales report? =
+
+Yes. The BrikPanel dashboard ships a complete **WooCommerce sales report** out of the box — total sales, total orders, average order value (AOV), refunds, and net revenue, each with a ±% period-over-period delta. Filter the sales report by today, yesterday, last 7 days, last 30 days, or any custom date range. The sales chart is rendered with Chart.js and pairs with the order status donut and conversion funnel for a full sales report you can read at a glance, without ever leaving wp-admin and without paying for an external analytics service.
+
 = Does BrikPanel show customer LTV, RFM segments and cohort retention? =
 
 Yes. BrikPanel ships a full **WooCommerce customer analytics** suite directly in the dashboard. Customer Lifetime Value (LTV) is calculated for every customer with average, top, and full distribution histogram. RFM segmentation scores every customer on Recency, Frequency and Monetary and groups them into Champions, Loyal, At Risk, About to Sleep, Hibernating and Lost. Cohort retention shows a month-by-month grid plus an average retention trend line. All three are computed from your own store data — no external service involved.
@@ -334,6 +338,15 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 22. **Custom WP Login Page** — modern, branded login screen replacing the default WordPress login
 
 == Changelog ==
+
+= 2.6.0 (2026-04-28) =
+* New: Live store summary — BrikPanel now generates a continuously updated `brikpanel-store-summary.md` file that captures every metric the panel collects (sales, orders, AOV, conversion rate, top products, top countries, customer LTV / RFM / cohort highlights, inventory health and more) in a compact, human-readable format. Designed for two flows: paste it into any AI chat for instant store interpretation, or hand it to a data analyst, accountant or investor as a one-page snapshot of the whole shop
+* New: Cache plugin integration on the BrikPanel top admin bar — when WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, Hummingbird, Comet Cache, Breeze, Autoptimize, SG Optimizer, Swift Performance or Nginx Helper is active, a "Clear cache" button appears in the top bar and purges the detected provider in one click
+* New: Quick edit "Downloadable" toggle for virtual / digital products in the product list — when a product is digital, the slide-in quick edit now exposes the downloadable switch so digital products can be flipped without opening the full product editor (works for both simple and variable products)
+* New: Gutenberg compatibility — the simplified product editor and the BrikPanel order screens now coexist cleanly with the block editor, including stores that have Gutenberg forced on for `product` post type
+* Improvement: Digital product settings (Virtual / Downloadable / Files / Download limits) are now positioned above the description and short description fields in the product editor — the most relevant toggles for digital sellers are visible without scrolling
+* Fix: "Top Countries by Orders" and "Top Countries by Customers" dashboard cards now show accurate values — the previous query joined the wrong address table on HPOS stores and double-counted shipping/billing entries on legacy stores. Both code paths have been rewritten and the totals now match `wc_get_orders` and the customer table exactly
+* Fix: "Visitors by Device" dashboard widget data source corrected — device classification is now derived from the stored User-Agent on the `wp_brikpanel_visitors` table (not from a stale transient), so desktop / mobile / tablet shares match the visitor log row-for-row
 
 = 2.5.3 (2026-04-25) =
 * New: Full SEO plugin compatibility — Yoast SEO, Rank Math, All in One SEO and SEOPress metaboxes (including the SEO score panel) now render and save inside the BrikPanel product editor, with all of their features available from the simplified screen

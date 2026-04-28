@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.5.3
+ * Version: 2.6.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.5.3');
+define('BRIKPANEL_VERSION', '2.6.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -146,6 +146,7 @@ function brikpanel_init_admin() {
     }
 
     // Front-end files (for admin)
+    require_once BRIKPANEL_PATH . 'includes/brikpanel-cache-clear.php';
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.php';
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard-topbar.php';
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
@@ -338,6 +339,14 @@ require_once BRIKPANEL_PATH . 'includes/cron/brikpanel-cron.php';
 require_once BRIKPANEL_PATH . 'includes/cron/customer-analytics-jobs.php';
 
 // =============================================================================
+// STORE SUMMARY (on-demand Markdown digest, triggered from dashboard "Copy
+// everything" button — no cron, generated on click only)
+// =============================================================================
+if ( is_admin() ) {
+    require_once BRIKPANEL_PATH . 'includes/brikpanel-store-summary.php';
+}
+
+// =============================================================================
 // DATABASE TABLE CREATION
 // =============================================================================
 function brikpanel_create_table() {
@@ -443,6 +452,32 @@ function brikpanel_create_table() {
     dbDelta($sql_cohort);
 }
 register_activation_hook(__FILE__, 'brikpanel_create_table');
+
+/**
+ * Enable WooCommerce's "Cost of Goods Sold" feature by default on activation.
+ *
+ * COGS ships disabled in WooCommerce (enabled_by_default => false). BrikPanel
+ * surfaces COGS data throughout its analytics, so we flip the flag to 'yes' on
+ * first activation. A one-shot marker (brikpanel_cogs_default_applied) ensures
+ * we only apply this default once — if the user later disables COGS in WC
+ * settings, we won't re-enable it on reactivation.
+ */
+function brikpanel_enable_cogs_default() {
+    if (get_option('brikpanel_cogs_default_applied') === 'yes') {
+        return;
+    }
+    update_option('woocommerce_feature_cost_of_goods_sold_enabled', 'yes');
+    update_option('brikpanel_cogs_default_applied', 'yes');
+}
+register_activation_hook(__FILE__, 'brikpanel_enable_cogs_default');
+
+/**
+ * Safety net: also run the COGS default once on `plugins_loaded` so existing
+ * BrikPanel installs (upgraded from a version that pre-dates this default)
+ * pick up the change without requiring a manual deactivate/reactivate. The
+ * one-shot flag still gates this — runs exactly once per site.
+ */
+add_action('plugins_loaded', 'brikpanel_enable_cogs_default', 20);
 
 /**
  * Run table creation on plugin upgrade so existing installs pick up new

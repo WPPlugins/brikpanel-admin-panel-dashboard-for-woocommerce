@@ -31,6 +31,8 @@
     let globeVisible = false;
     let locView = 'orders';       // 'orders' | 'customers'
     let locationsData = null;     // cached locations payload for re-render on tab switch
+    let deviceView = 'visitors';  // 'visitors' | 'orders' — tab inside the device panel
+    let deviceData = { visitors: null, orders: null }; // cached payloads for re-render on tab switch
     var prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let datepickerInstance = null;
     let isLoading = false;
@@ -50,6 +52,8 @@
         initDatePresets();
         initDatepicker();
         initLocTabs();
+        initDeviceTabs();
+        initCopySummary();
         fetchDashboardData();
         startLivePolling();
 
@@ -184,7 +188,11 @@
             renderMostCart(d.most_cart);
 
             // Device breakdown + customer types.
-            renderDevices(d.devices);
+            // Cache both payloads so tab switches re-render without an AJAX
+            // round-trip; render the active view.
+            deviceData.visitors = d.devices;
+            deviceData.orders   = d.order_devices;
+            applyDeviceView(deviceView);
             renderCustomerTypes(d.customer_types);
 
             // RFM segment distribution (precomputed nightly).
@@ -1219,7 +1227,9 @@
     // =========================================================================
 
     function initLocTabs() {
-        var tabs = document.querySelectorAll('.brikpanel-loc-tab');
+        // Scope to the locations panel so the device-panel tabs (which reuse
+        // the same .brikpanel-loc-tab class) don't get bound here too.
+        var tabs = document.querySelectorAll('.brikpanel-loc-tab[data-view]');
         tabs.forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var view = this.getAttribute('data-view');
@@ -1234,6 +1244,36 @@
                 }
             });
         });
+    }
+
+    // =========================================================================
+    // DEVICE VIEW TOGGLE (visitors / orders inside the same panel)
+    // =========================================================================
+
+    function initDeviceTabs() {
+        var tabs = document.querySelectorAll('.brikpanel-device-tab');
+        tabs.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var view = this.getAttribute('data-device-view');
+                if (view === deviceView) return;
+                deviceView = view;
+
+                tabs.forEach(function (t) { t.classList.remove('brikpanel-loc-tab--active'); });
+                this.classList.add('brikpanel-loc-tab--active');
+
+                applyDeviceView(view);
+            });
+        });
+    }
+
+    function applyDeviceView(view) {
+        var title = document.getElementById('brikpanel-device-title');
+        if (title) {
+            title.textContent = view === 'orders'
+                ? (i18n.device_title_orders   || 'Orders by Device')
+                : (i18n.device_title_visitors || 'Visitors by Device');
+        }
+        renderDevices(deviceData[view]);
     }
 
     function applyLocView(view) {
@@ -1679,6 +1719,111 @@
                     }
                 }
             }
+        });
+    }
+
+    // =========================================================================
+    // COPY EVERYTHING (store summary)
+    // =========================================================================
+
+    function initCopySummary() {
+        var btn = document.getElementById('brikpanel-copy-summary');
+        if (!btn) return;
+        btn.addEventListener('click', handleCopySummary);
+    }
+
+    function handleCopySummary() {
+        var btn = document.getElementById('brikpanel-copy-summary');
+        if (!btn || btn.classList.contains('is-loading')) return;
+
+        var labelEl    = btn.querySelector('.brikpanel-dash-copy-label');
+        var progressEl = btn.querySelector('.brikpanel-dash-copy-progress > span');
+        var originalLabel = labelEl ? labelEl.textContent : '';
+
+        btn.classList.add('is-loading');
+        btn.classList.remove('is-success', 'is-error');
+        btn.disabled = true;
+        if (labelEl)    labelEl.textContent = (i18n.summary_collecting || 'Collecting data…');
+        if (progressEl) progressEl.style.width = '15%';
+
+        // Indeterminate-ish progress bar that creeps toward 90% until the AJAX
+        // resolves. Good signal for stores where aggregation takes 5–15s.
+        var progress = 15;
+        var ticker = setInterval(function () {
+            progress = Math.min(90, progress + Math.max(1, (90 - progress) * 0.08));
+            if (progressEl) progressEl.style.width = progress + '%';
+        }, 250);
+
+        var formData = new FormData();
+        formData.append('action', 'brikpanel_generate_store_summary');
+        formData.append('security', CFG.nonce || '');
+
+        fetch(CFG.ajax_url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formData
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (json) {
+            clearInterval(ticker);
+            if (!json || !json.success || !json.data || !json.data.markdown) {
+                throw new Error((json && json.data && json.data.message) || 'AJAX failed');
+            }
+            if (progressEl) progressEl.style.width = '100%';
+            return copyToClipboard(json.data.markdown).then(function () { return json.data; });
+        })
+        .then(function (data) {
+            btn.classList.remove('is-loading');
+            btn.classList.add('is-success');
+            if (labelEl) {
+                var bytes = data.bytes || 0;
+                var sizeStr = bytes > 1024 ? (bytes / 1024).toFixed(1) + ' KB' : bytes + ' B';
+                labelEl.textContent = (i18n.summary_copied || 'Copied!') + ' (' + sizeStr + ')';
+            }
+            setTimeout(function () { resetCopyButton(originalLabel); }, 3000);
+        })
+        .catch(function (err) {
+            clearInterval(ticker);
+            console.error('[BrikPanel] Store summary failed:', err);
+            btn.classList.remove('is-loading');
+            btn.classList.add('is-error');
+            if (labelEl) labelEl.textContent = (i18n.summary_failed || 'Failed — try again');
+            if (progressEl) progressEl.style.width = '0%';
+            setTimeout(function () { resetCopyButton(originalLabel); }, 3500);
+        });
+    }
+
+    function resetCopyButton(originalLabel) {
+        var btn = document.getElementById('brikpanel-copy-summary');
+        if (!btn) return;
+        btn.disabled = false;
+        btn.classList.remove('is-loading', 'is-success', 'is-error');
+        var labelEl    = btn.querySelector('.brikpanel-dash-copy-label');
+        var progressEl = btn.querySelector('.brikpanel-dash-copy-progress > span');
+        if (labelEl)    labelEl.textContent = originalLabel || (i18n.summary_button || 'Copy everything');
+        if (progressEl) progressEl.style.width = '0%';
+    }
+
+    function copyToClipboard(text) {
+        // Modern clipboard API requires a secure context (https or localhost).
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text);
+        }
+        // Fallback for older browsers / non-HTTPS admin URLs.
+        return new Promise(function (resolve, reject) {
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                ta.style.top = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                var ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                ok ? resolve() : reject(new Error('execCommand failed'));
+            } catch (e) { reject(e); }
         });
     }
 

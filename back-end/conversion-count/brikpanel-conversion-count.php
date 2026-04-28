@@ -2,11 +2,21 @@
 if (!defined('ABSPATH')) { exit; }
 
 /**
- * Detect device type from User Agent string.
- * Returns 'mobile', 'tablet', or 'desktop'.
+ * Detect device type from a User-Agent string.
+ *
+ * @param string|null $ua Optional UA string. Falls back to $_SERVER['HTTP_USER_AGENT']
+ *                        for live visitor tracking when omitted/null.
+ * @return string 'mobile' | 'tablet' | 'desktop'
  */
-function brikpanel_detect_device_type() {
-    $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+function brikpanel_detect_device_type( $ua = null ) {
+    if ( $ua === null ) {
+        $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+    }
+    $ua = (string) $ua;
+
+    if ( $ua === '' ) {
+        return 'desktop';
+    }
     if ( preg_match( '/iPad|Android(?!.*Mobile)|Tablet|Kindle|PlayBook/i', $ua ) ) {
         return 'tablet';
     }

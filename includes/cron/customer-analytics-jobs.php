@@ -248,7 +248,17 @@ function brikpanel_ca_assign_rfm_scores() {
 				WHEN scores.r_score >= 4 AND scores.f_score = 1 THEN 'new'
 				WHEN scores.r_score >= 4 AND scores.f_score <= 3 THEN 'potential_loyalist'
 				WHEN scores.r_score = 3 AND scores.f_score <= 2 THEN 'about_to_sleep'
-				ELSE 'others'
+				-- High-frequency, low-monetary buyers — engaged shoppers with a
+				-- small basket. The previous version mapped these to 'loyal',
+				-- which sent the wrong signal: a customer ordering 5× a year at
+				-- ₺50 each is structurally different from one ordering 5× at
+				-- ₺2,000. They deserve their own bucket so the merchant can act
+				-- on it (raise AOV via cross-sell, basket-size promos, bundles).
+				WHEN scores.f_score >= 3 THEN 'need_attention'
+				-- ELSE is unreachable in the 5×5×5 lattice (every cell is now
+				-- covered) but kept as a defence so future scoring tweaks can't
+				-- silently nuke the segment column.
+				ELSE 'hibernating'
 			END
 	";
 
@@ -304,6 +314,11 @@ function brikpanel_ca_rfm_segment_labels() {
 			'description' => __( 'Below-average recency, frequency, and value. Recover them.', 'brikpanel' ),
 			'color'       => '#a16207',
 		],
+		'need_attention' => [
+			'label'       => __( 'Need Attention', 'brikpanel' ),
+			'description' => __( 'Buy frequently but with a small basket. Raise basket size via cross-sell, bundles, or higher-tier upgrades.', 'brikpanel' ),
+			'color'       => '#9c6f3a',
+		],
 		'hibernating' => [
 			'label'       => __( 'Hibernating', 'brikpanel' ),
 			'description' => __( 'Low engagement across the board. Test cheap re-activation.', 'brikpanel' ),
@@ -314,11 +329,14 @@ function brikpanel_ca_rfm_segment_labels() {
 			'description' => __( 'Lowest scores everywhere. Likely gone for good.', 'brikpanel' ),
 			'color'       => '#404040',
 		],
-		'others' => [
-			'label'       => __( 'Others', 'brikpanel' ),
-			'description' => __( 'Customers who don\'t fit the standard segments yet.', 'brikpanel' ),
-			'color'       => '#a3a3a3',
-		],
+		// 'others' was a catch-all bucket for (R, F, M) score combinations
+		// that didn't match any named rule. The CASE expression in
+		// brikpanel_ca_assign_rfm_scores() now covers all 125 combinations,
+		// so no row should ever land on 'others'. The entry is intentionally
+		// removed from this label registry: any stale 'others' string left
+		// in the table from before the upgrade is now invisible to the UI
+		// (the segment fallthrough renders the raw key, but UPSERT on the
+		// next nightly recompute reclassifies the row to its proper segment).
 	];
 }
 

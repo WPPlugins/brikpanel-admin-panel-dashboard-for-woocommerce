@@ -6,9 +6,6 @@
 
 .brikpanel-product-editor-page #wpcontent{padding-left:0}
 .brikpanel-product-editor-page #wpbody-content{padding-bottom:0;margin-top:0!important}
-/* Collapse the empty band that the WP admin leaves above .wrap for
-   admin notices — with third-party notices suppressed it would otherwise
-   render as a bare 10px gap between the admin bar and the sticky header. */
 .brikpanel-product-editor-page #wpbody-content>.wrap{margin:0;padding:0}
 .brikpanel-product-editor-page .notice:not(.brikpanel-pe-notice),
 .brikpanel-product-editor-page .updated:not(.brikpanel-pe-notice),
@@ -16,8 +13,8 @@
 .brikpanel-product-editor-page .update-nag{display:none!important;margin:0!important;padding:0!important;height:0!important;border:0!important}
 .brikpanel-pe{max-width:100%;min-height:100vh;background:var(--pe-bg)}
 
-/* Header */
-.brikpanel-pe-header{position:sticky;top:32px;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 2rem;background:var(--pe-card);border-bottom:1px solid var(--pe-border);box-shadow:var(--pe-shadow)}
+/* Header — sticks just below the BrikPanel global topbar (52px tall, fixed). */
+.brikpanel-pe-header{position:sticky;top:var(--bp-topbar-height,52px);z-index:50;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 2rem;background:var(--pe-card);border-bottom:1px solid var(--pe-border);box-shadow:var(--pe-shadow)}
 .brikpanel-pe-header-left{display:flex;align-items:center;gap:1rem}
 .brikpanel-pe-header-left h1{font-size:1.125rem;font-weight:600;margin:0;padding:0;color:var(--pe-text)}
 .brikpanel-pe-back{display:inline-flex;align-items:center;gap:.25rem;font-size:.8125rem;color:var(--pe-text-secondary);text-decoration:none;padding:.375rem .5rem;border-radius:var(--pe-radius-sm);transition:var(--pe-transition)}

@@ -198,6 +198,14 @@ class Brikpanel_Dashboard {
                     <?php endif; ?>
                 </h1>
                 <div class="brikpanel-dash-filters">
+                    <button type="button" class="brikpanel-dash-copy-summary" id="brikpanel-copy-summary"
+                            title="<?php esc_attr_e( 'Generate a comprehensive Markdown summary of your store and copy it to the clipboard. Paste into ChatGPT/Claude/etc. for analysis.', 'brikpanel' ); ?>">
+                        <span class="brikpanel-dash-copy-icon" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                        </span>
+                        <span class="brikpanel-dash-copy-label"><?php esc_html_e( 'Copy everything', 'brikpanel' ); ?></span>
+                        <span class="brikpanel-dash-copy-progress" aria-hidden="true"><span></span></span>
+                    </button>
                     <div class="brikpanel-dash-presets">
                         <button class="brikpanel-dash-preset active" data-range="today"><?php esc_html_e( 'Today', 'brikpanel' ); ?></button>
                         <button class="brikpanel-dash-preset" data-range="yesterday"><?php esc_html_e( 'Yesterday', 'brikpanel' ); ?></button>
@@ -452,7 +460,17 @@ class Brikpanel_Dashboard {
         ?>
         <div class="brikpanel-dash-row brikpanel-dash-row-1-1">
             <div class="brikpanel-dash-panel">
-                <h2><?php esc_html_e( 'Visitors by Device', 'brikpanel' ); ?></h2>
+                <div class="brikpanel-dash-panel-head">
+                    <h2 id="brikpanel-device-title"><?php esc_html_e( 'Visitors by Device', 'brikpanel' ); ?></h2>
+                    <div class="brikpanel-loc-tabs" role="group" aria-label="<?php esc_attr_e( 'Device breakdown view', 'brikpanel' ); ?>">
+                        <button class="brikpanel-loc-tab brikpanel-loc-tab--active brikpanel-device-tab" data-device-view="visitors" type="button">
+                            <?php esc_html_e( 'Visitors', 'brikpanel' ); ?>
+                        </button>
+                        <button class="brikpanel-loc-tab brikpanel-device-tab" data-device-view="orders" type="button">
+                            <?php esc_html_e( 'Orders', 'brikpanel' ); ?>
+                        </button>
+                    </div>
+                </div>
                 <div id="brikpanel-device-breakdown">
                     <p class="brikpanel-dash-empty"><?php esc_html_e( 'Loading...', 'brikpanel' ); ?></p>
                 </div>
@@ -545,6 +563,71 @@ class Brikpanel_Dashboard {
             'tablet'  => (int) $row->tablet,
             'desktop' => (int) $row->desktop,
         ];
+    }
+
+    /**
+     * Aggregate device-type counts from WooCommerce orders (UA-based) for the
+     * given GMT range. Counts only successful orders (processing + completed)
+     * to mirror the rest of the dashboard KPIs and the customer-type breakdown.
+     *
+     * The UA strings are bucketed in PHP using the same regex as the visitor
+     * tracker (brikpanel_detect_device_type) so "Visitors by Device" and
+     * "Orders by Device" classify identically.
+     *
+     * @param string $start_gmt MySQL datetime (UTC).
+     * @param string $end_gmt   MySQL datetime (UTC).
+     * @return array{mobile:int,tablet:int,desktop:int}
+     */
+    private function get_order_device_breakdown( string $start_gmt, string $end_gmt ): array {
+        global $wpdb;
+
+        $is_hpos    = $this->is_hpos();
+        $exclusion  = brikpanel_admin_order_exclusion_sql( $is_hpos, $is_hpos ? 'id' : 'p.ID' );
+        $mp_exclude = ( function_exists( 'brikpanel_brikmarket_active' ) && brikpanel_brikmarket_active() )
+            ? brikpanel_marketplace_order_exclusion_sql( $is_hpos, $is_hpos ? 'id' : 'p.ID' )
+            : [ 'sql' => '', 'args' => [] ];
+
+        $statuses = [ 'wc-processing', 'wc-completed' ];
+        $status_placeholders = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+
+        if ( $is_hpos ) {
+            $sql = "SELECT user_agent
+                    FROM {$wpdb->prefix}wc_orders
+                    WHERE type = 'shop_order'
+                      AND status IN ({$status_placeholders})
+                      AND date_created_gmt BETWEEN %s AND %s
+                      AND user_agent IS NOT NULL
+                      AND user_agent <> ''"
+                . $exclusion['sql']
+                . $mp_exclude['sql'];
+            $args = array_merge( $statuses, [ $start_gmt, $end_gmt ], $exclusion['args'], $mp_exclude['args'] );
+        } else {
+            $sql = "SELECT pm.meta_value AS user_agent
+                    FROM {$wpdb->posts} p
+                    INNER JOIN {$wpdb->postmeta} pm
+                        ON pm.post_id = p.ID AND pm.meta_key = '_customer_user_agent'
+                    WHERE p.post_type = 'shop_order'
+                      AND p.post_status IN ({$status_placeholders})
+                      AND p.post_date_gmt BETWEEN %s AND %s
+                      AND pm.meta_value <> ''"
+                . $exclusion['sql']
+                . $mp_exclude['sql'];
+            $args = array_merge( $statuses, [ $start_gmt, $end_gmt ], $exclusion['args'], $mp_exclude['args'] );
+        }
+
+        $rows = $wpdb->get_col( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore
+
+        $counts = [ 'mobile' => 0, 'tablet' => 0, 'desktop' => 0 ];
+        if ( empty( $rows ) ) {
+            return $counts;
+        }
+
+        foreach ( $rows as $ua ) {
+            $bucket = brikpanel_detect_device_type( $ua );
+            $counts[ $bucket ]++;
+        }
+
+        return $counts;
     }
 
     public function render_section_stock_returns() {
@@ -867,6 +950,11 @@ class Brikpanel_Dashboard {
         // Device breakdown (uses local dates for brikpanel_visitors table)
         $devices = $this->get_device_breakdown( $start_local, $end_local );
 
+        // Same-period device breakdown for orders (UA on wc_orders / postmeta).
+        // Surfaced inside the same panel as a secondary view — see the
+        // visitors/orders tab toggle in the JS.
+        $order_devices = $this->get_order_device_breakdown( $start_gmt, $end_gmt );
+
         // New vs repeat customer breakdown (uses WC analytics table, UTC dates)
         $customer_types = $this->get_customer_type_breakdown( $start_gmt, $end_gmt );
 
@@ -974,6 +1062,7 @@ class Brikpanel_Dashboard {
             'recent_orders'    => $recent_orders,
             'order_locations'  => $order_locations,
             'devices'          => $devices,
+            'order_devices'    => $order_devices,
             'customer_types'     => $customer_types,
             'subscription_stats' => $subscription_stats,
             'low_stock'          => $low_stock,

@@ -224,6 +224,27 @@ class Brikpanel_Products_List {
     }
 
     /**
+     * Returns a list of downloads as plain arrays so they can be JSON-encoded
+     * and sent to the JS layer. Mirrors the shape consumed by the product
+     * editor's `state.downloads` array (id/name/file).
+     */
+    private static function serialize_downloads($product) {
+        $out = [];
+        if (!$product || !$product->is_downloadable()) {
+            return $out;
+        }
+        foreach ((array) $product->get_downloads() as $dl) {
+            if (!is_object($dl)) continue;
+            $out[] = [
+                'id'   => method_exists($dl, 'get_id')   ? (string) $dl->get_id()   : '',
+                'name' => method_exists($dl, 'get_name') ? (string) $dl->get_name() : '',
+                'file' => method_exists($dl, 'get_file') ? (string) $dl->get_file() : '',
+            ];
+        }
+        return $out;
+    }
+
+    /**
      * Renders a hierarchical checkbox tree for product categories inside the
      * quick-edit drawer. Inputs have no `name` attribute; the JS layer reads
      * the checked values via the `.bpl-qe-cat-cb` selector when saving.
@@ -517,6 +538,25 @@ class Brikpanel_Products_List {
                                 </button>
                             </div>
                             <input type="hidden" id="bpl-qe-stock-status" value="instock">
+                        </div>
+                        <div class="brikpanel-pl-qe-field brikpanel-pl-qe-digital">
+                            <div class="brikpanel-pl-toggle-row">
+                                <span><?php esc_html_e('Digital product (downloadable)', 'brikpanel'); ?></span>
+                                <label class="brikpanel-pl-switch">
+                                    <input type="checkbox" id="bpl-qe-digital-toggle">
+                                    <span class="brikpanel-pl-switch-slider"></span>
+                                </label>
+                            </div>
+                            <div class="brikpanel-pl-collapse" id="bpl-qe-digital-section">
+                                <div>
+                                    <p class="brikpanel-pl-help-text"><?php esc_html_e('Customers will receive a download link after purchase. No physical shipping needed.', 'brikpanel'); ?></p>
+                                    <div class="brikpanel-pl-downloads" id="bpl-qe-downloads-list"></div>
+                                    <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-qe-add-download">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                        <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <!-- Variations (loaded via AJAX for variable products) -->
@@ -941,26 +981,28 @@ class Brikpanel_Products_List {
                 : [];
 
             $products[] = [
-                'id'            => $post->ID,
-                'name'          => $product->get_name() ?? '',
-                'sku'           => $product->get_sku() ?? '',
-                'regular_price' => $product->get_regular_price(),
-                'sale_price'    => $product->get_sale_price(),
-                'price_html'    => $product->get_price_html(),
-                'stock'         => $stock_qty,
-                'stock_status'  => $product->get_stock_status(),
-                'manage_stock'  => $stock_info['manage_stock'],
-                'backorders'    => $stock_info['backorders'],
-                'status'        => $post->post_status,
-                'image'         => $image_url,
-                'categories'    => $cat_names,
-                'category_ids'  => $cat_ids,
-                'tag_ids'       => $tag_ids,
-                'type'          => $product->get_type(),
-                'edit_url'      => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $post->ID),
-                'view_url'      => get_permalink($post->ID),
-                'extra_cells'   => (object) $extra_cells,
-                'extra_actions' => $extra_actions,
+                'id'             => $post->ID,
+                'name'           => $product->get_name() ?? '',
+                'sku'            => $product->get_sku() ?? '',
+                'regular_price'  => $product->get_regular_price(),
+                'sale_price'     => $product->get_sale_price(),
+                'price_html'     => $product->get_price_html(),
+                'stock'          => $stock_qty,
+                'stock_status'   => $product->get_stock_status(),
+                'manage_stock'   => $stock_info['manage_stock'],
+                'backorders'     => $stock_info['backorders'],
+                'status'         => $post->post_status,
+                'image'          => $image_url,
+                'categories'     => $cat_names,
+                'category_ids'   => $cat_ids,
+                'tag_ids'        => $tag_ids,
+                'type'           => $product->get_type(),
+                'is_downloadable' => $product->is_downloadable(),
+                'downloads'      => self::serialize_downloads($product),
+                'edit_url'       => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $post->ID),
+                'view_url'       => get_permalink($post->ID),
+                'extra_cells'    => (object) $extra_cells,
+                'extra_actions'  => $extra_actions,
             ];
         }
 
@@ -1098,6 +1140,39 @@ class Brikpanel_Products_List {
             wp_set_object_terms($product_id, $tag_ids_in, 'product_tag');
         }
 
+        // Downloadable / Digital product. Only mutate when the drawer
+        // explicitly sends `is_downloadable` so callers that don't surface
+        // the digital UI (legacy inline edits) leave the flag untouched.
+        if (isset($_POST['is_downloadable']) && !$product->is_type('variable')) {
+            $is_downloadable = (bool) intval($_POST['is_downloadable']);
+            $product->set_downloadable($is_downloadable);
+            if ($is_downloadable) {
+                $product->set_virtual(true);
+                $downloads_json = isset($_POST['downloads']) ? wp_unslash($_POST['downloads']) : '[]';
+                $downloads_data = json_decode($downloads_json, true);
+                $download_objects = [];
+                if (is_array($downloads_data)) {
+                    foreach ($downloads_data as $d) {
+                        $file = esc_url_raw($d['file'] ?? '');
+                        $name = sanitize_text_field($d['name'] ?? '');
+                        if (!$file) continue;
+                        $download = new WC_Product_Download();
+                        $dl_id = !empty($d['id']) ? sanitize_text_field($d['id']) : wp_generate_uuid4();
+                        $download->set_id($dl_id);
+                        $download->set_name($name ?: basename($file));
+                        $download->set_file($file);
+                        $download_objects[] = $download;
+                    }
+                }
+                $product->set_downloads($download_objects);
+                $product->set_download_limit(-1);
+                $product->set_download_expiry(-1);
+            } else {
+                $product->set_virtual(false);
+                $product->set_downloads([]);
+            }
+        }
+
         $product->save();
 
         // If the caller explicitly requested a stock_status, enforce it after
@@ -1176,24 +1251,26 @@ class Brikpanel_Products_List {
         wp_send_json_success([
             'message' => __('Product updated!', 'brikpanel'),
             'product' => [
-                'id'            => $product_id,
-                'name'          => $product->get_name() ?? '',
-                'sku'           => $product->get_sku() ?? '',
-                'regular_price' => $product->get_regular_price(),
-                'sale_price'    => $product->get_sale_price(),
-                'price_html'    => $product->get_price_html(),
-                'stock'         => $stock_info_qe['qty'],
-                'stock_status'  => $product->get_stock_status(),
-                'manage_stock'  => $stock_info_qe['manage_stock'],
-                'backorders'    => $stock_info_qe['backorders'],
-                'status'        => get_post_status($product_id),
-                'image'         => $image_url,
-                'categories'    => $cat_names,
-                'category_ids'  => $cat_ids,
-                'tag_ids'       => $tag_ids_qe,
-                'type'          => $product->get_type(),
-                'edit_url'      => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $product_id),
-                'view_url'      => get_permalink($product_id),
+                'id'              => $product_id,
+                'name'            => $product->get_name() ?? '',
+                'sku'             => $product->get_sku() ?? '',
+                'regular_price'   => $product->get_regular_price(),
+                'sale_price'      => $product->get_sale_price(),
+                'price_html'      => $product->get_price_html(),
+                'stock'           => $stock_info_qe['qty'],
+                'stock_status'    => $product->get_stock_status(),
+                'manage_stock'    => $stock_info_qe['manage_stock'],
+                'backorders'      => $stock_info_qe['backorders'],
+                'status'          => get_post_status($product_id),
+                'image'           => $image_url,
+                'categories'      => $cat_names,
+                'category_ids'    => $cat_ids,
+                'tag_ids'         => $tag_ids_qe,
+                'type'            => $product->get_type(),
+                'is_downloadable' => $product->is_downloadable(),
+                'downloads'       => self::serialize_downloads($product),
+                'edit_url'        => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $product_id),
+                'view_url'        => get_permalink($product_id),
             ],
         ]);
     }

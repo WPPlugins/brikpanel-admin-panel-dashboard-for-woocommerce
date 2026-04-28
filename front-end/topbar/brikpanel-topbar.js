@@ -90,8 +90,139 @@
             if (e.key === 'Escape') closeAllTopbarMenus();
         });
 
+        initCacheClear();
+
         fetchTopbarStats();
         startTopbarPolling();
+    }
+
+    /**
+     * Wires the cache-clear control(s) rendered into the topbar.
+     *
+     * Supports both layouts:
+     *  - Single bare icon button (one cache plugin active).
+     *  - Icon button + dropdown of plugin-specific entries (2+ active).
+     */
+    function initCacheClear() {
+        var topbar = document.getElementById('brikpanel-topbar');
+        if (!topbar) return;
+
+        // Single-button form: the button itself carries data-cache-id and is
+        // not wired into a dropdown toggle.
+        topbar.querySelectorAll('.brikpanel-topbar-cache-btn[data-cache-id]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearCache(btn.getAttribute('data-cache-id'), btn);
+            });
+        });
+
+        // Dropdown form: each item inside the dropdown carries data-cache-id.
+        topbar.querySelectorAll('.brikpanel-topbar-cache-item[data-cache-id]').forEach(function (item) {
+            item.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var trigger = topbar.querySelector('.brikpanel-topbar-cache-btn[data-topbar-toggle="cache"]');
+                closeAllTopbarMenus();
+                clearCache(item.getAttribute('data-cache-id'), trigger || item);
+            });
+        });
+    }
+
+    /**
+     * Sends the cache-clear AJAX request and surfaces the result as a toast.
+     * The trigger button enters a "loading" state for the duration of the
+     * request to prevent double-fires.
+     */
+    function clearCache(cacheId, trigger) {
+        var cfg = window.brikpanelTopbar || {};
+        if (!cfg.ajax_url || !cfg.cache_nonce || !cfg.cache_action) return;
+        if (trigger && trigger.classList.contains('is-loading')) return;
+
+        if (trigger) {
+            trigger.classList.add('is-loading');
+            trigger.setAttribute('aria-busy', 'true');
+        }
+
+        var i18n = cfg.i18n || {};
+        var body = new URLSearchParams();
+        body.append('action', cfg.cache_action);
+        body.append('security', cfg.cache_nonce);
+        body.append('cache_id', cacheId || '');
+
+        fetch(cfg.ajax_url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString()
+        })
+        .then(function (r) { return r.json().catch(function () { return null; }); })
+        .then(function (json) {
+            if (json && json.success && json.data && json.data.message) {
+                showTopbarToast(json.data.message, 'success');
+            } else if (json && !json.success && json.data && json.data.message) {
+                showTopbarToast(json.data.message, 'error');
+            } else {
+                showTopbarToast(i18n.cache_failed || 'Cache could not be cleared.', 'error');
+            }
+        })
+        .catch(function () {
+            showTopbarToast(i18n.cache_failed || 'Cache could not be cleared.', 'error');
+        })
+        .finally(function () {
+            if (trigger) {
+                trigger.classList.remove('is-loading');
+                trigger.removeAttribute('aria-busy');
+            }
+        });
+    }
+
+    /**
+     * Lightweight self-contained toast — kept inside the topbar module so we
+     * don't depend on per-page toast utilities (which aren't loaded on every
+     * admin screen).
+     */
+    function showTopbarToast(message, type) {
+        type = type === 'error' ? 'error' : 'success';
+        var container = document.getElementById('brikpanel-topbar-toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'brikpanel-topbar-toast-container';
+            container.className = 'brikpanel-topbar-toast-container';
+            document.body.appendChild(container);
+        }
+
+        var toast = document.createElement('div');
+        toast.className = 'brikpanel-topbar-toast brikpanel-topbar-toast-' + type;
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+        var text = document.createElement('span');
+        text.className = 'brikpanel-topbar-toast-text';
+        text.textContent = String(message);
+        toast.appendChild(text);
+
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'brikpanel-topbar-toast-close';
+        close.setAttribute('aria-label', 'Close');
+        close.innerHTML = '&times;';
+        close.addEventListener('click', function () { dismiss(); });
+        toast.appendChild(close);
+
+        container.appendChild(toast);
+        // Trigger CSS enter animation on next frame.
+        requestAnimationFrame(function () { toast.classList.add('is-visible'); });
+
+        var dismissTimer = setTimeout(dismiss, 3500);
+
+        function dismiss() {
+            clearTimeout(dismissTimer);
+            if (!toast.parentElement) return;
+            toast.classList.remove('is-visible');
+            setTimeout(function () {
+                if (toast.parentElement) toast.parentElement.removeChild(toast);
+            }, 300);
+        }
     }
 
     /**
