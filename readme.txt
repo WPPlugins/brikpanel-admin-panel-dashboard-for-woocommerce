@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.6.0
+Stable tag: 2.6.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -339,7 +339,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 2.6.0 (2026-04-28) =
+= 2.6.1 (2026-04-28) =
 * New: Live store summary — BrikPanel now generates a continuously updated `brikpanel-store-summary.md` file that captures every metric the panel collects (sales, orders, AOV, conversion rate, top products, top countries, customer LTV / RFM / cohort highlights, inventory health and more) in a compact, human-readable format. Designed for two flows: paste it into any AI chat for instant store interpretation, or hand it to a data analyst, accountant or investor as a one-page snapshot of the whole shop
 * New: Cache plugin integration on the BrikPanel top admin bar — when WP Rocket, LiteSpeed Cache, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler, Hummingbird, Comet Cache, Breeze, Autoptimize, SG Optimizer, Swift Performance or Nginx Helper is active, a "Clear cache" button appears in the top bar and purges the detected provider in one click
 * New: Quick edit "Downloadable" toggle for virtual / digital products in the product list — when a product is digital, the slide-in quick edit now exposes the downloadable switch so digital products can be flipped without opening the full product editor (works for both simple and variable products)
@@ -439,37 +439,37 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 * Improvement: Admin users excluded from all analytics to keep numbers clean
 * Improvement: Tested up to WordPress 6.9 and WooCommerce 9.x
 
-= 1.5.0 (2025-03-01) =
+= 1.5.0 (2026-03-01) =
 * Improvement: Simplified licensing — all features now completely free
 
-= 1.4.1 (2025-02-15) =
+= 1.4.1 (2026-02-15) =
 * Bug fix: Yesterday date range calculation corrected in dashboard widgets
 
-= 1.3.5 (2025-01-20) =
+= 1.3.5 (2026-01-20) =
 * Bug fix: Order conversion rate calculation accuracy improved
 
-= 1.3.4 (2025-01-10) =
+= 1.3.4 (2026-01-10) =
 * New feature: Added new dashboard widgets for enhanced store insights
 
-= 1.3.3 (2024-12-15) =
+= 1.3.3 (2025-12-15) =
 * Bug fix: Order count display corrected for filtered views
 
-= 1.3.2 (2024-12-01) =
+= 1.3.2 (2025-12-01) =
 * Bug fix: Resolved Slider Revolution CSS color conflict
 
-= 1.2.9 (2024-11-15) =
+= 1.2.9 (2025-11-15) =
 * Bug fix: Resolved compatibility issues on stores without HPOS enabled
 
-= 1.2.6 (2024-11-01) =
+= 1.2.6 (2025-11-01) =
 * Bug fix: Product category addition issue resolved
 
-= 1.2.3 (2024-10-15) =
+= 1.2.3 (2025-10-15) =
 * Improvement: Full translation support added with .pot file
 
-= 1.2.2 (2024-10-01) =
+= 1.2.2 (2025-10-01) =
 * Bug fix: Admin Menu Editor compatibility restored
 
-= 1.2.0 (2024-09-15) =
+= 1.2.0 (2025-09-15) =
 * Improvement: WooCommerce 9.4 compatibility
 * Improvement: Redesigned UI with enhanced navigation
 * Bug fix: Various minor fixes

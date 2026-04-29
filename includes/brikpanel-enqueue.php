@@ -843,8 +843,70 @@ function brikpanel_enqueue_woo_assets($hook) {
 
             // Re-fire admin_enqueue_scripts with the post.php hook suffix so
             // listeners that guard on hook/screen will now register their
-            // assets. wp_enqueue_script dedupes, so double-fires are safe.
-            do_action('admin_enqueue_scripts', 'post.php');
+            // assets. wp_enqueue_script dedupes, so double-fires are safe
+            // for plugins that use core's enqueue API. A handful of plugins
+            // (e.g. Google Listings & Ads) ship their own asset registry
+            // that throws InvalidAsset on duplicate handles — temporarily
+            // detach those callbacks before re-firing so they don't fatal
+            // the page. Their assets were already registered by the natural
+            // admin_enqueue_scripts fire, so skipping the re-fire is safe.
+            global $wp_filter;
+            $brikpanel_detached_aes = [];
+            $brikpanel_unsafe_namespaces = [
+                'GoogleListingsAndAds',
+            ];
+            if (isset($wp_filter['admin_enqueue_scripts']) && is_object($wp_filter['admin_enqueue_scripts']) && !empty($wp_filter['admin_enqueue_scripts']->callbacks)) {
+                $aes_hook = $wp_filter['admin_enqueue_scripts'];
+                foreach ($aes_hook->callbacks as $aes_priority => $aes_callbacks) {
+                    if (!is_array($aes_callbacks)) {
+                        continue;
+                    }
+                    foreach ($aes_callbacks as $aes_key => $aes_cb) {
+                        if (empty($aes_cb['function']) || !($aes_cb['function'] instanceof Closure)) {
+                            continue;
+                        }
+                        try {
+                            $aes_ref = new ReflectionFunction($aes_cb['function']);
+                            $aes_scope = $aes_ref->getClosureScopeClass();
+                            if (!$aes_scope) {
+                                continue;
+                            }
+                            $aes_class = $aes_scope->getName();
+                            foreach ($brikpanel_unsafe_namespaces as $aes_ns) {
+                                if (strpos($aes_class, $aes_ns) !== false) {
+                                    $brikpanel_detached_aes[] = [$aes_priority, $aes_key, $aes_cb];
+                                    unset($aes_hook->callbacks[$aes_priority][$aes_key]);
+                                    break;
+                                }
+                            }
+                        } catch (\Throwable $aes_e) {
+                            // Reflection failed — leave callback in place.
+                        }
+                    }
+                    if (isset($aes_hook->callbacks[$aes_priority]) && empty($aes_hook->callbacks[$aes_priority])) {
+                        unset($aes_hook->callbacks[$aes_priority]);
+                    }
+                }
+            }
+
+            try {
+                do_action('admin_enqueue_scripts', 'post.php');
+            } catch (\Throwable $aes_fire_e) {
+                error_log('[BrikPanel] admin_enqueue_scripts re-fire halted: ' . $aes_fire_e->getMessage());
+            }
+
+            // Restore detached callbacks so any later do_action consumers
+            // (rare on the same request, but possible) still see the full set.
+            if (!empty($brikpanel_detached_aes) && isset($aes_hook)) {
+                foreach ($brikpanel_detached_aes as $aes_detached) {
+                    list($aes_priority, $aes_key, $aes_cb) = $aes_detached;
+                    if (!isset($aes_hook->callbacks[$aes_priority]) || !is_array($aes_hook->callbacks[$aes_priority])) {
+                        $aes_hook->callbacks[$aes_priority] = [];
+                    }
+                    $aes_hook->callbacks[$aes_priority][$aes_key] = $aes_cb;
+                }
+                ksort($aes_hook->callbacks);
+            }
 
             // Rank Math — the natural + re-fired admin_enqueue_scripts above
             // may still miss enqueueing the metabox assets because the Assets

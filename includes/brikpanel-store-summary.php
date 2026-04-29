@@ -12,7 +12,7 @@
  * button fires the AJAX call. No cron, no warm cache.
  *
  * @package BrikPanel
- * @since   2.6.0
+ * @since   2.6.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
