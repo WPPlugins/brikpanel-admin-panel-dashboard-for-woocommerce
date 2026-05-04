@@ -656,14 +656,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.3'
+            BRIKPANEL_VERSION . '.5'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
-            ['jquery'],
-            BRIKPANEL_VERSION . '.3',
+            ['jquery', 'jquery-ui-sortable'],
+            BRIKPANEL_VERSION . '.5',
             true
         );
 
@@ -761,6 +761,14 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'file_name'           => __('File name', 'brikpanel'),
                 'choose_file'         => __('Choose file', 'brikpanel'),
                 'remove'              => __('Remove', 'brikpanel'),
+                // Sortable mode — drag-to-reorder products by menu_order
+                'sort_btn'            => __('Sort', 'brikpanel'),
+                'sort_done'           => __('Done sorting', 'brikpanel'),
+                'sort_saving'         => __('Saving order...', 'brikpanel'),
+                'sort_saved'          => __('Order saved', 'brikpanel'),
+                'sort_save_failed'    => __('Could not save order. Please try again.', 'brikpanel'),
+                'sort_drag_handle'    => __('Drag to reorder', 'brikpanel'),
+                'sort_active_label'   => __('Custom order', 'brikpanel'),
             ],
         ]);
     }
@@ -1261,3 +1269,31 @@ function brikpanel_enqueue_cron_assets( $hook ) {
     );
 }
 add_action( 'admin_enqueue_scripts', 'brikpanel_enqueue_cron_assets' );
+
+// =============================================================================
+// RTL OVERRIDES — single stylesheet that flips directional rules on RTL sites
+// =============================================================================
+/**
+ * Loads `assets/css/brikpanel-rtl.css` only when WordPress reports an RTL
+ * locale (Arabic, Hebrew, Persian, Urdu …). All BrikPanel CSS handles use
+ * the prefix `brikpanel_` so the override file is enqueued at priority 999
+ * to guarantee it cascades after every page-specific stylesheet.
+ *
+ * Restricted to `manage_woocommerce` to avoid an extra HTTP request for
+ * roles that never see the BrikPanel UI.
+ */
+function brikpanel_enqueue_rtl_overrides() {
+    if ( ! is_rtl() ) {
+        return;
+    }
+    if ( ! current_user_can( 'manage_woocommerce' ) ) {
+        return;
+    }
+    wp_enqueue_style(
+        'brikpanel_rtl_overrides',
+        BRIKPANEL_URL . 'assets/css/brikpanel-rtl.css',
+        [],
+        BRIKPANEL_VERSION . '.r2'
+    );
+}
+add_action( 'admin_enqueue_scripts', 'brikpanel_enqueue_rtl_overrides', 999 );

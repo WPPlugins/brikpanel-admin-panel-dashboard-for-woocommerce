@@ -332,6 +332,10 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'type' => 'brikpanel_nav_customizer',
+            'id'   => 'brikpanel_nav_customizer_field',
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_navigation_title',
         ],
@@ -539,6 +543,16 @@ function brikpanel_settings_fields() {
             'default'  => 'bottom',
         ],
         [
+            'name'     => __('Visible dashboard sections', 'brikpanel'),
+            'id'       => 'brikpanel_dashboard_visible_sections',
+            'type'     => 'multiselect',
+            'class'    => 'wc-enhanced-select',
+            'desc'     => __('Pick which sections appear on the BrikPanel dashboard. Leave empty to show every section. Hidden sections skip rendering entirely, so their data is not fetched.', 'brikpanel'),
+            'desc_tip' => true,
+            'options'  => class_exists('Brikpanel_Dashboard') ? Brikpanel_Dashboard::get_section_labels() : [],
+            'default'  => [],
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_dashboard_title',
         ],
@@ -685,17 +699,724 @@ function brikpanel_settings_fields() {
     return apply_filters('brikpanel_settings_fields', $fields);
 }
 
-// Tab content
-add_action('woocommerce_settings_tabs_brikpanel', function () {
-    woocommerce_admin_fields(brikpanel_settings_fields());
-});
+/**
+ * Sub-section list shown at the top of the BrikPanel WC settings tab.
+ *
+ * Splits the long single-page settings into a Shopify-style sub-nav so
+ * admins land on a focused page (one topic at a time). The empty-string
+ * key is the default section ("General"). Third parties can append their
+ * own section via the standard WC `woocommerce_get_sections_<tab>` filter.
+ *
+ * @return array<string,string> Map of section id => label.
+ */
+function brikpanel_settings_get_sections() {
+    return apply_filters( 'woocommerce_get_sections_brikpanel', [
+        ''              => __( 'General', 'brikpanel' ),
+        'navigation'    => __( 'Navigation', 'brikpanel' ),
+        'dashboard'     => __( 'Dashboard', 'brikpanel' ),
+        'products'      => __( 'Products', 'brikpanel' ),
+        'orders'        => __( 'Orders', 'brikpanel' ),
+        'coupons'       => __( 'Coupons', 'brikpanel' ),
+        'login'         => __( 'Login page', 'brikpanel' ),
+        'notifications' => __( 'Notifications', 'brikpanel' ),
+        'developers'    => __( 'Developers', 'brikpanel' ),
+    ] );
+}
 
-// Update tab settings
-add_action('woocommerce_update_options_brikpanel', function () {
-    woocommerce_update_options(brikpanel_settings_fields());
+/**
+ * Resolve the current section from `?section=…`, falling back to General
+ * when the value is missing or unknown.
+ */
+function brikpanel_settings_get_current_section() {
+    $section  = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
+    $sections = brikpanel_settings_get_sections();
+    return isset( $sections[ $section ] ) ? $section : '';
+}
+
+/**
+ * Map every settings-field title id to the section it belongs to. Titles
+ * not listed here (e.g. those added by third-party plugins through
+ * `brikpanel_settings_fields`) default to the General section.
+ *
+ * @param string $title_id Title field id (e.g. 'brk_dashboard_title').
+ * @return string Section id (empty string for General).
+ */
+function brikpanel_settings_section_for_title( $title_id ) {
+    $map = apply_filters( 'brikpanel_settings_title_section_map', [
+        'brk_navigation_title'   => 'navigation',
+        'brk_orders_title'       => 'orders',
+        'brk_order_edit_title'   => 'orders',
+        'brk_products_title'     => 'products',
+        'brk_dashboard_title'    => 'dashboard',
+        'brk_coupons_title'      => 'coupons',
+        'brk_login_title'        => 'login',
+        'brk_notices_title'      => '',
+        'brk_order_notify_title' => 'notifications',
+        'brk_appearance_title'   => '',
+        'brk_developers_title'   => 'developers',
+    ] );
+    return isset( $map[ $title_id ] ) ? (string) $map[ $title_id ] : '';
+}
+
+/**
+ * Slice the full settings field list down to the rows that belong to a
+ * given section. Section membership is derived from the closest preceding
+ * title-row id (see `brikpanel_settings_section_for_title()`); rows that
+ * appear outside any title/sectionend block are skipped.
+ *
+ * @param string $section Section id ('' for General).
+ * @return array
+ */
+function brikpanel_settings_fields_for_section( $section ) {
+    $all     = brikpanel_settings_fields();
+    $out     = [];
+    $current = null;
+    foreach ( $all as $field ) {
+        if ( isset( $field['type'] ) && $field['type'] === 'title' && ! empty( $field['id'] ) ) {
+            $current = brikpanel_settings_section_for_title( $field['id'] );
+        }
+        if ( $current === $section ) {
+            $out[] = $field;
+        }
+        if ( isset( $field['type'] ) && $field['type'] === 'sectionend' ) {
+            $current = null;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Render the section sub-nav as the standard WP `subsubsub` list, mirroring
+ * the markup WC uses for `WC_Settings_Page` subclasses so third-party CSS
+ * (and our own brand overrides) can hook the same selectors.
+ */
+function brikpanel_settings_render_section_nav( $current_section ) {
+    $sections = brikpanel_settings_get_sections();
+    if ( empty( $sections ) ) {
+        return;
+    }
+    $keys = array_keys( $sections );
+    echo '<ul class="subsubsub brikpanel-settings-sections">';
+    foreach ( $sections as $id => $label ) {
+        $url   = admin_url( 'admin.php?page=wc-settings&tab=brikpanel' . ( $id !== '' ? '&section=' . sanitize_title( $id ) : '' ) );
+        $class = ( (string) $current_section === (string) $id ) ? 'current' : '';
+        $sep   = ( end( $keys ) === $id ) ? '' : '|';
+        echo '<li><a href="' . esc_url( $url ) . '" class="' . esc_attr( $class ) . '">' . esc_html( $label ) . '</a> ' . esc_html( $sep ) . ' </li>';
+    }
+    echo '</ul><br class="clear" />';
+}
+
+// Tab content — section nav + only the current section's fields. The full
+// `brikpanel_settings_fields()` list is still walked once so the slicer can
+// honour 3rd-party fields injected via the public filter.
+add_action( 'woocommerce_settings_tabs_brikpanel', function () {
+    $current = brikpanel_settings_get_current_section();
+    brikpanel_settings_render_section_nav( $current );
+    echo '<div class="brikpanel-settings-section-body" data-section="' . esc_attr( $current ) . '">';
+
+    // Capture the standard WC field output so each title + description +
+    // form-table block can be wrapped into a single visual card. The
+    // alternative — emitting cards manually field-by-field — would force us
+    // to replicate every WC field type renderer (and miss third-party ones
+    // injected via `brikpanel_settings_fields`). Output buffering keeps the
+    // wrapper purely cosmetic.
+    ob_start();
+    woocommerce_admin_fields( brikpanel_settings_fields_for_section( $current ) );
+    $html = ob_get_clean();
+
+    // Wrap `<h2>…</h2><p>…</p>*<table class="form-table">…</table>` blocks.
+    // The middle group greedily captures everything between the heading and
+    // the form-table — that covers the wpautop-wrapped description plus any
+    // stray markup a third-party title renderer might emit.
+    $html = preg_replace_callback(
+        '#(<h2\b[^>]*>.*?</h2>)(.*?)(<table\b[^>]*?\bform-table\b[^>]*>.*?</table>)#s',
+        function ( $m ) {
+            $title = $m[1];
+            $desc  = trim( $m[2] );
+            $table = $m[3];
+
+            $header = '<header class="bp-settings-card__header">' . $title;
+            if ( $desc !== '' ) {
+                $header .= '<div class="bp-settings-card__desc">' . $desc . '</div>';
+            }
+            $header .= '</header>';
+
+            return '<section class="bp-settings-card">' . $header . $table . '</section>';
+        },
+        $html
+    );
+
+    echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — content was produced by woocommerce_admin_fields, which already escapes.
+    echo '</div>';
+} );
+
+// Update tab settings — only the current section's fields are persisted, so
+// posting from one section never overwrites unrelated section options with
+// their defaults.
+add_action( 'woocommerce_update_options_brikpanel', function () {
+    $current = brikpanel_settings_get_current_section();
+    woocommerce_update_options( brikpanel_settings_fields_for_section( $current ) );
     // Flag a branded "settings saved" toast for the next page load.
-    set_transient('brikpanel_settings_saved_' . get_current_user_id(), 1, 30);
-});
+    set_transient( 'brikpanel_settings_saved_' . get_current_user_id(), 1, 30 );
+} );
+
+/**
+ * BrikPanel-branded styling for the WC settings tab. Loaded inline only on
+ * `wc-settings&tab=brikpanel` so it costs nothing on every other admin
+ * screen and never has to compete with the WC core stylesheet's cascade.
+ */
+add_action( 'admin_head', function () {
+    if ( ! is_admin() ) {
+        return;
+    }
+    if ( ! isset( $_GET['page'], $_GET['tab'] ) ) {
+        return;
+    }
+    if ( sanitize_key( $_GET['page'] ) !== 'wc-settings' || sanitize_key( $_GET['tab'] ) !== 'brikpanel' ) {
+        return;
+    }
+    ?>
+    <style id="brikpanel-settings-style">
+    /* ------------------------------------------------------------------
+     * Canvas
+     * ------------------------------------------------------------------ */
+    #wpbody-content .wrap {
+        margin: 18px 22px 40px 22px;
+        padding-left: 0;
+    }
+    /* WC's admin.css adds `body.woocommerce_page_wc-settings #mainform
+       { padding-left: 30px }` to push the settings panel away from the
+       horizontal tab bar's bottom border. We rebuild the layout with
+       cards and our own pill subnav, so we want the form flush with
+       `.wrap` and let the cards do the breathing. */
+    #wpbody-content .wrap form#mainform {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: #303030;
+        padding-left: 0 !important;
+    }
+
+    /* ------------------------------------------------------------------
+     * Sub-tab navigation (Shopify-style pill bar)
+     * ------------------------------------------------------------------ */
+    #mainform .brikpanel-settings-sections {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        margin: .25rem 0 1rem !important;
+        padding: 4px;
+        background: #ffffff;
+        border: 1px solid #e3e3e3;
+        border-radius: .65rem;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    #mainform .brikpanel-settings-sections li {
+        margin: 0 !important;
+        padding: 0 !important;
+        color: transparent !important;
+        font-size: 0;
+        line-height: 1;
+    }
+    #mainform .brikpanel-settings-sections li a {
+        display: inline-flex !important;
+        align-items: center;
+        padding: .5rem .9rem !important;
+        border-radius: .45rem;
+        font-size: .8125rem;
+        font-weight: 550;
+        color: #616161;
+        text-decoration: none;
+        line-height: 1.2;
+        background: transparent;
+        border: 1px solid transparent;
+        margin: 0 !important;
+        transition: background-color .15s ease, color .15s ease;
+    }
+    #mainform .brikpanel-settings-sections li a:hover,
+    #mainform .brikpanel-settings-sections li a:focus {
+        background: #f4f4f4 !important;
+        color: #303030 !important;
+        box-shadow: none;
+        outline: none;
+    }
+    #mainform .brikpanel-settings-sections li a.current {
+        background: #303030 !important;
+        color: #ffffff !important;
+        border-color: #303030;
+        box-shadow: inset 0 -1px 0 rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.1);
+    }
+    #mainform .brikpanel-settings-sections li a.current:hover,
+    #mainform .brikpanel-settings-sections li a.current:focus {
+        background: #1a1a1a !important;
+        color: #ffffff !important;
+    }
+
+    /* ------------------------------------------------------------------
+     * Section body — vertical stack of cards
+     * ------------------------------------------------------------------ */
+    .brikpanel-settings-section-body {
+        display: flex;
+        flex-direction: column;
+        gap: .75rem;
+        max-width: 980px;
+    }
+
+    /* ------------------------------------------------------------------
+     * Card — title + description + fields, all in one container
+     * ------------------------------------------------------------------ */
+    .bp-settings-card {
+        background: #ffffff;
+        border: 1px solid #e3e3e3;
+        border-radius: .75rem;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        overflow: hidden;
+    }
+    .bp-settings-card__header {
+        padding: 1rem 1.5rem .75rem;
+    }
+    .bp-settings-card__header h2 {
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: .9375rem !important;
+        font-weight: 600 !important;
+        color: #303030 !important;
+        background: transparent !important;
+        border: 0 !important;
+        letter-spacing: -.005em;
+        line-height: 1.4;
+    }
+    .bp-settings-card__desc {
+        margin-top: .25rem;
+    }
+    .bp-settings-card__desc p {
+        margin: 0 !important;
+        color: #616161;
+        font-size: .8125rem;
+        line-height: 1.55;
+        max-width: 720px;
+    }
+    .bp-settings-card__desc p + p {
+        margin-top: .35rem !important;
+    }
+
+    /* Stray h2/p WC may emit outside our wrapper (e.g. third-party plugins
+       not following the title->table convention) — render them as plain
+       headings rather than reproducing the legacy "floating title" bug. */
+    .brikpanel-settings-section-body > h2 {
+        margin: .5rem 0 .25rem !important;
+        padding: 0 !important;
+        font-size: .9375rem !important;
+        font-weight: 600 !important;
+        color: #303030 !important;
+        background: transparent !important;
+        border: 0 !important;
+    }
+    .brikpanel-settings-section-body > p {
+        margin: 0 !important;
+        color: #616161;
+        font-size: .8125rem;
+        line-height: 1.55;
+        max-width: 720px;
+    }
+
+    /* ------------------------------------------------------------------
+     * Form-table inside a card — rows with even spacing & dividers
+     * ------------------------------------------------------------------ */
+    .bp-settings-card .form-table {
+        margin: 0 !important;
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        border-collapse: collapse;
+        width: 100%;
+    }
+    .bp-settings-card .form-table tr > th,
+    .bp-settings-card .form-table tr > td {
+        border-top: 1px solid #f1f1f1;
+    }
+    .bp-settings-card .form-table th {
+        padding: .9rem 1.25rem .9rem 1.5rem !important;
+        width: 240px;
+        font-size: .8125rem;
+        font-weight: 600;
+        color: #303030;
+        vertical-align: top;
+        line-height: 1.5;
+    }
+    .bp-settings-card .form-table td {
+        padding: .9rem 1.5rem .9rem 0 !important;
+        font-size: .8125rem;
+        color: #303030;
+        line-height: 1.5;
+        vertical-align: top;
+    }
+    .bp-settings-card .form-table .description {
+        color: #616161;
+        font-size: .75rem;
+        line-height: 1.55;
+        margin: .4rem 0 0 !important;
+        font-style: normal;
+        max-width: 640px;
+        display: block;
+    }
+    /* Stretch single-line text/select inputs to fill the field column.
+       Numbers and other inputs with explicit inline `width:` keep theirs. */
+    .bp-settings-card .form-table td > input[type="text"]:not([style*="width"]):not(.colorpick):not(.select2-search__field),
+    .bp-settings-card .form-table td > input[type="email"]:not([style*="width"]),
+    .bp-settings-card .form-table td > input[type="url"]:not([style*="width"]),
+    .bp-settings-card .form-table td > input[type="password"]:not([style*="width"]),
+    .bp-settings-card .form-table td > select:not([style*="width"]),
+    .bp-settings-card .form-table td > textarea:not([style*="width"]) {
+        width: 100% !important;
+        max-width: 540px;
+    }
+    .bp-settings-card .form-table fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .bp-settings-card .form-table fieldset > label {
+        line-height: 1.5;
+    }
+
+    /* ------------------------------------------------------------------
+     * Form fields — inputs, selects, textareas, checkboxes
+     * ------------------------------------------------------------------ */
+    .bp-settings-card .form-table input[type="text"]:not(.select2-search__field),
+    .bp-settings-card .form-table input[type="number"],
+    .bp-settings-card .form-table input[type="email"],
+    .bp-settings-card .form-table input[type="url"],
+    .bp-settings-card .form-table input[type="password"],
+    .bp-settings-card .form-table select,
+    .bp-settings-card .form-table textarea {
+        border: 1px solid #c4c4c4 !important;
+        border-radius: .5rem !important;
+        padding: .5rem .75rem !important;
+        font-size: .875rem !important;
+        color: #303030 !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        min-height: 36px;
+        line-height: 1.4;
+        transition: border-color .12s ease, box-shadow .12s ease;
+    }
+    .bp-settings-card .form-table input[type="text"]:not(.select2-search__field):focus,
+    .bp-settings-card .form-table input[type="number"]:focus,
+    .bp-settings-card .form-table input[type="email"]:focus,
+    .bp-settings-card .form-table input[type="url"]:focus,
+    .bp-settings-card .form-table input[type="password"]:focus,
+    .bp-settings-card .form-table select:focus,
+    .bp-settings-card .form-table textarea:focus {
+        border-color: #303030 !important;
+        box-shadow: 0 0 0 1px #303030 !important;
+        outline: none !important;
+    }
+    .bp-settings-card .form-table input[type="checkbox"] {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        margin: 1px .55rem 0 0;
+        padding: 0;
+        border: 1.5px solid #8a8a8a;
+        border-radius: 4px;
+        background: #ffffff;
+        cursor: pointer;
+        vertical-align: text-top;
+        transition: background-color .12s, border-color .12s;
+        position: relative;
+        flex-shrink: 0;
+    }
+    .bp-settings-card .form-table input[type="checkbox"]:hover {
+        border-color: #303030;
+    }
+    .bp-settings-card .form-table input[type="checkbox"]:checked {
+        background-color: #303030;
+        border-color: #303030;
+    }
+    .bp-settings-card .form-table input[type="checkbox"]:checked::after {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 0px;
+        width: 6px;
+        height: 11px;
+        border-right: 2px solid #fff;
+        border-bottom: 2px solid #fff;
+        transform: rotate(45deg);
+    }
+    .bp-settings-card .form-table input[type="checkbox"]:focus-visible {
+        box-shadow: 0 0 0 2px rgba(48,48,48,.25);
+        outline: none;
+    }
+    /* Checkbox + inline label rows — keep label text aligned with the box. */
+    .bp-settings-card .form-table fieldset > label {
+        display: inline-flex;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    /* ------------------------------------------------------------------
+     * Select2 (wc-enhanced-select)
+     * ------------------------------------------------------------------ */
+    .bp-settings-card .select2-container {
+        width: 100% !important;
+        max-width: 540px;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--multiple,
+    .bp-settings-card .select2-container--default .select2-selection--single {
+        border: 1px solid #c4c4c4 !important;
+        border-radius: .5rem !important;
+        min-height: 36px !important;
+        padding: 2px 8px !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--single {
+        line-height: 32px;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 32px !important;
+        padding-left: 0 !important;
+        padding-right: 24px !important;
+        color: #303030 !important;
+        font-size: .875rem !important;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 34px !important;
+        right: 6px !important;
+    }
+    .bp-settings-card .select2-container--default.select2-container--focus .select2-selection--multiple,
+    .bp-settings-card .select2-container--default.select2-container--focus .select2-selection--single,
+    .bp-settings-card .select2-container--default.select2-container--open .select2-selection--multiple,
+    .bp-settings-card .select2-container--default.select2-container--open .select2-selection--single {
+        border-color: #303030 !important;
+        box-shadow: 0 0 0 1px #303030 !important;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        background: #f4f4f4 !important;
+        border: 1px solid #e3e3e3 !important;
+        border-radius: 4px !important;
+        color: #303030 !important;
+        font-size: .75rem !important;
+        padding: 3px 8px !important;
+        margin: 3px 4px 3px 0 !important;
+        line-height: 1.3;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+        color: #8a8a8a !important;
+        margin-right: 4px !important;
+    }
+    .bp-settings-card .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+        color: #d72c0d !important;
+    }
+    /* Select2 search input must NOT inherit the bordered text-input look —
+       it lives inside the selection box and select2 sets its width inline
+       to fit the placeholder. Strip border/padding/min-height so it acts
+       as a transparent inline editor. */
+    .bp-settings-card .select2-search__field,
+    .bp-settings-card .select2-search--inline .select2-search__field {
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin-top: 4px !important;
+        font-size: .8125rem !important;
+        color: #303030 !important;
+        min-height: 26px !important;
+        outline: none !important;
+    }
+    /* Empty multi-select with no chips: the search field is auto-sized to
+       its placeholder by select2 (often width: 0.75em). Force it to flex
+       across the remaining row so the field reads as a real input. */
+    .bp-settings-card .select2-selection--multiple .select2-search--inline {
+        flex: 1 1 auto;
+        min-width: 60px;
+    }
+
+    /* ------------------------------------------------------------------
+     * Help-tip ("?" icon)
+     * ------------------------------------------------------------------ */
+    /* WC's `body.woocommerce_page_wc-settings .form-table label` ships
+       at (0,3,1) and forces `display: block`. Bump our specificity with
+       `#mainform` so the label can flow as inline-flex. */
+    #mainform .bp-settings-card .form-table th > label {
+        position: static !important;
+        display: inline-flex !important;
+        align-items: center;
+        gap: .4rem;
+        line-height: 1.4;
+    }
+    .bp-settings-card .form-table .woocommerce-help-tip {
+        position: static !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        vertical-align: middle;
+        width: 16px !important;
+        height: 16px !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 1.5px solid #c4c4c4;
+        border-radius: 50%;
+        background: #ffffff;
+        color: #8a8a8a !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        text-decoration: none;
+        cursor: help;
+        flex-shrink: 0;
+        transform: translateY(1px);
+        transition: color .15s, border-color .15s, background .15s;
+    }
+    .bp-settings-card .form-table .woocommerce-help-tip::before {
+        content: "?" !important;
+        display: block;
+        width: auto;
+        height: auto;
+        font-family: inherit !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        line-height: 1 !important;
+        color: inherit !important;
+        background: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        text-shadow: none !important;
+        speak: none;
+    }
+    .bp-settings-card .form-table .woocommerce-help-tip:hover,
+    .bp-settings-card .form-table .woocommerce-help-tip:focus {
+        background: #303030;
+        border-color: #303030;
+        color: #ffffff !important;
+        outline: none;
+    }
+
+    /* tippy.js / jquery tipTip popup launched by the help-tip. */
+    body > #tiptip_holder #tiptip_content {
+        background: #1a1a1a !important;
+        color: #ffffff !important;
+        font-size: .75rem !important;
+        line-height: 1.5 !important;
+        padding: .5rem .75rem !important;
+        border-radius: .5rem !important;
+        box-shadow: 0 4px 16px rgba(0,0,0,.18) !important;
+        text-shadow: none !important;
+        max-width: 280px;
+    }
+    body > #tiptip_holder #tiptip_arrow,
+    body > #tiptip_holder #tiptip_arrow_inner {
+        border-top-color: #1a1a1a !important;
+        border-bottom-color: #1a1a1a !important;
+    }
+
+    /* ------------------------------------------------------------------
+     * Color picker (Iris)
+     * ------------------------------------------------------------------ */
+    .bp-settings-card .form-table .colorpickpreview {
+        display: inline-block;
+        vertical-align: middle;
+        width: 36px !important;
+        height: 36px !important;
+        margin-right: .5rem !important;
+        border: 1px solid #e3e3e3 !important;
+        border-radius: .5rem !important;
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.5);
+    }
+    .bp-settings-card .form-table input.colorpick {
+        width: 9rem !important;
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace !important;
+        font-size: .8125rem !important;
+        text-transform: uppercase;
+        letter-spacing: .02em;
+    }
+    .bp-settings-card .form-table .iris-picker {
+        margin-top: .65rem;
+        border-radius: .5rem;
+        border: 1px solid #e3e3e3 !important;
+        box-shadow: 0 4px 14px rgba(0,0,0,.08);
+    }
+
+    /* ------------------------------------------------------------------
+     * Save button
+     * ------------------------------------------------------------------ */
+    #wpbody-content .wrap form#mainform p.submit {
+        margin: 1.25rem 0 0 !important;
+        padding: 0 !important;
+    }
+    #wpbody-content .wrap form#mainform p.submit .button-primary,
+    #wpbody-content .wrap form#mainform p.submit button.is-primary,
+    #wpbody-content .wrap form#mainform p.submit input[type="submit"].button-primary,
+    #wpbody-content .wrap form#mainform p.submit .woocommerce-save-button {
+        background: #303030 !important;
+        background-color: #303030 !important;
+        border: 1px solid #303030 !important;
+        color: #ffffff !important;
+        border-radius: .5rem !important;
+        padding: .55rem 1.1rem !important;
+        height: auto !important;
+        line-height: 1.2 !important;
+        min-height: 0 !important;
+        font-size: .8125rem !important;
+        font-weight: 550 !important;
+        letter-spacing: .005em;
+        text-shadow: none !important;
+        box-shadow: inset 0 -1px 0 rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.1) !important;
+        transition: background-color .12s ease;
+    }
+    #wpbody-content .wrap form#mainform p.submit .button-primary:hover,
+    #wpbody-content .wrap form#mainform p.submit button.is-primary:hover,
+    #wpbody-content .wrap form#mainform p.submit .woocommerce-save-button:hover,
+    #wpbody-content .wrap form#mainform p.submit .button-primary:focus,
+    #wpbody-content .wrap form#mainform p.submit button.is-primary:focus,
+    #wpbody-content .wrap form#mainform p.submit .woocommerce-save-button:focus {
+        background: #1a1a1a !important;
+        background-color: #1a1a1a !important;
+        border-color: #1a1a1a !important;
+        color: #ffffff !important;
+        box-shadow: inset 0 -1px 0 rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 2px rgba(48,48,48,.2) !important;
+    }
+
+    /* ------------------------------------------------------------------
+     * Branded save toast
+     * ------------------------------------------------------------------ */
+    .brikpanel-notice.notice-success {
+        border-left-color: #1a8917 !important;
+        background: #e4f5e1;
+        color: #1a6b15;
+        border-radius: .5rem;
+    }
+
+    /* ------------------------------------------------------------------
+     * Responsive
+     * ------------------------------------------------------------------ */
+    @media (max-width: 880px) {
+        .bp-settings-card__header {
+            padding: .9rem 1.1rem .65rem;
+        }
+        .bp-settings-card .form-table th,
+        .bp-settings-card .form-table td {
+            display: block;
+            width: auto;
+            border-top: 0 !important;
+        }
+        .bp-settings-card .form-table th {
+            padding: 1rem 1.1rem .25rem !important;
+        }
+        .bp-settings-card .form-table td {
+            padding: 0 1.1rem 1rem !important;
+        }
+        .bp-settings-card .form-table tr + tr th {
+            border-top: 1px solid #f1f1f1 !important;
+        }
+    }
+    </style>
+    <?php
+}, 20 );
 
 // Suppress WooCommerce's native "Your settings have been saved." banner on
 // our settings tab. The `.updated.inline` notice is printed by

@@ -313,14 +313,12 @@ function brikpanel_render_dev_docs_assets() {
     .brikpanel-dev-docs-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(20,20,20,.55);
+        background: rgba(20,20,20,.6);
         display: none;
         align-items: center;
         justify-content: center;
         z-index: 100050;
         padding: 24px;
-        backdrop-filter: blur(2px);
-        -webkit-backdrop-filter: blur(2px);
     }
     .brikpanel-dev-docs-overlay.is-open {
         display: flex;

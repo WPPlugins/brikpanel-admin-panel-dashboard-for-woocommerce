@@ -210,6 +210,16 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 				$menu = brikpanel_move_item_after( $menu, 'brikpanel-customer-analytics', 'brikpanel-segments' );
 			}
 
+			// Apply user-defined sidebar customization (reorder / hide / inject
+			// custom links). Returns the slug used as the anchor for the
+			// "Site management" heading; defaults to 'edit.php' when no config
+			// is saved.
+			$brikpanel_sitemgmt_anchor = 'edit.php';
+			$brikpanel_custom_icons    = array();
+			if ( function_exists( 'brikpanel_nav_customizer_apply' ) ) {
+				list( $brikpanel_sitemgmt_anchor, $brikpanel_custom_icons ) = brikpanel_nav_customizer_apply( $menu );
+			}
+
 			$first = true;
 
 			// Loop through each top-level menu and build HTML.
@@ -354,15 +364,41 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 		}
 
 		// Bazı özel başlıklar (örn: Edit Posts / Pages) için heading ekliyoruz (isteğe bağlı).
+		// The anchor slug is dynamic — set by the nav customizer to the first
+		// item the user has placed in the "Site management" section. Defaults
+		// to 'edit.php' (the legacy hardcoded position) when no config exists.
 		$heading = '';
 		if ( ! is_plugin_active( 'admin-menu-editor/menu-editor.php' ) ) {
-			$heading = $item_slug === 'edit.php' ? '<span class="brikpanel-menu-heading">' . __('Site management', 'brikpanel') . '<img class="brikpanel-site-management-toggle" src="' . plugins_url( 'icons/chevron-down.svg', __FILE__ ) . '" width="10" height="10"></span><div class="brikpanel-site-management-items">' : '';
+			$heading = $item_slug === $brikpanel_sitemgmt_anchor ? '<span class="brikpanel-menu-heading">' . __('Site management', 'brikpanel') . '<img class="brikpanel-site-management-toggle" src="' . plugins_url( 'icons/chevron-down.svg', __FILE__ ) . '" width="10" height="10"></span><div class="brikpanel-site-management-items">' : '';
 		}
 
 		$html .= "
 			$heading
 			<li $class $id $aria_hidden>
 		";
+
+		// Custom user-defined link injected by the nav customizer. Render it
+		// with the user's URL / icon / target and skip the rest of the loop
+		// (it has no submenu and bypasses the normal slug-based icon map).
+		$brikpanel_custom_meta = function_exists( 'brikpanel_nav_customizer_extract_meta' )
+			? brikpanel_nav_customizer_extract_meta( $item )
+			: null;
+		if ( $brikpanel_custom_meta ) {
+			$custom_url    = isset( $brikpanel_custom_meta['url'] ) ? (string) $brikpanel_custom_meta['url'] : '#';
+			$custom_icon   = isset( $brikpanel_custom_meta['icon'] ) ? (string) $brikpanel_custom_meta['icon'] : 'default';
+			$custom_target = ! empty( $brikpanel_custom_meta['new_tab'] ) ? ' target="_blank" rel="noopener"' : '';
+			$icon_html     = '<img src="' . esc_url( plugins_url( 'icons/' . $custom_icon . '.svg', __FILE__ ) ) . '" width="15" height="18">';
+			$html .= "
+				<div class='brikpanel-menu-icon-title-container $toplevel_page_class'>
+					$icon_html
+					<a href='" . esc_url( $custom_url ) . "'" . $custom_target . " class='brikpanel-custom-nav-link'>
+						" . esc_html( $title ) . "
+					</a>
+				</div>
+			";
+			$html .= '</li>';
+			continue;
+		}
 
 		// Özel ikon atamaları:
 		$has_custom_icon = array(

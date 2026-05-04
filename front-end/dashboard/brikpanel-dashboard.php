@@ -144,6 +144,71 @@ class Brikpanel_Dashboard {
     }
 
     /**
+     * Human-readable labels for each section key, used by the Settings UI to
+     * populate the "Visible dashboard sections" multiselect. Order mirrors
+     * get_sections() so admins see the cards in the same sequence as the
+     * dashboard renders them. Marketplace label is only included when
+     * BrikMarket is active so it doesn't show up as a phantom option.
+     */
+    public static function get_section_labels() {
+        $labels = [
+            'kpis'              => __( 'KPI cards (Sales, Orders, AOV, Visitors, Conversion)', 'brikpanel' ),
+            'sales_live'        => __( 'Sales over time + Live visitors', 'brikpanel' ),
+            'funnel_rates'      => __( 'Conversion funnel + Order rates', 'brikpanel' ),
+            'locations'         => __( 'Order locations globe + Top countries/cities', 'brikpanel' ),
+            'products_orders'   => __( 'Top products + Recent orders', 'brikpanel' ),
+            'views_cart'        => __( 'Most viewed pages + Most added to cart', 'brikpanel' ),
+            'devices'           => __( 'Visitors by device + Customer types', 'brikpanel' ),
+            'customer_segments' => __( 'Customer segments (RFM)', 'brikpanel' ),
+            'stock_returns'     => __( 'Low stock + Customer lifetime value', 'brikpanel' ),
+            'subscriptions'     => __( 'Subscriptions', 'brikpanel' ),
+            'wp_widgets'        => __( 'WordPress dashboard widgets', 'brikpanel' ),
+        ];
+        if ( function_exists( 'brikpanel_brikmarket_active' ) && brikpanel_brikmarket_active() ) {
+            $reordered = [];
+            foreach ( $labels as $k => $v ) {
+                $reordered[ $k ] = $v;
+                if ( 'kpis' === $k ) {
+                    $reordered['marketplace_analytics'] = __( 'Marketplace analytics (BrikMarket)', 'brikpanel' );
+                }
+            }
+            $labels = $reordered;
+        }
+        return $labels;
+    }
+
+    /**
+     * Resolve the set of section keys the admin has chosen to display.
+     *
+     * Empty/missing means "show all" — that covers the default install (option
+     * never written), a cleared multiselect (WC saves `[]`), and the legacy
+     * `''` value some hosts persisted before WC normalised the type. An
+     * explicit non-empty list is allowlisted against current sections so a
+     * stale key for a removed section can never reach the renderer.
+     */
+    private function get_visible_sections( array $sections ) {
+        $default = array_keys( $sections );
+        $saved   = get_option( 'brikpanel_dashboard_visible_sections' );
+        if ( ! is_array( $saved ) || empty( $saved ) ) {
+            $visible = $default;
+        } else {
+            $visible = array_values( array_intersect( $saved, $default ) );
+            if ( empty( $visible ) ) {
+                $visible = $default;
+            }
+        }
+
+        /**
+         * Filter the visible dashboard sections.
+         *
+         * @param string[] $visible  Section keys that should render.
+         * @param string[] $default  All known section keys for this install.
+         */
+        $visible = apply_filters( 'brikpanel_dashboard_visible_sections', $visible, $default );
+        return is_array( $visible ) ? array_values( array_intersect( $visible, $default ) ) : $default;
+    }
+
+    /**
      * Resolve the final section order from (1) the Settings UI and (2) the
      * filter hook. Unknown keys are discarded; known keys missing from the
      * saved order are appended in their default position so newly added
@@ -185,6 +250,7 @@ class Brikpanel_Dashboard {
     public function render_page() {
         $sections = $this->get_sections();
         $order    = $this->resolve_section_order( $sections );
+        $visible  = array_flip( $this->get_visible_sections( $sections ) );
         ?>
         <div id="brikpanel-dashboard" class="brikpanel-dashboard">
             <?php wp_nonce_field( 'brikpanel_dashboard_nonce', 'security' ); ?>
@@ -221,6 +287,9 @@ class Brikpanel_Dashboard {
 
             <?php
             foreach ( $order as $section_key ) {
+                if ( ! isset( $visible[ $section_key ] ) ) {
+                    continue;
+                }
                 if ( isset( $sections[ $section_key ] ) && is_callable( $sections[ $section_key ] ) ) {
                     call_user_func( $sections[ $section_key ] );
                 }

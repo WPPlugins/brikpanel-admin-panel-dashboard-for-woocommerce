@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.6.1
+ * Version: 2.7.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.6.1');
+define('BRIKPANEL_VERSION', '2.7.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -152,6 +152,10 @@ function brikpanel_init_admin() {
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
         require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
     }
+    // Sidebar customizer (settings UI + render-time application). Loaded even
+    // when modern navigation is off so admins can pre-configure the layout
+    // before flipping the toggle.
+    require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-nav-customizer.php';
     require_once BRIKPANEL_PATH . 'front-end/search/brikpanel-search.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
@@ -281,6 +285,14 @@ add_action('admin_init', 'brikpanel_suppress_foreign_notices');
 // LOGIN PAGE CUSTOMIZATION
 // =============================================================================
 require_once BRIKPANEL_PATH . 'front-end/login/brikpanel-login.php';
+
+// =============================================================================
+// APPEARANCE CUSTOMIZATION (font + accent color)
+// Loaded globally so the override CSS applies to both wp-admin and the
+// modern login page. Registers its own hooks (settings field, admin_head,
+// login_head, admin_enqueue_scripts).
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/appearance/brikpanel-appearance.php';
 
 // =============================================================================
 // FRONT-END & GENERAL FILES

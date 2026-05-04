@@ -2600,3 +2600,118 @@ body.brikpanel-pl-drawer-open {
     background: rgba(215, 44, 13, 0.1);
     color: #d72c0d;
 }
+
+/* ==========================================================================
+   Sort mode — drag-to-reorder products by storefront menu_order
+   ========================================================================== */
+
+/* Toolbar Sort button — secondary by default; flips to primary-style when
+   the mode is engaged so it doubles as the "exit sort mode" affordance. */
+.brikpanel-pl-btn#bpl-sort-toggle.is-active {
+    background: var(--primary);
+    color: #fff;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.brikpanel-pl-btn#bpl-sort-toggle.is-active:hover {
+    background: var(--primary-hover);
+}
+
+/* Helper banner shown above the table while sorting. Single info row with
+   icon + text + Done button, sticky enough to stay visible while the user
+   scrolls the table on long pages. */
+.brikpanel-pl-sort-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.625rem 1rem;
+    background: #f7f7f7;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+.brikpanel-pl-sort-hint[hidden] {
+    display: none;
+}
+.brikpanel-pl-sort-hint > svg {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+}
+.brikpanel-pl-sort-hint > span {
+    flex: 1;
+}
+.brikpanel-pl-sort-hint .brikpanel-pl-btn {
+    flex-shrink: 0;
+}
+
+/* Drag-handle column — present in the DOM at all times for stable colspan
+   math, but hidden until the user enters sort mode. Width is small enough
+   that turning it on barely shifts the rest of the table. */
+.brikpanel-pl-th-handle,
+.brikpanel-pl-cell-handle {
+    width: 0;
+    padding: 0 !important;
+    overflow: hidden;
+}
+.brikpanel-pl .brikpanel-pl-sort-handle {
+    display: none;
+}
+
+/* When sortMode is on: reveal the handle column + handle button. */
+.brikpanel-pl.is-sort-mode .brikpanel-pl-th-handle,
+.brikpanel-pl.is-sort-mode .brikpanel-pl-cell-handle {
+    width: 32px;
+    padding: 0.625rem 0 0.625rem 0.5rem !important;
+    overflow: visible;
+}
+.brikpanel-pl.is-sort-mode .brikpanel-pl-sort-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: var(--text-muted);
+    cursor: grab;
+    padding: 0;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.brikpanel-pl.is-sort-mode .brikpanel-pl-sort-handle:hover {
+    background: var(--card);
+    color: var(--text);
+    border-color: var(--border);
+}
+.brikpanel-pl.is-sort-mode .brikpanel-pl-sort-handle:active {
+    cursor: grabbing;
+}
+
+/* While sortMode is on, lock the row from doubling as a click-to-edit
+   target (rows have cursor:pointer normally; that's confusing while
+   dragging) and disable hover-row coloring so the placeholder stands out. */
+.brikpanel-pl.is-sort-mode .brikpanel-pl-row {
+    cursor: default;
+}
+
+/* Row being dragged (jQuery UI clones the <tr> as the helper). Lift it
+   visually without redrawing the placeholder underneath. */
+.brikpanel-pl-row.ui-sortable-helper {
+    background: var(--card);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--border);
+    border-radius: 0.5rem;
+    cursor: grabbing !important;
+}
+
+/* Placeholder = a "ghost slot" where the row will land. Match the row
+   height so the table doesn't jitter while the user hovers between rows. */
+tr.brikpanel-pl-row-placeholder {
+    background: rgba(48, 48, 48, 0.04);
+    border-top: 1px dashed var(--text-muted);
+    border-bottom: 1px dashed var(--text-muted);
+    visibility: visible !important;
+}
+tr.brikpanel-pl-row-placeholder td {
+    padding: 0;
+    border: none;
+}

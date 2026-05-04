@@ -36,6 +36,7 @@ class Brikpanel_Products_List {
         add_action('wp_ajax_brikpanel_bulk_job_process', [$this, 'ajax_bulk_job_process']);
         add_action('wp_ajax_brikpanel_bulk_job_cancel',  [$this, 'ajax_bulk_job_cancel']);
         add_action('wp_ajax_brikpanel_pl_save_columns',  [$this, 'ajax_save_columns']);
+        add_action('wp_ajax_brikpanel_save_product_order', [$this, 'ajax_save_product_order']);
 
         // Export selected products as CSV
         add_action('admin_post_brikpanel_export_selected_products', [$this, 'handle_export_selected']);
@@ -393,7 +394,12 @@ class Brikpanel_Products_List {
                         <option value="title-desc"><?php esc_html_e('Name Z-A', 'brikpanel'); ?></option>
                         <option value="price-asc"><?php esc_html_e('Price low-high', 'brikpanel'); ?></option>
                         <option value="price-desc"><?php esc_html_e('Price high-low', 'brikpanel'); ?></option>
+                        <option value="menu-asc"><?php esc_html_e('Custom order', 'brikpanel'); ?></option>
                     </select>
+                    <button type="button" class="brikpanel-pl-btn secondary" id="bpl-sort-toggle" aria-pressed="false" title="<?php esc_attr_e('Drag products to reorder them in the storefront', 'brikpanel'); ?>">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        <span class="brikpanel-pl-sort-toggle-label"><?php esc_html_e('Sort', 'brikpanel'); ?></span>
+                    </button>
                     <div class="brikpanel-pl-columns-menu" id="bpl-columns-menu">
                         <button type="button" class="brikpanel-pl-btn secondary brikpanel-pl-columns-btn" id="bpl-columns-btn" aria-haspopup="true" aria-expanded="false">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
@@ -450,10 +456,16 @@ class Brikpanel_Products_List {
             <!-- Products Table -->
             <div class="brikpanel-pl-card">
                 <div class="brikpanel-pl-progress" id="bpl-progress"></div>
+                <div class="brikpanel-pl-sort-hint" id="bpl-sort-hint" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    <span><?php esc_html_e('Drag the handle on the left of each row to set the order products appear in your storefront. Changes are saved automatically.', 'brikpanel'); ?></span>
+                    <button type="button" class="brikpanel-pl-btn primary small" id="bpl-sort-done"><?php esc_html_e('Done sorting', 'brikpanel'); ?></button>
+                </div>
                 <div class="brikpanel-pl-table-wrap">
                     <table class="brikpanel-pl-table" id="bpl-table"<?php echo $table_attrs; // already-escaped attrs ?>>
                         <thead>
                             <tr>
+                                <th class="brikpanel-pl-th-handle" aria-hidden="true"></th>
                                 <th class="brikpanel-pl-th-check">
                                     <input type="checkbox" id="bpl-check-all" class="brikpanel-pl-checkbox">
                                 </th>
@@ -469,7 +481,7 @@ class Brikpanel_Products_List {
                         </thead>
                         <tbody id="bpl-table-body">
                             <tr class="brikpanel-pl-loading-row">
-                                <td colspan="9">
+                                <td colspan="10">
                                     <div class="brikpanel-pl-spinner"></div>
                                 </td>
                             </tr>
@@ -847,7 +859,7 @@ class Brikpanel_Products_List {
         $orderby = $sort_parts[0] ?? 'date';
         $order   = strtoupper($sort_parts[1] ?? 'DESC');
 
-        if (!in_array($orderby, ['date', 'title', 'price'], true)) {
+        if (!in_array($orderby, ['date', 'title', 'price', 'menu'], true)) {
             $orderby = 'date';
         }
         if (!in_array($order, ['ASC', 'DESC'], true)) {
@@ -878,6 +890,12 @@ class Brikpanel_Products_List {
 
         if ($orderby === 'price') {
             $args['meta_key'] = '_price';
+        } elseif ($orderby === 'menu') {
+            // Custom storefront order: products without an explicit
+            // menu_order (defaults to 0) tie-break by title so the list is
+            // deterministic and matches WC frontend ordering.
+            $args['orderby'] = ['menu_order' => 'ASC', 'title' => 'ASC'];
+            unset($args['order']);
         }
 
         if ($search) {
@@ -1038,6 +1056,107 @@ class Brikpanel_Products_List {
                 'private' => $private_count,
                 'trash'   => $trash_count,
             ],
+        ]);
+    }
+
+    // =========================================================================
+    // AJAX: SAVE PRODUCT ORDER (drag-to-sort)
+    // =========================================================================
+
+    /**
+     * Persists the storefront display order set by drag-and-drop in the
+     * products list. Receives an ordered array of product IDs from the
+     * current page; assigns each one a menu_order starting at the page's
+     * offset (page-1 * per_page) so order is preserved across pages.
+     *
+     * Mirrors the contract of WooCommerce's native sortable list: only the
+     * IDs visible on the page are reflowed, and untouched products keep
+     * their existing menu_order — collisions are tie-broken by title in
+     * ajax_fetch_products(), so the global ordering remains stable.
+     *
+     * Direct UPDATE on wp_posts (no wp_update_post) because (1) menu_order
+     * does not need post-meta side effects, (2) avoids triggering
+     * save_post hooks that could rebuild expensive indexes / clear caches
+     * on every drag, and (3) matches what WC_Admin_Post_Types does.
+     */
+    public function ajax_save_product_order() {
+        check_ajax_referer('brikpanel_products_list_nonce', 'security');
+
+        if (!current_user_can('edit_products')) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')], 403);
+        }
+
+        $raw_ids = isset($_POST['ids']) && is_array($_POST['ids']) ? $_POST['ids'] : [];
+        $ids = [];
+        foreach ($raw_ids as $id) {
+            $id = absint($id);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        if (empty($ids)) {
+            wp_send_json_error(['message' => __('No products to reorder.', 'brikpanel')]);
+        }
+
+        // Cap at the bulk-job ceiling: same input class as the bulk update
+        // pipeline, same defensive bound. A single page should never come
+        // close to this in practice.
+        if (count($ids) > self::BULK_MAX_IDS) {
+            wp_send_json_error(['message' => __('Too many products to reorder in a single request.', 'brikpanel')]);
+        }
+
+        $base = max(0, intval($_POST['base'] ?? 0));
+
+        global $wpdb;
+        $updated = 0;
+
+        // Buffer any incidental output triggered by cache-purge hooks on
+        // 3rd-party plugins (e.g. WP Rocket's missing-table notices) so
+        // the JSON response isn't corrupted by stray HTML.
+        ob_start();
+
+        foreach ($ids as $idx => $id) {
+            $new_order = $base + $idx;
+
+            // Verify the post is actually a product the user can edit
+            // before mutating menu_order — prevents passing arbitrary post
+            // IDs from the client.
+            $post = get_post($id);
+            if (!$post || $post->post_type !== 'product') {
+                continue;
+            }
+            if (!current_user_can('edit_post', $id)) {
+                continue;
+            }
+
+            $result = $wpdb->update(
+                $wpdb->posts,
+                ['menu_order' => $new_order],
+                ['ID' => $id],
+                ['%d'],
+                ['%d']
+            );
+
+            if ($result !== false) {
+                clean_post_cache($id);
+                $updated++;
+            }
+        }
+
+        // Storefront product loops cache the ordered ID set; bust it so
+        // the new order is visible on the front-end immediately.
+        if (function_exists('wc_delete_product_transients')) {
+            foreach ($ids as $id) {
+                wc_delete_product_transients($id);
+            }
+        }
+
+        ob_end_clean();
+
+        wp_send_json_success([
+            'updated' => $updated,
+            'message' => __('Order saved.', 'brikpanel'),
         ]);
     }
 

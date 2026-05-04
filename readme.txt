@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.6.1
+Stable tag: 2.7.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -338,6 +338,16 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 22. **Custom WP Login Page** — modern, branded login screen replacing the default WordPress login
 
 == Changelog ==
+
+= 2.7.0 (2026-05-04) =
+* New: Sidebar navigation customizer — every item in the BrikPanel left menu (both the top "Store" group and the "Site management" group below the heading) can now be reordered via drag-and-drop, hidden, or extended with custom internal/external links from WooCommerce → Settings → BrikPanel → Navigation. Configuration is stored as JSON in a single option and newly-installed plugins auto-append at the end so they always remain visible after an update
+* New: Dashboard section visibility — the "Dashboard" settings section now exposes a multiselect that lets store owners pick exactly which cards render on the BrikPanel dashboard (KPI cards, sales chart + live visitors, conversion funnel + order rates, locations globe, top products + recent orders, most viewed pages + add-to-cart, devices + customer types, RFM segments, low stock + LTV, subscriptions, marketplace analytics, WordPress widgets). Empty selection means "show everything", so existing installs keep their full dashboard
+* New: Storefront product ordering from the BrikPanel product list — a new "Sort" toggle in the toolbar enables drag-and-drop reordering of products with a handle column, and a "Custom order" entry has been added to the sort dropdown so the saved order is also browseable inside the panel. Reordering writes directly to `wp_posts.menu_order` so the new sequence applies on the storefront immediately, with collisions tie-broken by title
+* New: Admin interface appearance customization — a new "Appearance" section in BrikPanel settings lets you change the UI font (System default + nine curated Google Fonts: Inter, Poppins, Roboto, Manrope, DM Sans, Plus Jakarta Sans, Nunito, Work Sans) and the primary/accent color used across the dashboard, top bar, sidebar, products, orders, coupons, segments, expenses, customer analytics, product editor and the modern login page. Google fonts are loaded with `display: swap` and a `preconnect` hint, and skipped entirely when "System default" is selected so no outbound request is ever made by default
+* New: Full RTL support — a dedicated `assets/css/brikpanel-rtl.css` override stylesheet (~860 lines, all rules scoped under `body.rtl`) is enqueued at priority 999 only when WordPress reports an RTL locale (Arabic, Hebrew, Persian, Urdu, …), so the entire BrikPanel UI flips direction cleanly — dashboard, products list, product editor, orders, coupons, segments, expenses, customer analytics, top bar, sidebar nav, login page, modals and toast notifications
+* Improvement: BrikPanel settings page reorganized into a Shopify-style sub-navigation — the previously single long page is now split into focused sections (General, Navigation, Dashboard, Products, Orders, Coupons, Login page, Notifications, Developers) so admins land on one topic at a time. Each section's title + description + form-table block is wrapped into a single visual card; third-party fields injected via the public `brikpanel_settings_fields` filter are still respected
+* Fix: Cmd/Ctrl + K order search no longer leaves a phantom empty WordPress Command Palette open behind the BrikPanel overlay. The keydown listener is now registered in the capture phase with `stopImmediatePropagation()` so WordPress core's `commands-command-menu` (which binds the same shortcut) never fires, and closing the BrikPanel search via Escape no longer reveals an empty WP search modal underneath
+* Fix: The "X" close button on the bulk-update modal in the products page now closes the modal correctly — the click handler had only been bound to the bottom "Cancel" button, leaving the top-right close icon inert. Both controls are now wired to the same `closeBulkModal` handler
 
 = 2.6.1 (2026-04-28) =
 * New: Live store summary — BrikPanel now generates a continuously updated `brikpanel-store-summary.md` file that captures every metric the panel collects (sales, orders, AOV, conversion rate, top products, top countries, customer LTV / RFM / cohort highlights, inventory health and more) in a compact, human-readable format. Designed for two flows: paste it into any AI chat for instant store interpretation, or hand it to a data analyst, accountant or investor as a one-page snapshot of the whole shop

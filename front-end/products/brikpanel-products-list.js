@@ -30,7 +30,14 @@
         // Quick-edit drawer's working copy of the product's downloadable
         // files. Re-seeded from product.downloads on openDrawer; serialized
         // back to JSON on saveDrawer.
-        qeDownloads: []
+        qeDownloads: [],
+        // Storefront drag-to-sort mode. When true, the sort dropdown is
+        // forced to 'menu-asc', drag handles are visible, and tbody is
+        // wired up via jQuery UI sortable. Remembers the previous sort so
+        // exiting restores it instead of stranding the user on menu_order.
+        sortMode: false,
+        prevSort: null,
+        sortSaving: false
     };
 
     var searchTimer = null;
@@ -103,6 +110,28 @@
         $('#bpl-sort').on('change', function () {
             state.sort = $(this).val();
             state.page = 1;
+            // Switching to "Custom order" from the dropdown also engages
+            // sort mode so the drag handles appear immediately. Switching
+            // away while sort mode is active gracefully exits it.
+            if (state.sort === 'menu-asc' && !state.sortMode) {
+                enterSortMode(false);
+            } else if (state.sort !== 'menu-asc' && state.sortMode) {
+                exitSortMode(false);
+            }
+            fetchProducts();
+        });
+
+        // Sort mode toggle (drag-to-reorder products by storefront menu_order).
+        $('#bpl-sort-toggle').on('click', function () {
+            if (state.sortMode) {
+                exitSortMode(true);
+            } else {
+                enterSortMode(true);
+            }
+            fetchProducts();
+        });
+        $(document).on('click', '#bpl-sort-done', function () {
+            exitSortMode(true);
             fetchProducts();
         });
 
@@ -481,10 +510,13 @@
      * Used for full-width loading / empty rows.
      */
     function totalColumnCount() {
-        // 8 native BrikPanel cols (check, image, name, sku, price, stock, cat,
-        // status) + 1 actions col + N ASE extras.
+        // 1 sort handle (hidden unless sortMode) + 8 native BrikPanel cols
+        // (check, image, name, sku, price, stock, cat, status) + 1 actions
+        // col + N ASE extras. The handle <th>/<td> is always present in
+        // the DOM so colspan calculations stay stable; CSS hides it when
+        // sortMode is off, but it still counts as a real column.
         var extras = state.extraColumns ? Object.keys(state.extraColumns).length : 0;
-        return 9 + extras;
+        return 10 + extras;
     }
 
     /**
@@ -673,6 +705,161 @@
         state.selected.forEach(function (id) {
             $body.find('.brikpanel-pl-row-check[value="' + id + '"]').prop('checked', true);
         });
+
+        if (state.sortMode) {
+            initSortable();
+        }
+    }
+
+    // =========================================================================
+    // SORT MODE — drag-to-reorder products by storefront menu_order
+    // =========================================================================
+
+    /**
+     * Engage sort mode: switch sort to menu_order, lock the dropdown, show
+     * the drag handles and the helper banner. `byButton` controls whether
+     * the call originated from the toolbar button (true) vs. the sort
+     * dropdown selecting "Custom order" (false) — the latter shouldn't
+     * stack a second sort change on top of the user's pick.
+     */
+    function enterSortMode(byButton) {
+        if (state.sortMode) return;
+        state.prevSort = state.sort;
+        state.sortMode = true;
+        if (byButton) {
+            state.sort = 'menu-asc';
+            $('#bpl-sort').val('menu-asc');
+        }
+        // Page reset so the user starts at the top of the menu_order
+        // sequence — otherwise dragging on page 5 would reorder rows
+        // 80–100 only and silently leave 0–79 untouched, which is
+        // surprising the first time.
+        state.page = 1;
+        $('#brikpanel-products-list').addClass('is-sort-mode');
+        $('#bpl-sort-hint').prop('hidden', false);
+        var $btn = $('#bpl-sort-toggle').addClass('is-active').attr('aria-pressed', 'true');
+        $btn.find('.brikpanel-pl-sort-toggle-label').text(PL.i18n.sort_done || 'Done sorting');
+        // Hide the bulk bar — selection is visually noisy mid-drag.
+        state.selected = [];
+        $('.brikpanel-pl-row-check, #bpl-check-all').prop('checked', false);
+        updateBulkBar();
+    }
+
+    function exitSortMode(byButton) {
+        if (!state.sortMode) return;
+        state.sortMode = false;
+        // Tear down the sortable instance so subsequent fetches don't
+        // accumulate stale handlers on the new tbody.
+        var $body = $('#bpl-table-body');
+        if ($body.data('ui-sortable') || $body.hasClass('ui-sortable')) {
+            try { $body.sortable('destroy'); } catch (e) {}
+        }
+        if (byButton && state.prevSort && state.prevSort !== 'menu-asc') {
+            state.sort = state.prevSort;
+            $('#bpl-sort').val(state.prevSort);
+        }
+        state.prevSort = null;
+        state.page = 1;
+        $('#brikpanel-products-list').removeClass('is-sort-mode');
+        $('#bpl-sort-hint').prop('hidden', true);
+        var $btn = $('#bpl-sort-toggle').removeClass('is-active').attr('aria-pressed', 'false');
+        $btn.find('.brikpanel-pl-sort-toggle-label').text(PL.i18n.sort_btn || 'Sort');
+    }
+
+    /**
+     * Wire up jQuery UI sortable on tbody. Re-called after every fetch
+     * because tbody.html() blows away the previous instance. Uses
+     * `handle` so only the grip icon initiates a drag — leaves checkbox,
+     * row-link, and quick-edit buttons fully clickable.
+     */
+    function initSortable() {
+        var $body = $('#bpl-table-body');
+        if (!$body.length || !$.fn.sortable) return;
+        // Defensive teardown in case a previous render left a half-initialized
+        // instance behind (e.g. fast successive fetches).
+        if ($body.data('ui-sortable') || $body.hasClass('ui-sortable')) {
+            try { $body.sortable('destroy'); } catch (e) {}
+        }
+        $body.sortable({
+            items: '> tr.brikpanel-pl-row',
+            handle: '.brikpanel-pl-sort-handle',
+            axis: 'y',
+            cursor: 'grabbing',
+            opacity: 0.9,
+            tolerance: 'pointer',
+            placeholder: 'brikpanel-pl-row-placeholder',
+            forcePlaceholderSize: true,
+            // Keep cell widths intact while dragging — without this the
+            // <td>s collapse because the dragged <tr> is detached from
+            // the table layout.
+            helper: function (e, ui) {
+                ui.children().each(function () {
+                    $(this).width($(this).width());
+                });
+                return ui;
+            },
+            start: function (e, ui) {
+                ui.placeholder.height(ui.item.height());
+            },
+            stop: function () {
+                saveProductOrder();
+            }
+        });
+    }
+
+    function saveProductOrder() {
+        if (state.sortSaving) return;
+
+        var ids = [];
+        $('#bpl-table-body > tr.brikpanel-pl-row').each(function () {
+            var id = parseInt($(this).attr('data-id'), 10);
+            if (id) ids.push(id);
+        });
+        if (!ids.length) return;
+
+        // Re-sync the in-memory products array to match the new visual
+        // order. Cheap O(n²) is fine here — pages cap at ~100 products.
+        var byId = {};
+        for (var i = 0; i < state.products.length; i++) {
+            byId[state.products[i].id] = state.products[i];
+        }
+        var reordered = [];
+        for (var j = 0; j < ids.length; j++) {
+            if (byId[ids[j]]) reordered.push(byId[ids[j]]);
+        }
+        if (reordered.length === state.products.length) {
+            state.products = reordered;
+        }
+
+        var base = (state.page - 1) * state.per_page;
+        state.sortSaving = true;
+        showProgress();
+
+        $.ajax({
+            url: PL.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'brikpanel_save_product_order',
+                security: PL.nonce,
+                ids: ids,
+                base: base
+            },
+            success: function (res) {
+                state.sortSaving = false;
+                hideProgress();
+                if (res && res.success) {
+                    showToast(PL.i18n.sort_saved || 'Order saved', 'success');
+                } else {
+                    var msg = (res && res.data && res.data.message) || PL.i18n.sort_save_failed || 'Could not save order. Please try again.';
+                    showToast(msg, 'error');
+                }
+            },
+            error: function () {
+                state.sortSaving = false;
+                hideProgress();
+                showToast(PL.i18n.sort_save_failed || 'Could not save order. Please try again.', 'error');
+            }
+        });
     }
 
     function renderProductRow(p) {
@@ -785,7 +972,22 @@
             aseActionsHtml = '<div class="brikpanel-pl-row-actions">' + parts.join('') + '</div>';
         }
 
+        var handleTitle = PL.i18n.sort_drag_handle || 'Drag to reorder';
+        // Span instead of <button> on purpose: jQuery UI Sortable's default
+        // `cancel` selector includes `button`, which blocks the drag from
+        // starting when mousedown lands on a <button> handle. A non-button
+        // element sidesteps that without us having to override `cancel`
+        // (which would re-enable accidental drags from quick-edit buttons,
+        // toggles, etc. inside the row).
+        var handleCell =
+            '<td class="brikpanel-pl-cell-handle" aria-hidden="true">' +
+                '<span class="brikpanel-pl-sort-handle" aria-label="' + escAttr(handleTitle) + '" title="' + escAttr(handleTitle) + '">' +
+                    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/></svg>' +
+                '</span>' +
+            '</td>';
+
         return '<tr class="brikpanel-pl-row" data-id="' + p.id + '" data-edit-url="' + escAttr(p.edit_url) + '">' +
+            handleCell +
             '<td class="brikpanel-pl-cell-check"><input type="checkbox" class="brikpanel-pl-row-check brikpanel-pl-checkbox" value="' + p.id + '"' + checked + '></td>' +
             '<td class="brikpanel-pl-cell-image brikpanel-pl-col brikpanel-pl-col-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
             '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
@@ -1950,7 +2152,8 @@
         });
 
         // Close modal
-        $('#bpl-bulk-modal-close, #bpl-bulk-modal-cancel, #bpl-bulk-modal-overlay').on('click', function (e) {
+        $('#bpl-bulk-modal-close, #bpl-bulk-modal-cancel').on('click', closeBulkModal);
+        $('#bpl-bulk-modal-overlay').on('click', function (e) {
             if (e.target === this) closeBulkModal();
         });
 
