@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.7.0
+Stable tag: 2.7.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -338,6 +338,12 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 22. **Custom WP Login Page** — modern, branded login screen replacing the default WordPress login
 
 == Changelog ==
+
+= 2.7.1 (2026-05-04) =
+* New: Sidebar navigation customizer "More menu" section — top-level WordPress admin menu items (and custom links) can now be promoted into the BrikPanel "More" dropdown alongside the native WooCommerce submenus, instead of only living in the top "Store" or "Site management" groups. Drag any row from WooCommerce → Settings → BrikPanel → Navigation into the new third section and it renders as a child of "More" on the sidebar, with the existing WC submenu structure (Reports, Status, Extensions, …) preserved
+* New: Per-submenu visibility toggles in the customizer — every system row now expands into a collapsible panel that lists its individual WordPress submenu children (e.g. Users → All Users, Add User, Profile) with a small toggle next to each one. Hidden children disappear from the BrikPanel sidebar hover/expand menu without removing the parent
+* New: Custom icon override for system items — every system row now has a "Change icon" button that opens the icon picker dialog and replaces the default WordPress dashicon with one of the curated BrikPanel SVG icons (25+ options); a "Use original" button restores the dashicon. Previously only user-added custom links could pick from this icon set
+* Improvement: Customizer config schema is forward-compatible — existing saved configs continue to work without `submenus` / `icon_override` fields, and the snapshot now collects all submenu children (with WC promotion/skip filters applied) so newly-installed plugins surface their child items automatically
 
 = 2.7.0 (2026-05-04) =
 * New: Sidebar navigation customizer — every item in the BrikPanel left menu (both the top "Store" group and the "Site management" group below the heading) can now be reordered via drag-and-drop, hidden, or extended with custom internal/external links from WooCommerce → Settings → BrikPanel → Navigation. Configuration is stored as JSON in a single option and newly-installed plugins auto-append at the end so they always remain visible after an update

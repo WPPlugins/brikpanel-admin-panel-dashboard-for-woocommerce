@@ -99,14 +99,19 @@
 }
 
 .brikpanel-navc-item {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
+	display: block;
 	background: #fafafa;
 	border: 1px solid var(--border);
 	border-radius: 0.5rem;
-	padding: 0.5rem 0.625rem;
 	transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+	overflow: hidden;
+}
+
+.brikpanel-navc-row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 0.625rem;
 }
 
 .brikpanel-navc-item:hover {
@@ -120,6 +125,94 @@
 
 .brikpanel-navc-item.is-hidden .brikpanel-navc-label-text {
 	text-decoration: line-through;
+}
+
+/* ----- Submenu manage panel (collapsible inside system row) ----- */
+.brikpanel-navc-submenus {
+	background: #fff;
+	border-top: 1px dashed var(--border);
+}
+
+.brikpanel-navc-submenus[hidden] {
+	display: none;
+}
+
+.brikpanel-navc-submenus-inner {
+	padding: 0.5rem 0.75rem 0.625rem 2.625rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.brikpanel-navc-submenus-title {
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--text-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	margin-bottom: 0.125rem;
+}
+
+.brikpanel-navc-submenu-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.brikpanel-navc-submenu-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.25rem 0;
+	font-size: 0.8125rem;
+	color: var(--text-secondary);
+	transition: opacity 0.15s ease;
+}
+
+.brikpanel-navc-submenu-item.is-hidden {
+	opacity: 0.55;
+}
+
+.brikpanel-navc-submenu-item.is-hidden .brikpanel-navc-submenu-label {
+	text-decoration: line-through;
+}
+
+.brikpanel-navc-submenu-label {
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Smaller toggle for submenu rows. */
+.brikpanel-navc-toggle-sm {
+	width: 32px;
+	height: 18px;
+}
+
+.brikpanel-navc-toggle-sm .brikpanel-navc-toggle-thumb {
+	width: 12px;
+	height: 12px;
+	top: 3px;
+	left: 3px;
+}
+
+.brikpanel-navc-toggle-sm input:checked + .brikpanel-navc-toggle-track .brikpanel-navc-toggle-thumb {
+	transform: translateX(14px);
+}
+
+/* Submenu chevron rotation when expanded. */
+.brikpanel-navc-submenu-chevron {
+	transition: transform 0.15s ease;
+}
+
+.brikpanel-navc-submenu-chevron.is-open {
+	transform: rotate(180deg);
 }
 
 .brikpanel-navc-drag {

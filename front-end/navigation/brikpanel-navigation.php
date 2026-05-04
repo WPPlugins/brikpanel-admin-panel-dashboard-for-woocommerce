@@ -211,13 +211,15 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 			}
 
 			// Apply user-defined sidebar customization (reorder / hide / inject
-			// custom links). Returns the slug used as the anchor for the
+			// custom links / promote items into More / hide individual submenus
+			// / override icons). Returns the slug used as the anchor for the
 			// "Site management" heading; defaults to 'edit.php' when no config
-			// is saved.
+			// is saved. Pass $submenu by reference so More-section + per-submenu
+			// hide can mutate it.
 			$brikpanel_sitemgmt_anchor = 'edit.php';
 			$brikpanel_custom_icons    = array();
 			if ( function_exists( 'brikpanel_nav_customizer_apply' ) ) {
-				list( $brikpanel_sitemgmt_anchor, $brikpanel_custom_icons ) = brikpanel_nav_customizer_apply( $menu );
+				list( $brikpanel_sitemgmt_anchor, $brikpanel_custom_icons ) = brikpanel_nav_customizer_apply( $menu, $submenu );
 			}
 
 			$first = true;
@@ -431,10 +433,18 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 		);
 
 		$icon = '';
-		foreach ( $has_custom_icon as $slug => $icon_file ) {
-			if ( $item_slug === $slug ) {
-				$icon = '<img src="' . plugins_url( 'icons/' . $icon_file . '.svg', __FILE__ ) . '" width="15" height="18">';
-				break;
+		// User-defined icon override (from the customizer) takes precedence
+		// over the built-in slug→icon map.
+		if ( isset( $brikpanel_custom_icons[ $item_slug ] ) ) {
+			$override_slug = $brikpanel_custom_icons[ $item_slug ];
+			$icon = '<img src="' . esc_url( plugins_url( 'icons/' . $override_slug . '.svg', __FILE__ ) ) . '" width="15" height="18">';
+		}
+		if ( $icon === '' ) {
+			foreach ( $has_custom_icon as $slug => $icon_file ) {
+				if ( $item_slug === $slug ) {
+					$icon = '<img src="' . plugins_url( 'icons/' . $icon_file . '.svg', __FILE__ ) . '" width="15" height="18">';
+					break;
+				}
 			}
 		}
 		// Eğer özel ikon yoksa orijinal ikonu kullanmaya devam ediyoruz.
@@ -557,6 +567,31 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 				$sub_item[4] = $sub_item[4] ?? '';
 
 				$sub_item_slug = $sub_item[2];
+
+				// Customizer-injected custom link inside a submenu (e.g. when an
+				// admin promotes a custom URL into the "More" dropdown). Render
+				// it with our own URL/icon/target and skip the slug-based logic.
+				$brikpanel_sub_custom = function_exists( 'brikpanel_nav_customizer_extract_meta' )
+					? brikpanel_nav_customizer_extract_meta( $sub_item )
+					: null;
+				if ( $brikpanel_sub_custom ) {
+					$sub_url    = isset( $brikpanel_sub_custom['url'] ) ? (string) $brikpanel_sub_custom['url'] : '#';
+					$sub_icon   = isset( $brikpanel_sub_custom['icon'] ) ? (string) $brikpanel_sub_custom['icon'] : 'default';
+					$sub_target = ! empty( $brikpanel_sub_custom['new_tab'] ) ? ' target="_blank" rel="noopener"' : '';
+					$sub_title  = wptexturize( $sub_item[0] ?? '' );
+					$sub_icon_html = '<img src="' . esc_url( plugins_url( 'icons/' . $sub_icon . '.svg', __FILE__ ) ) . '" width="12">';
+					$html .= "
+						<li class='brikpanel-more-custom-item'>
+							<div class='brikpanel-menu-icon-title-container'>
+								$sub_icon_html
+								<a href='" . esc_url( $sub_url ) . "'" . $sub_target . " class='brikpanel-custom-nav-link'>
+									" . esc_html( $sub_title ) . "
+								</a>
+							</div>
+						</li>
+					";
+					continue;
+				}
 
 				// ---------------------------------------------------
 				// --- WooCommerce Home (wc-admin) alt menüsünü kaldır ---

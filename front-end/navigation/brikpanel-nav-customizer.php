@@ -77,12 +77,15 @@ function brikpanel_nav_config_save( $config ) {
 	$items   = isset( $config['items'] ) && is_array( $config['items'] ) ? $config['items'] : [];
 	$cleaned = [];
 
+	$valid_sections = [ 'store', 'site_management', 'more' ];
+	$icon_options   = brikpanel_nav_customizer_icon_options();
+
 	foreach ( $items as $item ) {
 		if ( ! is_array( $item ) ) {
 			continue;
 		}
 		$type    = isset( $item['type'] ) ? sanitize_key( $item['type'] ) : '';
-		$section = isset( $item['section'] ) && $item['section'] === 'site_management' ? 'site_management' : 'store';
+		$section = isset( $item['section'] ) && in_array( $item['section'], $valid_sections, true ) ? $item['section'] : 'store';
 		$hidden  = ! empty( $item['hidden'] );
 
 		if ( $type === 'system' ) {
@@ -96,12 +99,48 @@ function brikpanel_nav_config_save( $config ) {
 			// only HTML-unsafe bytes; preserve the rest verbatim so $menu lookup
 			// matches the real slug.
 			$slug = wp_strip_all_tags( $slug );
-			$cleaned[] = [
+
+			$row = [
 				'type'    => 'system',
 				'slug'    => $slug,
 				'section' => $section,
 				'hidden'  => $hidden,
 			];
+
+			// Optional icon override — must be one of the picker's known slugs.
+			if ( isset( $item['icon_override'] ) ) {
+				$icon_override = sanitize_key( (string) $item['icon_override'] );
+				if ( $icon_override !== '' && isset( $icon_options[ $icon_override ] ) ) {
+					$row['icon_override'] = $icon_override;
+				}
+			}
+
+			// Optional submenu visibility config. Each entry is { slug, hidden }.
+			// Hard-cap at 50 to defend against pathological input sizes.
+			if ( isset( $item['submenus'] ) && is_array( $item['submenus'] ) ) {
+				$subs = [];
+				$count = 0;
+				foreach ( $item['submenus'] as $sub ) {
+					if ( ! is_array( $sub ) || $count >= 50 ) {
+						continue;
+					}
+					$sub_slug = isset( $sub['slug'] ) ? wp_unslash( $sub['slug'] ) : '';
+					$sub_slug = is_string( $sub_slug ) ? trim( wp_strip_all_tags( $sub_slug ) ) : '';
+					if ( $sub_slug === '' ) {
+						continue;
+					}
+					$subs[] = [
+						'slug'   => $sub_slug,
+						'hidden' => ! empty( $sub['hidden'] ),
+					];
+					$count++;
+				}
+				if ( ! empty( $subs ) ) {
+					$row['submenus'] = $subs;
+				}
+			}
+
+			$cleaned[] = $row;
 			continue;
 		}
 
@@ -194,7 +233,10 @@ function brikpanel_nav_customizer_icon_options() {
  * like "Settings" and "More" (created at render time) would never appear in
  * the customizer for users to manage.
  *
- * @return array<int,array{slug:string,title:string}>
+ * Each item also carries its child submenu list (slug + title) so the
+ * customizer UI can offer per-submenu visibility toggles.
+ *
+ * @return array<int,array{slug:string,title:string,submenus:array<int,array{slug:string,title:string}>}>
  */
 function brikpanel_nav_customizer_collect_menu_items() {
 	global $menu, $submenu;
@@ -209,6 +251,31 @@ function brikpanel_nav_customizer_collect_menu_items() {
 	brikpanel_nav_customizer_apply_wc_promotion( $menu_snapshot, $submenu_snapshot );
 	brikpanel_nav_customizer_apply_default_reorder( $menu_snapshot );
 
+	// Slugs the renderer moves OUT of the WooCommerce submenu tree (either
+	// promoted to top-level or pushed under "More"). Filter them from the
+	// per-item submenu list so users don't see them duplicated under
+	// WooCommerce in the customizer.
+	$wc_promoted_or_skipped = [
+		'wc-settings',
+		'wc-reports',
+		'wc-status',
+		'wc-admin&path=/extensions',
+		'wc-orders',
+		'edit.php?post_type=shop_order',
+		'wc-orders--shop_subscription',
+		'wc-admin&path=/customers',
+	];
+
+	$normalize_title = static function ( $raw ) {
+		$raw = (string) $raw;
+		// WP core often packs notification badges into menu titles as nested
+		// <span> elements (e.g. comments "0 in moderation", plugins "2"). Strip
+		// the <span>...</span> blocks before stripping remaining tags so the
+		// numeric content inside them goes too.
+		$raw = preg_replace( '#<span[^>]*>.*?</span>#is', '', $raw );
+		return trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $raw ) ) );
+	};
+
 	$items = [];
 	foreach ( $menu_snapshot as $item ) {
 		if ( empty( $item ) || ! isset( $item[2] ) ) {
@@ -220,16 +287,38 @@ function brikpanel_nav_customizer_collect_menu_items() {
 		if ( isset( $item[4] ) && is_string( $item[4] ) && strpos( $item[4], 'wp-menu-separator' ) !== false ) {
 			continue;
 		}
-		$raw_title = isset( $item[0] ) ? (string) $item[0] : $slug;
-		// WP core often packs notification badges into menu titles as nested
-		// <span> elements (e.g. comments "0 in moderation", plugins "2"). Strip
-		// the <span>...</span> blocks before stripping remaining tags so the
-		// numeric content inside them goes too.
-		$raw_title = preg_replace( '#<span[^>]*>.*?</span>#is', '', $raw_title );
-		$title = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $raw_title ) ) );
+		$title = $normalize_title( isset( $item[0] ) ? $item[0] : $slug );
+
+		$submenus = [];
+		if ( isset( $submenu_snapshot[ $slug ] ) && is_array( $submenu_snapshot[ $slug ] ) ) {
+			$is_woocommerce_parent = ( $slug === 'woocommerce' );
+			foreach ( $submenu_snapshot[ $slug ] as $sub ) {
+				if ( ! is_array( $sub ) || ! isset( $sub[2] ) ) {
+					continue;
+				}
+				$sub_slug = (string) $sub[2];
+				if ( $sub_slug === '' ) {
+					continue;
+				}
+				if ( $is_woocommerce_parent && in_array( $sub_slug, $wc_promoted_or_skipped, true ) ) {
+					continue;
+				}
+				// Cap submenus at 50 per parent (matches the sanitize cap).
+				if ( count( $submenus ) >= 50 ) {
+					break;
+				}
+				$sub_title = $normalize_title( isset( $sub[0] ) ? $sub[0] : $sub_slug );
+				$submenus[] = [
+					'slug'  => $sub_slug,
+					'title' => $sub_title !== '' ? $sub_title : $sub_slug,
+				];
+			}
+		}
+
 		$items[] = [
-			'slug'  => $slug,
-			'title' => $title !== '' ? $title : $slug,
+			'slug'     => $slug,
+			'title'    => $title !== '' ? $title : $slug,
+			'submenus' => $submenus,
 		];
 	}
 	return $items;
@@ -416,27 +505,34 @@ function brikpanel_nav_customizer_is_store_slug( $slug ) {
 // =============================================================================
 
 /**
- * Apply the saved nav config to a copy of $menu.
+ * Apply the saved nav config to a copy of $menu (and optionally $submenu).
  *
  * - Reorders items per config.
  * - Drops hidden items.
  * - Inserts custom items (with a sentinel 8th-element flag so the renderer
  *   can recognize them and pull metadata from the config).
+ * - Moves items configured with section "more" into the WooCommerce-More
+ *   submenu (requires $submenu reference; silently degrades to the store
+ *   section when not provided).
+ * - Hides individual submenu rows whose parent has a `submenus` config with
+ *   `hidden: true` for that slug.
  * - Auto-appends any unconfigured items at the end of their default section
  *   so newly-installed plugins still appear.
  * - Returns the slug of the first "site_management" item — used as the anchor
- *   the renderer attaches the "Site management" heading to.
+ *   the renderer attaches the "Site management" heading to. Also returns an
+ *   icon override map keyed by item slug (covers both custom links and
+ *   user-overridden system items).
  *
  * Custom items are encoded as $menu rows where:
  *   $item[2] = unique slug 'brikpanel_custom__<id>'
  *   $item[7] = full custom item config (label, url, icon, new_tab)
  *
- * @param array $menu     The $menu global, by reference (mutated).
- * @return array{0:string,1:array<string,string>} [ $sitemgmt_anchor_slug, $custom_icon_map ]
+ * @param array      $menu    The $menu global, by reference (mutated).
+ * @param array|null $submenu The $submenu global, by reference (mutated when provided).
+ * @return array{0:string,1:array<string,string>} [ $sitemgmt_anchor_slug, $icon_override_map ]
  */
-function brikpanel_nav_customizer_apply( &$menu ) {
+function brikpanel_nav_customizer_apply( &$menu, &$submenu = null ) {
 	$config = brikpanel_nav_config_get();
-	$result = [ '', [] ];
 
 	if ( ! is_array( $menu ) || empty( $config['items'] ) ) {
 		// Nothing configured — leave $menu alone, anchor stays at the legacy
@@ -452,16 +548,27 @@ function brikpanel_nav_customizer_apply( &$menu ) {
 		}
 	}
 
-	$new_menu        = [];
-	$consumed        = [];
-	$icon_map        = [];
-	$first_sitemgmt  = '';
+	$has_submenu_ref      = is_array( $submenu );
+	$more_supported       = $has_submenu_ref && isset( $by_slug['woocommerce-more'] );
+	$new_menu             = [];
+	$consumed             = [];
+	$icon_map             = [];
+	$first_sitemgmt       = '';
+	$submenu_hide_pending = []; // parent_slug => [ child_slug, ... ]
 
 	foreach ( $config['items'] as $cfg ) {
 		if ( empty( $cfg['type'] ) ) {
 			continue;
 		}
-		$section = isset( $cfg['section'] ) && $cfg['section'] === 'site_management' ? 'site_management' : 'store';
+		$raw_section = isset( $cfg['section'] ) ? (string) $cfg['section'] : 'store';
+		$section     = in_array( $raw_section, [ 'store', 'site_management', 'more' ], true ) ? $raw_section : 'store';
+
+		// "More" section requires the woocommerce-more parent. If we don't
+		// have a $submenu reference (or "More" isn't in $menu), gracefully
+		// downgrade to "store" — keeps AME-active mode safe.
+		if ( $section === 'more' && ! $more_supported ) {
+			$section = 'store';
+		}
 
 		if ( $cfg['type'] === 'system' ) {
 			$slug = isset( $cfg['slug'] ) ? (string) $cfg['slug'] : '';
@@ -472,6 +579,43 @@ function brikpanel_nav_customizer_apply( &$menu ) {
 			if ( ! empty( $cfg['hidden'] ) ) {
 				continue;
 			}
+
+			// Track icon override — applied by the renderer when emitting the icon.
+			if ( ! empty( $cfg['icon_override'] ) ) {
+				$icon_map[ $slug ] = (string) $cfg['icon_override'];
+			}
+
+			// Track per-submenu hidden flags — applied to $submenu later.
+			if ( ! empty( $cfg['submenus'] ) && is_array( $cfg['submenus'] ) ) {
+				$hide_list = [];
+				foreach ( $cfg['submenus'] as $sub_cfg ) {
+					if ( ! is_array( $sub_cfg ) || empty( $sub_cfg['hidden'] ) ) {
+						continue;
+					}
+					$sub_slug = isset( $sub_cfg['slug'] ) ? (string) $sub_cfg['slug'] : '';
+					if ( $sub_slug !== '' ) {
+						$hide_list[] = $sub_slug;
+					}
+				}
+				if ( ! empty( $hide_list ) ) {
+					$submenu_hide_pending[ $slug ] = $hide_list;
+				}
+			}
+
+			if ( $section === 'more' ) {
+				$row = $by_slug[ $slug ];
+				$title = isset( $row[0] ) ? (string) $row[0] : $slug;
+				$cap   = isset( $row[1] ) ? (string) $row[1] : 'read';
+				// WP submenu row shape: [ title, cap, file, page_title, classes ].
+				// Use admin.php?page= prefix unless the slug already looks like a URL/file.
+				$target = $slug;
+				if ( strpos( $slug, '.php' ) === false && strpos( $slug, '?' ) === false ) {
+					$target = 'admin.php?page=' . $slug;
+				}
+				$submenu['woocommerce-more'][] = [ $title, $cap, $target, $title, 'brikpanel-more-promoted' ];
+				continue;
+			}
+
 			$new_menu[] = $by_slug[ $slug ];
 			if ( $section === 'site_management' && $first_sitemgmt === '' ) {
 				$first_sitemgmt = $slug;
@@ -492,6 +636,28 @@ function brikpanel_nav_customizer_apply( &$menu ) {
 				continue;
 			}
 			$slug = 'brikpanel_custom__' . $id;
+
+			if ( $section === 'more' ) {
+				// Inject as a synthetic submenu row under "More". Index 4 carries
+				// extra metadata (custom_url/icon/new_tab) the renderer reads.
+				$submenu['woocommerce-more'][] = [
+					$label,
+					'read',
+					$slug,
+					$label,
+					'brikpanel-more-promoted brikpanel-more-custom',
+					'',
+					'',
+					[
+						'is_custom' => true,
+						'url'       => $url,
+						'icon'      => $icon,
+						'new_tab'   => $new_tab,
+					],
+				];
+				continue;
+			}
+
 			// Format mirrors WP's $menu row: [title, cap, slug, page_title, classes, hookname, icon].
 			// Index 7 carries our extra metadata so the renderer can detect this
 			// is a custom row and emit the right markup.
@@ -539,6 +705,27 @@ function brikpanel_nav_customizer_apply( &$menu ) {
 
 	$menu = $new_menu;
 
+	// Apply per-submenu hide flags now that $menu is final. Filter out hidden
+	// child slugs from $submenu[$parent]; if the renderer received no $submenu
+	// reference, this becomes a no-op.
+	if ( $has_submenu_ref && ! empty( $submenu_hide_pending ) ) {
+		foreach ( $submenu_hide_pending as $parent_slug => $hide_slugs ) {
+			if ( ! isset( $submenu[ $parent_slug ] ) || ! is_array( $submenu[ $parent_slug ] ) ) {
+				continue;
+			}
+			$hide_lookup = array_flip( $hide_slugs );
+			$submenu[ $parent_slug ] = array_values( array_filter(
+				$submenu[ $parent_slug ],
+				static function ( $row ) use ( $hide_lookup ) {
+					if ( ! is_array( $row ) || ! isset( $row[2] ) ) {
+						return true;
+					}
+					return ! isset( $hide_lookup[ (string) $row[2] ] );
+				}
+			) );
+		}
+	}
+
 	if ( $first_sitemgmt === '' ) {
 		// No site-management group configured — disable the heading entirely
 		// by handing back a sentinel slug that won't match anything.
@@ -583,6 +770,36 @@ function brikpanel_render_nav_customizer_field( $value ) {
 	$icon_options     = brikpanel_nav_customizer_icon_options();
 	$icons_url_base   = plugins_url( 'icons/', __FILE__ );
 
+	// Build slug → submenu list and slug → title maps from the live snapshot
+	// for quick lookup while constructing rows.
+	$current_by_slug = [];
+	foreach ( $current_items as $ci ) {
+		$current_by_slug[ $ci['slug'] ] = $ci;
+	}
+
+	// Merge saved per-submenu hidden config with the live submenu list. New
+	// children that weren't in the saved config default to visible.
+	$merge_submenus = static function ( $live_subs, $saved_subs ) {
+		$saved_lookup = [];
+		if ( is_array( $saved_subs ) ) {
+			foreach ( $saved_subs as $row ) {
+				if ( ! is_array( $row ) || empty( $row['slug'] ) ) {
+					continue;
+				}
+				$saved_lookup[ (string) $row['slug'] ] = ! empty( $row['hidden'] );
+			}
+		}
+		$out = [];
+		foreach ( $live_subs as $sub ) {
+			$out[] = [
+				'slug'   => $sub['slug'],
+				'title'  => $sub['title'],
+				'hidden' => isset( $saved_lookup[ $sub['slug'] ] ) ? $saved_lookup[ $sub['slug'] ] : false,
+			];
+		}
+		return $out;
+	};
+
 	// Build the full list of rows to show in the UI:
 	//   1. Every item from saved config, in order.
 	//   2. Any current $menu items not yet in config, appended to "store".
@@ -599,20 +816,19 @@ function brikpanel_render_nav_customizer_field( $value ) {
 				continue;
 			}
 			$consumed[ $slug ] = true;
-			$title = $slug;
-			foreach ( $current_items as $ci ) {
-				if ( $ci['slug'] === $slug ) {
-					$title = $ci['title'];
-					break;
-				}
-			}
+			$live      = isset( $current_by_slug[ $slug ] ) ? $current_by_slug[ $slug ] : null;
+			$title     = $live ? $live['title'] : $slug;
+			$live_subs = $live && isset( $live['submenus'] ) && is_array( $live['submenus'] ) ? $live['submenus'] : [];
+			$saved_subs = isset( $cfg['submenus'] ) && is_array( $cfg['submenus'] ) ? $cfg['submenus'] : [];
 			$rows[] = [
-				'type'      => 'system',
-				'slug'      => $slug,
-				'title'     => $title,
-				'section'   => isset( $cfg['section'] ) ? $cfg['section'] : 'store',
-				'hidden'    => ! empty( $cfg['hidden'] ),
-				'available' => isset( $consumed[ $slug ] ), // always true
+				'type'          => 'system',
+				'slug'          => $slug,
+				'title'         => $title,
+				'section'       => isset( $cfg['section'] ) ? $cfg['section'] : 'store',
+				'hidden'        => ! empty( $cfg['hidden'] ),
+				'icon_override' => ! empty( $cfg['icon_override'] ) ? (string) $cfg['icon_override'] : '',
+				'submenus'      => $merge_submenus( $live_subs, $saved_subs ),
+				'available'     => $live !== null,
 			];
 		} elseif ( $cfg['type'] === 'custom' ) {
 			$rows[] = [
@@ -633,21 +849,26 @@ function brikpanel_render_nav_customizer_field( $value ) {
 			continue;
 		}
 		$rows[] = [
-			'type'      => 'system',
-			'slug'      => $ci['slug'],
-			'title'     => $ci['title'],
-			'section'   => brikpanel_nav_customizer_is_store_slug( $ci['slug'] ) ? 'store' : 'site_management',
-			'hidden'    => false,
-			'available' => true,
+			'type'          => 'system',
+			'slug'          => $ci['slug'],
+			'title'         => $ci['title'],
+			'section'       => brikpanel_nav_customizer_is_store_slug( $ci['slug'] ) ? 'store' : 'site_management',
+			'hidden'        => false,
+			'icon_override' => '',
+			'submenus'      => $merge_submenus( isset( $ci['submenus'] ) ? $ci['submenus'] : [], [] ),
+			'available'     => true,
 		];
 	}
 
 	// Bucket rows by section preserving order.
 	$store    = [];
 	$sitemgmt = [];
+	$more     = [];
 	foreach ( $rows as $row ) {
 		if ( $row['section'] === 'site_management' ) {
 			$sitemgmt[] = $row;
+		} elseif ( $row['section'] === 'more' ) {
+			$more[] = $row;
 		} else {
 			$store[] = $row;
 		}
@@ -686,9 +907,12 @@ function brikpanel_render_nav_customizer_field( $value ) {
 							<ul class="brikpanel-navc-list" data-section="<?php echo esc_attr( $section_key ); ?>">
 								<?php foreach ( $items as $row ) : ?>
 									<?php
-									$is_custom = ( $row['type'] === 'custom' );
-									$icon_slug = $is_custom ? ( $row['icon'] ?: 'default' ) : '';
-									$icon_url  = $is_custom ? $icons_url_base . $icon_slug . '.svg' : '';
+									$is_custom      = ( $row['type'] === 'custom' );
+									$icon_slug      = $is_custom ? ( $row['icon'] ?: 'default' ) : '';
+									$icon_url       = $is_custom ? $icons_url_base . $icon_slug . '.svg' : '';
+									$icon_override  = $is_custom ? '' : ( isset( $row['icon_override'] ) ? (string) $row['icon_override'] : '' );
+									$has_submenus   = ! $is_custom && ! empty( $row['submenus'] );
+									$override_url   = $icon_override !== '' ? $icons_url_base . $icon_override . '.svg' : '';
 									?>
 									<li class="brikpanel-navc-item <?php echo $is_custom ? 'is-custom' : 'is-system'; ?> <?php echo ! empty( $row['hidden'] ) ? 'is-hidden' : ''; ?>"
 									    data-type="<?php echo esc_attr( $row['type'] ); ?>"
@@ -700,36 +924,70 @@ function brikpanel_render_nav_customizer_field( $value ) {
 									    data-new-tab="<?php echo ! empty( $row['new_tab'] ) ? '1' : '0'; ?>"
 									    <?php else : ?>
 									    data-slug="<?php echo esc_attr( $row['slug'] ); ?>"
+									    data-icon-override="<?php echo esc_attr( $icon_override ); ?>"
 									    <?php endif; ?>>
-										<span class="brikpanel-navc-drag" aria-hidden="true">
-											<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>
-										</span>
-										<span class="brikpanel-navc-icon">
-											<?php if ( $is_custom ) : ?>
-												<img src="<?php echo esc_url( $icon_url ); ?>" alt="" width="14" height="14">
-											<?php else : ?>
-												<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
-											<?php endif; ?>
-										</span>
-										<span class="brikpanel-navc-label">
-											<span class="brikpanel-navc-label-text"><?php echo esc_html( $is_custom ? $row['label'] : $row['title'] ); ?></span>
-											<?php if ( $is_custom ) : ?>
-												<span class="brikpanel-navc-label-meta"><?php echo esc_html( $row['url'] ); ?></span>
-											<?php endif; ?>
-										</span>
-										<label class="brikpanel-navc-toggle" title="<?php esc_attr_e( 'Visible in sidebar', 'brikpanel' ); ?>">
-											<input type="checkbox" data-navc-toggle <?php checked( empty( $row['hidden'] ) ); ?>>
-											<span class="brikpanel-navc-toggle-track" aria-hidden="true">
-												<span class="brikpanel-navc-toggle-thumb"></span>
+										<div class="brikpanel-navc-row">
+											<span class="brikpanel-navc-drag" aria-hidden="true">
+												<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>
 											</span>
-										</label>
-										<?php if ( $is_custom ) : ?>
-											<button type="button" class="brikpanel-navc-iconbtn" data-navc-action="edit" title="<?php esc_attr_e( 'Edit link', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Edit link', 'brikpanel' ); ?>">
-												<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-											</button>
-											<button type="button" class="brikpanel-navc-iconbtn brikpanel-navc-iconbtn-danger" data-navc-action="delete" title="<?php esc_attr_e( 'Delete link', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Delete link', 'brikpanel' ); ?>">
-												<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
-											</button>
+											<span class="brikpanel-navc-icon">
+												<?php if ( $is_custom ) : ?>
+													<img src="<?php echo esc_url( $icon_url ); ?>" alt="" width="14" height="14">
+												<?php elseif ( $icon_override !== '' ) : ?>
+													<img src="<?php echo esc_url( $override_url ); ?>" alt="" width="14" height="14">
+												<?php else : ?>
+													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>
+												<?php endif; ?>
+											</span>
+											<span class="brikpanel-navc-label">
+												<span class="brikpanel-navc-label-text"><?php echo esc_html( $is_custom ? $row['label'] : $row['title'] ); ?></span>
+												<?php if ( $is_custom ) : ?>
+													<span class="brikpanel-navc-label-meta"><?php echo esc_html( $row['url'] ); ?></span>
+												<?php endif; ?>
+											</span>
+											<label class="brikpanel-navc-toggle" title="<?php esc_attr_e( 'Visible in sidebar', 'brikpanel' ); ?>">
+												<input type="checkbox" data-navc-toggle <?php checked( empty( $row['hidden'] ) ); ?>>
+												<span class="brikpanel-navc-toggle-track" aria-hidden="true">
+													<span class="brikpanel-navc-toggle-thumb"></span>
+												</span>
+											</label>
+											<?php if ( $is_custom ) : ?>
+												<button type="button" class="brikpanel-navc-iconbtn" data-navc-action="edit" title="<?php esc_attr_e( 'Edit link', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Edit link', 'brikpanel' ); ?>">
+													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+												</button>
+												<button type="button" class="brikpanel-navc-iconbtn brikpanel-navc-iconbtn-danger" data-navc-action="delete" title="<?php esc_attr_e( 'Delete link', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Delete link', 'brikpanel' ); ?>">
+													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+												</button>
+											<?php else : ?>
+												<button type="button" class="brikpanel-navc-iconbtn" data-navc-action="change-icon" title="<?php esc_attr_e( 'Change icon', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Change icon', 'brikpanel' ); ?>">
+													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+												</button>
+												<?php if ( $has_submenus ) : ?>
+													<button type="button" class="brikpanel-navc-iconbtn brikpanel-navc-submenu-chevron" data-navc-action="toggle-submenus" title="<?php esc_attr_e( 'Manage submenu items', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Manage submenu items', 'brikpanel' ); ?>" aria-expanded="false">
+														<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+													</button>
+												<?php endif; ?>
+											<?php endif; ?>
+										</div>
+										<?php if ( $has_submenus ) : ?>
+											<div class="brikpanel-navc-submenus" hidden>
+												<div class="brikpanel-navc-submenus-inner">
+													<span class="brikpanel-navc-submenus-title"><?php esc_html_e( 'Submenu items', 'brikpanel' ); ?></span>
+													<ul class="brikpanel-navc-submenu-list">
+														<?php foreach ( $row['submenus'] as $sub ) : ?>
+															<li class="brikpanel-navc-submenu-item <?php echo ! empty( $sub['hidden'] ) ? 'is-hidden' : ''; ?>" data-sub-slug="<?php echo esc_attr( $sub['slug'] ); ?>">
+																<span class="brikpanel-navc-submenu-label"><?php echo esc_html( $sub['title'] ); ?></span>
+																<label class="brikpanel-navc-toggle brikpanel-navc-toggle-sm" title="<?php esc_attr_e( 'Visible in submenu', 'brikpanel' ); ?>">
+																	<input type="checkbox" data-navc-sub-toggle <?php checked( empty( $sub['hidden'] ) ); ?>>
+																	<span class="brikpanel-navc-toggle-track" aria-hidden="true">
+																		<span class="brikpanel-navc-toggle-thumb"></span>
+																	</span>
+																</label>
+															</li>
+														<?php endforeach; ?>
+													</ul>
+												</div>
+											</div>
 										<?php endif; ?>
 									</li>
 								<?php endforeach; ?>
@@ -744,6 +1002,7 @@ function brikpanel_render_nav_customizer_field( $value ) {
 
 					$render_section( 'store', __( 'Top section', 'brikpanel' ), __( 'Items above the “Site management” heading.', 'brikpanel' ), $store );
 					$render_section( 'site_management', __( 'Site management', 'brikpanel' ), __( 'Items below the “Site management” heading. Leave empty to hide the heading.', 'brikpanel' ), $sitemgmt );
+					$render_section( 'more', __( 'More menu', 'brikpanel' ), __( 'Items shown inside the More dropdown.', 'brikpanel' ), $more );
 					?>
 				</div>
 
@@ -779,8 +1038,9 @@ function brikpanel_render_nav_customizer_field( $value ) {
 							</label>
 						</div>
 						<div class="brikpanel-navc-dialog-footer">
+							<button type="button" class="brikpanel-navc-btn brikpanel-navc-btn-secondary" data-navc-action="dialog-clear-icon" hidden><?php esc_html_e( 'Use original', 'brikpanel' ); ?></button>
 							<button type="button" class="brikpanel-navc-btn brikpanel-navc-btn-secondary" data-navc-action="dialog-cancel"><?php esc_html_e( 'Cancel', 'brikpanel' ); ?></button>
-							<button type="button" class="brikpanel-navc-btn brikpanel-navc-btn-primary" data-navc-action="dialog-save"><?php esc_html_e( 'Save link', 'brikpanel' ); ?></button>
+							<button type="button" class="brikpanel-navc-btn brikpanel-navc-btn-primary" data-navc-action="dialog-save"><?php esc_html_e( 'Save', 'brikpanel' ); ?></button>
 						</div>
 					</div>
 				</div>
@@ -849,6 +1109,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
 		'i18n'        => [
 			'editLink'      => __( 'Edit custom link', 'brikpanel' ),
 			'addLink'       => __( 'Add custom link', 'brikpanel' ),
+			'changeIcon'    => __( 'Change icon', 'brikpanel' ),
 			'confirmReset'  => __( 'Reset sidebar navigation to its defaults? This clears all customizations and removes custom links.', 'brikpanel' ),
 			'confirmDelete' => __( 'Remove this custom link?', 'brikpanel' ),
 			'invalidUrl'    => __( 'Please enter a valid URL (starting with http:// or https://) or an admin path.', 'brikpanel' ),
