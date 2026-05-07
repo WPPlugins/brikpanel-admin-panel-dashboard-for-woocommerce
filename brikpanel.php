@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.8.0
+ * Version: 2.8.1
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.8.0');
+define('BRIKPANEL_VERSION', '2.8.1');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -125,8 +125,17 @@ add_action('init', function () {
 });
 
 add_filter('wc_order_statuses', function ($statuses) {
-    $statuses['wc-return-draft'] = _x('Return Draft', 'Order status', 'brikpanel');
-    $statuses['wc-change']       = _x('Change', 'Order status', 'brikpanel');
+    // Other plugins (e.g. BrikMarket order migration) call wc_get_order_statuses()
+    // on plugins_loaded — before init runs and our textdomain is loaded. Calling
+    // _x() then triggers a WP 6.7 "_load_textdomain_just_in_time was called
+    // incorrectly" notice, so fall back to untranslated labels until init.
+    if (did_action('init')) {
+        $statuses['wc-return-draft'] = _x('Return Draft', 'Order status', 'brikpanel');
+        $statuses['wc-change']       = _x('Change', 'Order status', 'brikpanel');
+    } else {
+        $statuses['wc-return-draft'] = 'Return Draft';
+        $statuses['wc-change']       = 'Change';
+    }
     return $statuses;
 });
 
@@ -136,7 +145,7 @@ add_filter('wc_order_statuses', function ($statuses) {
 function brikpanel_load_textdomain() {
     load_plugin_textdomain('brikpanel', false, dirname(BRIKPANEL_BASENAME) . '/languages');
 }
-add_action('plugins_loaded', 'brikpanel_load_textdomain');
+add_action('init', 'brikpanel_load_textdomain', 1);
 
 // =============================================================================
 // ADMIN SIDE FILES - Load on init (same timing as 1.4.0)
