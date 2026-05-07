@@ -395,7 +395,6 @@
 .brikpanel-pl-row {
     border-bottom: 1px solid var(--border);
     transition: background-color 0.1s;
-    cursor: pointer;
 }
 
 .brikpanel-pl-row:last-child {

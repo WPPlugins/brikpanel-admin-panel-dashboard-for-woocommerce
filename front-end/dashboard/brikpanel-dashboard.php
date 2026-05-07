@@ -89,6 +89,14 @@ class Brikpanel_Dashboard {
         if ( wp_doing_ajax() ) {
             return;
         }
+        // On multisite, /wp-admin/network/index.php and /wp-admin/user/index.php
+        // also resolve to $pagenow === 'index.php'. Hijacking those would yank
+        // super admins out of Network Admin and User Admin into a subsite
+        // dashboard, breaking core navigation. Only hijack the per-site
+        // Dashboard.
+        if ( is_network_admin() || is_user_admin() ) {
+            return;
+        }
         // Only hijack a bare Dashboard visit. If any query args are present
         // (e.g. ?page=foo submenu pages, ?oauth2callback=1 / ?gatoscallback=1
         // from Google Site Kit, or any other plugin hooking into index.php),
@@ -254,6 +262,15 @@ class Brikpanel_Dashboard {
         ?>
         <div id="brikpanel-dashboard" class="brikpanel-dashboard">
             <?php wp_nonce_field( 'brikpanel_dashboard_nonce', 'security' ); ?>
+
+            <?php
+            // Critical-only, 7-day-dismissable Store Health banner. Renders
+            // nothing when there are no critical findings or the user has
+            // already dismissed it within the suppression window.
+            if ( class_exists( 'Brikpanel_BrikControl' ) ) {
+                Brikpanel_BrikControl::instance()->render_dashboard_banner();
+            }
+            ?>
 
             <!-- Header -->
             <div class="brikpanel-dash-header">

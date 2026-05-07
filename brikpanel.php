@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern admin panel dashboard for WooCommerce plugin premium version.
- * Version: 2.7.1
+ * Version: 2.8.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -11,6 +11,7 @@
  * WC requires at least: 4.0
  * WC tested up to: 9.4
  * Requires PHP: 7.4
+ * Network: true
  * License: GPL-2.0+
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
 **/
@@ -22,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.7.1');
+define('BRIKPANEL_VERSION', '2.8.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -166,6 +167,7 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/segments/brikpanel-segments.php';
     require_once BRIKPANEL_PATH . 'front-end/customer-analytics/brikpanel-customer-analytics.php';
     require_once BRIKPANEL_PATH . 'front-end/expenses/brikpanel-expenses.php';
+    require_once BRIKPANEL_PATH . 'front-end/vendors/brikpanel-vendors.php';
 
     // Back-end files
     require_once BRIKPANEL_PATH . 'back-end/total-sales/brikpanel-total-sales.php';
@@ -259,25 +261,35 @@ function brikpanel_suppress_foreign_notices() {
         echo $out;
     };
 
-    foreach (['admin_notices', 'all_admin_notices', 'user_admin_notices', 'network_admin_notices'] as $hook) {
+    // On multisite Network Admin we deliberately leave notices alone — core
+    // surfaces critical super-admin alerts there (pending site requests, core
+    // updates, network health) and silencing them via our brikpanel-notice
+    // class filter would hide messages the super admin actually needs.
+    $hooks = is_network_admin()
+        ? []
+        : ['admin_notices', 'all_admin_notices', 'user_admin_notices'];
+    foreach ($hooks as $hook) {
         add_action($hook, $capture, -PHP_INT_MAX);
         add_action($hook, $flush, PHP_INT_MAX);
     }
 
     // Belt and suspenders: any notice markup that slips past the output
     // buffer (e.g. printed inside .wrap after the hook) is hidden via CSS.
-    add_action('admin_head', function () {
-        echo '<style>
-            .wp-admin #wpbody-content > .notice:not(.brikpanel-notice),
-            .wp-admin #wpbody-content > .updated:not(.brikpanel-notice),
-            .wp-admin #wpbody-content > .error:not(.brikpanel-notice),
-            .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2),
-            .wp-admin .wrap > .updated:not(.brikpanel-notice):not(.inline):not(.below-h2),
-            .wp-admin .wrap > .error:not(.brikpanel-notice):not(.inline):not(.below-h2) {
-                display: none !important;
-            }
-        </style>';
-    }, 9999);
+    // Skip on Network Admin so core super-admin alerts stay visible.
+    if ( ! is_network_admin() ) {
+        add_action('admin_head', function () {
+            echo '<style>
+                .wp-admin #wpbody-content > .notice:not(.brikpanel-notice),
+                .wp-admin #wpbody-content > .updated:not(.brikpanel-notice),
+                .wp-admin #wpbody-content > .error:not(.brikpanel-notice),
+                .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2),
+                .wp-admin .wrap > .updated:not(.brikpanel-notice):not(.inline):not(.below-h2),
+                .wp-admin .wrap > .error:not(.brikpanel-notice):not(.inline):not(.below-h2) {
+                    display: none !important;
+                }
+            </style>';
+        }, 9999);
+    }
 }
 add_action('admin_init', 'brikpanel_suppress_foreign_notices');
 
@@ -349,6 +361,13 @@ require_once BRIKPANEL_PATH . 'includes/brikpanel-review-notices.php';
 // =============================================================================
 require_once BRIKPANEL_PATH . 'includes/cron/brikpanel-cron.php';
 require_once BRIKPANEL_PATH . 'includes/cron/customer-analytics-jobs.php';
+
+// =============================================================================
+// BRIKCONTROL — Store Health panel (loaded outside the is_admin gate so the
+// Action Scheduler worker can resolve registered handlers when running over
+// WP-Cron / CLI). Admin menu + AJAX hooks self-gate to admin context.
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/brikcontrol/brikpanel-brikcontrol.php';
 
 // =============================================================================
 // STORE SUMMARY (on-demand Markdown digest, triggered from dashboard "Copy
@@ -455,6 +474,72 @@ function brikpanel_create_table() {
         KEY idx_last_order (last_order_date)
     ) $charset_collate;";
 
+    // Vendors (suppliers / procurement)
+    $vendors_table = $wpdb->prefix . "brikpanel_vendors";
+    $sql_vendors = "CREATE TABLE $vendors_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(190) NOT NULL DEFAULT '',
+        contact_name VARCHAR(190) NOT NULL DEFAULT '',
+        email VARCHAR(190) NOT NULL DEFAULT '',
+        phone VARCHAR(60) NOT NULL DEFAULT '',
+        website VARCHAR(255) NOT NULL DEFAULT '',
+        address TEXT,
+        tax_id VARCHAR(60) NOT NULL DEFAULT '',
+        default_lead_time_days SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        default_shipping_fee DECIMAL(20,4) NOT NULL DEFAULT 0,
+        notes TEXT,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        KEY idx_active (is_active),
+        KEY idx_name (name)
+    ) $charset_collate;";
+
+    // Stock orders (purchase orders to vendors)
+    $stock_orders_table = $wpdb->prefix . "brikpanel_stock_orders";
+    $sql_stock_orders = "CREATE TABLE $stock_orders_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        vendor_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+        reference VARCHAR(40) NOT NULL DEFAULT '',
+        status VARCHAR(20) NOT NULL DEFAULT 'draft',
+        order_date DATE NULL DEFAULT NULL,
+        expected_date DATE NULL DEFAULT NULL,
+        received_date DATE NULL DEFAULT NULL,
+        subtotal DECIMAL(20,4) NOT NULL DEFAULT 0,
+        shipping_fee DECIMAL(20,4) NOT NULL DEFAULT 0,
+        tax DECIMAL(20,4) NOT NULL DEFAULT 0,
+        total DECIMAL(20,4) NOT NULL DEFAULT 0,
+        currency VARCHAR(10) NOT NULL DEFAULT '',
+        notes TEXT,
+        created_by BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_reference (reference),
+        KEY idx_vendor (vendor_id),
+        KEY idx_status (status),
+        KEY idx_order_date (order_date),
+        KEY idx_received_date (received_date)
+    ) $charset_collate;";
+
+    // Stock order line items
+    $stock_order_items_table = $wpdb->prefix . "brikpanel_stock_order_items";
+    $sql_stock_order_items = "CREATE TABLE $stock_order_items_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        order_id BIGINT(20) UNSIGNED NOT NULL,
+        product_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+        variation_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+        title VARCHAR(255) NOT NULL DEFAULT '',
+        sku VARCHAR(100) NOT NULL DEFAULT '',
+        qty_ordered DECIMAL(20,4) NOT NULL DEFAULT 0,
+        qty_received DECIMAL(20,4) NOT NULL DEFAULT 0,
+        unit_cost DECIMAL(20,4) NOT NULL DEFAULT 0,
+        line_total DECIMAL(20,4) NOT NULL DEFAULT 0,
+        sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        KEY idx_order_id (order_id),
+        KEY idx_product (product_id),
+        KEY idx_variation (variation_id)
+    ) $charset_collate;";
+
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta($sql_visitors);
     dbDelta($sql_cart_tracking);
@@ -462,8 +547,10 @@ function brikpanel_create_table() {
     dbDelta($sql_expenses);
     dbDelta($sql_customer_metrics);
     dbDelta($sql_cohort);
+    dbDelta($sql_vendors);
+    dbDelta($sql_stock_orders);
+    dbDelta($sql_stock_order_items);
 }
-register_activation_hook(__FILE__, 'brikpanel_create_table');
 
 /**
  * Enable WooCommerce's "Cost of Goods Sold" feature by default on activation.
@@ -481,7 +568,115 @@ function brikpanel_enable_cogs_default() {
     update_option('woocommerce_feature_cost_of_goods_sold_enabled', 'yes');
     update_option('brikpanel_cogs_default_applied', 'yes');
 }
-register_activation_hook(__FILE__, 'brikpanel_enable_cogs_default');
+
+/**
+ * Run the per-site bootstrap work (create tables, set defaults, stamp
+ * db_version). Called from both single-site activation and the per-blog loop
+ * during network activation, as well as from `wp_initialize_site` when a new
+ * subsite is created on a network where BrikPanel is already active.
+ */
+function brikpanel_provision_site() {
+    brikpanel_create_table();
+    brikpanel_enable_cogs_default();
+    update_option('brikpanel_db_version', BRIKPANEL_VERSION);
+}
+
+/**
+ * Activation handler. Network-aware: when the super admin clicks
+ * "Network Activate", loops through every existing subsite and provisions
+ * each one so its tables, defaults and db_version stamp are in place
+ * immediately — without waiting for someone to first visit the subsite.
+ *
+ * Without this loop, the bare `register_activation_hook` callback would only
+ * fire in the network admin context (blog_id = main site), leaving subsites
+ * 2..N with missing tables until plugins_loaded → brikpanel_maybe_upgrade_db
+ * back-fills them on first request. That back-fill still works as a safety
+ * net (e.g. for sites added before this code shipped), but it left a window
+ * where front-end tracking inserts and Action Scheduler handlers ran against
+ * non-existent tables.
+ *
+ * @param bool $network_wide True when activating across the whole network.
+ */
+function brikpanel_activate($network_wide = false) {
+    if (is_multisite() && $network_wide) {
+        $site_ids = get_sites([
+            'fields'                 => 'ids',
+            'number'                 => 0,
+            'update_site_cache'      => false,
+            'update_site_meta_cache' => false,
+        ]);
+        foreach ($site_ids as $site_id) {
+            switch_to_blog((int) $site_id);
+            brikpanel_provision_site();
+            restore_current_blog();
+        }
+        return;
+    }
+    brikpanel_provision_site();
+}
+register_activation_hook(__FILE__, 'brikpanel_activate');
+
+/**
+ * Provision newly-created subsites on networks where BrikPanel is
+ * network-active. Without this hook, a subsite created via
+ * Network Admin → Sites → Add New would only get its tables when an admin
+ * first opened a wp-admin page on it (via the plugins_loaded safety net),
+ * which left the front-end tracking and cron jobs running blind in the
+ * meantime.
+ *
+ * `wp_initialize_site` fires after the new site's tables have been created
+ * and the database is ready to accept dbDelta. We skip if the plugin is not
+ * network-active to avoid provisioning sites where the super admin chose
+ * per-site activation only.
+ *
+ * @param WP_Site $new_site The newly created site object.
+ */
+function brikpanel_on_new_subsite($new_site) {
+    if (!function_exists('is_plugin_active_for_network')) {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    }
+    if (!is_plugin_active_for_network(BRIKPANEL_BASENAME)) {
+        return;
+    }
+    switch_to_blog((int) $new_site->blog_id);
+    brikpanel_provision_site();
+    restore_current_blog();
+}
+add_action('wp_initialize_site', 'brikpanel_on_new_subsite', 99);
+
+/**
+ * Drop a subsite's BrikPanel tables when the subsite itself is deleted.
+ * Without this, the custom tables would linger as orphans after
+ * `wpmu_delete_blog` finishes, since WordPress only drops core tables and
+ * those registered through the `wpmu_drop_tables` filter.
+ *
+ * Using the filter rather than `wp_uninitialize_site` is the documented path
+ * because core hands us the in-progress drop list — by appending our table
+ * names we get the same prefix-aware DROP that core uses for wp_posts etc.
+ *
+ * @param string[] $tables  Tables core will drop.
+ * @param int      $blog_id ID of the blog being deleted.
+ * @return string[]
+ */
+function brikpanel_drop_subsite_tables($tables, $blog_id) {
+    global $wpdb;
+    $prefix = $wpdb->get_blog_prefix((int) $blog_id);
+    foreach ([
+        'brikpanel_visitors',
+        'brikpanel_cart_tracking',
+        'brikpanel_visited_pages',
+        'brikpanel_expenses',
+        'brikpanel_cohort_retention',
+        'brikpanel_customer_metrics',
+        'brikpanel_vendors',
+        'brikpanel_stock_orders',
+        'brikpanel_stock_order_items',
+    ] as $name) {
+        $tables[] = $prefix . $name;
+    }
+    return $tables;
+}
+add_filter('wpmu_drop_tables', 'brikpanel_drop_subsite_tables', 10, 2);
 
 /**
  * Safety net: also run the COGS default once on `plugins_loaded` so existing
@@ -545,8 +740,15 @@ function brik82ad_show_conflict_warning() {
         include_once(ABSPATH . 'wp-admin/includes/plugin.php');
     }
 
-    if (is_plugin_active($free_plugin)) {
-        echo '<div class="notice notice-error" style="border-left-color:#dc3232 !important;">
+    // is_plugin_active() only checks per-blog activation. On multisite the
+    // free plugin can also be Network-Activated, which is_plugin_active() does
+    // not detect — without is_plugin_active_for_network() we'd miss the
+    // conflict and the user would see two BrikPanel menus colliding silently.
+    $conflict = is_plugin_active($free_plugin)
+        || ( is_multisite() && is_plugin_active_for_network($free_plugin) );
+
+    if ( $conflict ) {
+        echo '<div class="notice notice-error brikpanel-notice" style="border-left-color:#dc3232 !important;">
 <p><strong>Warning:</strong> Both <code>BrikPanel Free</code> and <code>BrikPanel Premium</code> versions are active. Please leave only one active to avoid conflicts.</p></div>';
     }
 }

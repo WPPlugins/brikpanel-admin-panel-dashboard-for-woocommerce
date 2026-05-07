@@ -410,9 +410,10 @@ function brikpanel_settings_fields() {
                 'weight'      => __('Shipping weight', 'brikpanel'),
                 'dimensions'  => __('Shipping dimensions', 'brikpanel'),
                 'seo'         => __('SEO settings', 'brikpanel'),
+                'attributes'  => __('Product attributes (specs)', 'brikpanel'),
                 'variations'  => __('Variations (sizes/colors)', 'brikpanel'),
             ],
-            'default'  => ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'variations'],
+            'default'  => ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'attributes', 'variations'],
         ],
         [
             'name'     => __('Third-party plugin metaboxes', 'brikpanel'),
@@ -968,7 +969,16 @@ add_action( 'admin_head', function () {
         border: 1px solid #e3e3e3;
         border-radius: .75rem;
         box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-        overflow: hidden;
+        /* `overflow: visible` so absolutely-positioned popups inside a card
+           (e.g. the WC Iris color picker on the Appearance section) can
+           extend past the card's rounded bottom edge instead of being
+           clipped. Form-table rows have transparent backgrounds, so
+           dropping the clip doesn't expose any corner artefacts. */
+        overflow: visible;
+    }
+    /* Make sure the picker layers above following cards / the save bar. */
+    .bp-settings-card .iris-picker {
+        z-index: 1000;
     }
     .bp-settings-card__header {
         padding: 1rem 1.5rem .75rem;
@@ -1380,6 +1390,24 @@ add_action( 'admin_head', function () {
         color: #ffffff !important;
         box-shadow: inset 0 -1px 0 rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.1), 0 0 0 2px rgba(48,48,48,.2) !important;
     }
+    /* Disabled state — without this, WC's `disabled` attribute leaves the
+       button visually identical to the active one, so users see what looks
+       like a working button and click it expecting it to save. */
+    #wpbody-content .wrap form#mainform p.submit .button-primary:disabled,
+    #wpbody-content .wrap form#mainform p.submit button.is-primary:disabled,
+    #wpbody-content .wrap form#mainform p.submit input[type="submit"].button-primary:disabled,
+    #wpbody-content .wrap form#mainform p.submit .woocommerce-save-button:disabled,
+    #wpbody-content .wrap form#mainform p.submit .button-primary[disabled],
+    #wpbody-content .wrap form#mainform p.submit button.is-primary[disabled],
+    #wpbody-content .wrap form#mainform p.submit .woocommerce-save-button[disabled] {
+        background: #b5b5b5 !important;
+        background-color: #b5b5b5 !important;
+        border-color: #b5b5b5 !important;
+        color: #ffffff !important;
+        cursor: not-allowed !important;
+        box-shadow: none !important;
+        opacity: 1 !important;
+    }
 
     /* ------------------------------------------------------------------
      * Branded save toast
@@ -1415,6 +1443,26 @@ add_action( 'admin_head', function () {
         }
     }
     </style>
+    <script>
+    /* Always allow saving on the BrikPanel tab. WC 10+ ships the submit
+       button with `disabled` and only flips it on after the form goes dirty,
+       which is confusing on a settings screen — users expect a save button
+       to always be clickable. Re-saving with no changes is a no-op for
+       update_option(), so this has no side effects. */
+    (function () {
+        function enableSaveBtn() {
+            document.querySelectorAll('.woocommerce-save-button').forEach(function (btn) {
+                btn.removeAttribute('disabled');
+                btn.disabled = false;
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', enableSaveBtn);
+        } else {
+            enableSaveBtn();
+        }
+    })();
+    </script>
     <?php
 }, 20 );
 

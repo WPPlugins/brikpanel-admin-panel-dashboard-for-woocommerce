@@ -430,6 +430,12 @@ function brikpanel_enqueue_global_assets() {
     if ( ! current_user_can( 'manage_woocommerce' ) ) {
         return;
     }
+    // brikpanel-navigation.css hides the native #adminmenu so our custom nav
+    // can replace it. Network Admin and User Admin don't render the custom
+    // nav, so loading the CSS there blanks out the super-admin sidebar.
+    if ( is_network_admin() || is_user_admin() ) {
+        return;
+    }
 
     wp_enqueue_script(
         'brikpanel_search_scripts',
@@ -656,14 +662,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.5'
+            BRIKPANEL_VERSION . '.6'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery', 'jquery-ui-sortable'],
-            BRIKPANEL_VERSION . '.5',
+            BRIKPANEL_VERSION . '.8',
             true
         );
 
@@ -1125,7 +1131,11 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'on_backorder'     => __('On backorder', 'brikpanel'),
                 'cost_of_goods'    => __('Cost of goods', 'brikpanel'),
                 'cogs'             => __('COGS', 'brikpanel'),
+                'inherit_parent'        => __('(parent)', 'brikpanel'),
+                'inherit_parent_named'  => __('(parent: %s)', 'brikpanel'),
                 'add_new'          => __('Add new', 'brikpanel'),
+                'publish'          => __('Publish', 'brikpanel'),
+                'save'             => __('Save', 'brikpanel'),
                 'schedule_start'   => __('Schedule start', 'brikpanel'),
                 'schedule_end'     => __('Schedule end', 'brikpanel'),
                 'schedule_hint'    => __('Optional — leave empty to keep the sale active indefinitely.', 'brikpanel'),
@@ -1224,7 +1234,12 @@ add_filter( 'admin_body_class', 'brikpanel_admin_body_class' );
 // EXPENSES PAGE ASSETS
 // =============================================================================
 function brikpanel_enqueue_expenses_assets( $hook ) {
-    if ( $hook !== 'woocommerce_page_brikpanel-expenses' ) {
+    // The hook prefix depends on where Expenses is registered:
+    //   - toplevel_page_brikpanel-expenses     (vendor master toggle off)
+    //   - vendors_page_brikpanel-expenses      (registered as a Vendors submenu)
+    //   - woocommerce_page_brikpanel-expenses  (legacy WC submenu — pre-relocation)
+    // Match any of them with a tail check.
+    if ( strpos( (string) $hook, 'brikpanel-expenses' ) === false ) {
         return;
     }
 

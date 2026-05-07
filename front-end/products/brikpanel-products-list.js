@@ -41,6 +41,12 @@
     };
 
     var searchTimer = null;
+    // In-flight fetchProducts() request. Tracked so a rapid filter/sort change
+    // (e.g. picking a category, then immediately switching the sort dropdown
+    // before the first request returns) aborts the now-stale request instead
+    // of being silently dropped — without this the dropdown shows the new
+    // value while the table renders the old query's results.
+    var currentFetchXhr = null;
 
     // =========================================================================
     // PROGRESS BAR
@@ -436,14 +442,6 @@
             toggleStatus(id);
         });
 
-        // Click row to go to edit page (excluding clicks on the product name link,
-        // which is a real <a> and handles its own navigation / new-tab behavior).
-        $(document).on('click', '.brikpanel-pl-row', function (e) {
-            if ($(e.target).closest('input, button, a, .brikpanel-pl-editable, .brikpanel-pl-actions-cell, .brikpanel-pl-status-badge, .brikpanel-pl-stock-badge, .brikpanel-pl-product-name-link, .brikpanel-pl-cat-more').length) return;
-            var url = $(this).data('edit-url');
-            if (url) window.location.href = url;
-        });
-
         // Keyboard shortcut: Escape to close drawer
         $(document).on('keydown', function (e) {
             if (e.key === 'Escape' && $('#bpl-drawer').hasClass('open')) {
@@ -615,15 +613,28 @@
         }
     }
 
-    function fetchProducts() {
-        if (state.loading) return;
+    function fetchProducts(silent) {
+        // Abort any in-flight request — its response would render stale data
+        // for the previous filter/sort and overwrite whatever we're about to
+        // load. The aborted request's error handler short-circuits on
+        // textStatus === 'abort' so we don't flash an error toast.
+        if (currentFetchXhr) {
+            try { currentFetchXhr.abort(); } catch (e) {}
+            currentFetchXhr = null;
+        }
+
         state.loading = true;
         showProgress();
 
         var $body = $('#bpl-table-body');
-        $body.html('<tr class="brikpanel-pl-loading-row"><td colspan="' + totalColumnCount() + '"><div class="brikpanel-pl-spinner"></div></td></tr>');
+        // `silent` mode: skip the spinner row so an optimistic local update
+        // (e.g. just-removed rows after a bulk action) stays visible while
+        // the background fetch syncs counts and pagination.
+        if (!silent) {
+            $body.html('<tr class="brikpanel-pl-loading-row"><td colspan="' + totalColumnCount() + '"><div class="brikpanel-pl-spinner"></div></td></tr>');
+        }
 
-        $.ajax({
+        currentFetchXhr = $.ajax({
             url: PL.ajax_url,
             type: 'POST',
             data: {
@@ -638,6 +649,7 @@
                 sort: state.sort
             },
             success: function (res) {
+                currentFetchXhr = null;
                 state.loading = false;
                 hideProgress();
                 if (!res.success) {
@@ -670,7 +682,11 @@
                 // Reset check-all
                 $('#bpl-check-all').prop('checked', false);
             },
-            error: function () {
+            error: function (xhr, textStatus) {
+                // Aborted by a follow-up fetchProducts() — the new request
+                // owns the loading state and UI, so leave them alone.
+                if (textStatus === 'abort') return;
+                currentFetchXhr = null;
                 state.loading = false;
                 hideProgress();
                 $body.html('<tr><td colspan="' + totalColumnCount() + '" class="brikpanel-pl-empty">' + escHtml(PL.i18n.error) + '</td></tr>');
@@ -1603,6 +1619,30 @@
 
         setBulkLoading(true, $btn);
 
+        // Optimistic UI update *before* the AJAX. The success callback can be
+        // skipped if a plugin contaminates the response (PHP notice / DB error
+        // printed before the JSON breaks jQuery's parser → error handler runs
+        // even though the server actually deleted the rows). Doing the local
+        // mutation up front guarantees the UI reflects the user's action; the
+        // background fetch reconciles authoritative state.
+        var inTrashView = (state.status === 'trash');
+        var removesRows =
+            action === 'delete' ||
+            (action === 'trash' && !inTrashView) ||
+            (action === 'restore' && inTrashView);
+        var targetIds = state.selected.slice();
+        if (removesRows) {
+            var idSet = {};
+            targetIds.forEach(function (id) { idSet[id] = true; });
+            var beforeLen = (state.products || []).length;
+            state.products = (state.products || []).filter(function (p) { return !idSet[p.id]; });
+            var actuallyRemoved = beforeLen - state.products.length;
+            state.total = Math.max(0, (state.total || 0) - actuallyRemoved);
+            renderProducts();
+        }
+        state.selected = [];
+        updateBulkBar();
+
         $.ajax({
             url: PL.ajax_url,
             type: 'POST',
@@ -1610,22 +1650,36 @@
                 action: 'brikpanel_bulk_action_products',
                 security: PL.nonce,
                 bulk_action: action,
-                product_ids: state.selected
+                product_ids: targetIds
+            },
+            // Tolerate responses contaminated by upstream PHP output (notices,
+            // DB errors, debug echoes printed before wp_send_json). We strip
+            // anything before the first `{` so jQuery can still parse the JSON
+            // tail instead of bouncing into the error handler.
+            dataType: 'json',
+            dataFilter: function (raw) {
+                if (typeof raw !== 'string') return raw;
+                var i = raw.indexOf('{');
+                return i > 0 ? raw.slice(i) : raw;
             },
             success: function (res) {
                 setBulkLoading(false);
-                if (res.success) {
-                    showToast(res.data.message, 'success');
-                    state.selected = [];
-                    updateBulkBar();
-                    fetchProducts();
+                if (res && res.success) {
+                    showToast(res.data && res.data.message ? res.data.message : '', 'success');
                 } else {
-                    showToast(res.data.message || PL.i18n.error, 'error');
+                    showToast(res && res.data && res.data.message ? res.data.message : PL.i18n.error, 'error');
                 }
+                // Always reconcile with the server — confirms the optimistic
+                // update on success, restores correct rows if the action
+                // partially failed.
+                fetchProducts(true);
             },
             error: function () {
                 setBulkLoading(false);
-                showToast(PL.i18n.error, 'error');
+                // Couldn't even parse a JSON tail. The server may still have
+                // applied the change (the optimistic update is likely correct);
+                // a silent re-fetch is the source of truth either way.
+                fetchProducts(true);
             }
         });
     }
@@ -1648,6 +1702,13 @@
         var $row = $('#bpl-table-body tr[data-id="' + id + '"]');
         $row.addClass('brikpanel-pl-row-deleting');
 
+        // Optimistic local removal — see bulkAction() for why this lives
+        // outside the success callback. We always reconcile via fetchProducts
+        // afterwards so the UI matches the server.
+        state.products = (state.products || []).filter(function (p) { return p.id !== id; });
+        state.total = Math.max(0, (state.total || 0) - 1);
+        $row.fadeOut(300, function () { $(this).remove(); });
+
         $.ajax({
             url: PL.ajax_url,
             type: 'POST',
@@ -1656,21 +1717,22 @@
                 security: PL.nonce,
                 product_id: id
             },
+            dataType: 'json',
+            dataFilter: function (raw) {
+                if (typeof raw !== 'string') return raw;
+                var i = raw.indexOf('{');
+                return i > 0 ? raw.slice(i) : raw;
+            },
             success: function (res) {
-                if (res.success) {
-                    $row.fadeOut(300, function () {
-                        $(this).remove();
-                        showToast(res.data.message, 'success');
-                        fetchProducts();
-                    });
+                if (res && res.success) {
+                    showToast(res.data && res.data.message ? res.data.message : '', 'success');
                 } else {
-                    $row.removeClass('brikpanel-pl-row-deleting');
-                    showToast(res.data.message || PL.i18n.error, 'error');
+                    showToast(res && res.data && res.data.message ? res.data.message : PL.i18n.error, 'error');
                 }
+                fetchProducts(true);
             },
             error: function () {
-                $row.removeClass('brikpanel-pl-row-deleting');
-                showToast(PL.i18n.error, 'error');
+                fetchProducts(true);
             }
         });
     }
@@ -1832,7 +1894,11 @@
             $('[data-status="private"]').remove();
         }
 
-        // Show/hide trash tab
+        // Show/hide trash tab. The badge has to track 0 too — otherwise a
+        // bulk permanent-delete from trash leaves a stale "Trash N" count
+        // even though the rows are gone. We keep the tab visible (with "0")
+        // while the user is actively on the trash view so they don't lose
+        // their place; we drop it only after they've navigated away.
         if (counts.trash > 0) {
             if (!$('[data-count="trash"]').length) {
                 $('.brikpanel-pl-tabs').append(
@@ -1842,6 +1908,10 @@
             } else {
                 $('[data-count="trash"]').text(counts.trash);
             }
+        } else if (state.status === 'trash') {
+            $('[data-count="trash"]').text(0);
+        } else {
+            $('[data-status="trash"]').remove();
         }
     }
 
@@ -1895,10 +1965,25 @@
     // RESTORE & PERMANENT DELETE (trash view)
     // =========================================================================
 
+    // Lenient JSON parser shared by the per-row trash actions — strips any
+    // PHP-printed garbage (notices, deprecations, DB errors) that comes
+    // before the JSON body so we don't lose the success path.
+    var lenientJsonFilter = function (raw) {
+        if (typeof raw !== 'string') return raw;
+        var i = raw.indexOf('{');
+        return i > 0 ? raw.slice(i) : raw;
+    };
+
     $(document).on('click', '.brikpanel-pl-action-restore', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        var id = parseInt($(this).closest('tr').data('id'));
+        var $row = $(this).closest('tr');
+        var id = parseInt($row.data('id'));
+        // Optimistic: drop the row and decrement total before the round-trip
+        // so a contaminated response can't strand the user on stale UI.
+        state.products = (state.products || []).filter(function (p) { return p.id !== id; });
+        state.total = Math.max(0, (state.total || 0) - 1);
+        $row.fadeOut(200, function () { $(this).remove(); });
         $.ajax({
             url: PL.ajax_url,
             type: 'POST',
@@ -1908,11 +1993,16 @@
                 bulk_action: 'restore',
                 product_ids: [id]
             },
+            dataType: 'json',
+            dataFilter: lenientJsonFilter,
             success: function (res) {
-                if (res.success) {
+                if (res && res.success) {
                     showToast(PL.i18n.restored, 'success');
-                    fetchProducts();
                 }
+                fetchProducts(true);
+            },
+            error: function () {
+                fetchProducts(true);
             }
         });
     });
@@ -1920,8 +2010,13 @@
     $(document).on('click', '.brikpanel-pl-action-delete-perm', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        var id = parseInt($(this).closest('tr').data('id'));
+        var $row = $(this).closest('tr');
+        var id = parseInt($row.data('id'));
         if (!confirm(PL.i18n.confirm_permanent_delete)) return;
+        // Optimistic UI update before the AJAX — see bulkAction() for why.
+        state.products = (state.products || []).filter(function (p) { return p.id !== id; });
+        state.total = Math.max(0, (state.total || 0) - 1);
+        $row.fadeOut(200, function () { $(this).remove(); });
         $.ajax({
             url: PL.ajax_url,
             type: 'POST',
@@ -1931,11 +2026,16 @@
                 bulk_action: 'delete',
                 product_ids: [id]
             },
+            dataType: 'json',
+            dataFilter: lenientJsonFilter,
             success: function (res) {
-                if (res.success) {
+                if (res && res.success) {
                     showToast(PL.i18n.deleted_permanently, 'success');
-                    fetchProducts();
                 }
+                fetchProducts(true);
+            },
+            error: function () {
+                fetchProducts(true);
             }
         });
     });

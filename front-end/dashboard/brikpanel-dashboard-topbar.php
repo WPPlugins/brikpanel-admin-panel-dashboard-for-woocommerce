@@ -72,6 +72,13 @@ class Brikpanel_Dashboard_Topbar {
         if ( wp_doing_ajax() ) {
             return false;
         }
+        // Network Admin and User Admin are not per-site contexts — the topbar
+        // would show the main blog's site name, link to a subsite-scoped
+        // dashboard, and overlay the super-admin chrome. Stay out of those
+        // contexts entirely.
+        if ( is_network_admin() || is_user_admin() ) {
+            return false;
+        }
         if ( ! current_user_can( 'manage_woocommerce' ) && ! current_user_can( 'manage_options' ) ) {
             return false;
         }
@@ -271,6 +278,12 @@ class Brikpanel_Dashboard_Topbar {
                             </a>
                         </div>
                     </div>
+
+                    <?php
+                    if ( class_exists( 'Brikpanel_BrikControl' ) ) {
+                        Brikpanel_BrikControl::instance()->render_topbar_button();
+                    }
+                    ?>
 
                     <?php $this->render_cache_clear_button(); ?>
 

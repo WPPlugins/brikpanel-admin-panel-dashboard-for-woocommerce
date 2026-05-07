@@ -197,6 +197,15 @@
 .brikpanel-pe-attr-input-container{position:relative}
 .brikpanel-pe-attr-term-suggestions{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:.125rem}
 
+/* Product attributes (specs) card — independent from variations */
+#bpe-attr-card .brikpanel-pe-help-text{margin:-.25rem 0 .75rem;font-size:.75rem;color:var(--pe-text-secondary)}
+#bpe-attr-list{display:flex;flex-direction:column;gap:.25rem}
+.brikpanel-pe-attr-row{position:relative}
+.brikpanel-pe-attr-row .brikpanel-pe-tag-group{margin-bottom:.5rem}
+.brikpanel-pe-attr-row .brikpanel-pe-tag-group>label{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.brikpanel-pe-attr-remove{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;background:transparent;border:1px solid var(--pe-border);border-radius:50%;cursor:pointer;color:var(--pe-text-muted);font-size:14px;line-height:1;padding:0;transition:color .1s ease,border-color .1s ease,background .1s ease;font-weight:400}
+.brikpanel-pe-attr-remove:hover{color:var(--pe-error);border-color:var(--pe-error);background:rgba(215,44,13,.06)}
+
 /* Select styling */
 .brikpanel-pe-select{width:100%;padding:.625rem .75rem;font-size:.875rem;color:var(--pe-text);background:var(--pe-card);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center}
 .brikpanel-pe-select:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
@@ -489,6 +498,26 @@
 
 /* 3-column row for dimensions */
 .brikpanel-pe-row-3{grid-template-columns:1fr 1fr 1fr}
+
+/* COGS + Vendor row — equal halves so cost and supplier read as one unit.
+   The vendor SKU row sits below it, occupying only the right column to
+   visually tie itself to the vendor select above. */
+.brikpanel-pe-row-cogs-vendor{margin-bottom:.5rem}
+.brikpanel-pe-row-cogs-vendor .brikpanel-pe-field{margin-bottom:0}
+.brikpanel-pe-vendor-sku-row{margin-bottom:0}
+.brikpanel-pe-vendor-sku-row > .brikpanel-pe-field:first-child{display:none}
+.brikpanel-pe-vendor-sku-row > .brikpanel-pe-field:last-child{grid-column:2 / 3}
+
+/* Vendor select — slim variant of the standard select. Used inside the
+   COGS card, the variations table, and stock orders. */
+.brikpanel-pe-vendor-select{font-size:.875rem;line-height:1.4}
+
+/* Variations table vendor column — kept narrow so the table stays readable.
+   The column is still wide enough for "(parent: Acme Wholesale Co.)". */
+.brikpanel-pe-var-table .bpe-var-vendor-th,
+.brikpanel-pe-var-table .var-vendor-cell{min-width:140px;max-width:200px}
+.brikpanel-pe-var-table .var-vendor{width:100%;padding:.375rem .5rem;font-size:.8125rem;border:1px solid var(--pe-input-border);border-radius:.375rem;background:#fff;line-height:1.3;transition:border-color .15s,box-shadow .15s}
+.brikpanel-pe-var-table .var-vendor:focus{outline:none;border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
 
 /* SEO Preview */
 .brikpanel-pe-seo-preview{border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);padding:.75rem;margin-bottom:1rem;background:#fafafa;font-family:Arial,sans-serif}

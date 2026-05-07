@@ -1412,6 +1412,12 @@ class Brikpanel_Products_List {
             wp_send_json_error(['message' => __('Invalid request.', 'brikpanel')]);
         }
 
+        // Buffer everything wp_delete_post / wp_trash_post (and any third-party
+        // hooks like cache plugins) might echo. A stray PHP notice or DB error
+        // ahead of wp_send_json_* poisons the JSON body and breaks the client
+        // success path.
+        ob_start();
+
         $count = 0;
         foreach ($product_ids as $pid) {
             if (!$pid || !current_user_can('edit_post', $pid)) continue;
@@ -1442,6 +1448,25 @@ class Brikpanel_Products_List {
             }
         }
 
+        // Bust wp_count_posts() cache so the silent fetch that follows this
+        // request returns fresh tab counters. WP normally invalidates these
+        // via _transition_post_status, but persistent object caches and some
+        // hosting setups miss the invalidation, leaving the user staring at
+        // stale "Trash 6" badges after the rows themselves have updated.
+        if (function_exists('_count_posts_cache_key')) {
+            $cache_keys = [
+                _count_posts_cache_key('product', 'readable'),
+                _count_posts_cache_key('product', ''),
+            ];
+            foreach (array_unique(array_filter($cache_keys)) as $cache_key) {
+                wp_cache_delete($cache_key, 'counts');
+            }
+        }
+
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
         wp_send_json_success([
             'message' => sprintf(
                 /* translators: %d: number of products affected */
@@ -1467,12 +1492,32 @@ class Brikpanel_Products_List {
 
         $status = get_post_status($product_id);
 
+        // Capture any output emitted by delete/trash hooks (cache plugins,
+        // PHP notices) so it cannot corrupt the JSON response body.
+        ob_start();
+
         if ($status === 'trash') {
             wp_delete_post($product_id, true);
             $message = __('Product permanently deleted.', 'brikpanel');
         } else {
             wp_trash_post($product_id);
             $message = __('Product moved to trash.', 'brikpanel');
+        }
+
+        // Same count-cache busting as ajax_bulk_action — keep tab badges in
+        // sync when persistent object caches miss the core invalidation.
+        if (function_exists('_count_posts_cache_key')) {
+            $cache_keys = [
+                _count_posts_cache_key('product', 'readable'),
+                _count_posts_cache_key('product', ''),
+            ];
+            foreach (array_unique(array_filter($cache_keys)) as $cache_key) {
+                wp_cache_delete($cache_key, 'counts');
+            }
+        }
+
+        if (ob_get_level() > 0) {
+            ob_end_clean();
         }
 
         wp_send_json_success(['message' => $message]);

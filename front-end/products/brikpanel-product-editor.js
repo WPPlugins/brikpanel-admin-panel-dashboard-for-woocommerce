@@ -26,6 +26,7 @@
         initInlineEdit();
         initTags();
         initSaleDates();
+        initAttributes();
         loadExistingData();
     }
 
@@ -99,6 +100,25 @@
         // Beforeunload warning
         $(window).on('beforeunload', function () {
             if (state.dirty) return true;
+        });
+
+        // Vendor selector reactivity:
+        //   1. Hide / show the parent's "Vendor SKU" row depending on whether
+        //      a real vendor is selected (no point in collecting an SKU under
+        //      "None"). Hidden via `[hidden]` so screen readers also skip it.
+        //   2. When the parent vendor changes, refresh the inherit-label of
+        //      every variation row's vendor select so "(parent: Acme …)" stays
+        //      accurate without a full re-render of the table.
+        $(document).on('change', '#bpe-vendor', function () {
+            var $sel = $(this);
+            var newId = parseInt($sel.val(), 10) || 0;
+            var newName = $sel.find('option:selected').text();
+            $('.brikpanel-pe-vendor-sku-row').prop('hidden', newId === 0);
+            productData.parent_vendor_id = newId;
+            var inherit = newId === 0
+                ? (PE.i18n.inherit_parent || '(parent)')
+                : (PE.i18n.inherit_parent_named || '(parent: %s)').replace('%s', newName);
+            $('.var-vendor option[value="0"]').text(inherit);
         });
     }
 
@@ -197,9 +217,12 @@
         // toggle is on — each variation row already carries its own price,
         // sale schedule, stock qty, stock status and SKU, so the top-level
         // fields are dead inputs in that mode and must not block submit.
+        // Also hide the Product attributes (specs) card so users don't get
+        // confused between variation attributes and spec attributes — the
+        // variations wizard handles attribute editing in that mode.
         function syncVariableMode() {
             var isVar = $('#bpe-var-toggle').is(':checked');
-            $('#bpe-pricing-card, #bpe-inventory-card').toggle(!isVar);
+            $('#bpe-pricing-card, #bpe-inventory-card, #bpe-attr-card').toggle(!isVar);
         }
         $('#bpe-var-toggle').on('change', syncVariableMode);
         syncVariableMode();
@@ -738,6 +761,86 @@
         return e;
     }
 
+    /* ====== Product Attributes (specs — independent from variations) ====== */
+    function initAttributes() {
+        var $card = $('#bpe-attr-card');
+        if (!$card.length) return;
+
+        var $list = $('#bpe-attr-list');
+
+        // Wire up the taxonomy attribute selector. Selecting an option appends
+        // a tag-group pre-filled with that taxonomy's terms.
+        $('#bpe-attr-select').on('change', function () {
+            var name = this.value;
+            if (!name) return;
+            var $opt = $(this).find(':selected');
+            var taxonomy = $opt.attr('data-taxonomy') || '';
+            var rawTerms = $opt.attr('data-terms');
+            var terms = [];
+            if (rawTerms) { try { terms = JSON.parse(rawTerms) || []; } catch (e) { terms = []; } }
+            if (attributeExistsInList(name)) { this.value = ''; return; }
+            $list.append(createAttributeRow(name, terms, taxonomy));
+            this.value = '';
+            state.dirty = true;
+        });
+
+        // Wire up the "Add" button for new custom (non-taxonomy) attributes.
+        var $newName = $('#bpe-attr-new-name');
+        $('#bpe-attr-add').on('click', function () {
+            var name = $.trim($newName.val());
+            if (!name || attributeExistsInList(name)) { $newName.focus(); return; }
+            $list.append(createAttributeRow(name, [], ''));
+            $newName.val('').focus();
+            state.dirty = true;
+        });
+        $newName.on('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); $('#bpe-attr-add').click(); }
+        });
+    }
+
+    function attributeExistsInList(name) {
+        var lower = String(name).toLowerCase();
+        var found = false;
+        $('#bpe-attr-list .brikpanel-pe-tag-group').each(function () {
+            if (String($(this).attr('data-attr-name') || '').toLowerCase() === lower) found = true;
+        });
+        return found;
+    }
+
+    /* Wraps createTagGroup with a remove-attribute button so users can drop a
+       whole spec from the product without clearing every tag manually. */
+    function createAttributeRow(name, defaults, taxonomy) {
+        var $row = $('<div class="brikpanel-pe-attr-row">');
+        var $group = createTagGroup(name, defaults, taxonomy);
+        var $remove = $('<button type="button" class="brikpanel-pe-attr-remove" aria-label="' + esc(PE.i18n.remove || 'Remove') + '" title="' + esc(PE.i18n.remove || 'Remove') + '">&times;</button>');
+        $remove.on('click', function () {
+            $row.remove();
+            state.dirty = true;
+        });
+        $group.find('> label').first().append($remove);
+        $row.append($group);
+        return $row;
+    }
+
+    function collectNonVariationAttributes() {
+        var a = [], seen = {};
+        $('#bpe-attr-list .brikpanel-pe-tag-group').each(function () {
+            var $g = $(this);
+            var name = $g.attr('data-attr-name');
+            var taxonomy = $g.attr('data-attr-taxonomy') || '';
+            var vals = [];
+            $g.find('.brikpanel-pe-tag').each(function () {
+                vals.push($(this).clone().children().remove().end().text().trim());
+            });
+            if (!name || !vals.length) return;
+            var key = String(name).toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            a.push({ name: name, values: vals, taxonomy: taxonomy });
+        });
+        return a;
+    }
+
     function showVarStep(s) { $('.brikpanel-pe-var-step').hide(); $('.brikpanel-pe-var-step[data-step="' + s + '"]').show(); }
 
     function collectAttributes() {
@@ -799,10 +902,17 @@
 
     function renderVarTable() {
         var $tb = $('#bpe-var-table-body').empty(), sep = PE.decimal_sep || ',';
-        var hasCogs = productData.cogs_enabled || false;
+        var hasCogs   = productData.cogs_enabled || false;
+        var hasVendor = !!productData.vendor_field_enabled;
+        var vendorOpts = Array.isArray(productData.vendor_options) ? productData.vendor_options : [];
+        var parentVendorId = productData.parent_vendor_id || 0;
+        var parentVendorName = '';
+        for (var pi = 0; pi < vendorOpts.length; pi++) {
+            if (vendorOpts[pi].id === parentVendorId) { parentVendorName = vendorOpts[pi].name; break; }
+        }
         var extras = productData.variation_extras || {};
-        // colspan for the extras row — main row has 9 base cols + optional cogs + image
-        var baseCols = 9 + (hasCogs ? 1 : 0) + 1; // +1 expander toggle cell
+        // colspan for the extras row — main row has 9 base cols + optional cogs + optional vendor + image
+        var baseCols = 9 + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 1; // +1 expander toggle cell
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
@@ -811,6 +921,21 @@
             var varStatus = v.stock_status || 'instock';
             var imgCellHtml = buildVarImageCell(v.images, idx);
             var cogsTd = hasCogs ? '<td><input type="text" class="var-cogs" value="' + esc(cogsv) + '" data-price="1" placeholder="0' + sep + '00"></td>' : '';
+            // Vendor select per variation. The "(parent)" option keeps cells
+            // visually clean when most variations share the parent vendor.
+            var vendorTd = '';
+            if (hasVendor) {
+                var vid = parseInt(v.vendor_id, 10) || 0;
+                var inheritLabel = parentVendorName
+                    ? (PE.i18n.inherit_parent_named || '(parent: %s)').replace('%s', parentVendorName)
+                    : (PE.i18n.inherit_parent || '(parent)');
+                var opts = '<option value="0"' + (vid === 0 ? ' selected' : '') + '>' + esc(inheritLabel) + '</option>';
+                for (var oi = 0; oi < vendorOpts.length; oi++) {
+                    var o = vendorOpts[oi];
+                    opts += '<option value="' + o.id + '"' + (vid === o.id ? ' selected' : '') + '>' + esc(o.name) + '</option>';
+                }
+                vendorTd = '<td class="var-vendor-cell"><select class="var-vendor brikpanel-pe-vendor-select">' + opts + '</select></td>';
+            }
             var statusTd = '<td><select class="var-stock-status">' +
                 '<option value="instock"' + (varStatus === 'instock' ? ' selected' : '') + '>' + (PE.i18n.in_stock || 'In stock') + '</option>' +
                 '<option value="outofstock"' + (varStatus === 'outofstock' ? ' selected' : '') + '>' + (PE.i18n.out_of_stock || 'Out of stock') + '</option>' +
@@ -830,6 +955,7 @@
                 '<td><input type="number" class="var-stock" value="' + esc('' + stk) + '" min="0" placeholder="0"></td>' +
                 statusTd +
                 cogsTd +
+                vendorTd +
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
                 '<td>' + imgCellHtml + '</td></tr>');
             if (hasExtra) {
@@ -987,6 +1113,16 @@
         data.stock_quantity = $('#bpe-stock').val();
         data.stock_status = $('#bpe-stock-status').val() || 'instock';
         data.cogs_value = parsePrice($('#bpe-cogs').val() || '', sep);
+
+        // Parent product vendor (only when the editor field is rendered).
+        // The select has name="bp_vendor_id" so it would also be picked up
+        // by a native form submit — we still send it explicitly because the
+        // editor uses a manual JSON payload, not form serialization.
+        var $bpVendor = $('#bpe-vendor');
+        if ($bpVendor.length) {
+            data.bp_vendor_id  = parseInt($bpVendor.val(), 10) || 0;
+            data.bp_vendor_sku = ($('#bpe-vendor-sku').val() || '').trim();
+        }
         data.weight = $('#bpe-weight-toggle').is(':checked') ? parsePrice($('#bpe-weight').val(), sep) : '';
 
         // Dimensions
@@ -1160,6 +1296,15 @@
         });
         data.__flat_extra_pairs = flattened;
 
+        // Send the non-variation (spec) attributes only when the section is
+        // visible. We hide it when the variations toggle is on (specs are
+        // managed elsewhere in that mode), so omitting the key tells the
+        // server "section not posted — leave existing attributes alone" and
+        // toggling variations on/off does not wipe spec data.
+        if ($('#bpe-attr-card').length && !$('#bpe-var-toggle').is(':checked')) {
+            data.non_variation_attributes = JSON.stringify(collectNonVariationAttributes());
+        }
+
         if (isVar) {
             data.attributes = JSON.stringify(state.varAttributes);
             var tv = [];
@@ -1178,6 +1323,11 @@
                     image_ids: (v.images || []).map(function(img) { return img.id; }) };
                 var $cogsInput = $(this).find('.var-cogs');
                 if ($cogsInput.length) varObj.cogs_value = parsePrice($cogsInput.val(), sep);
+                var $varVendor = $(this).find('.var-vendor');
+                if ($varVendor.length) {
+                    varObj.vendor_id  = parseInt($varVendor.val(), 10) || 0;
+                    varObj.vendor_sku = v.vendor_sku || '';
+                }
                 tv.push(varObj);
             });
             data.variations = JSON.stringify(tv);
@@ -1346,6 +1496,17 @@
         }
         if (productData.is_downloadable) {
             $('#bpe-weight-card, #bpe-dims-card').hide();
+        }
+        // Hydrate the Product attributes (specs) card if the section is
+        // visible. Independent from variations — runs for simple AND variable
+        // products.
+        if (productData.non_variation_attributes && productData.non_variation_attributes.length) {
+            var $aList = $('#bpe-attr-list');
+            if ($aList.length) {
+                productData.non_variation_attributes.forEach(function (attr) {
+                    $aList.append(createAttributeRow(attr.name, attr.values || [], attr.taxonomy || ''));
+                });
+            }
         }
         if (productData.is_variable && productData.attributes && productData.attributes.length) {
             state.varAttributes = productData.attributes;

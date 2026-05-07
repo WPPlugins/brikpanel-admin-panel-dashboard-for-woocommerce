@@ -21,7 +21,10 @@ class Brikpanel_Expenses {
 	const TABLE       = 'brikpanel_expenses';
 
 	public function __construct() {
-		add_action( 'admin_menu', [ $this, 'register_page' ] );
+		// Priority 11 so this hook runs after Brikpanel_Vendors (10) when the
+		// master toggle is on — guarantees the parent slug exists by the time
+		// we register the submenu, even though WP doesn't strictly require it.
+		add_action( 'admin_menu', [ $this, 'register_page' ], 11 );
 		add_action( 'wp_ajax_brikpanel_expenses_list',   [ $this, 'ajax_list' ] );
 		add_action( 'wp_ajax_brikpanel_expenses_save',   [ $this, 'ajax_save' ] );
 		add_action( 'wp_ajax_brikpanel_expenses_delete', [ $this, 'ajax_delete' ] );
@@ -32,10 +35,21 @@ class Brikpanel_Expenses {
 	// =========================================================================
 
 	public function register_page() {
+		// Operational Expenses is fully scoped to the Vendors module — it
+		// lives as a submenu of the Vendors top-level menu and disappears
+		// entirely when the vendor master toggle is off. AJAX handlers stay
+		// registered so previously-saved data isn't orphaned, but there's no
+		// surface to reach the page from until the user re-enables vendors.
+		if (
+			! class_exists( 'Brikpanel_Vendors' )
+			|| 'yes' !== get_option( 'brikpanel_vendors_enabled', 'no' )
+		) {
+			return;
+		}
 		add_submenu_page(
-			'woocommerce',
-			__( 'Expenses', 'brikpanel' ),
-			__( 'Expenses', 'brikpanel' ),
+			Brikpanel_Vendors::PAGE_SLUG,
+			__( 'Operational Expenses', 'brikpanel' ),
+			__( 'Operational Expenses', 'brikpanel' ),
 			'manage_woocommerce',
 			self::PAGE_SLUG,
 			[ $this, 'render_page' ]

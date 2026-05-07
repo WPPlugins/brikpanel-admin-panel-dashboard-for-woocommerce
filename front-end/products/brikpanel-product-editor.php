@@ -266,6 +266,14 @@ class Brikpanel_Product_Editor {
             $variation_extras = $this->capture_wc_variation_fields($product, $variation_ids);
         }
 
+        // Vendor integration — gated on a settings toggle. Resolved up front
+        // so both the JS payload below and the COGS card render later can
+        // read the same values without re-querying.
+        $bp_vendor_field_on = class_exists('Brikpanel_Vendor_Product_Editor') && Brikpanel_Vendor_Product_Editor::vendor_field_enabled();
+        $bp_vendor_options  = $bp_vendor_field_on ? Brikpanel_Vendor_Product_Editor::active_options() : [];
+        $bp_current_vendor  = $bp_vendor_field_on && $product_id ? (int) get_post_meta($product_id, '_brikpanel_vendor_id', true) : 0;
+        $bp_current_v_sku   = $bp_vendor_field_on && $product_id ? (string) get_post_meta($product_id, '_brikpanel_vendor_sku', true) : '';
+
         // JS data for existing product
         $js_data = wp_json_encode([
             'id'                => $product_id,
@@ -273,6 +281,7 @@ class Brikpanel_Product_Editor {
             'product_type'      => $product_type_current,
             'type_selector'     => $product_type_selector_enabled,
             'attributes'        => $data['attributes'],
+            'non_variation_attributes' => $data['non_variation_attributes'],
             'variations'        => $data['variations'],
             'gallery'           => $data['gallery'],
             'global_attributes' => $global_attributes,
@@ -282,6 +291,11 @@ class Brikpanel_Product_Editor {
             'all_tags'          => array_values($all_tags),
             'cogs_enabled'      => $cogs_enabled,
             'variation_extras'  => $variation_extras,
+            // Empty array when the toggle is off so the JS dropdown renderer
+            // skips the column without extra checks.
+            'vendor_field_enabled' => $bp_vendor_field_on,
+            'vendor_options'       => $bp_vendor_field_on ? array_map(static fn($k, $v) => ['id' => (int) $k, 'name' => (string) $v], array_keys($bp_vendor_options), $bp_vendor_options) : [],
+            'parent_vendor_id'     => $bp_vendor_field_on ? (int) $bp_current_vendor : 0,
         ]);
 
         // Pre-compute the "Additional product data" card once so we can echo
@@ -418,7 +432,19 @@ class Brikpanel_Product_Editor {
                         </ul>
                     </div>
                     <button type="button" class="brikpanel-pe-btn primary" id="bpe-publish">
-                        <?php echo $is_edit && in_array($data['status'], ['publish', 'private'], true) || $is_password ? esc_html__('Update', 'brikpanel') : esc_html__('Save', 'brikpanel'); ?>
+                        <?php
+                        // Existing live (or password-protected) product → Update.
+                        // Brand-new product with the default Published status →
+                        // Publish (clicking actually publishes).
+                        // Anything else (Draft / Private new product) → Save.
+                        if (($is_edit && in_array($data['status'], ['publish', 'private'], true)) || $is_password) {
+                            esc_html_e('Update', 'brikpanel');
+                        } elseif (!$is_edit && $data['status'] === 'publish') {
+                            esc_html_e('Publish', 'brikpanel');
+                        } else {
+                            esc_html_e('Save', 'brikpanel');
+                        }
+                        ?>
                     </button>
                 </div>
             </div>
@@ -507,17 +533,59 @@ class Brikpanel_Product_Editor {
                 </div>
                 <?php endif; ?>
 
+                <?php
+                // Cost of goods + Vendor are visually one card: vendor sits to
+                // the right of cost so admins can answer both questions
+                // ("how much does this cost me?" + "from whom?") in one
+                // glance. The four `$bp_vendor_*` variables are resolved at
+                // the top of render_page() so this block just consumes them.
+                ?>
                 <?php if ($cogs_enabled) : ?>
-                <!-- Cost of Goods -->
+                <!-- Cost of Goods + Vendor -->
                 <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-field">
-                        <label for="bpe-cogs"><?php esc_html_e('Cost of goods', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pe-input-group">
-                            <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
-                            <input type="text" id="bpe-cogs" value="<?php echo esc_attr($cogs_val); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
+                    <div class="brikpanel-pe-row<?php echo $bp_vendor_field_on ? ' brikpanel-pe-row-cogs-vendor' : ''; ?>">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-cogs"><?php esc_html_e('Cost of goods', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pe-input-group">
+                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                <input type="text" id="bpe-cogs" value="<?php echo esc_attr($cogs_val); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
+                            </div>
                         </div>
-                        <p class="brikpanel-pe-help-text"><?php esc_html_e('The cost you pay for this product. Used to calculate profit margins.', 'brikpanel'); ?></p>
+                        <?php if ($bp_vendor_field_on) : ?>
+                        <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
+                            <label for="bpe-vendor">
+                                <?php esc_html_e('Vendor', 'brikpanel'); ?>
+                            </label>
+                            <select id="bpe-vendor" class="brikpanel-pe-select brikpanel-pe-vendor-select" name="bp_vendor_id" data-vendor-current="<?php echo esc_attr((string) $bp_current_vendor); ?>">
+                                <option value="0"><?php esc_html_e('— None —', 'brikpanel'); ?></option>
+                                <?php foreach ($bp_vendor_options as $v_id => $v_name) : ?>
+                                    <option value="<?php echo esc_attr((string) $v_id); ?>" <?php selected($bp_current_vendor, $v_id); ?>><?php echo esc_html($v_name); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
                     </div>
+                    <?php if ($bp_vendor_field_on) : ?>
+                    <div class="brikpanel-pe-row brikpanel-pe-row-cogs-vendor brikpanel-pe-vendor-sku-row" <?php echo $bp_current_vendor === 0 ? 'hidden' : ''; ?>>
+                        <div class="brikpanel-pe-field"><!-- spacer to keep alignment with COGS column --></div>
+                        <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
+                            <label for="bpe-vendor-sku">
+                                <?php esc_html_e('Vendor SKU', 'brikpanel'); ?>
+                                <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('The supplier\'s product code. Optional — used by stock orders to match this product on incoming POs.', 'brikpanel'); ?>">?</span>
+                            </label>
+                            <input type="text" id="bpe-vendor-sku" name="bp_vendor_sku" value="<?php echo esc_attr($bp_current_v_sku); ?>" placeholder="<?php esc_attr_e('Optional', 'brikpanel'); ?>">
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <p class="brikpanel-pe-help-text">
+                        <?php
+                        if ($bp_vendor_field_on) {
+                            esc_html_e('What this product costs you, and where you buy it from. Used in profit calculations and stock orders.', 'brikpanel');
+                        } else {
+                            esc_html_e('The cost you pay for this product. Used to calculate profit margins.', 'brikpanel');
+                        }
+                        ?>
+                    </p>
                 </div>
                 <?php endif; ?>
 
@@ -811,6 +879,37 @@ class Brikpanel_Product_Editor {
                 }
                 ?>
 
+                <?php if (in_array('attributes', $visible, true)) : ?>
+                <!-- Product attributes (specs) — independent from variations.
+                     Lets the user manage non-variation attributes (Brand,
+                     Material, Country of origin, …) for both simple and
+                     variable products. Variation attributes stay inside the
+                     variations wizard below. -->
+                <div class="brikpanel-pe-card" id="bpe-attr-card">
+                    <label><?php esc_html_e('Product attributes', 'brikpanel'); ?></label>
+                    <p class="brikpanel-pe-help-text" style="margin-top:0"><?php esc_html_e('Specs that appear on the product page (e.g. Brand, Material). For variation attributes (Size, Color), use the Variations section.', 'brikpanel'); ?></p>
+
+                    <?php if (!empty($global_attributes)) : ?>
+                    <div class="brikpanel-pe-attr-select-wrap">
+                        <select class="brikpanel-pe-attr-select" id="bpe-attr-select">
+                            <option value=""><?php esc_html_e('Select existing attribute…', 'brikpanel'); ?></option>
+                            <?php foreach ($global_attributes as $ga) : ?>
+                                <option value="<?php echo esc_attr($ga['name']); ?>" data-taxonomy="<?php echo esc_attr($ga['taxonomy']); ?>" data-terms="<?php echo esc_attr(wp_json_encode($ga['terms'])); ?>"><?php echo esc_html($ga['name']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="brikpanel-pe-attr-divider"><?php esc_html_e('or create new', 'brikpanel'); ?></div>
+                    <?php endif; ?>
+
+                    <div class="brikpanel-pe-inline-form" style="margin-bottom:.75rem">
+                        <input type="text" id="bpe-attr-new-name" placeholder="<?php esc_attr_e('Attribute name (e.g.: Brand)', 'brikpanel'); ?>">
+                        <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-attr-add"><?php esc_html_e('Add', 'brikpanel'); ?></button>
+                    </div>
+
+                    <div id="bpe-attr-list"></div>
+                </div>
+                <?php endif; ?>
+
                 <?php if (in_array('variations', $visible, true)) : ?>
                 <!-- Variations -->
                 <div class="brikpanel-pe-card" id="bpe-var-card">
@@ -902,6 +1001,7 @@ class Brikpanel_Product_Editor {
                                                 <th><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                                 <?php if ($cogs_enabled) : ?><th><?php esc_html_e('COGS', 'brikpanel'); ?></th><?php endif; ?>
+                                                <?php if ($bp_vendor_field_on) : ?><th class="bpe-var-vendor-th"><?php esc_html_e('Vendor', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('SKU', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Image', 'brikpanel'); ?></th>
                                             </tr>
@@ -954,7 +1054,7 @@ class Brikpanel_Product_Editor {
     // =========================================================================
 
     private function get_visible_sections() {
-        $default = ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'variations'];
+        $default = ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'attributes', 'variations'];
         $visible = get_option('brikpanel_pe_visible_sections');
         if ($visible === false || !is_array($visible)) {
             $visible = $default;
@@ -1701,6 +1801,7 @@ class Brikpanel_Product_Editor {
             'is_variable'       => false,
             'product_type'      => 'simple',
             'attributes'        => [],
+            'non_variation_attributes' => [],
             'variations'        => [],
             'gallery'           => [],
             'seo_title'         => '',
@@ -1740,54 +1841,64 @@ class Brikpanel_Product_Editor {
         }
 
         // Attributes + variations for variable products
-        $attributes_data = [];
-        $variations_data = [];
-        $is_variable     = $product->is_type('variable');
+        $attributes_data           = [];
+        $non_variation_attributes  = [];
+        $variations_data           = [];
+        $is_variable               = $product->is_type('variable');
+
+        // Build a normalized {name, values, taxonomy} record for any
+        // WC_Product_Attribute, resolving taxonomy term slugs/ids to display
+        // names so the editor renders consistently for custom and global
+        // attributes.
+        $build_attr_record = function ($attr) use ($product) {
+            $attr_name = $attr->get_name();
+            $is_tax = $attr->is_taxonomy() || (is_string($attr_name) && strpos($attr_name, 'pa_') === 0 && taxonomy_exists($attr_name));
+
+            if ($is_tax) {
+                $taxonomy = $attr_name;
+                $values = [];
+                $assigned_terms = wp_get_post_terms($product->get_id(), $taxonomy, ['fields' => 'all']);
+                if (!is_wp_error($assigned_terms) && !empty($assigned_terms)) {
+                    foreach ($assigned_terms as $term) {
+                        $values[] = $term->name;
+                    }
+                } else {
+                    foreach ((array) $attr->get_options() as $opt) {
+                        $term = is_numeric($opt) ? get_term((int) $opt, $taxonomy) : get_term_by('slug', $opt, $taxonomy);
+                        $values[] = ($term && !is_wp_error($term)) ? $term->name : $opt;
+                    }
+                }
+                $display_name = wc_attribute_label($taxonomy);
+            } else {
+                $taxonomy = '';
+                $display_name = $attr_name;
+                $values = $attr->get_options();
+            }
+
+            return [
+                'name'     => $display_name,
+                'values'   => $values,
+                'taxonomy' => $taxonomy,
+            ];
+        };
+
+        // Always collect non-variation (spec-style) attributes — Brand,
+        // Material, Country of origin, etc. — so the new "Product attributes"
+        // card can edit them on both simple and variable products. WC's own
+        // get_attributes() sort respects each attribute's position, so DOM
+        // order matches the storefront order.
+        foreach ($product->get_attributes() as $attr) {
+            if ($attr->get_variation()) continue;
+            $non_variation_attributes[] = $build_attr_record($attr);
+        }
 
         if ($is_variable) {
-            // Surface only variation attributes in the editor; non-variation
-            // attributes (product specs like "Brand", "Material") are managed
-            // elsewhere and would be wrongly flipped to variation=true on save
-            // if we loaded them here. Position is respected by WC's own
-            // get_attributes() sort, so DOM order = position order.
+            // Surface only variation attributes for the variations wizard;
+            // spec-style non-variation attributes are handled by the
+            // dedicated "Product attributes" card above.
             foreach ($product->get_attributes() as $attr) {
                 if (!$attr->get_variation()) continue;
-
-                $attr_name = $attr->get_name();
-                // Some legacy products store the taxonomy slug as the name
-                // without setting the attribute id. Treat anything whose name
-                // resolves to a real `pa_*` taxonomy as a taxonomy attribute.
-                $is_tax = $attr->is_taxonomy() || (is_string($attr_name) && strpos($attr_name, 'pa_') === 0 && taxonomy_exists($attr_name));
-
-                if ($is_tax) {
-                    $taxonomy = $attr_name;
-                    $values = [];
-                    // get_terms against the attached product first so pre-saved
-                    // relationships survive; fall back to get_options() when
-                    // terms are stored as ids/slugs on the attribute itself.
-                    $assigned_terms = wp_get_post_terms($product->get_id(), $taxonomy, ['fields' => 'all']);
-                    if (!is_wp_error($assigned_terms) && !empty($assigned_terms)) {
-                        foreach ($assigned_terms as $term) {
-                            $values[] = $term->name;
-                        }
-                    } else {
-                        foreach ((array) $attr->get_options() as $opt) {
-                            $term = is_numeric($opt) ? get_term((int) $opt, $taxonomy) : get_term_by('slug', $opt, $taxonomy);
-                            $values[] = ($term && !is_wp_error($term)) ? $term->name : $opt;
-                        }
-                    }
-                    $display_name = wc_attribute_label($taxonomy);
-                } else {
-                    $taxonomy = '';
-                    $display_name = $attr_name;
-                    $values = $attr->get_options();
-                }
-
-                $attributes_data[] = [
-                    'name'     => $display_name,
-                    'values'   => $values,
-                    'taxonomy' => $taxonomy,
-                ];
+                $attributes_data[] = $build_attr_record($attr);
             }
 
             foreach ($product->get_children() as $child_id) {
@@ -1842,6 +1953,10 @@ class Brikpanel_Product_Editor {
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
                     'sale_from'      => $variation->get_date_on_sale_from() ? $variation->get_date_on_sale_from()->date('Y-m-d') : '',
                     'sale_to'        => $variation->get_date_on_sale_to()   ? $variation->get_date_on_sale_to()->date('Y-m-d')   : '',
+                    // Per-variation vendor override. 0 means "inherit from
+                    // parent" — the JS renders that as a "(parent)" option.
+                    'vendor_id'      => (int) get_post_meta($variation->get_id(), '_brikpanel_vendor_id', true),
+                    'vendor_sku'     => (string) get_post_meta($variation->get_id(), '_brikpanel_vendor_sku', true),
                 ];
             }
         }
@@ -1979,12 +2094,14 @@ class Brikpanel_Product_Editor {
             'height'            => $product->get_height() ?? '',
             'category_ids'      => $product->get_category_ids(),
             // Auto-drafts are an internal transition state — surface them as
-            // "draft" so the status dropdown highlights the correct option
-            // and the hidden input submits a value the save path accepts.
-            'status'            => ($product->get_status() === 'auto-draft') ? 'draft' : $product->get_status(),
+            // "publish" so the dropdown defaults to Published for brand-new
+            // products. The hidden input still submits a real WP status that
+            // the save path accepts.
+            'status'            => ($product->get_status() === 'auto-draft') ? 'publish' : $product->get_status(),
             'is_variable'       => $is_variable,
             'product_type'      => (string) $product->get_type(),
             'attributes'        => $attributes_data,
+            'non_variation_attributes' => $non_variation_attributes,
             'variations'        => $variations_data,
             'seo_title'         => $seo_title,
             'seo_description'   => $seo_desc,
@@ -2041,12 +2158,35 @@ class Brikpanel_Product_Editor {
     // AJAX: SAVE PRODUCT
     // =========================================================================
 
+    /**
+     * Discard any buffered output (PHP notices, DB errors echoed by other
+     * plugins, debug output…) before sending the JSON envelope. Without this,
+     * sites running with WP_DEBUG_DISPLAY=on or pre-existing plugin issues
+     * (e.g. WP Rocket querying a missing table) emit HTML that prepends our
+     * JSON response — jQuery's `dataType: 'json'` parse then fails and the
+     * editor's done() callback (which injects Duplicate / View / Add new and
+     * flips the button text to "Update") never runs.
+     */
+    private function send_clean_json($success, $payload) {
+        while (@ob_end_clean()) {}
+        if ($success) {
+            wp_send_json_success($payload);
+        } else {
+            wp_send_json_error($payload);
+        }
+    }
+
     public function ajax_save_product() {
         check_ajax_referer('brikpanel_product_editor_nonce', 'security');
 
         if (!current_user_can('edit_products')) {
             wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
         }
+
+        // Buffer everything emitted between here and our wp_send_json_* call so
+        // stray output from other hooks can't contaminate the JSON response.
+        // send_clean_json() drops the buffer immediately before sending.
+        ob_start();
 
         $product_id  = intval($_POST['product_id'] ?? 0);
 
@@ -2111,7 +2251,7 @@ class Brikpanel_Product_Editor {
         if ($product_id) {
             $existing = wc_get_product($product_id);
             if (!$existing) {
-                wp_send_json_error(['message' => __('Product not found.', 'brikpanel')]);
+                $this->send_clean_json(false, ['message' => __('Product not found.', 'brikpanel')]);
             }
 
             // Any variable-family → non-variable transition: wipe orphan variations.
@@ -2151,7 +2291,7 @@ class Brikpanel_Product_Editor {
         // Basic data
         $name = sanitize_text_field(wp_unslash($_POST['name'] ?? ''));
         if (empty($name)) {
-            wp_send_json_error(['message' => __('Product name is required.', 'brikpanel')]);
+            $this->send_clean_json(false, ['message' => __('Product name is required.', 'brikpanel')]);
         }
         $product->set_name($name);
         $product->set_status($status);
@@ -2270,6 +2410,18 @@ class Brikpanel_Product_Editor {
         }
         if ( method_exists( $product, 'set_cogs_value' ) ) {
             $product->set_cogs_value( $cogs_decimal !== '' ? $cogs_decimal : null );
+        }
+
+        // Vendor — only persisted when the editor field is enabled. Otherwise
+        // we leave any existing vendor meta alone (toggling the feature off
+        // shouldn't wipe historical assignments). The receive flow on the
+        // Stock Orders side keeps stamping vendor regardless of this toggle.
+        if ( class_exists( 'Brikpanel_Vendor_Product_Editor' ) && Brikpanel_Vendor_Product_Editor::vendor_field_enabled() && isset( $_POST['bp_vendor_id'] ) ) {
+            Brikpanel_Vendor_Product_Editor::persist_meta(
+                $product->get_id(),
+                (int) wp_unslash( $_POST['bp_vendor_id'] ),
+                isset( $_POST['bp_vendor_sku'] ) ? wp_unslash( $_POST['bp_vendor_sku'] ) : ''
+            );
         }
 
         // Save parent product
@@ -2596,6 +2748,18 @@ class Brikpanel_Product_Editor {
         // Handle variable product attributes and variations
         if ($is_variable) {
             $this->save_variations($product, $_POST);
+        } else {
+            // Simple-product path: persist the new "Product attributes" card
+            // (non-variation specs). When the section was hidden in settings,
+            // parse_… returns null and we leave existing attributes alone.
+            $non_var_attrs = $this->parse_non_variation_attributes_input($_POST, $saved_id);
+            if ($non_var_attrs !== null) {
+                foreach ($non_var_attrs as $i => $a) {
+                    $a->set_position($i);
+                }
+                $product->set_attributes($non_var_attrs);
+                $product->save();
+            }
         }
 
         /**
@@ -2612,11 +2776,91 @@ class Brikpanel_Product_Editor {
             do_action('brikpanel_after_product_save', $saved_id, $final_product, $_POST);
         }
 
-        wp_send_json_success([
+        $this->send_clean_json(true, [
             'product_id' => $saved_id,
             'permalink'  => get_permalink($saved_id),
             'message'    => __('Product saved!', 'brikpanel'),
         ]);
+    }
+
+    /**
+     * Parse the POSTed `non_variation_attributes` JSON blob into an array of
+     * WC_Product_Attribute objects flagged as non-variation (spec-style).
+     *
+     * Returns null when the field was not posted at all — that signals
+     * "section disabled / not rendered, leave existing attributes alone" so
+     * legacy callers don't accidentally wipe out attributes set elsewhere.
+     * Returns an empty array when the user explicitly cleared every spec.
+     *
+     * @param array $post_data  Raw $_POST payload (already nonce-checked).
+     * @param int   $product_id Product ID for taxonomy term assignment.
+     * @return WC_Product_Attribute[]|null
+     */
+    private function parse_non_variation_attributes_input($post_data, $product_id) {
+        if (!isset($post_data['non_variation_attributes'])) {
+            return null;
+        }
+        $data = json_decode(wp_unslash($post_data['non_variation_attributes']), true);
+        if (!is_array($data)) {
+            return [];
+        }
+
+        $attributes = [];
+        $seen_names = [];
+
+        foreach ($data as $attr_data) {
+            $name     = sanitize_text_field($attr_data['name'] ?? '');
+            $values   = array_map('sanitize_text_field', (array) ($attr_data['values'] ?? []));
+            $taxonomy = sanitize_text_field($attr_data['taxonomy'] ?? '');
+
+            if (empty($name) || empty($values)) continue;
+
+            // De-dupe by lowercase name so the same attribute can't sneak
+            // through twice from a malformed payload.
+            $key = strtolower($taxonomy ?: $name);
+            if (isset($seen_names[$key])) continue;
+            $seen_names[$key] = true;
+
+            $attribute = new WC_Product_Attribute();
+
+            if ($taxonomy && taxonomy_exists($taxonomy)) {
+                // Global taxonomy attribute — same code path as variation
+                // attributes, but flagged as variation=false so WC stores it
+                // as a spec rather than a variation axis.
+                $attribute_id = (int) wc_attribute_taxonomy_id_by_name(str_replace('pa_', '', $taxonomy));
+                $term_ids = [];
+                foreach ($values as $term_name) {
+                    $term = get_term_by('name', $term_name, $taxonomy);
+                    if (!$term) {
+                        $term = get_term_by('slug', sanitize_title($term_name), $taxonomy);
+                    }
+                    if (!$term) {
+                        $inserted = wp_insert_term($term_name, $taxonomy);
+                        if (!is_wp_error($inserted) && isset($inserted['term_id'])) {
+                            $term_ids[] = (int) $inserted['term_id'];
+                        }
+                    } else {
+                        $term_ids[] = (int) $term->term_id;
+                    }
+                }
+                if ($product_id) {
+                    wp_set_object_terms($product_id, $term_ids, $taxonomy);
+                }
+                $attribute->set_id($attribute_id);
+                $attribute->set_name($taxonomy);
+                $attribute->set_options($term_ids);
+            } else {
+                $attribute->set_name($name);
+                $attribute->set_options($values);
+            }
+
+            $attribute->set_visible(true);
+            $attribute->set_variation(false);
+
+            $attributes[] = $attribute;
+        }
+
+        return $attributes;
     }
 
     private function save_variations($product, $post_data) {
@@ -2630,19 +2874,29 @@ class Brikpanel_Product_Editor {
             return;
         }
 
-        // Preserve non-variation attributes (e.g. spec-style "Brand",
-        // "Material") that the BrikPanel editor doesn't expose. Without this
-        // merge, saving a product from BrikPanel would silently drop every
-        // non-variation attribute that WC stores on the product.
-        $existing_non_variation = [];
+        // Determine the non-variation (spec) attributes for the merged save:
+        //   - If the new "Product attributes" section was posted, use its
+        //     contents (the user is editing specs explicitly).
+        //   - Otherwise preserve whatever non-variation attributes WC already
+        //     has so we don't silently drop them when the section is hidden.
+        $posted_non_variation = $this->parse_non_variation_attributes_input($post_data, $product->get_id());
+        if ($posted_non_variation !== null) {
+            $existing_non_variation = $posted_non_variation;
+        } else {
+            $existing_non_variation = [];
+            foreach ($product->get_attributes() as $existing_attr) {
+                if (!$existing_attr->get_variation()) {
+                    $existing_non_variation[] = $existing_attr;
+                }
+            }
+        }
+
         $existing_variation_keys = [];
         foreach ($product->get_attributes() as $existing_attr) {
             if ($existing_attr->get_variation()) {
                 $existing_variation_keys[] = $existing_attr->is_taxonomy()
                     ? $existing_attr->get_name()
                     : strtolower($existing_attr->get_name());
-            } else {
-                $existing_non_variation[] = $existing_attr;
             }
         }
 
@@ -2795,6 +3049,16 @@ class Brikpanel_Product_Editor {
             }
             if ( method_exists( $variation, 'set_cogs_value' ) ) {
                 $variation->set_cogs_value( $var_cogs_decimal !== '' ? $var_cogs_decimal : null );
+            }
+
+            // Per-variation vendor override. 0 (or unset) means "inherit
+            // parent" — persist_meta() handles the delete branch.
+            if ( class_exists( 'Brikpanel_Vendor_Product_Editor' ) && Brikpanel_Vendor_Product_Editor::vendor_field_enabled() ) {
+                Brikpanel_Vendor_Product_Editor::persist_meta(
+                    $variation->get_id(),
+                    isset( $var_data['vendor_id'] ) ? (int) $var_data['vendor_id'] : 0,
+                    isset( $var_data['vendor_sku'] ) ? (string) $var_data['vendor_sku'] : ''
+                );
             }
 
             // Images: first = WC thumbnail, rest = custom gallery meta.
