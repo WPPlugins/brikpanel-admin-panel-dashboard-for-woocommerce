@@ -11,7 +11,7 @@
  * UI ordering.
  *
  * @package BrikPanel
- * @since   3.1.1
+ * @since   3.1.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -2,17 +2,14 @@
 if (!defined('ABSPATH')) { exit; }
 
 /**
- * Main helper for the Average Order Value KPI.
- *
- * Computes AOV across orders in the statuses returned by
- * brikpanel_kpi_revenue_statuses() (default: processing + completed;
- * extensible via the brikpanel_kpi_statuses filter, e.g. to include
- * wc-on-hold for offline-payment-heavy merchants).
+ * ANA YARDIMCI FONKSİYON
+ * GÜNCELLENDİ: Sadece 'wc-processing' ve 'wc-completed' durumlarını hesaplar.
  */
 function brikpanel_get_average_order_value( $start_date_gmt = null, $end_date_gmt = null, $exclude_marketplace = false ) {
     global $wpdb;
 
-    $include_statuses = brikpanel_kpi_revenue_statuses();
+    // 1. DEĞİŞİKLİK: Sadece dahil edilecek durumlar
+    $include_statuses = array('wc-processing', 'wc-completed');
     $status_placeholders = implode( ', ', array_fill( 0, count( $include_statuses ), '%s' ) );
 
     $query_args = $include_statuses;
@@ -24,27 +21,19 @@ function brikpanel_get_average_order_value( $start_date_gmt = null, $end_date_gm
         $table_name = $wpdb->prefix . 'wc_orders';
         $date_column_name = 'date_created_gmt';
 
-        // Multi-currency safe: convert each order to the base currency before
-        // averaging (COALESCE falls back to the raw total for base-currency orders).
-        $fx = brikpanel_base_total_sql( true, "{$table_name}.id", 'total_amount' );
-
-        // 'IN' operatörü kullanılıyor. COUNT is qualified with the orders table:
-        // the base-total meta join adds a second `id` column, so a bare COUNT(id)
-        // would be ambiguous.
-        $query_sql = "SELECT COUNT({$table_name}.id) as order_count, SUM({$fx['expr']}) as total_revenue
-                      FROM {$table_name}{$fx['join']}
+        // 'IN' operatörü kullanılıyor
+        $query_sql = "SELECT COUNT(id) as order_count, SUM(total_amount) as total_revenue
+                      FROM {$table_name}
                       WHERE type = 'shop_order' AND status IN ({$status_placeholders})";
     } else {
         // HPOS AKTİF DEĞİL
         $table_name = $wpdb->posts;
         $date_column_name = 'p.post_date_gmt';
 
-        $fx = brikpanel_base_total_sql( false, 'p.ID', 'pm.meta_value' );
-
         // 'IN' operatörü kullanılıyor
-        $query_sql = "SELECT COUNT(p.ID) as order_count, SUM({$fx['expr']}) as total_revenue
+        $query_sql = "SELECT COUNT(p.ID) as order_count, SUM(pm.meta_value) as total_revenue
                       FROM {$table_name} AS p
-                      LEFT JOIN {$wpdb->postmeta} AS pm ON p.ID = pm.post_id AND pm.meta_key = '_order_total' AND " . brikpanel_sql_first_meta_guard( 'post', 'pm' ) . "{$fx['join']}
+                      LEFT JOIN {$wpdb->postmeta} AS pm ON p.ID = pm.post_id
                       WHERE p.post_type = 'shop_order'
                       AND pm.meta_key = '_order_total'
                       AND p.post_status IN ({$status_placeholders})";

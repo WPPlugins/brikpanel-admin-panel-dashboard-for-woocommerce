@@ -9,7 +9,7 @@
     --card: #ffffff;
     --text: #303030;
     --text-secondary: #616161;
-    --text-placeholder: #8a8a8a;
+    --text-muted: #8a8a8a;
     --border: #e3e3e3;
     --input-border: #8a8a8a;
     --input-focus: #303030;
@@ -26,39 +26,28 @@
     padding: 0;
 }
 
-/* ---------- Header ----------
-   Levels set by brikpanel-fit-row.js (the PHP lists them): one line while it
-   fits (title, Import, Export, Bulk update, Add product); `is-fold` puts the
-   three secondary buttons in "More actions"; `is-icon-add` shows Add product
-   as its icon (last resort). The search sits in the card's tab row, as on the
-   Orders list. */
+/* ---------- Header ---------- */
 .brikpanel-pl-header {
-    --bp-overflow-size: 2.0625rem; /* "More actions" as tall as the buttons */
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    padding: 0 0 1rem; /* the page shell gives the top */
+    justify-content: space-between;
+    padding: 1.25rem 0;
     gap: 1rem;
-}
-
-.brikpanel-pl-header-main {
-    display: contents;
+    flex-wrap: wrap;
 }
 
 .brikpanel-pl-header-left {
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    flex: none;
-    order: 0;
 }
 
 .brikpanel-pl-header-left h1 {
-    font-size: var(--brikpanel-title-size, 1.125rem);
-    font-weight: var(--brikpanel-title-weight, 600);
-    line-height: var(--brikpanel-title-line, 1.3);
-    padding: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
     margin: 0;
+    padding: 0;
+    line-height: 1;
     color: var(--text);
 }
 
@@ -81,64 +70,39 @@
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    flex: none;
-    order: 2;
-    margin-inline-start: auto;
 }
 
-/* "Screen Options": Products per page and the Columns list, where people
-   look for them. Its list hangs from the button (the popover moves under
-   whichever button opened it). One level before the last it shows as its
-   icon. */
-.brikpanel-pl-screen-menu {
+/* ---------- Search ---------- */
+.brikpanel-pl-search-wrap {
     position: relative;
-    display: inline-flex;
-    flex: none;
+    display: flex;
+    align-items: center;
 }
 
-.brikpanel-pl-screen-btn svg {
-    flex: none;
-    color: #616161;
-}
-
-.brikpanel-pl-btn.secondary.brikpanel-pl-screen-btn[aria-expanded="true"] {
-    background: var(--hover-bg);
-}
-
-.brikpanel-pl-header.is-icon-screen .brikpanel-pl-screen-label {
+.brikpanel-pl-search-icon {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
+    left: 0.75rem;
+    color: var(--text-muted);
+    pointer-events: none;
 }
 
-.brikpanel-pl-header.is-icon-screen .brikpanel-pl-screen-btn {
-    padding: 0.5rem;
+.brikpanel-pl input[type="text"].brikpanel-pl-search {
+    width: 240px;
+    padding: 8px 12px 8px 36px;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--text);
+    background: var(--card);
+    transition: border-color 0.15s, box-shadow 0.15s;
+    outline: none;
+    height: auto;
+    line-height: 1.4;
 }
 
-.brikpanel-pl-header.is-no-screen .brikpanel-pl-screen-menu {
-    display: none;
-}
-
-.brikpanel-pl-header.is-icon-add .brikpanel-pl-add-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-.brikpanel-pl-header.is-icon-add #bpl-add-new {
-    padding: 0.5rem;
+.brikpanel-pl input[type="text"].brikpanel-pl-search:focus {
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 1px var(--input-focus);
 }
 
 /* ---------- Buttons ---------- */
@@ -198,834 +162,134 @@
     cursor: not-allowed;
 }
 
-/* ---------- Card top: status tabs and search, as on the Orders list ----------
-   One row: the tabs, and at its end a small boxed button with a search and a
-   filter icon. Opening it (setFindOpen() in brikpanel-products-list.js) grows
-   the button across the row from its end edge: only its own width animates,
-   the tabs slide back and fade under it, and the field's content fades in once
-   there is room. The filter row under it unfolds (grid rows 0fr -> 1fr). The
-   values are the Orders list's ("ORDERS LIST LOOK" in brikpanel-orders.css). */
-.brikpanel-pl-cardtop {
-    position: relative;
+/* ---------- Filters Bar ---------- */
+.brikpanel-pl-filters {
     display: flex;
     align-items: center;
-    box-sizing: border-box;
-    min-height: 45px;
-    padding: 8px;
-    border-bottom: 1px solid var(--border);
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
 }
 
-/* One scrolling row (data-bp-strip): fades only where more tabs wait, and
-   stops short of the search button on the row's end. */
+/* ---------- Status Tabs ---------- */
 .brikpanel-pl-tabs {
     display: flex;
     align-items: center;
-    gap: 2px;
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    padding-inline-end: 64px;
-    transition: opacity .2s ease .1s, transform .3s cubic-bezier(.2, .8, .2, 1) .06s, visibility 0s;
-}
-
-.brikpanel-pl-card.is-find-open .brikpanel-pl-tabs {
-    opacity: 0;
-    visibility: hidden;
-    transform: translateX(-16px);
-    pointer-events: none;
-    transition: opacity .12s ease, transform .24s cubic-bezier(.4, 0, 1, 1), visibility 0s linear .24s;
-}
-
-body.rtl .brikpanel-pl-card.is-find-open .brikpanel-pl-tabs {
-    transform: translateX(16px);
+    gap: 0.25rem;
 }
 
 .brikpanel-pl-tab {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    flex: none;
-    margin: 0;
-    padding: 5px 10px;
-    border: 0;
-    border-radius: .5rem;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border: none;
+    border-radius: 0.5rem;
     background: transparent;
-    color: #616161;
-    font-size: .8125rem;
-    font-weight: 550;
-    line-height: 18px;
-    white-space: nowrap;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color .15s ease, color .15s ease;
+    transition: all 0.15s;
 }
 
 .brikpanel-pl-tab:hover {
-    background: #f1f1f1;
-    color: #303030;
+    background: rgba(0,0,0,0.05);
 }
 
 .brikpanel-pl-tab.active {
-    background: #ebebeb;
-    color: #303030;
-}
-
-.brikpanel-pl-tab:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: -2px;
-}
-
-/* In brackets and at 4.5:1 or more, as on Orders (#8a8a8a was 3.3:1). */
-.brikpanel-pl-tab-count {
-    color: #616161;
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-}
-
-.brikpanel-pl-tab-count::before {
-    content: "(";
-}
-
-.brikpanel-pl-tab-count::after {
-    content: ")";
-}
-
-.brikpanel-pl-tab.active .brikpanel-pl-tab-count {
-    color: inherit;
-}
-
-/* The search box, pinned to the end of the tab row. Closed it is a 54px
-   button; open it spans the row. */
-.brikpanel-pl-find {
-    position: absolute;
-    top: 8px;
-    inset-inline-end: 8px;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    width: 54px;
-    height: 28px;
-    border: 1px solid var(--border);
-    border-radius: .5rem;
-    background: #fff;
-    overflow: hidden;
-    /* Closing: a little quicker than opening. */
-    transition: width .28s cubic-bezier(.4, 0, .2, 1), border-color .2s ease, background-color .2s ease;
-}
-
-.brikpanel-pl-find.is-open {
-    width: calc(100% - 16px);
-    transition: width .38s cubic-bezier(.4, 0, .2, 1), border-color .2s ease, background-color .2s ease;
-}
-
-.brikpanel-pl-find:not(.is-open):hover {
-    background: #f7f7f7;
-}
-
-/* Open: a quiet field. A 1px grey edge, one step darker while typing; no ring
-   and no shadow. */
-.brikpanel-pl-find.is-open:focus-within {
-    border-color: #c9c9c9;
-}
-
-.brikpanel-pl-find-open {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin: 0;
-    padding: 0 7px;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    color: #616161;
-    cursor: pointer;
-    transition: opacity .12s ease .1s, visibility 0s;
-}
-
-.brikpanel-pl-find-open:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: -2px;
-}
-
-.brikpanel-pl-find.is-open .brikpanel-pl-find-open {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity .1s ease, visibility 0s linear .1s;
-}
-
-.brikpanel-pl-find-ico {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    background-color: #616161;
-    -webkit-mask: url(../orders/icons/bp-search.svg) center / contain no-repeat;
-    mask: url(../orders/icons/bp-search.svg) center / contain no-repeat;
-    transition: background-color .2s ease;
-}
-
-.brikpanel-pl-find-ico.is-filter {
-    -webkit-mask-image: url(../orders/icons/bp-filter.svg);
-    mask-image: url(../orders/icons/bp-filter.svg);
-}
-
-.brikpanel-pl-find-open:hover .brikpanel-pl-find-ico {
-    background-color: #303030;
-}
-
-/* With filters set, their number stands where the filter icon was, so a
-   filter folded away with the search is never forgotten. */
-.brikpanel-pl-filters-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    box-sizing: border-box;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #303030;
-    color: #fff;
-    font-size: 10px;
+    background: rgba(0,0,0,0.08);
+    color: var(--text);
     font-weight: 600;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
 }
 
-.brikpanel-pl-filters-count[hidden] {
-    display: none;
+.brikpanel-pl-tab-count {
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    font-weight: 500;
 }
 
-.brikpanel-pl-find-open.has-count .brikpanel-pl-find-ico.is-filter {
-    display: none;
-}
-
-/* The field's content never takes part in the width animation: it keeps its
-   natural width, is clipped by the box and only fades. */
-.brikpanel-pl-find-field {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 100%;
-    padding-inline: 7px 3px;
-    overflow: hidden;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateX(8px);
-    transition: opacity .1s ease, transform .1s ease, visibility 0s linear .1s;
-}
-
-body.rtl .brikpanel-pl-find-field {
-    transform: translateX(-8px);
-}
-
-.brikpanel-pl-find.is-open .brikpanel-pl-find-field {
-    opacity: 1;
-    visibility: visible;
-    transform: none;
-    transition: opacity .24s ease .2s, transform .32s cubic-bezier(.2, .8, .2, 1) .2s, visibility 0s;
-}
-
-.brikpanel-pl-find-field .brikpanel-pl-find-ico {
-    background-color: #8a8a8a;
-}
-
-.brikpanel-pl-find-field:focus-within .brikpanel-pl-find-ico {
-    background-color: #303030;
-}
-
-.brikpanel-pl input[type="text"].brikpanel-pl-find-input {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 0;
-    height: 26px;
-    min-height: 26px;
-    margin: 0;
-    padding: 0 6px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    outline: none;
-    color: #303030;
-    font-size: .8125rem;
-    line-height: 26px;
-}
-
-.brikpanel-pl input[type="text"].brikpanel-pl-find-input::placeholder {
-    color: #8a8a8a;
-}
-
-.brikpanel-pl-find-cancel {
-    flex: none;
-    margin: 0;
-    padding: 3px 8px;
-    border: 0;
-    border-radius: .375rem;
-    background: transparent;
-    color: #616161;
-    font-size: .8125rem;
-    font-weight: 550;
-    line-height: 18px;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color .15s ease, color .15s ease;
-}
-
-.brikpanel-pl-find-cancel:hover {
-    background: #f1f1f1;
-    color: #303030;
-}
-
-.brikpanel-pl-find-cancel:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: -2px;
-}
-
-/* The filter row. It clips its content only while it moves: once open
-   (`is-find-settled`) it shows it whole, so the Columns list can hang below
-   the row. Closed, it is also hidden from Tab. */
-.brikpanel-pl-refine {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1);
-}
-
-.brikpanel-pl-card.is-find-open .brikpanel-pl-refine {
-    grid-template-rows: 1fr;
-    transition: grid-template-rows .34s cubic-bezier(.2, .8, .2, 1) .06s;
-}
-
-.brikpanel-pl-refine-inner {
-    min-height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    transition: visibility 0s linear .3s;
-}
-
-.brikpanel-pl-card.is-find-open .brikpanel-pl-refine-inner {
-    visibility: visible;
-    transition: visibility 0s;
-}
-
-.brikpanel-pl-card.is-find-settled .brikpanel-pl-refine-inner {
-    overflow: visible;
-}
-
-/* A page that loads with a search or a filter set, and a reduced-motion
-   setting: no motion. */
-.brikpanel-pl-card.is-find-instant :is(.brikpanel-pl-tabs, .brikpanel-pl-find, .brikpanel-pl-find-open, .brikpanel-pl-find-field, .brikpanel-pl-refine, .brikpanel-pl-refine-inner) {
-    transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .brikpanel-pl-card :is(.brikpanel-pl-tabs, .brikpanel-pl-find, .brikpanel-pl-find-open, .brikpanel-pl-find-field, .brikpanel-pl-refine, .brikpanel-pl-refine-inner) {
-        transition: none;
-    }
-}
-
-/* ---------- Filter chips ----------
-   The filters are the Orders list's chips: 28px, dashed while unset, solid
-   and filled once set. They stay native selects (keyboard, screen readers,
-   the phone's own picker). WordPress 7.1 styles every select with a (0,1,1)
-   rule, so these take (0,2,1). No `background` shorthand: it would drop the
-   arrow. */
+/* ---------- Filter Selects ---------- */
 .brikpanel-pl-filter-group {
     display: flex;
+    align-items: center;
+    gap: 0.5rem;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    padding: 8px;
 }
 
-.brikpanel-pl-refine-end {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-inline-start: auto;
-}
-
-/* `field-sizing: content`: a chip as wide as the choice it shows, not as its
-   longest option (a long category name made "All categories" 160px wide and
-   pushed the row onto two lines). Browsers without it keep the 200px cap. */
-.wp-core-ui select.brikpanel-pl-chip {
-    box-sizing: border-box;
-    field-sizing: content;
-    width: auto;
-    min-width: 0;
-    max-width: 200px;
-    height: 28px;
-    min-height: 28px;
-    margin: 0;
-    padding-block: 0;
-    padding-inline: 10px 26px;
-    border: 1px dashed #c9c9c9;
-    border-radius: .5rem;
-    background-color: #fff;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23616161' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7.5l5 5 5-5'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 7px top 50%;
-    background-size: 14px 14px;
-    box-shadow: none;
-    color: #616161;
-    font-size: .8125rem;
-    font-weight: 550;
-    line-height: 26px;
-    text-overflow: ellipsis;
+.brikpanel-pl-select {
+    padding: 0.375rem 2rem 0.375rem 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--text);
+    background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23616161' stroke-width='2'%3E%3Cpolyline points='6,9 12,15 18,9'/%3E%3C/svg%3E") no-repeat right 0.5rem center;
+    background-size: 12px;
     cursor: pointer;
-    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s;
+    max-width: 180px;
 }
 
-/* `wp-core-ui` is the body itself, so the RTL rule scopes by the list. */
-body.rtl .brikpanel-pl select.brikpanel-pl-chip {
-    background-position: left 7px top 50%;
+.brikpanel-pl-select:focus {
+    border-color: var(--input-focus);
+    box-shadow: 0 0 0 1px var(--input-focus);
 }
 
-.wp-core-ui select.brikpanel-pl-chip:hover {
-    border-style: solid;
-    border-color: #8a8a8a;
-    color: #303030;
-}
-
-.wp-core-ui select.brikpanel-pl-chip:focus {
-    border-color: #8a8a8a;
-    box-shadow: none;
-    color: #303030;
-}
-
-.wp-core-ui select.brikpanel-pl-chip:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
-}
-
-/* Set filter, and the sort (never "unset"): a solid edge. */
-.wp-core-ui select.brikpanel-pl-chip:is(.is-set, .is-solid) {
-    border-style: solid;
-    border-color: #e3e3e3;
-}
-
-.wp-core-ui select.brikpanel-pl-chip.is-set {
-    background-color: #f3f3f3;
-    color: #303030;
-}
-
-.wp-core-ui select.brikpanel-pl-chip:is(.is-set, .is-solid):hover {
-    border-color: #8a8a8a;
-}
-
-/* Sort mode and Columns: chips too, solid (they are buttons, not filters). */
-.brikpanel-pl-chip-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    box-sizing: border-box;
-    height: 28px;
-    margin: 0;
-    padding: 0 10px;
-    border: 1px solid #e3e3e3;
-    border-radius: .5rem;
-    background: #fff;
-    color: #616161;
-    font-size: .8125rem;
-    font-weight: 550;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
-}
-
-.brikpanel-pl-chip-btn:hover {
-    border-color: #8a8a8a;
-    color: #303030;
-}
-
-.brikpanel-pl-chip-btn:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
-}
-
-.brikpanel-pl-chip-btn[aria-expanded="true"] {
-    background: #f3f3f3;
-    color: #303030;
-}
-
-.brikpanel-pl-chip-btn svg {
-    flex: none;
-    width: 14px;
-    height: 14px;
-}
-
-/* Shown once a filter is set, like the Orders list's "Clear filters". */
-.brikpanel-pl-clear {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    height: 28px;
-    margin: 0;
-    padding: 0 8px;
-    border: 0;
-    border-radius: .5rem;
-    background: transparent;
-    color: #d72c0d;
-    font-size: .8125rem;
-    font-weight: 550;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color .15s ease;
-}
-
-.brikpanel-pl-clear:hover {
-    background: #fce4e4;
-}
-
-.brikpanel-pl-clear:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
-}
-
-.brikpanel-pl-clear[hidden] {
-    display: none;
-}
-
-/* Price, status and type under a product's name: only on phones, where their
-   own columns are hidden. */
-.brikpanel-pl-row-meta {
-    display: none;
-}
-
-.brikpanel-pl-row-meta-status {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.0625rem 0.4375rem;
-    border-radius: 1rem;
-    font-size: 0.6875rem;
-    font-weight: 550;
-}
-
-/* ---------- Active taxonomy filters (Brand, Tag, ...) ----------
-   Set filters, so they read like a set chip: solid and filled. */
-.brikpanel-pl-filter-chips {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 8px 8px;
-}
-
-.brikpanel-pl-filter-chips[hidden] {
-    display: none;
-}
-
-.brikpanel-pl-filter-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    box-sizing: border-box;
-    height: 28px;
-    padding-block: 0;
-    padding-inline: 10px 4px;
-    border: 1px solid #e3e3e3;
-    border-radius: .5rem;
-    background: #f3f3f3;
-    color: #303030;
-    font-size: .8125rem;
-    font-weight: 550;
-}
-
-.brikpanel-pl-filter-chip-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    border: none;
-    border-radius: .375rem;
-    background: transparent;
-    color: #616161;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-}
-
-.brikpanel-pl-filter-chip-remove:hover {
-    background: #e3e3e3;
-    color: #303030;
-}
-
-/* ---------- Selection bar ----------
-   While products are selected it floats at the bottom of the list, as on the
-   Orders list: a white bar with a shadow (opaque, so rows never show through
-   it). The full-width box around it lets clicks through to the rows beside
-   the bar. When the buttons do not fit beside the count, syncBulkFold()
-   (brikpanel-products-list.js) adds `is-fold` and they fold into "Bulk
-   actions", which opens above the bar; `is-tight` also drops "Select all",
-   the same as the header checkbox. */
+/* ---------- Bulk Bar ---------- */
 .brikpanel-pl-bulk-bar {
-    position: sticky;
-    bottom: 1.5rem;
-    z-index: 30;
-    display: flex;
-    justify-content: center;
-    margin-top: .75rem;
-    pointer-events: none;
-}
-
-.brikpanel-pl-bulk-bar[hidden] {
-    display: none;
-}
-
-/* While it shows, a row reached with Tab scrolls into view above it. */
-html:has(.brikpanel-pl-bulk-bar:not([hidden])),
-html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
-    scroll-padding-bottom: 5.5rem;
-}
-
-.brikpanel-pl-bulk-inner {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    gap: 6px;
-    box-sizing: border-box;
-    max-width: 100%;
-    padding: .625rem .75rem;
-    border-radius: .75rem;
-    background: #fff;
-    box-shadow: 0 8px 24px -6px rgba(26, 26, 26, .2), 0 0 0 1px rgba(0, 0, 0, .06);
-    pointer-events: auto;
-    animation: bpl-bulk-in .2s cubic-bezier(.4, 0, .2, 1);
-}
-
-@keyframes bpl-bulk-in {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
+    justify-content: space-between;
+    padding: 0.625rem 1rem;
+    background: #f0f4ff;
+    border: 1px solid #d0daf7;
+    border-radius: 0.5rem;
+    margin-bottom: 0.75rem;
+    gap: 1rem;
+    flex-wrap: wrap;
 }
 
 .brikpanel-pl-bulk-left {
     display: flex;
     align-items: center;
-    flex: none;
-    gap: 2px;
-}
-
-.brikpanel-pl-bulk-count {
-    padding: 0 8px 0 6px;
-    color: #303030;
-    font-size: .8125rem;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 550;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    color: var(--text);
 }
 
 .brikpanel-pl-bulk-link {
-    margin: 0;
-    padding: 5px 8px;
-    border: 0;
-    border-radius: .5rem;
-    background: transparent;
-    color: #616161;
-    font-size: .8125rem;
-    font-weight: 550;
-    line-height: 18px;
-    white-space: nowrap;
+    background: none;
+    border: none;
+    color: #4a6cf7;
+    font-size: 0.8125rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color .15s ease, color .15s ease;
+    padding: 0;
+    text-decoration: underline;
 }
 
 .brikpanel-pl-bulk-link:hover {
-    background: #f1f1f1;
-    color: #303030;
-}
-
-.brikpanel-pl-bulk-link:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: -2px;
-}
-
-.brikpanel-pl-bulk-bar.is-tight #bpl-select-all-btn {
-    display: none;
+    color: #3451d1;
 }
 
 .brikpanel-pl-bulk-right {
     display: flex;
     align-items: center;
-    flex: none;
-    gap: 6px;
-    padding-inline-start: 6px;
-    border-inline-start: 1px solid #ebebeb;
+    gap: 0.5rem;
 }
 
-.brikpanel-pl-bulk-bar .brikpanel-pl-btn {
-    gap: 6px;
-    padding: .375rem .75rem;
-    border-radius: .5rem;
-    background: #fff;
-    box-shadow: inset 0 0 0 1px #e3e3e3, 0 1px 0 rgba(0, 0, 0, .05);
-    color: #303030;
-    font-size: .8125rem;
-    font-weight: 550;
-    transition: background-color .15s ease;
-}
-
-/* .brikpanel-pl-btn's inline-flex would show a hidden one: the bar swaps
-   Restore and Move to trash with `hidden` (updateBulkBar()). */
-.brikpanel-pl-bulk-menu > .brikpanel-pl-btn[hidden] {
-    display: none;
-}
-
-.brikpanel-pl-bulk-bar .brikpanel-pl-btn:hover {
-    background: #f7f7f7;
-}
-
-.brikpanel-pl-bulk-bar .brikpanel-pl-btn:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 2px;
-}
-
-.brikpanel-pl-bulk-bar .brikpanel-pl-btn.danger {
-    color: #d72c0d;
-}
-
-/* "Bulk actions": only while the buttons are folded. */
-.brikpanel-pl-bulk-bar.is-fold .brikpanel-overflow .brikpanel-pl-bulk-more {
-    gap: 6px;
-    width: auto;
-    height: 30px;
-    padding: 0 .75rem;
-    font-size: .8125rem;
-    font-weight: 550;
-    white-space: nowrap;
-}
-
-.brikpanel-pl-bulk-more svg {
-    flex: none;
-    transition: transform .15s ease;
-}
-
-.brikpanel-pl-bulk-bar .brikpanel-overflow.is-open .brikpanel-pl-bulk-more svg {
-    transform: rotate(180deg);
-}
-
-/* Folded, a plain list of labels (as the Orders list's menu): only some of
-   the buttons carry an icon, and the labels would not line up. */
-.brikpanel-pl-bulk-bar.is-fold .brikpanel-overflow .brikpanel-overflow__menu > .brikpanel-pl-btn svg {
-    display: none;
-}
-
-.brikpanel-pl-bulk-bar.is-fold .brikpanel-overflow .brikpanel-overflow__menu > .brikpanel-pl-btn.danger {
-    color: #d72c0d;
-}
-
-.brikpanel-pl-bulk-bar.is-fold .brikpanel-overflow .brikpanel-overflow__menu > .brikpanel-pl-btn.danger:hover {
-    background: #fef2f2;
-}
-
-/* Other plugins' bulk actions (Send to Slynk, Yoast's Bulk edit ...), drawn by
-   applyPluginActions() in brikpanel-products-list.js. While the bar's buttons
-   sit in the row the actions have a menu of their own, "Plugin actions",
-   always folded (as a row's plugin actions); when the bar folds, and on a
-   phone, they join "Bulk actions" under a line instead. Only one of the two
-   copies shows. */
-.brikpanel-pl-bulk-plugins {
-    display: inline-flex;
-    flex: none;
-}
-
-.brikpanel-pl-bulk-plugins[hidden] {
-    display: none;
-}
-
-/* The trigger looks like "Bulk actions" folded. */
-.brikpanel-pl-bulk-bar .brikpanel-pl-bulk-plugins .brikpanel-overflow .brikpanel-pl-bulk-plugins-btn {
-    gap: 6px;
-    width: auto;
-    height: 30px;
-    padding: 0 .75rem;
-    font-size: .8125rem;
-    font-weight: 550;
-    white-space: nowrap;
-}
-
-.brikpanel-pl-bulk-plugins-btn svg {
-    flex: none;
-    transition: transform .15s ease;
-}
-
-.brikpanel-pl-bulk-plugins .brikpanel-overflow.is-open .brikpanel-pl-bulk-plugins-btn svg {
-    transform: rotate(180deg);
-}
-
-/* A plugin's name over its actions. */
-.brikpanel-pl-bulk-bar .brikpanel-pl-bulk-menu > .brikpanel-pl-bulk-group {
-    display: block;
-    padding: .5rem .625rem .125rem;
-    color: #616161;
-    font-size: .75rem;
-    font-weight: 550;
-    line-height: 1.4;
-}
-
-/* Plugins name their actions at any length: a menu that holds them stops at
-   22rem and their rows wrap, where the bar's own short rows stay on one line. */
-.brikpanel-pl-bulk-bar .brikpanel-overflow .brikpanel-pl-bulk-menu:has(> .brikpanel-pl-bulk-pa) {
-    max-width: min(22rem, calc(100vw - 1rem));
-}
-
-.brikpanel-pl-bulk-bar .brikpanel-overflow .brikpanel-pl-bulk-menu > .brikpanel-pl-bulk-pa:not([hidden]) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
-@media (min-width: 783px) {
-    /* The row's own menu, or "Bulk actions": never both. */
-    .brikpanel-pl-bulk-bar:not(.is-fold) #bpl-bulk-more > .brikpanel-pl-bulk-pa-copy,
-    .brikpanel-pl-bulk-bar.is-fold .brikpanel-pl-bulk-plugins {
-        display: none;
-    }
-
-    /* The plugin's name stands over its actions here: in front of each one it
-       is for screen readers only. */
-    .brikpanel-pl-bulk-pa .brikpanel-pl-bulk-prefix {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-        border: 0;
-    }
-}
-
-@media (max-width: 782px) {
-    .brikpanel-pl-bulk-plugins {
-        display: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .brikpanel-pl-bulk-inner {
-        animation: none;
-    }
-}
-
-/* ---------- Products Card ----------
-   No overflow clipping: the Columns list hangs from the filter row over the
-   table, and the rows' "More actions" menus place themselves. The table's
-   own box scrolls sideways when it has to. */
+/* ---------- Products Card ---------- */
 .brikpanel-pl-card {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    overflow: hidden;
     position: relative;
 }
 
@@ -1082,10 +346,7 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     flex-shrink: 0;
 }
 
-/* ---------- Table ----------
-   The Orders list's table (values from brikpanel-orders.css): a 12px header
-   on #f7f7f7, 13px rows with 6px x 12px cells and a hairline between rows.
-   Every row is one line, 44px: a 32px image and the name cut with "…". */
+/* ---------- Table ---------- */
 .brikpanel-pl-table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1094,29 +355,40 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
 .brikpanel-pl-table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 620px;
+    min-width: 700px;
 }
 
 .brikpanel-pl-table thead {
-    background: #f7f7f7;
+    background: var(--hover-bg);
     border-bottom: 1px solid var(--border);
 }
 
 .brikpanel-pl-table thead th {
-    padding: 8px 12px;
-    text-align: start;
-    font-size: var(--brikpanel-th-size, 0.75rem);
-    font-weight: 550;
-    line-height: 18px;
-    color: #616161;
-    text-transform: var(--brikpanel-caps-case, none);
-    letter-spacing: var(--brikpanel-caps-track, normal);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
     white-space: nowrap;
     user-select: none;
 }
 
+.brikpanel-pl-table thead th:first-child {
+    padding-left: 1.25rem;
+}
+
+.brikpanel-pl-th-check {
+    width: 40px;
+}
+
+.brikpanel-pl-th-image {
+    width: 50px;
+}
+
 .brikpanel-pl-th-actions {
-    width: 28px;
+    width: 100px;
 }
 
 /* ---------- Table Rows ---------- */
@@ -1130,35 +402,18 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
 }
 
 .brikpanel-pl-row:hover {
-    background: #fafafa;
-}
-
-.brikpanel-pl-row:has(.brikpanel-pl-row-check:checked) {
-    background: #f7f7f7;
+    background: var(--hover-bg);
 }
 
 .brikpanel-pl-row td {
-    padding: 6px 12px;
-    font-size: 0.8125rem;
-    line-height: 1.5;
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
     vertical-align: middle;
     color: var(--text);
 }
 
-/* Checkbox 12px from the card edge (as on Orders), then the image and the
-   name at 12px from each other. */
-.brikpanel-pl-table :is(.brikpanel-pl-th-check, .brikpanel-pl-cell-check) {
-    width: 16px;
-    padding-inline: 12px 8px;
-}
-
-.brikpanel-pl-table :is(.brikpanel-pl-th-image, .brikpanel-pl-cell-image) {
-    width: 32px;
-    padding-inline: 4px;
-}
-
-.brikpanel-pl-table :is(.brikpanel-pl-th-name, .brikpanel-pl-cell-name) {
-    padding-inline-start: 8px;
+.brikpanel-pl-row td:first-child {
+    padding-left: 1.25rem;
 }
 
 .brikpanel-pl-row-deleting {
@@ -1175,129 +430,28 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     accent-color: var(--primary);
 }
 
-/* In the table: the Orders list's box, 16px with a 1px grey edge, filled
-   dark with a white tick when checked, and the same size on phones (where
-   WordPress makes every checkbox 25px). */
-.brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox {
-    display: inline-grid;
-    place-items: center;
-    box-sizing: border-box;
-    width: 16px;
-    min-width: 16px;
-    height: 16px;
-    margin: 0;
-    border: 0;
-    border-radius: 4px;
-    background-color: #fff;
-    box-shadow: inset 0 0 0 1px #8a8a8a;
-    vertical-align: middle;
-    transition: background-color .12s ease;
-}
-
-.brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox:checked {
-    background-color: #303030;
-    box-shadow: none;
-}
-
-.brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox:checked::before {
-    content: "";
-    float: none;
-    width: 8px;
-    height: 4px;
-    margin: 0;
-    border: solid #fff;
-    border-width: 0 0 2px 2px;
-    transform: translateY(-1px) rotate(-45deg);
-}
-
-.brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 2px;
-}
-
 /* ---------- Product Image ---------- */
 .brikpanel-pl-thumb {
-    display: block;
-    box-sizing: border-box;
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     border-radius: 0.375rem;
     object-fit: cover;
     border: 1px solid var(--border);
     background: var(--hover-bg);
 }
 
-/* ---------- Product Name ----------
-   One line: star, name, type badge. The line is as wide as the column the
-   table gives it (width 0, min-width 100%), so a long name never widens the
-   table: it ends in "…" and the badge stays beside it. The name column takes
-   the room the other columns leave, never less than 12rem. */
-.brikpanel-pl-th-name {
-    width: 100%;
-    min-width: 12rem;
-}
-
+/* ---------- Product Name ---------- */
 .brikpanel-pl-cell-name {
-    font-weight: 600;
-}
-
-.brikpanel-pl-name-line {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 0;
-    min-width: 100%;
-}
-
-.brikpanel-pl-featured-star {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    margin: 0;
-    border: none;
-    background: transparent;
-    color: #8a8a8a;
-    border-radius: .375rem;
-    cursor: pointer;
-    transition: color .15s ease, background .15s ease, transform .08s ease;
-}
-.brikpanel-pl-featured-star svg {
-    width: 15px;
-    height: 15px;
-}
-.brikpanel-pl-featured-star:hover {
-    background: #f1f1f1;
-    color: #303030;
-}
-.brikpanel-pl-featured-star:active {
-    transform: scale(.9);
-}
-.brikpanel-pl-featured-star:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
-}
-.brikpanel-pl-featured-star.is-on {
-    color: #eab308;
-}
-.brikpanel-pl-featured-star.is-on:hover {
-    color: #ca8a04;
-    background: #fef9c3;
-}
-.brikpanel-pl-featured-star:disabled {
-    cursor: wait;
-    opacity: .6;
+    font-weight: 550;
+    max-width: 280px;
 }
 
 .brikpanel-pl-product-name-link {
-    display: block;
-    flex: 0 1 auto;
-    min-width: 0;
+    display: inline-block;
+    max-width: 280px;
     color: #303030;
     text-decoration: none;
+    vertical-align: middle;
     cursor: pointer;
 }
 
@@ -1312,80 +466,23 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     outline: none;
 }
 
-.brikpanel-pl-product-name-link:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 2px;
-    border-radius: 2px;
-}
-
 .brikpanel-pl-product-name-text {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 280px;
 }
 
-/* inline-flex: the count is its own item, so in a right-to-left page it sits
-   on the left of "Variable" with the hairline between them. As text, an
-   untranslated "Variable" and its number ran together as "Variable6". */
 .brikpanel-pl-type-badge {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    margin: 0;
+    display: inline-block;
+    margin-top: 0.125rem;
     padding: 0.0625rem 0.375rem;
     border-radius: 0.25rem;
     background: #f0f0f0;
-    color: #616161;
+    color: var(--text-muted);
     font-size: 0.6875rem;
     font-weight: 500;
-    line-height: 1.5;
-    white-space: nowrap;
-}
-
-/* WPML: the row's language ("FI") after the name. Same family as the type
-   badge, a hairline instead of a fill so the two read apart; flex: none keeps
-   it whole while a long name ends in "…". Shown in every layout (the type
-   badge moves to the meta line when stacked, this stays by the name). */
-.brikpanel-pl-lang {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    margin: 0;
-    padding: 0 0.3125rem;
-    border: 1px solid #d4d4d4;
-    border-radius: 0.25rem;
-    background: #fff;
-    color: #616161;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1.5;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-}
-
-/* Variation count, nested inside the "Variable" badge. A hairline divider
-   rather than a second chip, so the pair reads as one control. */
-.brikpanel-pl-type-badge .brikpanel-pl-type-count {
-    margin-inline-start: 0.3125rem;
-    padding-inline-start: 0.3125rem;
-    border-inline-start: 1px solid #d5d5d5;
-    color: #616161;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    cursor: default;
-}
-
-/* ---------- ID (a column of its own, off by default) ---------- */
-.brikpanel-pl-th-id {
-    width: 1%;
-}
-
-.brikpanel-pl-cell-id {
-    color: #616161;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    user-select: all;
 }
 
 /* ---------- SKU ---------- */
@@ -1403,62 +500,12 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     white-space: nowrap;
 }
 
-/* ---------- Cost of goods cell ---------- */
-.brikpanel-pl-cell-cogs {
-    white-space: nowrap;
-    color: var(--text-secondary, #616161);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.brikpanel-pl-cogs-flag {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 15px;
-    height: 15px;
-    margin-left: 0.25rem;
-    border-radius: 50%;
-    border: 1px solid #d72c0d;
-    background: #fef3f2;
-    color: #d72c0d;
-    font-size: 0.625rem;
-    font-weight: 700;
-    line-height: 1;
-    cursor: help;
-    vertical-align: middle;
-}
-
-.brikpanel-pl-cogs-flag:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
-}
-
-/* ---------- Profit cell (derived: price minus cost, read-only) ---------- */
-.brikpanel-pl-cell-profit {
-    white-space: nowrap;
-    color: var(--text-secondary, #616161);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Loss is the one thing in this column worth a colour. */
-.brikpanel-pl-profit-value.is-negative,
-.brikpanel-pl-profit-value.is-negative .woocommerce-Price-amount {
-    color: #d72c0d;
-}
-
-.brikpanel-pl-profit-pct {
-    color: var(--text-secondary, #616161);
-    font-size: 0.75rem;
-}
-
 .brikpanel-pl-price-display ins {
     text-decoration: none;
 }
 
 .brikpanel-pl-price-cell del {
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
     font-size: 0.8125rem;
 }
 
@@ -1490,7 +537,7 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
 
 .brikpanel-pl-stock-badge.low {
     background: #fff3e0;
-    color: #b04a00; /* 5:1 on its tint; #e65100 read at 3.5:1 */
+    color: #e65100;
 }
 
 .brikpanel-pl-stock-badge.out {
@@ -1499,7 +546,7 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
 }
 
 .brikpanel-pl-stock-na {
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
 }
 
 /* ---------- Inline stock-status toggle (sits next to the qty badge) ---------- */
@@ -1563,8 +610,6 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
 }
 
 /* ---------- Status Badge ---------- */
-/* The same colours dress the status in the phone meta line under the name
-   (.brikpanel-pl-row-meta-status), which is not a toggle. */
 .brikpanel-pl-status-badge {
     display: inline-flex;
     align-items: center;
@@ -1572,57 +617,33 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     border-radius: 1rem;
     font-size: 0.75rem;
     font-weight: 550;
-    /* A badge stays on one line ("Pending review" broke in two in a narrow
-       column); the table's fit check stacks the rows when it no longer fits. */
-    white-space: nowrap;
     cursor: pointer;
     transition: all 0.15s;
     user-select: none;
 }
 
-:is(.brikpanel-pl-status-badge, .brikpanel-pl-row-meta-status).published {
+.brikpanel-pl-status-badge.published {
     background: #e8f5e9;
     color: #1b5e20;
 }
 
-/* Draft reads at 4.5:1 or more (the muted gray was 3.2:1 on this fill). */
-:is(.brikpanel-pl-status-badge, .brikpanel-pl-row-meta-status).draft {
+.brikpanel-pl-status-badge.draft {
     background: #f5f5f5;
-    color: var(--text-secondary);
+    color: var(--text-muted);
 }
 
-:is(.brikpanel-pl-status-badge, .brikpanel-pl-row-meta-status).trashed {
+.brikpanel-pl-status-badge.trashed {
     background: #fce4e4;
     color: #c62828;
 }
 
-:is(.brikpanel-pl-status-badge, .brikpanel-pl-row-meta-status).private {
+.brikpanel-pl-status-badge.private {
     background: #e7e7f5;
     color: #3b3b7a;
 }
 
-:is(.brikpanel-pl-status-badge, .brikpanel-pl-row-meta-status).scheduled {
-    background: #e6effd;
-    color: #1d4ed8;
-}
-
-/* Pending review: the dashboard's amber for "waiting" (6.2:1). */
-:is(.brikpanel-pl-status-badge, .brikpanel-pl-row-meta-status).pending {
-    background: #fff1d6;
-    color: #7a5200;
-}
-
 .brikpanel-pl-status-badge:hover {
     box-shadow: 0 0 0 2px var(--primary);
-}
-
-/* Not a toggle (Trash, or a badge the viewer may not publish from). */
-.brikpanel-pl-status-badge.brikpanel-pl-status-static {
-    cursor: default;
-}
-
-.brikpanel-pl-status-badge.brikpanel-pl-status-static:hover {
-    box-shadow: none;
 }
 
 .brikpanel-pl-status-saving {
@@ -1630,167 +651,61 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     pointer-events: none;
 }
 
-/* ---------- Actions ----------
-   In the table: View, Quick edit, Duplicate and Move to trash as quiet 28px
-   icons in the row. Stacked into cards, the table has `is-fold` (set with
-   `is-stacked`) and they fold into the shared "More actions" menu with their
-   labels. Actions other plugins add sit in a small menu of their own
-   (`.brikpanel-pl-row-extras`, always folded) until then. See
-   rowActionsWrap() in brikpanel-products-list.js. */
-.brikpanel-pl-table .brikpanel-pl-actions-cell {
-    width: 1%;
-    padding-inline: 4px 12px;
-    text-align: end;
-    white-space: nowrap;
+/* ---------- Actions ---------- */
+.brikpanel-pl-actions-cell {
+    text-align: right;
+    padding-right: 1.25rem !important;
 }
 
 .brikpanel-pl-actions {
-    --bp-overflow-size: 28px;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 2px;
+    gap: 0.25rem;
 }
 
-.brikpanel-pl-table:not(.is-fold) .brikpanel-pl-row-core > .brikpanel-pl-row-menu > :is(a, button):not([hidden]) {
+.brikpanel-pl-actions button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: none;
-    box-sizing: border-box;
-    width: 28px;
-    height: 28px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: .5rem;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 0.375rem;
     background: transparent;
-    color: #616161;
-    text-decoration: none;
+    color: var(--text-secondary);
     cursor: pointer;
-    transition: background-color .15s ease, color .15s ease;
+    transition: all 0.1s;
 }
 
-.brikpanel-pl-table:not(.is-fold) .brikpanel-pl-row-core > .brikpanel-pl-row-menu > :is(a, button):hover {
-    background: #f1f1f1;
-    color: #303030;
+.brikpanel-pl-actions button:hover {
+    background: var(--border);
+    color: var(--text);
 }
 
-.brikpanel-pl-table:not(.is-fold) .brikpanel-pl-row-core > .brikpanel-pl-row-menu > :is(a, button):focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: -2px;
+.brikpanel-pl-action-delete:hover {
+    color: var(--error) !important;
+    background: #fef2f2 !important;
 }
 
-.brikpanel-pl-table:not(.is-fold) .brikpanel-pl-row-core > .brikpanel-pl-row-menu > :is(.brikpanel-pl-action-delete, .brikpanel-pl-action-delete-perm):hover {
-    background: #fef2f2;
-    color: #d72c0d;
-}
-
-/* In the table the plugins' actions show in their own menu; the copy in the
-   row's menu is for the folded card only. */
-.brikpanel-pl-table:not(.is-fold) .brikpanel-pl-row-core > .brikpanel-pl-row-menu > :is(.brikpanel-pl-menu-sep, .brikpanel-pl-row-action),
-.brikpanel-pl-table.is-fold .brikpanel-pl-row-extras {
-    display: none;
-}
-
-.brikpanel-pl-row-extras {
+.brikpanel-pl-action-view {
     display: inline-flex;
-    flex: none;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow .brikpanel-pl-row-more {
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 0.375rem;
     background: transparent;
-    box-shadow: none;
-    color: #616161;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow .brikpanel-pl-row-more:hover {
-    background: #f1f1f1;
-    color: #303030;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow.is-open .brikpanel-pl-row-more {
-    background: #ebebeb;
-    color: #303030;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow__menu svg {
-    flex: none;
-}
-
-/* A closed folded menu takes no room at all. Faded out it still hung below
-   its row, and the last rows' menus reached past the table: the table's own
-   scroll box grew a second, inner scrollbar (seen on phones since field test
-   C). It opens with the same short fade. */
-.is-fold .brikpanel-overflow:not(.is-open) > .brikpanel-pl-row-menu {
-    display: none;
-}
-
-.is-fold .brikpanel-overflow.is-open > .brikpanel-pl-row-menu {
-    animation: bpl-row-menu-in .15s ease;
-}
-
-@keyframes bpl-row-menu-in {
-    from {
-        opacity: 0;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .is-fold .brikpanel-overflow.is-open > .brikpanel-pl-row-menu {
-        animation: none;
-    }
-}
-
-/* Folded, Move to trash and Delete permanently read as what they are. */
-.brikpanel-pl-table.is-fold .brikpanel-overflow .brikpanel-overflow__menu > :is(.brikpanel-pl-action-delete, .brikpanel-pl-action-delete-perm) {
-    color: #d72c0d;
-}
-
-.brikpanel-pl-table.is-fold .brikpanel-overflow .brikpanel-overflow__menu > :is(.brikpanel-pl-action-delete, .brikpanel-pl-action-delete-perm):hover {
-    background: #fef2f2;
-    color: #d72c0d;
-}
-
-/* The plugins' actions, under a line in the folded menu. */
-.brikpanel-pl-menu-sep {
-    display: block;
-    height: 1px;
-    margin: .25rem .375rem;
-    background: #ebebeb;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow__menu > .brikpanel-pl-row-action {
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-height: 2.25rem;
-    padding: 0 .625rem;
-    border-radius: .4375rem;
-    color: #616161;
-    font-size: .8125rem;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow__menu > .brikpanel-pl-row-action:has(a):hover {
-    background: #f7f7f7;
-}
-
-.brikpanel-pl-actions .brikpanel-overflow__menu > .brikpanel-pl-row-action a {
-    display: flex;
-    align-items: center;
-    flex: 1 1 auto;
-    align-self: stretch;
-    color: #303030;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.1s;
     text-decoration: none;
 }
 
-.brikpanel-pl-actions .brikpanel-overflow__menu > .brikpanel-pl-row-action a:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: -2px;
-    border-radius: .4375rem;
-    box-shadow: none;
+.brikpanel-pl-action-view:hover {
+    background: var(--border);
+    color: var(--text);
 }
 
 /* ---------- Editable Cells ---------- */
@@ -1802,16 +717,6 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     display: inline-flex;
     align-items: center;
     min-height: 1.75rem;
-}
-
-/* A WPML translation's price: not editable here (it comes from the original
-   product), but it sits where an editable price sits, so the column lines up. */
-.brikpanel-pl-price-locked {
-    padding: 0.125rem 0.375rem;
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.75rem;
-    cursor: default;
 }
 
 .brikpanel-pl-editable:hover {
@@ -1840,75 +745,59 @@ html:has(.brikpanel-pl-bulk-bar:not([hidden])) body {
     border-color: var(--input-focus);
 }
 
-/* ---------- Pagination ----------
-   The Orders list's pager: 28px quiet buttons, the current page filled. */
+/* ---------- Pagination ---------- */
 .brikpanel-pl-pagination {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--border);
     gap: 1rem;
     flex-wrap: wrap;
-    padding: 8px 12px;
-    border-top: 1px solid var(--border);
-    border-radius: 0 0 0.75rem 0.75rem;
 }
 
 .brikpanel-pl-showing {
     font-size: 0.8125rem;
     color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
 }
 
 .brikpanel-pl-page-btns {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 0.25rem;
 }
 
 .brikpanel-pl-page-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-sizing: border-box;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 6px;
-    border: 0;
-    border-radius: 0.5rem;
-    background: transparent;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: var(--card);
     color: var(--text);
     font-size: 0.8125rem;
-    font-weight: 550;
-    font-variant-numeric: tabular-nums;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.15s ease;
-}
-
-.brikpanel-pl-page-btn:is([data-page="prev"], [data-page="next"]) {
-    color: #616161;
+    transition: all 0.15s;
 }
 
 .brikpanel-pl-page-btn:hover:not(.disabled):not(.active) {
-    background: #f1f1f1;
-}
-
-.brikpanel-pl-page-btn:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
+    background: var(--hover-bg);
+    border-color: var(--text-muted);
 }
 
 .brikpanel-pl-page-btn.active {
     background: var(--primary);
     color: #fff;
+    border-color: var(--primary);
 }
 
 .brikpanel-pl-page-btn.disabled {
-    color: #c7c7c7;
+    opacity: 0.35;
     cursor: not-allowed;
-}
-
-body.rtl .brikpanel-pl-page-btn svg {
-    transform: scaleX(-1);
 }
 
 .brikpanel-pl-page-dots {
@@ -1916,7 +805,7 @@ body.rtl .brikpanel-pl-page-btn svg {
     align-items: center;
     justify-content: center;
     width: 1.5rem;
-    color: var(--text-placeholder);
+    color: var(--text-muted);
     font-size: 0.8125rem;
 }
 
@@ -1934,7 +823,7 @@ body.rtl .brikpanel-pl-page-btn svg {
 }
 
 .brikpanel-pl-empty-state p {
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
     font-size: 0.875rem;
     margin: 0;
 }
@@ -2009,55 +898,6 @@ body.rtl .brikpanel-pl-page-btn svg {
     font-size: 1rem;
     font-weight: 600;
     color: var(--text);
-}
-
-.brikpanel-pl-drawer-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-}
-
-.brikpanel-pl-qe-featured-star {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.875rem;
-    height: 1.875rem;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: #8a8a8a;
-    border-radius: 0.375rem;
-    cursor: pointer;
-    transition: color .15s ease, background .15s ease, transform .08s ease;
-}
-
-.brikpanel-pl-qe-featured-star:hover {
-    background: #f1f1f1;
-    color: #303030;
-}
-
-.brikpanel-pl-qe-featured-star:active {
-    transform: scale(.9);
-}
-
-.brikpanel-pl-qe-featured-star:focus-visible {
-    outline: 2px solid #303030;
-    outline-offset: 1px;
-}
-
-.brikpanel-pl-qe-featured-star.is-on {
-    color: #eab308;
-}
-
-.brikpanel-pl-qe-featured-star.is-on:hover {
-    color: #ca8a04;
-    background: #fef9c3;
-}
-
-.brikpanel-pl-qe-featured-star:disabled {
-    cursor: wait;
-    opacity: .6;
 }
 
 .brikpanel-pl-drawer-close {
@@ -2136,23 +976,6 @@ body.rtl .brikpanel-pl-page-btn svg {
     gap: 0.75rem;
 }
 
-/* A WPML translation's price comes from the original product: the line under
-   the locked price boxes (and above a translation's variations). */
-.brikpanel-pl-qe-lock-note {
-    grid-column: 1 / -1;
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.45;
-    color: #616161;
-}
-
-.brikpanel-pl-qe-lock-note a {
-    color: #303030;
-    font-weight: 550;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
 .brikpanel-pl-qe-row-3 {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
@@ -2201,46 +1024,6 @@ body.rtl .brikpanel-pl-page-btn svg {
     min-width: 0;
 }
 
-/* WPML: a translation's price boxes are locked (its price comes from the
-   original product): grey like the prefix, the number still readable. */
-.brikpanel-pl-input-group input:disabled,
-.brikpanel-pl-qe-var-input:disabled {
-    background-color: #f7f7f7;
-    color: #616161;
-    cursor: not-allowed;
-}
-
-.brikpanel-pl-input-suffix {
-    display: flex;
-    align-items: center;
-    padding: 0 0.625rem;
-    background: #f7f7f7;
-    border-left: 1px solid var(--border);
-    color: var(--text-secondary);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-/* ---------- Bulk taxonomy term picker ---------- */
-#bpl-bulk-term-region {
-    margin-top: 0.75rem;
-}
-
-.bpl-bulk-term-picker {
-    margin-top: 0.375rem;
-}
-
-.bpl-bulk-term-picker .brikpanel-pl-qe-term-wrap {
-    border: 1px solid var(--input-border);
-    border-radius: 0.5rem;
-    overflow: hidden;
-}
-
-.bpl-bulk-term-picker .brikpanel-pl-qe-term-list {
-    max-height: 220px;
-}
-
 /* ---------- Toast Notifications ---------- */
 .brikpanel-pl-toast-container {
     position: fixed;
@@ -2272,21 +1055,19 @@ body.rtl .brikpanel-pl-page-btn svg {
     transform: translateX(0);
 }
 
-/* State classes are is-*: a bare `error` makes WordPress style the toast as an
-   admin notice (div.error padding and margin, no shadow). */
-.brikpanel-pl-toast.is-success {
+.brikpanel-pl-toast.success {
     background: #e4f5e1;
     color: #1a6b15;
     border: 1px solid #b7e1b0;
 }
 
-.brikpanel-pl-toast.is-error {
+.brikpanel-pl-toast.error {
     background: #fce4e4;
     color: #c62828;
     border: 1px solid #f1b0b0;
 }
 
-.brikpanel-pl-toast.is-info {
+.brikpanel-pl-toast.info {
     background: #e8f0fe;
     color: #1a56db;
     border: 1px solid #bdd3f7;
@@ -2314,259 +1095,253 @@ body.rtl .brikpanel-pl-page-btn svg {
 }
 
 .brikpanel-pl-text-muted {
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
 }
 
-/* ---------- Short of room: snug cells, folded buttons, then cards ----------
-   What gives way when the columns do not fit the card, in this order. Each
-   step is measured on a copy by brikpanelFitTable
-   (front-end/shared/brikpanel-fit-table.js, levels set up in
-   brikpanel-products-list.js), not guessed from the screen width: the
-   language, the columns switched on and the store's own SKUs and prices
-   decide it.
-   1. `is-snug`: 8px cell padding, and a SKU, price or category name longer
-      than 8rem may wrap (the SKU only at its own separators). The name keeps
-      its 12rem floor at every step: below that the rows stack rather than
-      cut names to a word.
-   2. `is-snugger`: the same at 6.5rem.
-   3. `is-fold`: the row buttons fold into "More actions" (rules above).
-   4. `is-stacked`: every row becomes the Orders list's phone card: the
-      checkbox, the image and the name on the first line with "More actions"
-      in the corner; the type badge (and a status other than Published) on the
-      second line with the price at its end. The other columns are one tap
-      away in Quick edit.
-   Nothing is cut off at the card's edge (CLAUDE.md, "Tablo sığma kuralı").
-   With the default columns a 1280px screen needs step 1 for a typical
-   catalogue. */
-.brikpanel-pl-table.is-snug:not(.is-stacked) > thead > tr > th:not(.brikpanel-pl-th-check, .brikpanel-pl-th-image, .brikpanel-pl-th-actions),
-.brikpanel-pl-table.is-snug:not(.is-stacked) > tbody > tr.brikpanel-pl-row > td:not(.brikpanel-pl-cell-check, .brikpanel-pl-cell-image, .brikpanel-pl-actions-cell) {
-    padding-inline: 8px;
+/* ---------- Responsive ---------- */
+@media screen and (max-width: 782px) {
+    .brikpanel-pl-header {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 1rem 0 0.75rem;
+        gap: 0.625rem;
+    }
+
+    /* Search bar full width on its own row, then action buttons share the row
+       below it (wrap as needed). Without flex-wrap the secondary buttons and
+       "Add product" CTA fall off-screen on mobile. */
+    .brikpanel-pl-header-right {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .brikpanel-pl-search-wrap {
+        flex: 1 1 100%;
+        order: -1;
+    }
+
+    .brikpanel-pl input[type="text"].brikpanel-pl-search {
+        width: 100%;
+    }
+
+    /* All header buttons: equal-share the second row, primary CTA goes last
+       so "Add product" is the most prominent. */
+    .brikpanel-pl-header-right .brikpanel-pl-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        min-width: 0;
+    }
+    .brikpanel-pl-header-right .brikpanel-pl-btn.primary {
+        flex-basis: 100%;
+        order: 99;
+    }
+
+    .brikpanel-pl-filters {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+
+    .brikpanel-pl-tabs {
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+        scrollbar-width: thin;
+    }
+
+    .brikpanel-pl-filter-group {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+
+    .brikpanel-pl-select {
+        flex: 1;
+        max-width: none;
+        width: 100%;
+    }
+    /* Categories filter spans the full first row so the long option labels
+       (e.g. "Apparel Display On Website (12)") don't get truncated to ~3 chars. */
+    .brikpanel-pl-filter-group #bpl-cat-filter {
+        grid-column: 1 / -1;
+    }
+    .brikpanel-pl-columns-menu {
+        grid-column: 1 / -1;
+    }
+    .brikpanel-pl-columns-menu .brikpanel-pl-columns-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .brikpanel-pl-bulk-bar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .brikpanel-pl-bulk-right {
+        width: 100%;
+    }
+
+    .brikpanel-pl-bulk-right .brikpanel-pl-btn {
+        flex: 1;
+    }
+
+    .brikpanel-pl-pagination {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    /* Hide secondary columns to make room for actions on small screens. The
+       remaining columns are: select / image / product (name+meta) / actions. */
+    .brikpanel-pl-th-sku,
+    .brikpanel-pl-cell-sku,
+    .brikpanel-pl-th-cat,
+    .brikpanel-pl-cell-cat,
+    .brikpanel-pl-th-price,
+    .brikpanel-pl-cell-price,
+    .brikpanel-pl-th-stock,
+    .brikpanel-pl-cell-stock,
+    .brikpanel-pl-th-status,
+    .brikpanel-pl-cell-status {
+        display: none;
+    }
+
+    .brikpanel-pl-table-wrap {
+        overflow-x: hidden;
+    }
+    /* Drop the desktop min-width so the 4 visible columns (check / image /
+       name / actions) fit within the viewport instead of pushing the
+       actions column off-screen. `table-layout: fixed` distributes width
+       per the explicit column rules below; the name column absorbs whatever
+       is left and truncates with an ellipsis. */
+    .brikpanel-pl-table {
+        min-width: 0;
+        width: 100%;
+        table-layout: fixed;
+    }
+    .brikpanel-pl-table thead th,
+    .brikpanel-pl-row td {
+        padding-left: 0.375rem;
+        padding-right: 0.375rem;
+    }
+    .brikpanel-pl-table thead th:first-child,
+    .brikpanel-pl-row td:first-child {
+        padding-left: 0.625rem;
+    }
+    .brikpanel-pl-th-check,
+    .brikpanel-pl-row td:first-child { width: 32px; }
+    .brikpanel-pl-th-image,
+    .brikpanel-pl-cell-image { width: 44px; }
+    .brikpanel-pl-th-actions,
+    .brikpanel-pl-actions-cell { width: 124px; }
+
+    /* Action buttons: there's no hover on touch devices, so the per-row
+       actions (view / edit / duplicate / delete) must be permanently
+       visible. Pack them tighter so they fit beside the product name. */
+    .brikpanel-pl-actions {
+        opacity: 1 !important;
+        gap: 0;
+    }
+    .brikpanel-pl-actions-cell {
+        padding-right: 0.5rem !important;
+        width: 1%;             /* shrink-to-fit */
+        white-space: nowrap;
+    }
+    .brikpanel-pl-actions button,
+    .brikpanel-pl-actions .brikpanel-pl-action-view {
+        width: 1.875rem;
+        height: 1.875rem;
+    }
+
+    /* Name column: relax the desktop 280px max-width and let the cell take
+       whatever the table assigns, so long names truncate cleanly with an
+       ellipsis instead of pushing the type badge off-screen. */
+    .brikpanel-pl-cell-name { max-width: none; min-width: 0; }
+    .brikpanel-pl-product-name-link,
+    .brikpanel-pl-product-name-text { max-width: 100%; }
+    /* Stack the type badge ("Variable", "Grouped", …) under the name so it
+       doesn't share the limited horizontal space. */
+    .brikpanel-pl-type-badge {
+        display: block;
+        width: max-content;
+        margin-top: 0.25rem;
+    }
+
+    .brikpanel-pl-drawer {
+        width: 100vw;
+        max-width: 100vw;
+        top: 46px;
+        left: 0;
+        right: 0;
+        bottom: 0;
+    }
+
+    .brikpanel-pl-drawer-overlay.open ~ .brikpanel-pl-wrap {
+        pointer-events: none;
+    }
 }
 
-/* A value up to its cap keeps its one line; a longer one wraps at its
-   breaks (a sale price under its struck price, a price suffix, a SKU at its
-   dashes). The box is as wide as the value, capped, but never narrower than
-   its longest unbreakable part, which would otherwise run into the next
-   column. The cells stay `nowrap`, so the category's "+N" chip stays beside
-   its name. The SKU and price boxes keep their own display (the editable
-   box centres its text). */
-.brikpanel-pl-table.is-snug:not(.is-stacked) .brikpanel-pl-sku-cell,
-.brikpanel-pl-table.is-snug:not(.is-stacked) .brikpanel-pl-cat-main,
-.brikpanel-pl-table.is-snug:not(.is-stacked) .brikpanel-pl-price-cell {
-    width: max-content;
-    min-width: min-content;
-    max-width: 8rem;
-    white-space: normal;
+/* Very small phones (<=480px): drop button labels in the header so the icons
+   alone fit cleanly on a single row without wrapping. */
+@media screen and (max-width: 480px) {
+    .brikpanel-pl-header-right .brikpanel-pl-btn.secondary {
+        gap: 0;
+        padding: 0.5rem;
+    }
+    .brikpanel-pl-header-right .brikpanel-pl-btn.secondary > span,
+    .brikpanel-pl-header-right .brikpanel-pl-btn.secondary {
+        font-size: 0;
+    }
+    .brikpanel-pl-header-right .brikpanel-pl-btn.secondary svg {
+        width: 18px;
+        height: 18px;
+    }
+    /* Restore full text for the primary "Add product" CTA. */
+    .brikpanel-pl-header-right .brikpanel-pl-btn.primary {
+        font-size: 0.8125rem;
+    }
 }
 
-/* Still short: a lower cap before the row buttons fold. */
-.brikpanel-pl-table.is-snug.is-snugger:not(.is-stacked) .brikpanel-pl-sku-cell,
-.brikpanel-pl-table.is-snug.is-snugger:not(.is-stacked) .brikpanel-pl-cat-main,
-.brikpanel-pl-table.is-snug.is-snugger:not(.is-stacked) .brikpanel-pl-price-cell {
-    max-width: 6.5rem;
-}
-
-/* Chrome breaks a line at <wbr> even inside `nowrap`: outside `is-snug` the
-   SKU's break points are switched off, or every SKU wrapped at each dash. */
-.brikpanel-pl-table:not(.is-snug) .brikpanel-pl-sku-cell > wbr {
-    display: none;
-}
-
-.brikpanel-pl-table.is-stacked,
-.brikpanel-pl-table.is-stacked > tbody,
-.brikpanel-pl-table.is-stacked > thead {
-    display: block;
-    width: 100%;
-    min-width: 0;
-}
-
-.brikpanel-pl-table.is-stacked > thead > tr {
-    display: flex;
-    align-items: center;
-}
-
-.brikpanel-pl-table.is-stacked > thead > tr > th {
-    display: none;
-}
-
-.brikpanel-pl-table.is-stacked > thead > tr > .brikpanel-pl-th-check,
-.brikpanel-pl-table.is-stacked > thead > tr > .brikpanel-pl-th-name {
-    display: block;
-    width: auto;
-    min-width: 0;
-}
-
-.brikpanel-pl-table.is-stacked > thead > tr > .brikpanel-pl-th-check {
-    padding-inline: 12px 10px;
-}
-
-.brikpanel-pl-table.is-stacked > thead > tr > .brikpanel-pl-th-name {
-    padding-inline-start: 0;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    padding: 10px 0;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td {
-    display: none;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-check,
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-image,
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-name,
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-actions-cell {
-    display: block;
-}
-
-/* The user's own Columns choice still counts. */
-.brikpanel-pl-table.is-stacked[data-hide-image] > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-image {
-    display: none;
-}
-
-.brikpanel-pl.is-sort-mode .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-handle {
-    display: block;
-    flex: none;
-    padding-block: 0 !important;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-check {
-    flex: none;
-    width: auto;
-    padding: 0;
-    padding-inline: 12px 10px;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-image {
-    flex: none;
-    width: auto;
-    padding: 0;
-    padding-inline-end: 10px;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row .brikpanel-pl-thumb {
-    width: 40px;
-    height: 40px;
-}
-
-/* contain: a long name must not widen the list and push the menu button off
-   the card (the Orders list's phone lesson). */
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-name {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 0;
-    padding-inline-end: 48px;
-    contain: inline-size;
-}
-
-.brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-actions-cell {
-    position: absolute;
-    top: 7px;
-    inset-inline-end: 8px;
-    width: auto;
-    padding: 0;
-}
-
-.brikpanel-pl-table.is-stacked .brikpanel-pl-name-line .brikpanel-pl-type-badge {
-    display: none;
-}
-
-/* The second line runs under the menu button, so the price ends where the
-   card's content does. */
-.brikpanel-pl-table.is-stacked .brikpanel-pl-row-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    margin-top: 6px;
-    margin-inline-end: -36px;
-    color: var(--text-secondary);
-    font-size: 0.8125rem;
-    font-weight: 500;
-}
-
-/* A long price (a range with a unit and a sale, as measurement price plugins
-   print it) wraps at its end instead of running off the card; an amount
-   itself never breaks. */
-.brikpanel-pl-table.is-stacked .brikpanel-pl-row-meta-price {
-    min-width: 0;
-    margin-inline-start: auto;
-    color: #303030;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    text-align: end;
-}
-
-.brikpanel-pl-table.is-stacked .brikpanel-pl-row-meta-price .amount {
-    white-space: nowrap;
-}
-
-.brikpanel-pl-table.is-stacked .brikpanel-pl-row-meta-price del {
-    color: var(--text-secondary, #616161);
-    font-weight: 400;
-}
-
-.brikpanel-pl-table.is-stacked .brikpanel-pl-row-meta-price ins {
-    text-decoration: none;
-}
-
-/* Loading, empty and error rows span the card. */
-.brikpanel-pl-table.is-stacked > tbody > tr:not(.brikpanel-pl-row),
-.brikpanel-pl-table.is-stacked > tbody > tr:not(.brikpanel-pl-row) > td {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-/* ---------- Responsive ----------
-   Phones (782px and narrower) have their own part at the end of this file. */
-
-/* Prevent horizontal scroll from the off-screen drawer.
-
-   `clip`, not `hidden`. `hidden` on one axis forces the other axis to compute
-   to `auto`, which turns <body> into a scroll container and moves the page
-   scroll off the viewport onto <body>. The sidebar is position:fixed, so its
-   wheel events chain to the viewport scroller, which by then has nothing left
-   to scroll: the whole left column of this screen went dead to the mouse
-   wheel. `clip` hides the same horizontal overflow without creating a scroll
-   container, so the page scroll stays where the sidebar can reach it. The
-   drawer is position:fixed and so is not clipped by this. Same reasoning as
-   the `html { overflow-x: clip }` rule in brikpanel-orders.css. */
-body.brikpanel-screen-products,
-html:has(body.brikpanel-screen-products) {
-    overflow-x: clip;
+/* Prevent horizontal scroll from off-screen drawer */
+body.admin_page_brikpanel-products,
+html:has(body.admin_page_brikpanel-products) {
+    overflow-x: hidden;
 }
 
 /* ---------- Hide WP Admin defaults ---------- */
 /* Also strip .updated / .error / .update-nag so they collapse completely,
    and zero out the 10px .wrap margin WP leaves as a notice slot — together
-   this removes any visible gap above the page header.
-   Red errors are the exception and stay on screen. Both flavours must be
-   named: WordPress core and WooCommerce still emit the legacy `error` class
-   alongside `notice` (`<div id="woocommerce_errors" class="error notice">`),
-   so guarding only `.notice-error` swallowed those with no trace. */
-body.brikpanel-screen-products .screen-meta-links,
-body.brikpanel-screen-products .notice:not(.brikpanel-notice):not(.notice-error):not(.error),
-body.brikpanel-screen-products .updated:not(.brikpanel-notice):not(.notice-error):not(.error),
-body.brikpanel-screen-products .update-nag,
-body.brikpanel-screen-products #screen-meta {
+   this removes any visible gap above the page header. */
+body.admin_page_brikpanel-products .screen-meta-links,
+body.admin_page_brikpanel-products .notice:not(.brikpanel-notice),
+body.admin_page_brikpanel-products .updated:not(.brikpanel-notice),
+body.admin_page_brikpanel-products .error:not(.brikpanel-notice),
+body.admin_page_brikpanel-products .update-nag,
+body.admin_page_brikpanel-products #screen-meta {
     display: none !important;
     margin: 0 !important;
     padding: 0 !important;
     height: 0 !important;
     border: 0 !important;
 }
+body.admin_page_brikpanel-products #wpbody-content > .wrap {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
 /* Body background */
-body.brikpanel-screen-products #wpbody-content {
+body.admin_page_brikpanel-products #wpbody-content {
     padding-bottom: 2rem;
     margin: 0 !important;
 }
 
-/* Width and gutters: the wide page shell (front-end/shared/brikpanel-ui.css,
-   `brikpanel-shell__page` on the .wrap). */
+body.admin_page_brikpanel-products .wrap {
+    margin: 0 !important;
+    padding: 0 10px !important;
+    max-width: none !important;
+}
 
 /* Lock body scroll when drawer/modal is open */
 body.brikpanel-pl-drawer-open {
@@ -2740,7 +1515,7 @@ body.brikpanel-pl-drawer-open {
     box-shadow: 0 0 0 1px var(--input-focus);
 }
 
-.wp-core-ui select.brikpanel-pl-select.full {
+.brikpanel-pl-select.full {
     width: 100%;
     max-width: none;
 }
@@ -2761,14 +1536,14 @@ body.brikpanel-pl-drawer-open {
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--text-secondary);
-    text-transform: none;
-    letter-spacing: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
     margin-bottom: 0.5rem;
 }
 
 .brikpanel-pl-modal-hint {
     font-size: 0.75rem;
-    color: var(--text-secondary, #616161);
+    color: var(--text-muted);
     margin: 0.25rem 0 0;
     line-height: 1.4;
 }
@@ -2817,11 +1592,11 @@ body.brikpanel-pl-drawer-open {
 }
 
 .brikpanel-pl-qe-var-fields .brikpanel-pl-qe-field label {
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 500;
-    color: var(--text-secondary, #616161);
-    text-transform: none;
-    letter-spacing: normal;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
 }
 
 .brikpanel-pl-qe-var-input {
@@ -2838,45 +1613,6 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-qe-var-input:focus {
     border-color: var(--input-focus);
     box-shadow: 0 0 0 1px var(--input-focus);
-}
-
-/* The product's shared stock (WooCommerce's product-level stock) above the
-   variations that sell from it. */
-.brikpanel-pl-qe-shared-stock {
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--border);
-}
-
-/* A variation that sells from the shared stock: its stock cell says so
-   instead of taking a number of its own. A box as tall as the number boxes
-   around it, in a read-only look. */
-.brikpanel-pl-var-shared {
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-width: 80px;
-    min-height: var(--brikpanel-control-h, 40px);
-    padding: 0.375rem 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: normal;
-    color: var(--text-secondary, #616161);
-    background: #f7f7f7;
-    border: 1px solid #e3e3e3;
-    border-radius: 0.375rem;
-    white-space: nowrap;
-}
-
-.brikpanel-pl-qe-var-fields .brikpanel-pl-var-shared {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-/* In Quick edit that cell starts a row of its own in the first, wide column:
-   with the Cost column hidden it fell into the narrow third column, where a
-   longer word ("Compartilhado") did not fit. */
-.brikpanel-pl-qe-var-fields .brikpanel-pl-qe-var-shared-field {
-    grid-column: 1;
 }
 
 /* Danger tab */
@@ -2923,8 +1659,6 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-modal-check input[type="checkbox"] {
     width: 16px;
     height: 16px;
-    border: 1px solid #8a8a8a;
-    border-radius: 4px;
     accent-color: var(--primary);
     cursor: pointer;
 }
@@ -3034,19 +1768,6 @@ body.brikpanel-pl-drawer-open {
     padding: 0.5rem 0.625rem;
 }
 
-/* WPML translations a price action left to their original: information, not
-   an error, so it reads in the neutral grey. */
-.bpl-progress-note {
-    margin: 0.625rem 0 0;
-    font-size: 0.75rem;
-    font-weight: 550;
-    color: #616161;
-    background: #f7f7f7;
-    border: 1px solid #e3e3e3;
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.625rem;
-}
-
 .bpl-progress-footer {
     padding: 0.75rem 1.5rem 1.25rem;
     display: flex;
@@ -3068,14 +1789,16 @@ body.brikpanel-pl-drawer-open {
     margin-top: 2px;
 }
 
-/* Bullets, indent and item spacing: the shared list (.brikpanel-bullets in
-   front-end/shared/brikpanel-ui.css). WordPress removes list markers, so this
-   list read as indented sentences with no bullet (field test D11). */
 .bpl-fast-warning-list {
     margin: 0.375rem 0 0;
+    padding-left: 1.125rem;
     font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.55;
+}
+
+.bpl-fast-warning-list li {
+    margin-bottom: 0.25rem;
 }
 
 .bpl-fast-hint {
@@ -3191,11 +1914,9 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-toggle-dot.outofstock { background: #d72c0d; }
 .brikpanel-pl-toggle-dot.onbackorder { background: #c2820a; }
 
-/* The drawer toggle fills the row: its border and padding inside that width
-   (content-box sizing made it 6px + border wider than the field). */
+/* The drawer toggle fills the row */
 #bpl-qe-stock-status-toggle {
     display: flex;
-    box-sizing: border-box;
     width: 100%;
 }
 #bpl-qe-stock-status-toggle .brikpanel-pl-toggle-opt {
@@ -3209,11 +1930,8 @@ body.brikpanel-pl-drawer-open {
 @media (max-width: 480px) {
     .brikpanel-pl-drawer-body .brikpanel-pl-toggle-group {
         display: flex;
-        box-sizing: border-box;
         width: 100%;
     }
-    /* A label that still does not fit breaks at its space ("On / backorder")
-       instead of running out of its button (8px past the drawer at 360px). */
     .brikpanel-pl-drawer-body .brikpanel-pl-toggle-opt {
         flex: 1;
         min-width: 0;
@@ -3221,9 +1939,6 @@ body.brikpanel-pl-drawer-open {
         font-size: 0.6875rem;
         gap: 0.25rem;
         justify-content: center;
-        white-space: normal;
-        text-align: center;
-        line-height: 1.2;
     }
 }
 
@@ -3296,7 +2011,7 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-var-popup-empty {
     padding: 1.5rem;
     text-align: center;
-    color: var(--text-secondary, #616161);
+    color: #8a8a8a;
     font-size: 0.8125rem;
 }
 .brikpanel-pl-var-popup-row {
@@ -3350,18 +2065,6 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-var-popup-input.sale {
     color: #616161;
 }
-/* Stock window: the shared stock on top, the sizes that sell from it say
-   "Shared" lined up with the other sizes' numbers. */
-.brikpanel-pl-var-popup-shared {
-    background: #fafafa;
-    border-bottom-color: #e3e3e3;
-}
-.brikpanel-pl-var-popup-shared .brikpanel-pl-var-popup-name {
-    font-weight: 600;
-}
-.brikpanel-pl-var-popup-fields .brikpanel-pl-var-shared {
-    justify-content: flex-end;
-}
 .brikpanel-pl-var-popup.is-price .brikpanel-pl-var-popup-row {
     flex-direction: column;
     align-items: stretch;
@@ -3396,7 +2099,7 @@ body.brikpanel-pl-drawer-open {
     --card: #ffffff;
     --text: #303030;
     --text-secondary: #616161;
-    --text-placeholder: #8a8a8a;
+    --text-muted: #8a8a8a;
     --border: #e3e3e3;
     --input-border: #8a8a8a;
     --input-focus: #303030;
@@ -3421,12 +2124,9 @@ body.brikpanel-pl-drawer-open {
     gap: 0.375rem;
 }
 
-/* Hangs from the button's end edge; brikpanelTip.nudge() (products-list.js)
-   moves it back inside the page column when that edge is not where the
-   button sits. */
 .brikpanel-pl-columns-popover {
     position: absolute;
-    inset-inline-end: 0;
+    right: 0;
     top: calc(100% + 6px);
     min-width: 200px;
     background: #fff;
@@ -3474,41 +2174,18 @@ body.brikpanel-pl-drawer-open {
     cursor: not-allowed;
 }
 
-/* Products per page, the first row of Screen Options: its words line up
-   with the column names below, the number sits at the row's end. */
-.brikpanel-pl-perpage {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding-block: 0.25rem;
-    padding-inline: 0.625rem 0.25rem;
-}
-
-.brikpanel-pl-perpage label {
-    font-size: 0.8125rem;
-    color: #303030;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.brikpanel-pl-perpage select {
-    flex: none;
-}
-
-/* Section headers inside the Screen Options list: "Columns" under
-   Products per page, and "Plugin columns" above the 3rd-party (SEO/ASE/etc.)
-   columns, apart from BrikPanel's native ones. */
-.brikpanel-pl-columns-divider,
-.brikpanel-pl-columns-heading {
+/* Section header above 3rd-party (SEO/ASE/etc.) columns inside the
+   Columns dropdown — visually separates plugin-contributed entries from
+   BrikPanel's native columns. */
+.brikpanel-pl-columns-divider {
     margin: 0.375rem 0.25rem 0.125rem;
     padding: 0.375rem 0.375rem 0.25rem;
     border-top: 1px solid #e3e3e3;
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 600;
-    text-transform: none;
-    letter-spacing: normal;
-    color: var(--text-secondary, #616161);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #8a8a8a;
     user-select: none;
 }
 
@@ -3582,12 +2259,6 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-qe-term-item input[type="checkbox"] {
     margin: 0;
     flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    border: 1px solid #8a8a8a;
-    border-radius: 4px;
-    accent-color: var(--primary);
-    cursor: pointer;
 }
 .brikpanel-pl-qe-term-list-flat {
     display: flex;
@@ -3598,60 +2269,18 @@ body.brikpanel-pl-drawer-open {
     margin: 0;
     padding: 0.5rem 0.25rem;
     font-size: 0.8125rem;
-    color: var(--text-secondary, #616161);
+    color: #8a8a8a;
 }
 
 /* Column hiding — toggled by data-hide-* attributes on the table. */
 .brikpanel-pl-table[data-hide-image] .brikpanel-pl-col-image,
 .brikpanel-pl-table[data-hide-name] .brikpanel-pl-col-name,
-.brikpanel-pl-table[data-hide-id] .brikpanel-pl-col-id,
 .brikpanel-pl-table[data-hide-sku] .brikpanel-pl-col-sku,
-.brikpanel-pl-table[data-hide-variation_skus] .brikpanel-pl-col-variation_skus,
-.brikpanel-pl-table[data-hide-global_unique_id] .brikpanel-pl-col-global_unique_id,
-.brikpanel-pl-table[data-hide-product_code] .brikpanel-pl-col-product_code,
 .brikpanel-pl-table[data-hide-price] .brikpanel-pl-col-price,
-.brikpanel-pl-table[data-hide-cogs] .brikpanel-pl-col-cogs,
-.brikpanel-pl-table[data-hide-profit] .brikpanel-pl-col-profit,
 .brikpanel-pl-table[data-hide-stock] .brikpanel-pl-col-stock,
 .brikpanel-pl-table[data-hide-category] .brikpanel-pl-col-category,
-.brikpanel-pl-table[data-hide-shipping_class] .brikpanel-pl-col-shipping_class,
-.brikpanel-pl-table[data-hide-author] .brikpanel-pl-col-author,
-.brikpanel-pl-table[data-hide-menu_order] .brikpanel-pl-col-menu_order,
-.brikpanel-pl-table[data-hide-status] .brikpanel-pl-col-status,
-.brikpanel-pl-table[data-hide-date] .brikpanel-pl-col-date {
+.brikpanel-pl-table[data-hide-status] .brikpanel-pl-col-status {
     display: none;
-}
-/* Publish date/time cell — muted, no-wrap so the date+time stays on one line. */
-.brikpanel-pl-cell-date {
-    color: var(--text-secondary, #616161);
-    font-size: .8125rem;
-    white-space: nowrap;
-}
-
-/* ---------- Variation SKUs column ----------
-   A single code prints as itself; two or more collapse into a count badge
-   that opens the shared hover popover with the full list. The badge styling
-   lives with the category "+N" chip further down, which it shares. */
-.brikpanel-pl-cell-varskus {
-    white-space: nowrap;
-    color: #303030;
-}
-
-/* ---------- Global Unique ID (GTIN) column ---------- */
-.brikpanel-pl-cell-guid {
-    white-space: nowrap;
-    color: #303030;
-}
-.brikpanel-pl-gid-multi {
-    display: inline-block;
-    padding: 0.125rem 0.5rem;
-    border-radius: 10px;
-    background: #f1f1f1;
-    color: #616161;
-    font-size: 0.75rem;
-    font-weight: 550;
-    line-height: 1.5;
-    cursor: default;
 }
 
 /* ---------- Category "+N more" badge + floating popover ---------- */
@@ -3667,23 +2296,8 @@ body.brikpanel-pl-drawer-open {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-/* Category link — filters the list by that category on click. Monochrome:
-   inherits the text colour, only underlines on hover (no bright blue). */
-a.brikpanel-pl-cat-link {
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-}
-a.brikpanel-pl-cat-link:hover,
-a.brikpanel-pl-cat-link:focus {
-    text-decoration: underline;
-    color: var(--text, #303030);
-}
 
-/* Count badges that open the shared hover popover: the category "+N" chip and
-   the Variation SKUs count. Same affordance, so the same chip. */
-.brikpanel-pl-cat-more,
-.brikpanel-pl-varskus-more {
+.brikpanel-pl-cat-more {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3704,20 +2318,10 @@ a.brikpanel-pl-cat-link:focus {
 }
 
 .brikpanel-pl-cat-more:hover,
-.brikpanel-pl-cat-more:focus,
-.brikpanel-pl-varskus-more:hover,
-.brikpanel-pl-varskus-more:focus {
-    background: var(--primary, #303030);
+.brikpanel-pl-cat-more:focus {
+    background: var(--primary);
     color: #fff;
     outline: none;
-}
-
-/* The shared chip carries a left margin for sitting after a category name.
-   In the Variation SKUs cell it is the only thing there, so it starts at the
-   cell edge. Declared after the shared rule on purpose — same specificity,
-   so order is what decides. */
-.brikpanel-pl-varskus-more {
-    margin-left: 0;
 }
 
 .brikpanel-pl-cat-popover {
@@ -3725,15 +2329,13 @@ a.brikpanel-pl-cat-link:focus {
     z-index: 999999;
     min-width: 140px;
     max-width: 280px;
-    max-height: 260px;
-    overflow-y: auto;
     padding: 0.5rem 0.625rem;
-    background: var(--card, #ffffff);
-    border: 1px solid var(--border, #e3e3e3);
+    background: var(--card);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
     font-size: 0.8125rem;
-    color: var(--text, #303030);
+    color: var(--text);
     opacity: 0;
     transform: translateY(-4px);
     pointer-events: none;
@@ -3743,7 +2345,6 @@ a.brikpanel-pl-cat-link:focus {
 .brikpanel-pl-cat-popover.is-visible {
     opacity: 1;
     transform: translateY(0);
-    pointer-events: auto;
 }
 
 .brikpanel-pl-cat-popover-list {
@@ -3762,21 +2363,6 @@ a.brikpanel-pl-cat-link:focus {
     word-break: break-word;
 }
 
-.brikpanel-pl-cat-popover-list li a.brikpanel-pl-cat-link {
-    display: block;
-    padding: 0.25rem 0.375rem;
-    margin: 0 -0.25rem;
-    border-radius: 0.375rem;
-    text-decoration: none;
-    transition: background 0.12s ease;
-}
-
-.brikpanel-pl-cat-popover-list li a.brikpanel-pl-cat-link:hover,
-.brikpanel-pl-cat-popover-list li a.brikpanel-pl-cat-link:focus {
-    background: var(--bg, #f1f1f1);
-    text-decoration: none;
-}
-
 
 /* ── Third-party (ASE) extra columns ─────────────────────────────────── */
 .brikpanel-pl-th-ase {
@@ -3793,8 +2379,6 @@ a.brikpanel-pl-cat-link:focus {
     font-size: 0.8125rem;
     color: #303030;
     vertical-align: middle;
-    max-width: 17rem;
-    white-space: normal;
 }
 
 .brikpanel-pl-cell-ase img {
@@ -3810,124 +2394,22 @@ a.brikpanel-pl-cat-link:focus {
     line-height: 1.3;
 }
 
-/* Plugin columns are display-only inside BrikPanel's list.
-   These cells are captured by replaying manage_*_posts_custom_column against
-   an AJAX-rendered table. The originating plugin's own script binds directly
-   at DOM-ready, against .wp-list-table rows keyed `id="post-N"` that do not
-   exist here, and BrikPanel re-renders every row on each fetch — so any
-   control the plugin emits is inert no matter when it loads. Hide the dead
-   affordances instead of showing buttons that do nothing. Deliberately
-   generic: no plugin is named.
-   Columns registered through brikpanel_products_columns are exempt: that
-   markup was written for THIS table, so its controls are live and hiding them
-   would break the column the developer just added. */
-.brikpanel-pl-cell-ase:not(.brikpanel-pl-cell-custom) input,
-.brikpanel-pl-cell-ase:not(.brikpanel-pl-cell-custom) select,
-.brikpanel-pl-cell-ase:not(.brikpanel-pl-cell-custom) textarea,
-.brikpanel-pl-cell-ase:not(.brikpanel-pl-cell-custom) button,
-.brikpanel-pl-cell-ase:not(.brikpanel-pl-cell-custom) a[href="#"],
-.brikpanel-pl-cell-ase:not(.brikpanel-pl-cell-custom) a[href=""] {
-    display: none !important;
-}
-
-.brikpanel-pl-cell-ase label {
-    color: var(--text-secondary, #616161);
-    font-size: 0.75rem;
-}
-
-/* Score badges emitted by SEO plugins. Their own stylesheet scopes every rule
-   to `.wp-list-table td`, which never matches this table, so the badge would
-   render as bare bold text. Colour only — restated in the BrikPanel palette.
-   `.good` intentionally falls through to the neutral chip: the palette keeps
-   colour for success and error alone. */
-.brikpanel-pl-cell-ase .seo-score strong {
-    display: inline-block;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.25rem;
-    font-size: 0.75rem;
-    font-weight: 550;
-    background: #f7f7f7;
-    color: #616161;
-    border: 1px solid #e3e3e3;
-}
-
-.brikpanel-pl-cell-ase .seo-score.great strong {
-    background: #eef7ee;
-    color: #1a8917;
-    border-color: #cfe6cf;
-}
-
-.brikpanel-pl-cell-ase .seo-score.bad strong {
-    background: #fef3f2;
-    color: #d72c0d;
-    border-color: #f5cdc7;
-}
-
-.brikpanel-pl-cell-ase .seo-score img.is-pillar {
-    width: 14px;
-    height: 14px;
-    vertical-align: middle;
-}
-
-/* Chips, dividers and file-type hints emitted by column plugins that scope
-   their own stylesheet to the native list table, which never matches this one.
-   Restated in the BrikPanel palette rather than loading a foreign 56 KB
-   stylesheet onto a monochrome page. Deliberately generic: no plugin is
-   named. */
-.brikpanel-pl-cell-ase .ac-image {
-    display: inline-block;
-    vertical-align: middle;
-}
-
-.brikpanel-pl-cell-ase .ac-small-block {
-    display: inline-block;
-    margin-right: 0.25rem;
-    padding: 0.125rem 0.375rem;
-    border-radius: 0.25rem;
-    background: #f7f7f7;
-    color: #616161;
-    font-size: 0.75rem;
-}
-
-.brikpanel-pl-cell-ase .ac-rounded {
-    display: inline-block;
-    padding: 0.125rem 0.5rem;
-    border-radius: 10px;
-    background: #f1f1f1;
-    color: #616161;
-    font-size: 0.75rem;
-}
-
-.brikpanel-pl-cell-ase .ac-divider {
-    display: inline-block;
-    width: 1px;
-    height: 0.75em;
-    margin: 0 0.375rem;
-    background: #e3e3e3;
-    vertical-align: middle;
-}
-
-.brikpanel-pl-cell-ase .ac-spacing {
-    margin-right: 0.25rem;
-}
-
-.brikpanel-pl-cell-ase .ac-file-type,
-.brikpanel-pl-cell-ase .ac-extension {
-    color: var(--text-secondary, #616161);
+/* Row actions injected via post_row_actions filter (e.g. ASE "ID: N"). */
+.brikpanel-pl-row-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: 0.5rem;
     font-size: 0.6875rem;
+    color: #8a8a8a;
+    line-height: 1;
+    vertical-align: middle;
 }
 
-/* "Show more" toggles are driven by the originating plugin's own script, which
-   is not loaded here. Hide the dead affordance and leave the content expanded;
-   it carries no href, so the inert-link rule above does not catch it. */
-.brikpanel-pl-cell-ase .ac-show-more__toggle,
-.brikpanel-pl-cell-ase .ac-show-more__divider {
-    display: none;
-}
-
-/* Row actions other plugins add (post_row_actions), e.g. ASE's "ID: N": a
-   row of the "More actions" menu (see Actions above). */
-.brikpanel-pl-row-action .asenha-list-table-item-id {
+.brikpanel-pl-row-actions .asenha-list-table-item-id {
+    background: #f1f1f1;
+    border-radius: 0.25rem;
+    padding: 0.125rem 0.375rem;
     color: #616161;
     font-weight: 500;
 }
@@ -3945,28 +2427,6 @@ a.brikpanel-pl-cat-link:focus {
     font-size: 0.8125rem;
     font-weight: 600;
     color: #303030;
-}
-.brikpanel-pl-toggle-row + .brikpanel-pl-toggle-row {
-    margin-top: 0.5rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid #e3e3e3;
-}
-.brikpanel-pl-toggle-label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    min-width: 0;
-    flex: 1;
-}
-.brikpanel-pl-toggle-help {
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--text-secondary, #616161);
-    line-height: 1.4;
-}
-.brikpanel-pl-switch input:disabled + .brikpanel-pl-switch-slider {
-    cursor: not-allowed;
-    opacity: 0.6;
 }
 
 .brikpanel-pl-switch {
@@ -4025,16 +2485,13 @@ a.brikpanel-pl-cat-link:focus {
 
 .brikpanel-pl-help-text {
     font-size: 0.75rem;
-    color: var(--text-secondary, #616161);
+    color: #8a8a8a;
     margin: 0 0 0.625rem;
     line-height: 1.4;
 }
-/* Empty-state note inside a panel ("No files added yet.", no variations). Its own
-   class: .brikpanel-pl-text-muted is the table's plain muted dash, and sharing that
-   name turned every empty table cell italic and a pixel smaller than its row. */
-.brikpanel-pl-empty-note {
+.brikpanel-pl-text-muted {
     font-size: 0.8125rem;
-    color: var(--text-secondary, #616161);
+    color: #8a8a8a;
     margin: 0;
     font-style: italic;
 }
@@ -4149,13 +2606,12 @@ a.brikpanel-pl-cat-link:focus {
 
 /* Toolbar Sort button — secondary by default; flips to primary-style when
    the mode is engaged so it doubles as the "exit sort mode" affordance. */
-.brikpanel-pl-chip-btn#bpl-sort-toggle.is-active {
-    border-color: var(--primary);
+.brikpanel-pl-btn#bpl-sort-toggle.is-active {
     background: var(--primary);
     color: #fff;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
-.brikpanel-pl-chip-btn#bpl-sort-toggle.is-active:hover {
-    border-color: var(--primary-hover);
+.brikpanel-pl-btn#bpl-sort-toggle.is-active:hover {
     background: var(--primary-hover);
 }
 
@@ -4164,7 +2620,6 @@ a.brikpanel-pl-cat-link:focus {
    scrolls the table on long pages. */
 .brikpanel-pl-sort-hint {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.625rem;
     padding: 0.625rem 1rem;
@@ -4177,26 +2632,15 @@ a.brikpanel-pl-cat-link:focus {
 .brikpanel-pl-sort-hint[hidden] {
     display: none;
 }
-/* The store does not use this order yet (it lists the newest products first or
-   sorts another way): the sentence that says so reads in the main text colour. */
-.brikpanel-pl-sort-hint.is-unused {
-    color: var(--text);
-}
 .brikpanel-pl-sort-hint > svg {
     flex-shrink: 0;
     color: var(--text-secondary);
 }
-/* The text takes the row; with a longer text (newest-first store) the buttons
-   move under it together, kept at the end, instead of squeezing it. */
-.brikpanel-pl-sort-hint > .brikpanel-pl-sort-hint-text {
-    flex: 1 1 16rem;
-    min-width: 0;
+.brikpanel-pl-sort-hint > span {
+    flex: 1;
 }
 .brikpanel-pl-sort-hint .brikpanel-pl-btn {
     flex-shrink: 0;
-}
-.brikpanel-pl-sort-hint > .brikpanel-pl-btn:first-of-type {
-    margin-inline-start: auto;
 }
 
 /* Drag-handle column — present in the DOM at all times for stable colspan
@@ -4216,8 +2660,7 @@ a.brikpanel-pl-cat-link:focus {
 .brikpanel-pl.is-sort-mode .brikpanel-pl-th-handle,
 .brikpanel-pl.is-sort-mode .brikpanel-pl-cell-handle {
     width: 32px;
-    padding-block: 6px !important;
-    padding-inline: 0.5rem 0 !important;
+    padding: 0.625rem 0 0.625rem 0.5rem !important;
     overflow: visible;
 }
 .brikpanel-pl.is-sort-mode .brikpanel-pl-sort-handle {
@@ -4229,7 +2672,7 @@ a.brikpanel-pl-cat-link:focus {
     background: transparent;
     border: 1px solid transparent;
     border-radius: 4px;
-    color: var(--text-placeholder);
+    color: var(--text-muted);
     cursor: grab;
     padding: 0;
     transition: background 0.12s, color 0.12s, border-color 0.12s;
@@ -4263,1200 +2706,11 @@ a.brikpanel-pl-cat-link:focus {
    height so the table doesn't jitter while the user hovers between rows. */
 tr.brikpanel-pl-row-placeholder {
     background: rgba(48, 48, 48, 0.04);
-    border-top: 1px dashed var(--text-placeholder);
-    border-bottom: 1px dashed var(--text-placeholder);
+    border-top: 1px dashed var(--text-muted);
+    border-bottom: 1px dashed var(--text-muted);
     visibility: visible !important;
 }
 tr.brikpanel-pl-row-placeholder td {
     padding: 0;
     border: none;
-}
-
-/* =============================================================================
-   Phones (782px and narrower): the list the way a phone app shows it
-   =============================================================================
-   The mockup the owner approved on 2026-10-06 is the spec: the title with
-   "..." and Add product; the search field always open, the filters button
-   beside it; the status tabs as pills; the sort and Select; the rows in one
-   white card, three lines each (name, price, stock); round checkboxes and a
-   bar at the bottom in select mode; menus, filters, sort and quick edit as
-   sheets from the bottom edge (front-end/shared/brikpanel-sheet.js). The
-   "PHONE" part of brikpanel-products-list.js drives it. Motion: .38s to
-   open, .28s to close, cubic-bezier(.4,0,.2,1), transform and opacity only.
-   Wider screens never see any of it. */
-
-/* Phone-only parts. */
-.brikpanel-pl-mbar,
-.brikpanel-pl-msentinel,
-.brikpanel-pl-m-lines,
-.brikpanel-pl-mquick,
-.brikpanel-pl-bulk-more-short {
-    display: none;
-}
-
-/* "Mark as featured" in a row's menu is for the phone's sheet, which is
-   built from the menu's items whatever their display; the table has its star. */
-.brikpanel-pl-row-menu > .brikpanel-pl-m-only {
-    display: none !important;
-}
-
-@media screen and (max-width: 782px) {
-    /* ---- Header: the title and its count; "..." and Add product, 40px. */
-    .brikpanel-pl-header {
-        --bp-overflow-size: 40px;
-        gap: 10px;
-        padding: 0 0 12px;
-    }
-
-    /* Without the fit helper (a caching plugin dropped it) the buttons wrap
-       under the title with their labels. */
-    .brikpanel-pl-header:not([data-bp-fit-level]) {
-        flex-wrap: wrap;
-        row-gap: 12px;
-    }
-
-    .brikpanel-pl-header:not([data-bp-fit-level]) .brikpanel-pl-header-right {
-        flex-wrap: wrap;
-    }
-
-    .brikpanel-pl-count {
-        font-size: 0.78125rem;
-    }
-
-    .brikpanel-pl-header-right {
-        gap: 8px;
-    }
-
-    /* Screen Options chooses columns, and a phone shows none; its list
-       grows as it scrolls, so Products per page has nothing to page. */
-    .brikpanel-pl-screen-menu {
-        display: none;
-    }
-
-    #bpl-header .brikpanel-pl-header-more {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        background: #fff;
-        box-shadow: inset 0 0 0 1px #e3e3e3, 0 1px 0 rgba(0, 0, 0, .04);
-        color: #303030;
-    }
-
-    #bpl-header .brikpanel-pl-header-more:active {
-        background: #f7f7f7;
-    }
-
-    #bpl-add-new {
-        box-sizing: border-box;
-        gap: 6px;
-        height: 40px;
-        padding: 0 14px;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    #bpl-add-new svg {
-        width: 18px;
-        height: 18px;
-    }
-
-    .brikpanel-pl-header.is-icon-add #bpl-add-new {
-        justify-content: center;
-        width: 40px;
-        padding: 0;
-    }
-
-    /* ---- The card opens up: search, tabs and sort sit on the grey page; the
-       rows alone are the white card. */
-    .brikpanel-pl-card {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        background: none;
-        border: 0;
-        border-radius: 0;
-        box-shadow: none;
-    }
-
-    /* The loading line runs under the top bar, as in an app. */
-    .brikpanel-pl-progress {
-        position: fixed;
-        top: var(--bp-topbar-height, 46px);
-        z-index: 9002;
-        border-radius: 0;
-    }
-
-    .brikpanel-pl-cardtop {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-        min-height: 0;
-        padding: 0;
-        border-bottom: 0;
-    }
-
-    /* The search is always open, the filters button beside it (a sheet). */
-    .brikpanel-pl .brikpanel-pl-find {
-        position: static;
-        order: -1;
-        gap: 8px;
-        width: auto;
-        height: auto;
-        overflow: visible;
-        background: none;
-        border: 0;
-        border-radius: 0;
-        transition: none;
-    }
-
-    .brikpanel-pl-find:not(.is-open):hover {
-        background: none;
-    }
-
-    .brikpanel-pl .brikpanel-pl-find .brikpanel-pl-find-field {
-        box-sizing: border-box;
-        gap: 8px;
-        height: 44px;
-        padding: 0 12px;
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: inset 0 0 0 1px #e3e3e3;
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        transition: box-shadow .15s ease;
-    }
-
-    .brikpanel-pl .brikpanel-pl-find .brikpanel-pl-find-field:focus-within {
-        box-shadow: inset 0 0 0 1px #9a9a9a;
-    }
-
-    .brikpanel-pl-find-field .brikpanel-pl-find-ico {
-        width: 18px;
-        height: 18px;
-    }
-
-    /* 16px: smaller type makes iOS zoom in on the field. */
-    .brikpanel-pl input[type="text"].brikpanel-pl-find-input {
-        height: 42px;
-        min-height: 42px;
-        padding: 0;
-        font-size: 16px;
-        line-height: 42px;
-    }
-
-    /* Cancel becomes the round x of a phone's search field, shown only once
-       something is typed. Its name stays for screen readers. */
-    .brikpanel-pl-find-cancel,
-    .brikpanel-pl-find-cancel:hover {
-        width: 32px;
-        height: 32px;
-        margin-inline-end: -6px;
-        padding: 0;
-        border-radius: 50%;
-        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23d4d4d4'/%3E%3Cpath d='m7 7 6 6m0-6-6 6' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
-        font-size: 0;
-    }
-
-    #bpl-search:placeholder-shown + .brikpanel-pl-find-cancel {
-        display: none;
-    }
-
-    .brikpanel-pl .brikpanel-pl-find .brikpanel-pl-find-open {
-        position: relative;
-        inset: auto;
-        order: 1;
-        flex: none;
-        width: 44px;
-        height: 44px;
-        padding: 0;
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: inset 0 0 0 1px #e3e3e3, 0 1px 0 rgba(0, 0, 0, .04);
-        color: #303030;
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transition: background-color .15s ease;
-    }
-
-    .brikpanel-pl .brikpanel-pl-find .brikpanel-pl-find-open:active {
-        background: #f7f7f7;
-    }
-
-    .brikpanel-pl .brikpanel-pl-find-open .brikpanel-pl-find-ico.is-search {
-        display: none;
-    }
-
-    .brikpanel-pl .brikpanel-pl-find-open .brikpanel-pl-find-ico.is-filter {
-        display: block;
-        width: 20px;
-        height: 20px;
-        background-color: #303030;
-    }
-
-    .brikpanel-pl-find-open .brikpanel-pl-filters-count {
-        position: absolute;
-        top: -5px;
-        inset-inline-end: -5px;
-        min-width: 18px;
-        height: 18px;
-        padding: 0 5px;
-        border-radius: 9px;
-        box-shadow: 0 0 0 2px #f1f1f1;
-        font-size: 11px;
-        font-weight: 700;
-    }
-
-    /* The status tabs: pills on one row that scrolls inside the page's
-       gutters (run out to the screen's edges, the row made the list's own
-       box wider than the page). */
-    .brikpanel-pl-tabs {
-        gap: 6px;
-        padding-inline-end: 0;
-    }
-
-    .brikpanel-pl .brikpanel-pl-card.is-find-open .brikpanel-pl-tabs {
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        pointer-events: auto;
-    }
-
-    .brikpanel-pl-tab {
-        box-sizing: border-box;
-        gap: 6px;
-        height: 34px;
-        padding: 0 12px;
-        background: #fff;
-        border: 1px solid #e3e3e3;
-        border-radius: 17px;
-        color: #616161;
-        font-size: 14px;
-        font-weight: 550;
-        line-height: 1;
-        transition: background-color .2s cubic-bezier(.4, 0, .2, 1), color .2s cubic-bezier(.4, 0, .2, 1), border-color .2s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    .brikpanel-pl-tab:hover {
-        background: #fff;
-        color: #616161;
-    }
-
-    .brikpanel-pl-tab.active {
-        background: #303030;
-        border-color: #303030;
-        color: #fff;
-    }
-
-    .brikpanel-pl-tab-count {
-        font-weight: 500;
-    }
-
-    .brikpanel-pl-tab-count::before,
-    .brikpanel-pl-tab-count::after {
-        content: none;
-    }
-
-    .brikpanel-pl-tab.active .brikpanel-pl-tab-count {
-        color: #c9c9c9;
-    }
-
-    /* The filters live in the sheet; a Brand or Tag filter carried in by a
-       link still shows its chip. Without the sheet part the row stays. */
-    .brikpanel-pl-refine {
-        display: block;
-    }
-
-    .brikpanel-pl-refine-inner {
-        overflow: visible;
-        visibility: visible;
-    }
-
-    .brikpanel-pl:not(.is-m-nosheet) .brikpanel-pl-filter-group {
-        display: none;
-    }
-
-    .brikpanel-pl:not(.is-m-nosheet) .brikpanel-pl-refine:not(:has(.brikpanel-pl-filter-chips:not([hidden]))) {
-        display: none;
-    }
-
-    .brikpanel-pl-filter-chips {
-        padding: 0;
-    }
-
-    .brikpanel-pl-filter-chips[hidden] {
-        display: none;
-    }
-
-    /* The sort (a sheet) and Select. 44px to tap, 36px in the row. */
-    .brikpanel-pl-mbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-top: -2px;
-    }
-
-    .brikpanel-pl-msort,
-    .brikpanel-pl-mselect {
-        display: inline-flex;
-        align-items: center;
-        box-sizing: border-box;
-        min-height: 44px;
-        margin: -4px 0;
-        border: 0;
-        border-radius: 8px;
-        background: transparent;
-        font-family: inherit;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .brikpanel-pl-msort {
-        gap: 4px;
-        min-width: 0;
-        padding: 0 2px;
-        color: #616161;
-        font-size: 13.5px;
-        font-weight: 600;
-    }
-
-    .brikpanel-pl-msort svg {
-        flex: none;
-    }
-
-    .brikpanel-pl-msort-label {
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-    }
-
-    .brikpanel-pl-mselect {
-        flex: none;
-        padding: 0 4px;
-        color: #303030;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    .brikpanel-pl-msort:active,
-    .brikpanel-pl-mselect:active {
-        background: #e8e8e8;
-    }
-
-    .brikpanel-pl-msort:focus-visible,
-    .brikpanel-pl-mselect:focus-visible {
-        outline: 2px solid #303030;
-        outline-offset: -2px;
-    }
-
-    /* ---- The rows: one white card, three lines each. */
-    .brikpanel-pl-table-wrap {
-        overflow: hidden;
-        overflow: clip;
-        background: #fff;
-        border: 1px solid #e3e3e3;
-        border-radius: 12px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
-    }
-
-    .brikpanel-pl-table {
-        min-width: 0;
-    }
-
-    .brikpanel-pl .brikpanel-pl-table > thead {
-        display: none;
-    }
-
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row {
-        box-sizing: border-box;
-        align-items: flex-start;
-        min-height: 72px;
-        padding-block: 12px;
-        padding-inline: 12px 6px;
-        -webkit-touch-callout: none;
-        -webkit-user-select: none;
-        user-select: none;
-        touch-action: manipulation;
-        -webkit-tap-highlight-color: transparent;
-        transition: background-color .15s ease;
-    }
-
-    .brikpanel-pl-row:hover {
-        background: #fff;
-    }
-
-    .brikpanel-pl-row.is-m-pressed,
-    .brikpanel-pl-row.is-m-opening {
-        background: #f7f7f7;
-    }
-
-    .brikpanel-pl-row:has(.brikpanel-pl-row-check:checked) {
-        background: #f4f4f4;
-    }
-
-    /* The round checkbox waits at the row's start; Select brings it in and
-       slides the image and the name aside. */
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-check {
-        position: absolute;
-        top: 50%;
-        inset-inline-start: 12px;
-        z-index: 1;
-        display: grid;
-        place-items: center;
-        width: 24px;
-        height: 24px;
-        padding: 0;
-        opacity: 0;
-        scale: .5;
-        translate: 0 -50%;
-        pointer-events: none;
-        transition: opacity .22s cubic-bezier(.4, 0, .2, 1), scale .22s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    .brikpanel-pl.is-m-selecting .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-check {
-        opacity: 1;
-        scale: 1;
-        pointer-events: auto;
-    }
-
-    .brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox.brikpanel-pl-row-check {
-        width: 24px;
-        min-width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        box-shadow: inset 0 0 0 1.6px #9a9a9a;
-        transition: background-color .15s ease, box-shadow .15s ease;
-    }
-
-    .brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox.brikpanel-pl-row-check:checked {
-        background-color: #303030;
-        box-shadow: none;
-    }
-
-    .brikpanel-pl-table input[type="checkbox"].brikpanel-pl-checkbox.brikpanel-pl-row-check:checked::before {
-        width: 10px;
-        height: 5px;
-    }
-
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-image {
-        padding: 0;
-        padding-inline-end: 12px;
-        transition: translate .3s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row .brikpanel-pl-thumb {
-        width: 48px;
-        height: 48px;
-        border-radius: 9px;
-    }
-
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-cell-name {
-        padding: 1px 0 0;
-        padding-inline-end: 8px;
-        line-height: 1.45;
-        transition: translate .3s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    .brikpanel-pl.is-m-selecting .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > :is(td.brikpanel-pl-cell-image, td.brikpanel-pl-cell-name) {
-        translate: 36px 0;
-    }
-
-    body.rtl .brikpanel-pl.is-m-selecting .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > :is(td.brikpanel-pl-cell-image, td.brikpanel-pl-cell-name) {
-        translate: -36px 0;
-    }
-
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-name-line {
-        gap: 5px;
-        font-size: 15px;
-        line-height: 1.45;
-    }
-
-    /* The whole row is the tap target (it opens the product, or ticks it in
-       select mode): a tap on the name must not leave the link focused and
-       underlined. Tab and screen readers still reach the link. */
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-product-name-link {
-        pointer-events: none;
-    }
-
-    /* A featured product shows a small star after its name, nothing more:
-       the row's menu marks and unmarks it. */
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-name-line .brikpanel-pl-featured-star {
-        display: none;
-    }
-
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-name-line .brikpanel-pl-featured-star.is-on {
-        display: inline-flex;
-        order: 1;
-        width: 14px;
-        height: 14px;
-        background: none;
-        color: #c48a00;
-        pointer-events: none;
-    }
-
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-name-line .brikpanel-pl-featured-star svg {
-        width: 14px;
-        height: 14px;
-    }
-
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-row-meta {
-        display: none;
-    }
-
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-m-lines {
-        display: grid;
-        gap: 1px;
-        min-width: 0;
-        margin-top: 1px;
-    }
-
-    .brikpanel-pl-m-price {
-        overflow: hidden;
-        color: #303030;
-        font-size: 14px;
-        font-weight: 550;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-    }
-
-    .brikpanel-pl-m-price del {
-        color: #616161;
-        font-size: 13px;
-        font-weight: 400;
-    }
-
-    .brikpanel-pl-m-price ins {
-        text-decoration: none;
-    }
-
-    .brikpanel-pl-m-meta {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        min-width: 0;
-        overflow: hidden;
-        color: #616161;
-        font-size: 13px;
-        font-weight: 400;
-        white-space: nowrap;
-    }
-
-    /* The stock line runs on under the row's buttons, which end above it, so
-       "4 variations" keeps its room on a narrow phone: the "..." (44px) and
-       the gap before it, plus Quick edit (44px) where the row has it. What
-       still does not fit ends in "...". */
-    .brikpanel-pl-table.is-stacked .brikpanel-pl-m-meta {
-        margin-inline-end: -52px;
-    }
-
-    .brikpanel-pl-table.is-stacked tr:has(.brikpanel-pl-mquick) .brikpanel-pl-m-meta {
-        margin-inline-end: -96px;
-    }
-
-    .brikpanel-pl-m-meta > :last-child {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .brikpanel-pl-m-stock {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .brikpanel-pl-m-stock > i {
-        flex: none;
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #1a8917;
-    }
-
-    .brikpanel-pl-m-stock.is-low > i {
-        background: #d69e00;
-    }
-
-    .brikpanel-pl-m-stock.is-out {
-        color: #d72c0d;
-    }
-
-    .brikpanel-pl-m-stock.is-out > i {
-        background: #d72c0d;
-    }
-
-    .brikpanel-pl-m-status {
-        display: inline-flex;
-        align-items: center;
-        flex: none;
-        height: 22px;
-        padding: 0 8px;
-        border-radius: 11px;
-        background: #ebebeb;
-        color: #5c5c5c;
-        font-size: 12px;
-        font-weight: 550;
-    }
-
-    .brikpanel-pl-m-status.private {
-        background: #ece8fb;
-        color: #5b3ec8;
-    }
-
-    .brikpanel-pl-m-status.scheduled {
-        background: #e6effd;
-        color: #1d4ed8;
-    }
-
-    .brikpanel-pl-m-status.pending {
-        background: #fff1d6;
-        color: #7a5200;
-    }
-
-    .brikpanel-pl-m-status.trashed {
-        background: #fce4e4;
-        color: #c62828;
-    }
-
-    /* The row's end: Quick edit and "...", 44px each to tap; they step aside
-       in select mode. */
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-actions-cell {
-        position: static;
-        flex: none;
-        margin-top: -6px;
-        padding: 0;
-        transition: opacity .2s ease;
-    }
-
-    .brikpanel-pl.is-m-selecting .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > td.brikpanel-pl-actions-cell {
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .brikpanel-pl-table .brikpanel-pl-actions {
-        --bp-overflow-size: 44px;
-        gap: 0;
-    }
-
-    .brikpanel-pl-mquick {
-        display: grid;
-        flex: none;
-        place-items: center;
-        box-sizing: border-box;
-        width: 44px;
-        height: 44px;
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        border: 0;
-        border-radius: 10px;
-        color: #616161;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .brikpanel-pl-mquick:active {
-        background: #ececec;
-    }
-
-    .brikpanel-pl-mquick:focus-visible {
-        outline: 2px solid #303030;
-        outline-offset: -2px;
-    }
-
-    /* A tap leaves :hover on a touch screen: only the press shows. */
-    .brikpanel-pl-actions .brikpanel-overflow .brikpanel-pl-row-more,
-    .brikpanel-pl-actions .brikpanel-overflow .brikpanel-pl-row-more:hover {
-        background: transparent;
-        border-radius: 10px;
-        color: #616161;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .brikpanel-pl-actions .brikpanel-overflow .brikpanel-pl-row-more:active {
-        background: #ececec;
-    }
-
-    .brikpanel-pl-row.is-m-new {
-        animation: bpl-m-rowin .42s cubic-bezier(.4, 0, .2, 1) backwards;
-    }
-
-    @keyframes bpl-m-rowin {
-        from {
-            opacity: 0;
-            transform: translateY(6px);
-        }
-    }
-
-    /* Back from a product: the row it opened. */
-    .brikpanel-pl-row.is-m-flash {
-        animation: bpl-m-flash 1.2s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    @keyframes bpl-m-flash {
-        0%,
-        30% {
-            background-color: #eef8ec;
-        }
-    }
-
-    /* Moved to trash: the row slides away; the rows under it close the gap
-       (moved by transform in the script, FLIP). */
-    .brikpanel-pl-row.is-m-leaving {
-        opacity: 0;
-        translate: -40% 0;
-        pointer-events: none;
-        transition: translate .26s cubic-bezier(.4, 0, .2, 1), opacity .26s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    body.rtl .brikpanel-pl-row.is-m-leaving {
-        translate: 40% 0;
-    }
-
-    /* The shape of the rows to come, instead of a spinner. */
-    .brikpanel-pl .brikpanel-pl-table > tbody > tr.brikpanel-pl-m-skel {
-        display: block;
-        border-bottom: 1px solid #e3e3e3;
-    }
-
-    .brikpanel-pl .brikpanel-pl-table > tbody > tr.brikpanel-pl-m-skel:last-child {
-        border-bottom: 0;
-    }
-
-    .brikpanel-pl .brikpanel-pl-table > tbody > tr.brikpanel-pl-m-skel > td {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        box-sizing: border-box;
-        width: 100%;
-        padding: 12px;
-    }
-
-    .brikpanel-pl-m-skel-img {
-        flex: none;
-        width: 48px;
-        height: 48px;
-        border-radius: 9px;
-    }
-
-    .brikpanel-pl-m-skel-lines {
-        display: grid;
-        flex: 1 1 auto;
-        gap: 8px;
-    }
-
-    .brikpanel-pl-m-skel-lines > i {
-        display: block;
-        height: 11px;
-        border-radius: 6px;
-    }
-
-    .brikpanel-pl-m-skel-lines > i:nth-child(1) {
-        width: 62%;
-    }
-
-    .brikpanel-pl-m-skel-lines > i:nth-child(2) {
-        width: 34%;
-    }
-
-    .brikpanel-pl-m-skel-lines > i:nth-child(3) {
-        width: 48%;
-    }
-
-    .brikpanel-pl-m-skel-img,
-    .brikpanel-pl-m-skel-lines > i {
-        background: linear-gradient(90deg, #ececec 0%, #f6f6f6 40%, #ececec 80%);
-        background-size: 300% 100%;
-        animation: bpl-m-shimmer 1.3s linear infinite;
-    }
-
-    @keyframes bpl-m-shimmer {
-        from {
-            background-position: 100% 0;
-        }
-        to {
-            background-position: -50% 0;
-        }
-    }
-
-    /* "Showing 20 of 126 products" under the card; more rows load as the
-       list nears its end (the sentinel). */
-    .brikpanel-pl-pagination {
-        justify-content: center;
-        padding: 4px 0 0;
-        border-top: 0;
-        border-radius: 0;
-    }
-
-    .brikpanel-pl-pagination:empty {
-        display: none;
-    }
-
-    .brikpanel-pl-showing {
-        text-align: center;
-    }
-
-    .brikpanel-pl-msentinel {
-        display: block;
-        height: 1px;
-        margin-top: -13px;
-    }
-
-    /* ---- Select mode's bar, fixed to the bottom: Select all, the count,
-       Actions (a sheet). The script shows it with `is-m-shown`. */
-    .brikpanel-pl-bulk-bar {
-        position: fixed;
-        inset: auto 0 0;
-        z-index: 9001;
-        display: block;
-        margin: 0;
-        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
-        background: #fff;
-        border-top: 1px solid #e3e3e3;
-        box-shadow: 0 -6px 20px rgba(0, 0, 0, .05);
-        pointer-events: auto;
-        transform: translateY(105%);
-        visibility: hidden;
-        transition: transform .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s;
-    }
-
-    .brikpanel-pl-bulk-bar[hidden] {
-        display: none;
-    }
-
-    .brikpanel-pl-bulk-bar.is-m-shown {
-        transform: none;
-        visibility: visible;
-        transition: transform .38s cubic-bezier(.4, 0, .2, 1), visibility 0s;
-    }
-
-    html:has(.brikpanel-pl-bulk-bar.is-m-shown) #wpbody-content {
-        padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-    }
-
-    .brikpanel-pl-bulk-inner {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 10px;
-        padding: 0;
-        background: none;
-        border-radius: 0;
-        box-shadow: none;
-        animation: none;
-    }
-
-    .brikpanel-pl-bulk-left {
-        display: contents;
-    }
-
-    #bpl-deselect-all-btn {
-        display: none;
-    }
-
-    #bpl-select-all-btn {
-        order: 0;
-        box-sizing: border-box;
-        height: 40px;
-        padding: 0 14px;
-        background: #fff;
-        border-radius: 10px;
-        box-shadow: inset 0 0 0 1px #e3e3e3, 0 1px 0 rgba(0, 0, 0, .05);
-        color: #303030;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    #bpl-select-all-btn:active {
-        background: #f7f7f7;
-    }
-
-    #bpl-selected-count {
-        order: 1;
-        min-width: 0;
-        padding: 0;
-        color: #303030;
-        font-size: 14.5px;
-        font-weight: 600;
-        text-align: center;
-        white-space: normal;
-    }
-
-    .brikpanel-pl-bulk-right {
-        order: 2;
-        padding: 0;
-        border: 0;
-    }
-
-    .brikpanel-pl-bulk-bar .brikpanel-overflow .brikpanel-pl-bulk-more {
-        gap: 6px;
-        width: auto;
-        height: 40px;
-        padding: 0 14px;
-        background: #303030;
-        border-radius: 10px;
-        box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .1);
-        color: #fff;
-        font-size: 14px;
-        font-weight: 600;
-        white-space: nowrap;
-        transition: opacity .2s ease;
-    }
-
-    .brikpanel-pl-bulk-bar .brikpanel-overflow .brikpanel-pl-bulk-more:disabled {
-        opacity: .45;
-        cursor: default;
-    }
-
-    .brikpanel-pl-bulk-more svg,
-    .brikpanel-pl-bulk-more-label {
-        display: none;
-    }
-
-    .brikpanel-pl-bulk-more-short {
-        display: inline;
-    }
-
-    /* ---- Quick edit: a sheet from the bottom edge (attached by the script,
-       which also dims and locks the page), two equal buttons at its foot. */
-    .brikpanel-pl-drawer-overlay {
-        display: none;
-    }
-
-    .brikpanel-pl-drawer {
-        top: auto;
-        right: 0;
-        bottom: var(--bp-sheet-kb, 0px);
-        left: 0;
-        z-index: 100005;
-        box-sizing: border-box;
-        width: auto;
-        max-width: none;
-        max-height: calc(92vh - var(--bp-sheet-kb, 0px));
-        max-height: calc(92dvh - var(--bp-sheet-kb, 0px));
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-        border-radius: 18px 18px 0 0;
-        box-shadow: 0 -10px 40px rgba(0, 0, 0, .18);
-        outline: 0;
-        transform: translateY(calc(100% + 24px));
-        visibility: hidden;
-        transition: transform .28s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .28s;
-    }
-
-    .brikpanel-pl-drawer.open {
-        transform: none;
-        visibility: visible;
-        transition: transform .38s cubic-bezier(.4, 0, .2, 1), visibility 0s;
-    }
-
-    .brikpanel-pl-drawer.open.is-sheet-dragging {
-        transform: translateY(var(--bp-sheet-drag, 0px));
-        transition: none;
-    }
-
-    .brikpanel-pl-drawer-header {
-        gap: 10px;
-        padding-block: 0 10px;
-        padding-inline: 18px 10px;
-        border-bottom: 0;
-        touch-action: none;
-    }
-
-    .brikpanel-pl-drawer-header h3 {
-        font-size: 17px;
-        font-weight: 650;
-    }
-
-    .brikpanel-pl-drawer-close {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        color: #303030;
-    }
-
-    .brikpanel-pl-drawer-body {
-        padding: 4px 18px 18px;
-        overscroll-behavior: contain;
-    }
-
-    .brikpanel-pl-drawer-footer {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 10px;
-        padding: 12px 14px 14px;
-    }
-
-    /* A long label ("Değişiklikleri kaydet" at 360px) wraps inside its half
-       instead of running out of it. */
-    .brikpanel-pl-drawer-footer .brikpanel-pl-btn {
-        justify-content: center;
-        min-width: 0;
-        min-height: 46px;
-        border-radius: 12px;
-        font-size: 15px;
-        line-height: 1.25;
-        text-align: center;
-        white-space: normal;
-    }
-
-    /* A variation's price and stock wrap onto two rows here: room between
-       them and above its Availability. */
-    .brikpanel-pl-qe-var-fields {
-        row-gap: 12px;
-    }
-
-    .brikpanel-pl-qe-var-fields + .brikpanel-pl-qe-field {
-        margin-top: 12px;
-    }
-
-    /* 16px: smaller type makes iOS zoom in on the field. */
-    .brikpanel-pl-drawer-body :is(input[type="text"], input[type="number"], input[type="search"], input[type="email"], input[type="url"], select, textarea) {
-        font-size: 16px;
-    }
-
-    /* ---- The filter and sort sheets (built by the script on <body>). */
-    .brikpanel-pl-msheet {
-        display: grid;
-        gap: 18px;
-    }
-
-    .brikpanel-pl-msheet-block {
-        display: grid;
-        gap: 8px;
-    }
-
-    .brikpanel-pl-msheet-label {
-        color: #303030;
-        font-size: var(--brikpanel-label-size, 0.8125rem);
-        font-weight: var(--brikpanel-label-weight, 550);
-    }
-
-    .wp-core-ui select.brikpanel-pl-msheet-select {
-        width: 100%;
-        max-width: none;
-        font-size: 16px;
-    }
-
-    .brikpanel-sheet__head-end .brikpanel-pl-msheet-clear {
-        padding: 0 6px;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    .brikpanel-pl-mchips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .brikpanel-pl-mchip {
-        display: inline-flex;
-        align-items: center;
-        box-sizing: border-box;
-        height: 34px;
-        margin: 0;
-        padding: 0 12px;
-        background: #fff;
-        border: 1px solid #e3e3e3;
-        border-radius: 17px;
-        color: #303030;
-        font-family: inherit;
-        font-size: 14px;
-        font-weight: 550;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-        transition: background-color .2s cubic-bezier(.4, 0, .2, 1), border-color .2s cubic-bezier(.4, 0, .2, 1), color .2s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    .brikpanel-pl-mchip[aria-pressed="true"] {
-        background: #303030;
-        border-color: #303030;
-        color: #fff;
-    }
-
-    .brikpanel-pl-mchip:focus-visible,
-    .brikpanel-pl-mradio:focus-visible {
-        outline: 2px solid #303030;
-        outline-offset: 2px;
-    }
-
-    .brikpanel-pl-mradios {
-        display: grid;
-    }
-
-    .brikpanel-pl-mradio {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        box-sizing: border-box;
-        width: 100%;
-        min-height: 52px;
-        margin: 0;
-        padding: 0 6px;
-        background: transparent;
-        border: 0;
-        border-radius: 12px;
-        color: #303030;
-        font-family: inherit;
-        font-size: 15.5px;
-        font-weight: 500;
-        text-align: start;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .brikpanel-pl-mradio + .brikpanel-pl-mradio {
-        border-radius: 0;
-        box-shadow: inset 0 1px 0 #e3e3e3;
-    }
-
-    .brikpanel-pl-mradio:active {
-        background: #f7f7f7;
-    }
-
-    .brikpanel-pl-mradio[aria-checked="true"] {
-        font-weight: 600;
-    }
-
-    .brikpanel-pl-mradio-label {
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-    .brikpanel-pl-mradio-tick {
-        display: grid;
-        flex: none;
-        place-items: center;
-        color: #303030;
-        opacity: 0;
-        transform: scale(.6);
-        transition: opacity .15s ease, transform .2s cubic-bezier(.4, 0, .2, 1);
-    }
-
-    .brikpanel-pl-mradio[aria-checked="true"] .brikpanel-pl-mradio-tick {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-@media screen and (max-width: 782px) and (prefers-reduced-motion: reduce) {
-    .brikpanel-pl-row.is-m-new,
-    .brikpanel-pl-row.is-m-flash,
-    .brikpanel-pl-m-skel-img,
-    .brikpanel-pl-m-skel-lines > i {
-        animation: none;
-    }
-
-    .brikpanel-pl-bulk-bar,
-    .brikpanel-pl-bulk-bar.is-m-shown,
-    .brikpanel-pl-drawer,
-    .brikpanel-pl-drawer.open,
-    .brikpanel-pl-row.is-m-leaving,
-    .brikpanel-pl-table.is-stacked > tbody > tr.brikpanel-pl-row > :is(td.brikpanel-pl-cell-check, td.brikpanel-pl-cell-image, td.brikpanel-pl-cell-name, td.brikpanel-pl-actions-cell) {
-        transition-duration: .01ms;
-    }
 }

@@ -60,11 +60,11 @@ class Brikpanel_Vendor_Settings {
 		foreach ( $sections as $id => $label ) {
 			$out[ $id ] = $label;
 			if ( $id === 'products' ) {
-				$out[ self::SECTION_ID ] = __( 'Suppliers', 'brikpanel' );
+				$out[ self::SECTION_ID ] = __( 'Vendors', 'brikpanel' );
 			}
 		}
 		if ( ! isset( $out[ self::SECTION_ID ] ) ) {
-			$out[ self::SECTION_ID ] = __( 'Suppliers', 'brikpanel' );
+			$out[ self::SECTION_ID ] = __( 'Vendors', 'brikpanel' );
 		}
 		return $out;
 	}
@@ -77,30 +77,30 @@ class Brikpanel_Vendor_Settings {
 		$vendor_fields = [
 			// ---------- Vendors module master toggle ----------
 			[
-				'name' => __( 'Supplier management', 'brikpanel' ),
+				'name' => __( 'Vendor management', 'brikpanel' ),
 				'type' => 'title',
 				'id'   => self::TITLE_VENDORS,
-				'desc' => __( 'Track suppliers, purchase orders, and per-supplier sourcing. When off, the Suppliers and Stock Orders pages are hidden and no supplier data is collected.', 'brikpanel' ),
+				'desc' => __( 'Track suppliers, purchase orders, and per-vendor sourcing. When off, the Vendors and Stock Orders pages are hidden and no vendor data is collected.', 'brikpanel' ),
 			],
 			[
-				'name'    => __( 'Enable supplier management', 'brikpanel' ),
+				'name'    => __( 'Enable vendor management', 'brikpanel' ),
 				'id'      => 'brikpanel_vendors_enabled',
 				'type'    => 'checkbox',
-				'desc'    => __( 'Master switch: turns the entire suppliers / procurement feature on or off. Off by default; enable it to see the Suppliers menu in the WordPress sidebar.', 'brikpanel' ),
+				'desc'    => __( 'Master switch — turns the entire vendors / procurement feature on or off. Off by default; enable it to see the Vendors menu in the WordPress sidebar.', 'brikpanel' ),
 				'default' => 'no',
 			],
 			[
-				'name'    => __( 'Show supplier field in product editor', 'brikpanel' ),
+				'name'    => __( 'Show vendor field in product editor', 'brikpanel' ),
 				'id'      => 'brikpanel_vendor_field_in_editor',
 				'type'    => 'checkbox',
-				'desc'    => __( 'Adds a "Sourcing" card to the BrikPanel product editor where you can pick the supplier and per-product supplier SKU. Variations inherit the parent supplier unless overridden.', 'brikpanel' ),
+				'desc'    => __( 'Adds a "Sourcing" card to the BrikPanel product editor where you can pick the vendor and per-product vendor SKU. Variations inherit the parent vendor unless overridden.', 'brikpanel' ),
 				'default' => 'yes',
 			],
 			[
-				'name'    => __( 'Show supplier column on products list', 'brikpanel' ),
+				'name'    => __( 'Show vendor column on products list', 'brikpanel' ),
 				'id'      => 'brikpanel_vendor_column_in_products_list',
 				'type'    => 'checkbox',
-				'desc'    => __( 'Adds a Supplier column to the WooCommerce products list table.', 'brikpanel' ),
+				'desc'    => __( 'Adds a Vendor column to the WooCommerce products list table.', 'brikpanel' ),
 				'default' => 'no',
 			],
 			[
@@ -113,13 +113,13 @@ class Brikpanel_Vendor_Settings {
 				'name' => __( 'Stock orders (purchase orders)', 'brikpanel' ),
 				'type' => 'title',
 				'id'   => self::TITLE_STOCK_PO,
-				'desc' => __( 'Place orders to suppliers, track expected vs. received dates, and let BrikPanel calculate average lead time per supplier.', 'brikpanel' ),
+				'desc' => __( 'Place orders to vendors, track expected vs. received dates, and let BrikPanel calculate average lead time per supplier.', 'brikpanel' ),
 			],
 			[
 				'name'    => __( 'Enable stock orders', 'brikpanel' ),
 				'id'      => 'brikpanel_stock_orders_enabled',
 				'type'    => 'checkbox',
-				'desc'    => __( 'Adds the Stock Orders page where you can record purchase orders sent to your suppliers.', 'brikpanel' ),
+				'desc'    => __( 'Adds the Stock Orders page where you can record purchase orders sent to your vendors.', 'brikpanel' ),
 				'default' => 'yes',
 			],
 			[
@@ -230,13 +230,6 @@ class Brikpanel_Vendor_Settings {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			return;
 		}
-		// The row opens the BrikPanel settings tab, which is locked to
-		// administrators by default (and can be locked by a network). A shop
-		// manager who clicked it was silently bounced to WooCommerce → General,
-		// so the row follows the tab's own gate, as the top bar's settings link does.
-		if ( function_exists( 'brikpanel_user_can_open_settings' ) && ! brikpanel_user_can_open_settings() ) {
-			return;
-		}
 
 		$parent_slug = Brikpanel_Vendors::PAGE_SLUG;
 		$target_url  = admin_url( 'admin.php?page=wc-settings&tab=brikpanel&section=' . self::SECTION_ID );
@@ -248,7 +241,7 @@ class Brikpanel_Vendor_Settings {
 			__( 'Settings', 'brikpanel' ),
 			'manage_woocommerce',
 			$target_url,
-			__( 'Supplier settings', 'brikpanel' ),
+			__( 'Vendor settings', 'brikpanel' ),
 		];
 	}
 }

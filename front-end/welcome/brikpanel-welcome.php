@@ -1,12 +1,9 @@
 <?php
 /**
- * BrikPanel: welcome tour.
+ * BrikPanel — Feature Showcase Popup
  *
- * A two-pane dialog shown to each admin until they dismiss it once. The left
- * pane is the BrikPanel logo plate in 3D: every step of the tour lays one
- * brick, and the last step flattens the plate into the logo. The right pane
- * shows one feature area per step with a hand-drawn sketch, then a final panel
- * with quick links. Dismissed via AJAX.
+ * Shows a multi-slide welcome popup highlighting key features.
+ * Displayed once per user; dismissed via AJAX.
  *
  * @package BrikPanel
  * @since   2.1.0
@@ -16,29 +13,14 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-// "Where did you first hear about BrikPanel?" on the last panel, and its AJAX.
-require_once __DIR__ . '/brikpanel-welcome-source.php';
-// "What did you install BrikPanel for?" on the first screen, and its AJAX.
-require_once __DIR__ . '/brikpanel-welcome-intent.php';
-
 /* ── Dismiss AJAX ────────────────────────────────────────────────────────────── */
 add_action( 'wp_ajax_brikpanel_dismiss_welcome', function () {
     check_ajax_referer( 'brikpanel_welcome_nonce' );
     update_user_meta( get_current_user_id(), '_brikpanel_welcome_dismissed', BRIKPANEL_VERSION );
-    // The site's first tour is over: "What did you install BrikPanel for?" is
-    // asked once per site, whoever closed it.
-    if ( function_exists( 'brikpanel_welcome_intent_mark_asked' ) ) {
-        brikpanel_welcome_intent_mark_asked();
-    }
-    // The tour was the first ask: the next one (bar the new-store guide) waits
-    // its turn instead of opening on the very next page.
-    if ( function_exists( 'brikpanel_ask_closed' ) ) {
-        brikpanel_ask_closed( 'welcome' );
-    }
     wp_send_json_success();
 } );
 
-/* ── Reset (for testing) ─────────────────────────────────────────────────────── */
+/* ── Reset (for testing / new versions) ──────────────────────────────────────── */
 add_action( 'wp_ajax_brikpanel_reset_welcome', function () {
     check_ajax_referer( 'brikpanel_welcome_nonce' );
     if ( ! current_user_can( 'manage_options' ) ) {
@@ -48,38 +30,11 @@ add_action( 'wp_ajax_brikpanel_reset_welcome', function () {
     wp_send_json_success();
 } );
 
-/* ── Should we show the tour? ────────────────────────────────────────────────── */
-/**
- * Whether the current user gets the welcome tour on this request. Shown once
- * per user: any stored dismissal, from whichever version, keeps it closed.
- * BrikMentor's launch popup asks this too, to stay out of the tour's way.
- *
- * @return bool
- */
+/* ── Should we show the popup? ───────────────────────────────────────────────── */
 function brikpanel_should_show_welcome() {
     if ( ! is_admin() || wp_doing_ajax() ) {
         return false;
     }
-
-    // The welcome tour is a setup walkthrough that ends on a call to open the
-    // BrikPanel settings, so it is only relevant to users who can actually
-    // configure BrikPanel. Gating it on the same settings-access check keeps it
-    // away from shop managers and other non-administrators (including managers a
-    // role editor granted manage_options) when the settings lock is on, matching
-    // the hidden settings link. Users the BrikPanel interface is disabled for see
-    // the native admin and should never get the tour either.
-    if ( function_exists( 'brikpanel_user_can_open_settings' ) && ! brikpanel_user_can_open_settings() ) {
-        return false;
-    }
-    if ( function_exists( 'brikpanel_access_is_disabled_for_user' ) && brikpanel_access_is_disabled_for_user() ) {
-        return false;
-    }
-    // Switched off for the store, or a store that keeps one feature: the tour
-    // shows the full panel, and its files are swept anyway.
-    if ( function_exists( 'brikpanel_master_enabled' ) && ! brikpanel_master_enabled() ) {
-        return false;
-    }
-
     $dismissed = get_user_meta( get_current_user_id(), '_brikpanel_welcome_dismissed', true );
     return empty( $dismissed );
 }
@@ -90,332 +45,367 @@ add_action( 'admin_enqueue_scripts', function () {
         return;
     }
 
-    // The step row is the shared scroll strip: one line that scrolls inside
-    // itself when the step names do not fit (front-end/shared/brikpanel-scroll-strip.js).
-    // The shared UI parts carry the buttons.
-    $style_deps  = function_exists( 'brikpanel_narrow_deps' ) ? brikpanel_narrow_deps( [ 'scroll_strip', 'ui' ], 'style' ) : [];
-    $script_deps = function_exists( 'brikpanel_narrow_dep' ) ? brikpanel_narrow_dep( 'scroll_strip' ) : [];
-
     wp_enqueue_style(
         'brikpanel_welcome_styles',
         BRIKPANEL_URL . 'front-end/welcome/brikpanel-welcome.css',
-        $style_deps,
+        [],
         BRIKPANEL_VERSION
     );
 
     wp_enqueue_script(
         'brikpanel_welcome_scripts',
         BRIKPANEL_URL . 'front-end/welcome/brikpanel-welcome.js',
-        $script_deps,
+        [],
         BRIKPANEL_VERSION,
         true
     );
 
-    $intent = function_exists( 'brikpanel_welcome_intent_applies' ) && brikpanel_welcome_intent_applies();
     wp_localize_script( 'brikpanel_welcome_scripts', 'brikpanelWelcome', [
         'ajax_url' => admin_url( 'admin-ajax.php' ),
         'nonce'    => wp_create_nonce( 'brikpanel_welcome_nonce' ),
-        // The first screen's nine features, for the last panel's link and button.
-        'features' => $intent ? brikpanel_welcome_intent_features() : new stdClass(),
-        'i18n'     => array_merge(
-            [
-                'next'          => _x( 'Next', 'welcome tour button', 'brikpanel' ),
-                'finish'        => _x( 'Finish', 'welcome tour button', 'brikpanel' ),
-                // The "where did you hear about BrikPanel" question on the last panel.
-                'source_thanks' => __( 'Thank you! Your answer was sent anonymously.', 'brikpanel' ),
-                'source_noted'  => __( 'Your note was sent too. Thank you!', 'brikpanel' ),
-                'source_sent'   => _x( 'Sent', 'welcome tour note button', 'brikpanel' ),
-            ],
-            // "What did you install BrikPanel for?" on the first screen.
-            $intent ? brikpanel_welcome_intent_i18n() : []
-        ),
+        'i18n'     => [
+            'next'        => __( 'Next', 'brikpanel' ),
+            'previous'    => __( 'Previous', 'brikpanel' ),
+            'get_started' => __( 'Get Started', 'brikpanel' ),
+            'skip'        => __( 'Skip tour', 'brikpanel' ),
+        ],
     ] );
 } );
 
-/* ── Render ──────────────────────────────────────────────────────────────────── */
+/* ── Render HTML ─────────────────────────────────────────────────────────────── */
 add_action( 'admin_footer', function () {
     if ( ! brikpanel_should_show_welcome() ) {
         return;
     }
 
-    require_once __DIR__ . '/brikpanel-welcome-sketches.php';
+    /* SVG icon helpers */
+    $icon_check = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10l3 3 7-7"/></svg>';
 
-    // A store's first tour opens on "What did you install BrikPanel for?"
-    // (front-end/welcome/brikpanel-welcome-intent.php).
-    $intent = function_exists( 'brikpanel_welcome_intent_applies' ) && brikpanel_welcome_intent_applies();
+    $icon_close = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>';
 
-    // On a new install the last panel asks where the owner heard about
-    // BrikPanel, and the quick links shrink to one line each under it
-    // (front-end/welcome/brikpanel-welcome-source.php).
-    $ask = brikpanel_welcome_source_applies();
+    $icon_arrow_left = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 16l-6-6 6-6"/></svg>';
 
-    /* ── Icons (trusted static SVG) ──────────────────────────────────────────── */
-    $icon_close = '<svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
-    $icon_arrow = '<svg class="brikpanel-welcome-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
-    $icon_chev  = '<svg class="brikpanel-welcome-arrow" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3l5 5-5 5"/></svg>';
-    $icon_check = '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 10l3 3 7-7"/></svg>';
-    $link_icons = [
-        'dashboard' => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="4" rx="1"/><rect x="14" y="11" width="7" height="10" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
-        'orders'    => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>',
-        'customers' => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>',
-        'sheets'    => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/></svg>',
-    ];
+    /* Feature icons */
+    $icon_dashboard = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="4" rx="1"/><rect x="14" y="11" width="7" height="10" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>';
 
-    /* ── The four steps ──────────────────────────────────────────────────────── */
-    $steps = [
-        [
-            'key'   => 'profit',
-            'tab'   => _x( 'Profit', 'welcome tour step name', 'brikpanel' ),
-            'area'  => __( 'Dashboard', 'brikpanel' ),
-            'title' => __( 'Know what you really earn', 'brikpanel' ),
-            'text'  => __( 'Your dashboard takes cost of goods, ad spend and expenses off your sales, so net profit is always one glance away.', 'brikpanel' ),
-            'chips' => [ __( 'Live visitors', 'brikpanel' ), __( 'Any date range', 'brikpanel' ), __( 'Top products', 'brikpanel' ) ],
-        ],
-        [
-            'key'   => 'orders',
-            'tab'   => _x( 'Orders', 'welcome tour step name', 'brikpanel' ),
-            'area'  => __( 'Orders and products', 'brikpanel' ),
-            'title' => __( 'Handle orders in seconds', 'brikpanel' ),
-            'text'  => __( 'Hear every new order, change its status right in the list, and edit price and stock without opening a single extra page.', 'brikpanel' ),
-            'chips' => [ __( 'Order alerts', 'brikpanel' ), __( 'Quick edit', 'brikpanel' ), __( 'Ctrl K search', 'brikpanel' ) ],
-        ],
-        [
-            'key'   => 'customers',
-            'tab'   => _x( 'Customers', 'welcome tour step name', 'brikpanel' ),
-            'area'  => __( 'Customers', 'brikpanel' ),
-            'title' => __( 'Meet your best customers', 'brikpanel' ),
-            'text'  => __( 'See lifetime value for every customer, spot your VIPs and notice the ones who might not come back.', 'brikpanel' ),
-            'chips' => [ __( 'VIP and at risk groups', 'brikpanel' ), __( 'Cohorts', 'brikpanel' ), __( 'CSV export', 'brikpanel' ) ],
-        ],
-        [
-            'key'   => 'connect',
-            'tab'   => _x( 'Connect', 'welcome tour step name', 'brikpanel' ),
-            'area'  => __( 'Integrations', 'brikpanel' ),
-            'title' => __( 'Connect the tools you use', 'brikpanel' ),
-            'text'  => __( 'Sync orders and customers to Google Sheets, and bring in Google Ads and Meta spend to see your true ROAS.', 'brikpanel' ),
-            'chips' => [ __( 'Google Sheets', 'brikpanel' ), __( 'Google Ads', 'brikpanel' ), __( 'Meta Ads', 'brikpanel' ) ],
-        ],
-    ];
-    $count = count( $steps );
-    $num   = function ( $n ) {
-        return function_exists( 'brikpanel_number' ) ? brikpanel_number( $n ) : (string) (int) $n;
-    };
-    foreach ( $steps as $i => $step ) {
-        /* translators: 1: step number, 2: number of steps, 3: area of the admin, for example "1 of 4 · Dashboard" */
-        $steps[ $i ]['kicker'] = sprintf( __( '%1$s of %2$s · %3$s', 'brikpanel' ), $num( $i + 1 ), $num( $count ), $step['area'] );
-    }
+    $icon_orders = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>';
 
-    /* ── Quick links on the final panel ──────────────────────────────────────── */
-    // A switched-off module gets no link (CLAUDE.md, closed modules).
-    $dashboard_url = function_exists( 'brikpanel_module_url' )
-        ? brikpanel_module_url( 'brikpanel-dashboard', [], '', false )
-        : admin_url( 'admin.php?page=brikpanel-dashboard' );
-    // Already on the dashboard: its link only closes the tour.
-    $on_dashboard = isset( $_GET['page'] ) && 'brikpanel-dashboard' === sanitize_key( wp_unslash( $_GET['page'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only comparison.
+    $icon_products = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>';
 
-    $links = [];
-    if ( '' !== $dashboard_url ) {
-        $links[] = [
-            'icon'  => 'dashboard',
-            'title' => __( 'Dashboard', 'brikpanel' ),
-            'desc'  => __( 'Sales, net profit and live visitors', 'brikpanel' ),
-            'cta'   => _x( 'Open', 'welcome tour link', 'brikpanel' ),
-            'url'   => $dashboard_url,
-            'here'  => $on_dashboard,
-        ];
-    }
-    $links[] = [
-        'icon'  => 'orders',
-        'title' => __( 'Orders', 'brikpanel' ),
-        'desc'  => __( 'New orders and quick status changes', 'brikpanel' ),
-        'cta'   => _x( 'Open', 'welcome tour link', 'brikpanel' ),
-        'url'   => function_exists( 'brikpanel_wc_orders_list_url' ) ? brikpanel_wc_orders_list_url() : admin_url( 'edit.php?post_type=shop_order' ),
-        'here'  => false,
-    ];
-    $links[] = [
-        'icon'  => 'customers',
-        'title' => __( 'Customers', 'brikpanel' ),
-        'desc'  => __( 'Every customer, segments and lifetime value', 'brikpanel' ),
-        'cta'   => _x( 'Open', 'welcome tour link', 'brikpanel' ),
-        'url'   => function_exists( 'brikpanel_module_url' ) ? brikpanel_module_url( 'brikpanel-customers' ) : admin_url( 'admin.php?page=brikpanel-customers' ),
-        'here'  => false,
-    ];
-    if ( ! function_exists( 'brikpanel_module_available' ) || brikpanel_module_available( 'brikpanel-google-sheets' ) ) {
-        $sheets_connected = class_exists( 'Brikpanel_Sheets_Tokens' ) && Brikpanel_Sheets_Tokens::is_connected();
-        $links[]          = [
-            'icon'  => 'sheets',
-            'title' => __( 'Google Sheets', 'brikpanel' ),
-            'desc'  => __( 'Sync your store to a sheet', 'brikpanel' ),
-            'cta'   => $sheets_connected ? _x( 'Open', 'welcome tour link', 'brikpanel' ) : _x( 'Connect', 'welcome tour link', 'brikpanel' ),
-            'url'   => admin_url( 'admin.php?page=brikpanel-google-sheets' ),
-            'here'  => false,
-        ];
-    }
+    $icon_coupons = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 01-2-2c0-1.1.9-2 2-2h12v4"/><path d="M4 6v12c0 1.1.9 2 2 2h14v-4"/><path d="M18 12a2 2 0 000 4h4v-4h-4z"/></svg>';
 
-    // The bricks, in the order the steps lay them: their place on the plate
-    // and the colours of their top, front and left faces.
-    $bricks = [
-        [ 46, 46, '#fbfbfb', '#dadada', '#c2c2c2' ],
-        [ 130, 46, '#a8a8a8', '#929292', '#7b7b7b' ],
-        [ 46, 130, '#a8a8a8', '#929292', '#7b7b7b' ],
-        [ 130, 130, '#fbfbfb', '#dadada', '#c2c2c2' ],
-    ];
+    $icon_search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>';
+
+    $icon_live = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>';
+
+    $icon_logo = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>';
+
+    $total_slides = 7; // intro + 6 features
     ?>
-    <dialog id="brikpanel-welcome-overlay" class="brikpanel-welcome-overlay" aria-labelledby="<?php echo $intent ? 'brikpanel-welcome-intent-title' : 'brikpanel-welcome-title'; ?>" data-bw-view="<?php echo $intent ? 'intent' : 'tour'; ?>">
-        <div class="brikpanel-welcome-modal" tabindex="-1" data-bw-modal>
-            <?php echo brikpanel_welcome_sketch_defs(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
-            <?php
-            if ( $intent ) {
-                // "See it bigger" of the full panel card, over both panes.
-                echo wp_kses( brikpanel_welcome_intent_compare_markup(), brikpanel_welcome_intent_kses() );
-            }
-            ?>
+    <div id="brikpanel-welcome-overlay" class="brikpanel-welcome-overlay" style="display:none">
+        <div class="brikpanel-welcome-modal">
+            <button type="button" class="brikpanel-welcome-close" aria-label="<?php esc_attr_e( 'Close', 'brikpanel' ); ?>">
+                <?php echo $icon_close; ?>
+            </button>
 
-            <!-- Left: the plate and its bricks -->
-            <div class="brikpanel-welcome-left" data-bw-left>
-                <div class="brikpanel-welcome-intro">
-                    <span class="brikpanel-welcome-brand" dir="ltr">
-                        <span class="brikpanel-welcome-brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-                        BrikPanel
-                    </span>
-                    <h2 id="brikpanel-welcome-title" class="brikpanel-welcome-title">
-                        <span data-bw-start><?php esc_html_e( 'Welcome to BrikPanel', 'brikpanel' ); ?></span>
-                        <span data-bw-done hidden><?php esc_html_e( 'You are all set', 'brikpanel' ); ?></span>
-                    </h2>
-                    <p class="brikpanel-welcome-lead" data-bw-start><?php esc_html_e( 'Four things BrikPanel does for your store. Each one lays a brick.', 'brikpanel' ); ?></p>
-                    <p class="brikpanel-welcome-lead" data-bw-done data-bw-full-only hidden><?php esc_html_e( 'Every brick is in place, and everything is already switched on.', 'brikpanel' ); ?></p>
-                    <?php if ( $intent ) : ?>
-                        <?php
-                        // Just one feature: the script writes the feature's name in.
-                        $bw_one_lead = sprintf(
-                            /* translators: %s: the one BrikPanel feature the store picked, e.g. "Abandoned cart recovery". */
-                            esc_html__( 'BrikPanel is on for %s only. The rest of your admin stays as it is, and the full panel is one click away in the top bar.', 'brikpanel' ),
-                            '<b data-bw-one-name></b>'
-                        );
-                        ?>
-                        <?php // With the question on the last panel this is the one line that says where the full panel is: kept on phones too. ?>
-                        <p class="brikpanel-welcome-lead<?php echo $ask ? ' brikpanel-welcome-lead--phone' : ''; ?>" data-bw-one hidden><?php echo wp_kses( $bw_one_lead, [ 'b' => [ 'data-bw-one-name' => true ] ] ); ?></p>
-                    <?php endif; ?>
-                </div>
+            <div class="brikpanel-welcome-slides">
 
-                <div class="brikpanel-welcome-stage" aria-hidden="true" dir="ltr" data-bw-stage>
-                    <span class="brikpanel-welcome-glow"></span>
-                    <span class="brikpanel-welcome-persp">
-                        <span class="brikpanel-welcome-iso">
-                            <span class="brikpanel-welcome-face brikpanel-welcome-ground"></span>
-                            <span class="brikpanel-welcome-box brikpanel-welcome-plate">
-                                <span class="brikpanel-welcome-face brikpanel-welcome-side brikpanel-welcome-plate-front"></span>
-                                <span class="brikpanel-welcome-face brikpanel-welcome-side brikpanel-welcome-plate-left"></span>
-                                <span class="brikpanel-welcome-face brikpanel-welcome-top brikpanel-welcome-plate-top"></span>
+                <!-- ============================================================ -->
+                <!-- SLIDE 0 — Intro                                              -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide brikpanel-welcome-intro" data-slide="0">
+                    <div class="brikpanel-welcome-logo">
+                        <?php echo $icon_logo; ?>
+                    </div>
+                    <h2><?php esc_html_e( 'Welcome to BrikPanel', 'brikpanel' ); ?></h2>
+                    <p><?php esc_html_e( 'A modern, Shopify-inspired admin experience for WooCommerce. Here is what you get:', 'brikpanel' ); ?></p>
+
+                    <div class="brikpanel-welcome-features-grid">
+                        <div class="brikpanel-welcome-feature-mini" data-bw-goto="1">
+                            <span class="bw-icon"><?php echo $icon_dashboard; ?></span>
+                            <span>
+                                <span class="bw-label"><?php esc_html_e( 'Analytics Dashboard', 'brikpanel' ); ?></span><br>
+                                <span class="bw-sublabel"><?php esc_html_e( 'Real-time insights', 'brikpanel' ); ?></span>
                             </span>
-                            <?php foreach ( $bricks as $b ) : ?>
-                                <?php $pos = 'left:' . (int) $b[0] . 'px;top:' . (int) $b[1] . 'px'; ?>
-                                <span class="brikpanel-welcome-face brikpanel-welcome-slot" style="<?php echo esc_attr( $pos ); ?>" data-bw-slot></span>
-                                <span class="brikpanel-welcome-face brikpanel-welcome-shadow" style="<?php echo esc_attr( $pos ); ?>" data-bw-shadow></span>
-                                <span class="brikpanel-welcome-box brikpanel-welcome-brick" style="<?php echo esc_attr( $pos ); ?>" data-bw-brick>
-                                    <span class="brikpanel-welcome-face brikpanel-welcome-side brikpanel-welcome-brick-front" style="<?php echo esc_attr( 'background:' . $b[3] ); ?>"></span>
-                                    <span class="brikpanel-welcome-face brikpanel-welcome-side brikpanel-welcome-brick-left" style="<?php echo esc_attr( 'background:' . $b[4] ); ?>"></span>
-                                    <span class="brikpanel-welcome-face brikpanel-welcome-top brikpanel-welcome-brick-top" style="<?php echo esc_attr( 'background:' . $b[2] ); ?>"></span>
-                                </span>
-                            <?php endforeach; ?>
-                        </span>
-                    </span>
+                        </div>
+                        <div class="brikpanel-welcome-feature-mini" data-bw-goto="2">
+                            <span class="bw-icon"><?php echo $icon_orders; ?></span>
+                            <span>
+                                <span class="bw-label"><?php esc_html_e( 'Order Management', 'brikpanel' ); ?></span><br>
+                                <span class="bw-sublabel"><?php esc_html_e( 'Streamlined workflow', 'brikpanel' ); ?></span>
+                            </span>
+                        </div>
+                        <div class="brikpanel-welcome-feature-mini" data-bw-goto="3">
+                            <span class="bw-icon"><?php echo $icon_products; ?></span>
+                            <span>
+                                <span class="bw-label"><?php esc_html_e( 'Product Editor', 'brikpanel' ); ?></span><br>
+                                <span class="bw-sublabel"><?php esc_html_e( 'Simplified editing', 'brikpanel' ); ?></span>
+                            </span>
+                        </div>
+                        <div class="brikpanel-welcome-feature-mini" data-bw-goto="4">
+                            <span class="bw-icon"><?php echo $icon_coupons; ?></span>
+                            <span>
+                                <span class="bw-label"><?php esc_html_e( 'Coupon Manager', 'brikpanel' ); ?></span><br>
+                                <span class="bw-sublabel"><?php esc_html_e( 'Quick drawer editor', 'brikpanel' ); ?></span>
+                            </span>
+                        </div>
+                        <div class="brikpanel-welcome-feature-mini" data-bw-goto="5">
+                            <span class="bw-icon"><?php echo $icon_search; ?></span>
+                            <span>
+                                <span class="bw-label"><?php esc_html_e( 'Global Search', 'brikpanel' ); ?></span><br>
+                                <span class="bw-sublabel"><?php esc_html_e( 'Find anything fast', 'brikpanel' ); ?></span>
+                            </span>
+                        </div>
+                        <div class="brikpanel-welcome-feature-mini" data-bw-goto="6">
+                            <span class="bw-icon"><?php echo $icon_live; ?></span>
+                            <span>
+                                <span class="bw-label"><?php esc_html_e( 'Live Tracking', 'brikpanel' ); ?></span><br>
+                                <span class="bw-sublabel"><?php esc_html_e( 'Visitor monitoring', 'brikpanel' ); ?></span>
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
-                <nav class="brikpanel-welcome-steps" data-bp-strip aria-label="<?php esc_attr_e( 'Tour sections', 'brikpanel' ); ?>">
-                    <?php foreach ( $steps as $i => $step ) : ?>
-                        <button type="button" class="brikpanel-welcome-step<?php echo 0 === $i ? ' is-active' : ''; ?>" data-bw-goto="<?php echo (int) $i; ?>"<?php echo 0 === $i ? ' aria-current="step"' : ''; ?>>
-                            <span class="brikpanel-welcome-step-num" aria-hidden="true"><?php echo esc_html( $num( $i + 1 ) ); ?></span>
-                            <span class="brikpanel-welcome-step-name"><?php echo esc_html( $step['tab'] ); ?></span>
-                        </button>
-                    <?php endforeach; ?>
-                </nav>
-            </div>
-
-            <!-- Right: one feature area at a time -->
-            <div class="brikpanel-welcome-right">
-                <button type="button" class="brikpanel-welcome-close" data-bw-close aria-label="<?php esc_attr_e( 'Close', 'brikpanel' ); ?>"><?php echo $icon_close; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></button>
-                <p class="brikpanel-welcome-sr" aria-live="polite" data-bw-live></p>
-
-                <div class="brikpanel-welcome-panels">
-                    <?php
-                    if ( $intent ) {
-                        echo wp_kses( brikpanel_welcome_intent_markup(), brikpanel_welcome_intent_kses() );
-                    }
-                    ?>
-                    <?php foreach ( $steps as $i => $step ) : ?>
-                        <section class="brikpanel-welcome-panel" data-bw-panel="<?php echo (int) $i; ?>"<?php echo ( 0 === $i && ! $intent ) ? '' : ' hidden'; ?>>
-                            <p class="brikpanel-welcome-kicker" data-bw-kicker><?php echo esc_html( $step['kicker'] ); ?></p>
-                            <h3 class="brikpanel-welcome-heading"><?php echo esc_html( $step['title'] ); ?></h3>
-                            <p class="brikpanel-welcome-text"><?php echo esc_html( $step['text'] ); ?></p>
-                            <ul class="brikpanel-welcome-chips">
-                                <?php foreach ( $step['chips'] as $chip ) : ?>
-                                    <li class="brikpanel-welcome-chip"><?php echo $icon_check; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><?php echo esc_html( $chip ); ?></li>
-                                <?php endforeach; ?>
-                            </ul>
-                            <?php echo brikpanel_welcome_sketch( $step['key'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG, notes escaped inside. ?>
-                        </section>
-                    <?php endforeach; ?>
-
-                    <section class="brikpanel-welcome-panel brikpanel-welcome-panel--done<?php echo $ask ? ' brikpanel-welcome-panel--ask' : ''; ?>" data-bw-panel="<?php echo (int) $count; ?>" hidden>
-                        <p class="brikpanel-welcome-kicker brikpanel-welcome-kicker--done" data-bw-kicker><?php esc_html_e( 'All set', 'brikpanel' ); ?></p>
-                        <?php if ( $ask ) : ?>
-                            <h3 class="brikpanel-welcome-heading" id="brikpanel-welcome-source-title"><?php esc_html_e( 'Where did you first hear about BrikPanel?', 'brikpanel' ); ?></h3>
-                            <p class="brikpanel-welcome-text"><?php esc_html_e( 'BrikPanel is free and built by a small team. Your answer tells us where to find more store owners like you.', 'brikpanel' ); ?></p>
-                            <?php echo wp_kses( brikpanel_welcome_source_markup( 'brikpanel-welcome-source-title' ), brikpanel_welcome_source_kses() ); ?>
-                            <p class="brikpanel-welcome-jump"><?php esc_html_e( 'Or jump straight in', 'brikpanel' ); ?></p>
-                        <?php else : ?>
-                            <h3 class="brikpanel-welcome-heading"><?php esc_html_e( 'You are ready to go', 'brikpanel' ); ?></h3>
-                            <p class="brikpanel-welcome-text" data-bw-full-only><?php esc_html_e( 'Everything is already switched on. Jump straight to the part you need.', 'brikpanel' ); ?></p>
-                            <?php if ( $intent ) : ?>
-                                <p class="brikpanel-welcome-text" data-bw-one hidden><?php esc_html_e( 'Your WordPress admin stays as it is. Open your feature below; the full panel is one click away in the top bar.', 'brikpanel' ); ?></p>
-                            <?php endif; ?>
-                        <?php endif; ?>
-                        <ul class="brikpanel-welcome-links<?php echo $ask ? ' brikpanel-welcome-links--compact' : ''; ?>" data-bw-full-only>
-                            <?php foreach ( $links as $link ) : ?>
-                                <li>
-                                    <a class="brikpanel-welcome-link" href="<?php echo esc_url( $link['url'] ); ?>" data-bw-cta<?php echo $link['here'] ? ' data-bw-here' : ''; ?>>
-                                        <span class="brikpanel-welcome-link-icon"><?php echo $link_icons[ $link['icon'] ]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
-                                        <span class="brikpanel-welcome-link-text">
-                                            <span class="brikpanel-welcome-link-title"><?php echo esc_html( $link['title'] ); ?></span>
-                                            <span class="brikpanel-welcome-link-desc"><?php echo esc_html( $link['desc'] ); ?></span>
-                                        </span>
-                                        <span class="brikpanel-welcome-link-cta"><?php echo esc_html( $link['cta'] ); ?><?php echo $icon_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
-                                    </a>
-                                </li>
-                            <?php endforeach; ?>
+                <!-- ============================================================ -->
+                <!-- SLIDE 1 — Analytics Dashboard                                -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide" data-slide="1">
+                    <div class="brikpanel-welcome-feature-detail">
+                        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+                            <div class="brikpanel-welcome-feature-icon"><?php echo $icon_dashboard; ?></div>
+                            <div class="brikpanel-welcome-pulse-ring"></div>
+                        </div>
+                        <h3><?php esc_html_e( 'Analytics Dashboard', 'brikpanel' ); ?></h3>
+                        <p><?php esc_html_e( 'A beautiful, Shopify-style overview of your store performance with interactive charts and real-time data.', 'brikpanel' ); ?></p>
+                        <ul class="brikpanel-welcome-highlights">
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Sales, orders, and conversion rate cards', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Interactive sales chart with date range filtering', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Top products and customers overview', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Interactive globe showing customer locations', 'brikpanel' ); ?>
+                            </li>
                         </ul>
-                        <?php if ( $intent ) : ?>
-                            <?php // Just one feature: its one link, filled in by the script. ?>
-                            <ul class="brikpanel-welcome-links<?php echo $ask ? ' brikpanel-welcome-links--compact' : ''; ?>" data-bw-one-links hidden>
-                                <li>
-                                    <a class="brikpanel-welcome-link" href="#" data-bw-cta data-bw-one-link>
-                                        <span class="brikpanel-welcome-link-icon" data-bw-one-icon></span>
-                                        <span class="brikpanel-welcome-link-text">
-                                            <span class="brikpanel-welcome-link-title" data-bw-one-title></span>
-                                            <span class="brikpanel-welcome-link-desc" data-bw-one-desc></span>
-                                        </span>
-                                        <span class="brikpanel-welcome-link-cta"><?php echo esc_html_x( 'Open', 'welcome tour link', 'brikpanel' ); ?><?php echo $icon_chev; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
-                                    </a>
-                                </li>
-                            </ul>
-                        <?php endif; ?>
-                    </section>
+                    </div>
                 </div>
 
-                <div class="brikpanel-welcome-footer">
-                    <button type="button" class="brikpanel-btn brikpanel-btn--link brikpanel-welcome-skip" data-bw-skip><?php esc_html_e( 'Skip tour', 'brikpanel' ); ?></button>
-                    <span class="brikpanel-welcome-footer-gap"></span>
-                    <button type="button" class="brikpanel-btn brikpanel-btn--secondary brikpanel-welcome-back" data-bw-prev hidden><?php echo esc_html_x( 'Back', 'welcome tour button', 'brikpanel' ); ?></button>
-                    <button type="button" class="brikpanel-btn brikpanel-btn--primary brikpanel-welcome-next" data-bw-next<?php echo $intent ? ' disabled' : ''; ?>><span data-bw-next-label><?php echo $intent ? esc_html_x( 'Pick one', 'welcome tour button', 'brikpanel' ) : esc_html_x( 'Next', 'welcome tour button', 'brikpanel' ); ?></span><?php echo $icon_arrow; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></button>
-                    <?php if ( '' !== $dashboard_url ) : ?>
-                        <a class="brikpanel-btn brikpanel-btn--primary brikpanel-welcome-go" href="<?php echo esc_url( $dashboard_url ); ?>" data-bw-cta<?php echo $on_dashboard ? ' data-bw-here' : ''; ?> hidden><span data-bw-go-label><?php esc_html_e( 'Open your dashboard', 'brikpanel' ); ?></span><?php echo $icon_arrow; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
-                    <?php else : ?>
-                        <button type="button" class="brikpanel-btn brikpanel-btn--primary brikpanel-welcome-go" data-bw-close hidden><span data-bw-go-label><?php esc_html_e( 'Close', 'brikpanel' ); ?></span></button>
-                    <?php endif; ?>
+                <!-- ============================================================ -->
+                <!-- SLIDE 2 — Order Management                                   -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide" data-slide="2">
+                    <div class="brikpanel-welcome-feature-detail">
+                        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+                            <div class="brikpanel-welcome-feature-icon"><?php echo $icon_orders; ?></div>
+                            <div class="brikpanel-welcome-pulse-ring"></div>
+                        </div>
+                        <h3><?php esc_html_e( 'Order Management', 'brikpanel' ); ?></h3>
+                        <p><?php esc_html_e( 'Handle orders faster with inline actions, a modern edit page, and quick status updates.', 'brikpanel' ); ?></p>
+                        <ul class="brikpanel-welcome-highlights">
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Inline status changes directly from the list', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Modern order edit page with sticky header', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'One-click address copy to clipboard', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Order overview stats for the last 30 days', 'brikpanel' ); ?>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ============================================================ -->
+                <!-- SLIDE 3 — Product Editor                                     -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide" data-slide="3">
+                    <div class="brikpanel-welcome-feature-detail">
+                        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+                            <div class="brikpanel-welcome-feature-icon"><?php echo $icon_products; ?></div>
+                            <div class="brikpanel-welcome-pulse-ring"></div>
+                        </div>
+                        <h3><?php esc_html_e( 'Simplified Product Editor', 'brikpanel' ); ?></h3>
+                        <p><?php esc_html_e( 'Create and edit products with a clean, distraction-free interface designed for speed.', 'brikpanel' ); ?></p>
+                        <ul class="brikpanel-welcome-highlights">
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Drag & drop image gallery with reordering', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Variation wizard with ready-made templates', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Inline price and stock editing on product list', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Auto-save and one-click product duplication', 'brikpanel' ); ?>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ============================================================ -->
+                <!-- SLIDE 4 — Coupon Manager                                     -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide" data-slide="4">
+                    <div class="brikpanel-welcome-feature-detail">
+                        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+                            <div class="brikpanel-welcome-feature-icon"><?php echo $icon_coupons; ?></div>
+                            <div class="brikpanel-welcome-pulse-ring"></div>
+                        </div>
+                        <h3><?php esc_html_e( 'Coupon Manager', 'brikpanel' ); ?></h3>
+                        <p><?php esc_html_e( 'Create and manage coupons without leaving the page, using a fast side-drawer editor.', 'brikpanel' ); ?></p>
+                        <ul class="brikpanel-welcome-highlights">
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Side drawer for quick coupon creation and editing', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Percentage, fixed cart, and fixed product discounts', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Usage limits, expiry dates, and spend restrictions', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Inline amount editing and status toggling', 'brikpanel' ); ?>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ============================================================ -->
+                <!-- SLIDE 5 — Global Search                                      -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide" data-slide="5">
+                    <div class="brikpanel-welcome-feature-detail">
+                        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+                            <div class="brikpanel-welcome-feature-icon"><?php echo $icon_search; ?></div>
+                            <div class="brikpanel-welcome-pulse-ring"></div>
+                        </div>
+                        <h3><?php esc_html_e( 'Global Search', 'brikpanel' ); ?></h3>
+                        <p><?php esc_html_e( 'Search across orders, products, and customers from anywhere in the admin panel.', 'brikpanel' ); ?></p>
+                        <ul class="brikpanel-welcome-highlights">
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Open with keyboard shortcut', 'brikpanel' ); ?>
+                                <span class="brikpanel-welcome-kbd"><kbd>Ctrl</kbd><kbd>K</kbd></span>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Search by name, email, phone, order ID, or SKU', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Instant AJAX-powered results', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Available on every admin page', 'brikpanel' ); ?>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ============================================================ -->
+                <!-- SLIDE 6 — Live Visitor Tracking                              -->
+                <!-- ============================================================ -->
+                <div class="brikpanel-welcome-slide" data-slide="6">
+                    <div class="brikpanel-welcome-feature-detail">
+                        <div style="position:relative;display:flex;align-items:center;justify-content:center">
+                            <div class="brikpanel-welcome-feature-icon"><?php echo $icon_live; ?></div>
+                            <div class="brikpanel-welcome-pulse-ring"></div>
+                        </div>
+                        <h3><?php esc_html_e( 'Live Visitor Tracking', 'brikpanel' ); ?></h3>
+                        <p><?php esc_html_e( 'Monitor your store visitors in real time and see their activity as it happens.', 'brikpanel' ); ?></p>
+                        <ul class="brikpanel-welcome-highlights">
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Real-time active visitor count on dashboard', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'See which pages visitors are browsing', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Track cart and checkout activity live', 'brikpanel' ); ?>
+                            </li>
+                            <li>
+                                <span class="bw-check"><?php echo $icon_check; ?></span>
+                                <?php esc_html_e( 'Conversion funnel visualization', 'brikpanel' ); ?>
+                            </li>
+                        </ul>
+
+                        <!-- Confetti on last slide -->
+                        <div class="brikpanel-welcome-confetti">
+                            <?php
+                            $colors = [ '#303030', '#616161', '#8a8a8a', '#1a8917', '#e3e3e3', '#d72c0d' ];
+                            for ( $i = 0; $i < 20; $i++ ) {
+                                $left  = rand( 5, 95 );
+                                $delay = ( $i * 0.06 );
+                                $color = $colors[ $i % count( $colors ) ];
+                                printf(
+                                    '<span style="left:%d%%;animation-delay:%.2fs;background:%s"></span>',
+                                    $left,
+                                    $delay,
+                                    $color
+                                );
+                            }
+                            ?>
+                        </div>
+                    </div>
+                </div>
+
+            </div><!-- /.brikpanel-welcome-slides -->
+
+            <!-- ── Footer ───────────────────────────────────────────────────── -->
+            <div class="brikpanel-welcome-footer">
+                <div class="brikpanel-welcome-dots">
+                    <?php for ( $i = 0; $i < $total_slides; $i++ ) : ?>
+                        <button type="button"
+                                class="brikpanel-welcome-dot<?php echo $i === 0 ? ' is-active' : ''; ?>"
+                                aria-label="<?php printf( esc_attr__( 'Slide %d', 'brikpanel' ), $i + 1 ); ?>">
+                        </button>
+                    <?php endfor; ?>
+                </div>
+
+                <div class="brikpanel-welcome-nav">
+                    <button type="button" class="brikpanel-welcome-skip">
+                        <?php esc_html_e( 'Skip tour', 'brikpanel' ); ?>
+                    </button>
+                    <button type="button" class="brikpanel-welcome-btn brikpanel-welcome-btn--secondary" data-bw-prev style="visibility:hidden">
+                        <?php echo $icon_arrow_left; ?>
+                        <?php esc_html_e( 'Previous', 'brikpanel' ); ?>
+                    </button>
+                    <button type="button" class="brikpanel-welcome-btn brikpanel-welcome-btn--primary" data-bw-next>
+                        <?php esc_html_e( 'Next', 'brikpanel' ); ?>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4l6 6-6 6"/></svg>
+                    </button>
                 </div>
             </div>
-        </div>
-    </dialog>
+
+        </div><!-- /.brikpanel-welcome-modal -->
+    </div><!-- /#brikpanel-welcome-overlay -->
     <?php
 } );
