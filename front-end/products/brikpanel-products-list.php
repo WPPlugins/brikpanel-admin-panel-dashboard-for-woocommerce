@@ -973,7 +973,9 @@ class Brikpanel_Products_List {
             $cat_ids   = [];
             if (!is_wp_error($cats)) {
                 foreach ($cats as $cat) {
-                    $cat_names[] = $cat->name;
+                    // $cat->name is already HTML-encoded by WP's sanitize_term_field()
+                    // (display context). Decode here so JS escHtml() doesn't double-encode it.
+                    $cat_names[] = html_entity_decode($cat->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                     $cat_ids[]   = $cat->term_id;
                 }
             }
@@ -1352,7 +1354,7 @@ class Brikpanel_Products_List {
         $cat_ids   = [];
         if (!is_wp_error($cats)) {
             foreach ($cats as $cat) {
-                $cat_names[] = $cat->name;
+                $cat_names[] = html_entity_decode($cat->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 $cat_ids[]   = $cat->term_id;
             }
         }
@@ -2304,7 +2306,7 @@ class Brikpanel_Products_List {
                 $tax = str_starts_with($key, 'pa_') ? $key : 'pa_' . $key;
                 if (taxonomy_exists($tax)) {
                     $term = get_term_by('slug', $val, $tax);
-                    $parts[] = $term ? $term->name : $val;
+                    $parts[] = $term ? html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8') : $val;
                 } else {
                     $parts[] = $val;
                 }
@@ -2455,7 +2457,7 @@ class Brikpanel_Products_List {
                     }
                     if (taxonomy_exists($tax)) {
                         $term = get_term_by('slug', $val, $tax);
-                        $display = $term ? $term->name : $val;
+                        $display = $term ? html_entity_decode($term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8') : $val;
                     } else {
                         $display = $val;
                     }
