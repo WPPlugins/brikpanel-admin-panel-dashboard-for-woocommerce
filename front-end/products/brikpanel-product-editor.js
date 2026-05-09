@@ -619,6 +619,34 @@
     }
 
     /* ====== Variation Wizard ====== */
+    /* Synonym lists for the Beden+Renk template. Match what the backend uses
+       in detect_size_color_role() — keep the two in sync. */
+    var SIZE_COLOR_SYNONYMS = {
+        size:  ['size', 'beden'],
+        color: ['color', 'colour', 'renk']
+    };
+
+    /* Find an existing global attribute that represents the given role
+       (size|color) by slug, label, or taxonomy. Returns the global-attribute
+       entry or null. Lets the size+color template pre-attach its taxonomy so
+       suggestions and saved terms use the real attribute right away. */
+    function findGlobalAttrForRole(role) {
+        var globals = productData.global_attributes || [];
+        var synonyms = SIZE_COLOR_SYNONYMS[role] || [];
+        for (var i = 0; i < globals.length; i++) {
+            var g = globals[i];
+            var slug = String(g.slug || '').toLowerCase();
+            var name = String(g.name || '').toLowerCase();
+            var tax  = String(g.taxonomy || '').toLowerCase();
+            if (synonyms.indexOf(slug) !== -1
+                || synonyms.indexOf(name) !== -1
+                || tax === 'pa_' + role) {
+                return g;
+            }
+        }
+        return null;
+    }
+
     function selectTemplate(template) {
         state.varTemplate = template;
         $('.brikpanel-pe-var-template').removeClass('active');
@@ -626,8 +654,22 @@
         var $attrs = $('#bpe-var-attributes').empty();
 
         if (template === 'size-color') {
-            $attrs.append(createTagGroup(PE.i18n.size || 'Size', ['S', 'M', 'L', 'XL', 'XXL']));
-            $attrs.append(createTagGroup(PE.i18n.color || 'Color', []));
+            // If a matching global Size/Color attribute already exists, attach
+            // its taxonomy so the user gets term suggestions and the save
+            // path uses the real taxonomy directly. Otherwise leave taxonomy
+            // empty — the backend promotes it on publish.
+            var sizeAttr  = findGlobalAttrForRole('size');
+            var colorAttr = findGlobalAttrForRole('color');
+            $attrs.append(createTagGroup(
+                sizeAttr ? sizeAttr.name : (PE.i18n.size || 'Size'),
+                ['S', 'M', 'L', 'XL', 'XXL'],
+                sizeAttr ? sizeAttr.taxonomy : ''
+            ));
+            $attrs.append(createTagGroup(
+                colorAttr ? colorAttr.name : (PE.i18n.color || 'Color'),
+                [],
+                colorAttr ? colorAttr.taxonomy : ''
+            ));
         } else if (template === 'custom') {
             $attrs.append(createCustomAttrUI());
         }

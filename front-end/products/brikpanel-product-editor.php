@@ -2863,6 +2863,109 @@ class Brikpanel_Product_Editor {
         return $attributes;
     }
 
+    /**
+     * Synonyms used to detect Color / Size attributes by name across English
+     * and Turkish stores. Comparison is always done lowercase.
+     */
+    private function size_color_synonyms() {
+        return [
+            'color' => ['color', 'colour', 'renk'],
+            'size'  => ['size', 'beden'],
+        ];
+    }
+
+    /**
+     * Decide whether the given attribute name matches Color or Size by
+     * synonym. Returns 'color', 'size', or '' (no match).
+     */
+    private function detect_size_color_role($name) {
+        $needle = strtolower(trim((string) $name));
+        if ($needle === '') return '';
+        foreach ($this->size_color_synonyms() as $role => $synonyms) {
+            if (in_array($needle, $synonyms, true)) return $role;
+        }
+        return '';
+    }
+
+    /**
+     * Find a global WC attribute taxonomy whose slug, label, or full taxonomy
+     * key matches one of the synonyms for the given role. Returns the
+     * taxonomy name (e.g. 'pa_color') or '' if not found.
+     */
+    private function find_global_taxonomy_for_role($role) {
+        $synonyms_map = $this->size_color_synonyms();
+        if (!isset($synonyms_map[$role])) return '';
+        $synonyms = $synonyms_map[$role];
+
+        foreach (wc_get_attribute_taxonomies() as $attr) {
+            $slug  = strtolower((string) $attr->attribute_name);
+            $label = strtolower((string) ($attr->attribute_label ?: $attr->attribute_name));
+            $tax   = strtolower(wc_attribute_taxonomy_name($attr->attribute_name));
+            if (in_array($slug, $synonyms, true)
+                || in_array($label, $synonyms, true)
+                || $tax === 'pa_' . $role
+            ) {
+                return wc_attribute_taxonomy_name($attr->attribute_name);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Create a new global WC attribute for `color` or `size`, register the
+     * taxonomy for the current request so wp_insert_term() / taxonomy_exists()
+     * work immediately, and return the taxonomy name (e.g. `pa_color`).
+     * Returns '' on failure.
+     */
+    private function create_global_size_color_taxonomy($role, $display_label) {
+        if ($role !== 'color' && $role !== 'size') return '';
+
+        $slug = sanitize_title($role);
+        $label = trim((string) $display_label) !== '' ? (string) $display_label : ucfirst($role);
+
+        $attribute_id = wc_create_attribute([
+            'name'         => $label,
+            'slug'         => $slug,
+            'type'         => 'select',
+            'order_by'     => 'menu_order',
+            'has_archives' => false,
+        ]);
+
+        if (is_wp_error($attribute_id) || !$attribute_id) return '';
+
+        $taxonomy = wc_attribute_taxonomy_name($slug);
+
+        // Register the taxonomy for the rest of this request — WC normally
+        // does this on the `init` hook from cached attribute list. After a
+        // mid-request creation that cache is stale, so register manually.
+        if (!taxonomy_exists($taxonomy)) {
+            register_taxonomy(
+                $taxonomy,
+                apply_filters('woocommerce_taxonomy_objects_' . $taxonomy, ['product']),
+                apply_filters('woocommerce_taxonomy_args_' . $taxonomy, [
+                    'labels'             => ['name' => $label],
+                    'hierarchical'       => true,
+                    'show_ui'            => false,
+                    'query_var'          => true,
+                    'rewrite'            => false,
+                    'sort'               => false,
+                    'public'             => false,
+                    'show_in_nav_menus'  => false,
+                    'capabilities'       => [
+                        'manage_terms' => 'manage_product_terms',
+                        'edit_terms'   => 'edit_product_terms',
+                        'delete_terms' => 'delete_product_terms',
+                        'assign_terms' => 'assign_product_terms',
+                    ],
+                ])
+            );
+        }
+
+        delete_transient('wc_attribute_taxonomies');
+
+        return $taxonomy;
+    }
+
     private function save_variations($product, $post_data) {
         $attributes_json = isset($post_data['attributes']) ? wp_unslash($post_data['attributes']) : '[]';
         $variations_json = isset($post_data['variations']) ? wp_unslash($post_data['variations']) : '[]';
@@ -2905,12 +3008,47 @@ class Brikpanel_Product_Editor {
         $wc_attributes = [];
         $position = 0;
 
+        // Status gate for Color/Size promotion. We never create global
+        // attribute taxonomies or terms while saving a draft — only when the
+        // product is going live. `password` is a virtual status that the
+        // outer handler converts to publish + post_password (see ~line 2233).
+        $current_status = sanitize_key($post_data['status'] ?? 'draft');
+        $promote_size_color = in_array($current_status, ['publish', 'private', 'password'], true);
+
+        // Maps the variation's old custom slug (e.g. `color`) to the new
+        // taxonomy (`pa_color`) once an attribute is promoted. We rewrite
+        // variation attribute keys with this map below so existing variations
+        // re-edited from the editor stay linked to the right attribute.
+        $slug_remap = [];
+
         foreach ($attributes_data as $attr_data) {
             $name   = sanitize_text_field($attr_data['name'] ?? '');
             $values = array_map('sanitize_text_field', (array) ($attr_data['values'] ?? []));
             $taxonomy = sanitize_text_field($attr_data['taxonomy'] ?? '');
 
             if (empty($name) || empty($values)) continue;
+
+            // Promote custom Color/Size attributes to real global taxonomies
+            // when the product is going live. Detection is name-based using
+            // a small EN+TR synonym map, mirroring the Beden+Renk template.
+            // Drafts skip promotion entirely so half-baked attributes don't
+            // leak into the site-wide attribute list.
+            if (empty($taxonomy) && $promote_size_color) {
+                $role = $this->detect_size_color_role($name);
+                if ($role !== '') {
+                    $matched = $this->find_global_taxonomy_for_role($role);
+                    if ($matched === '') {
+                        $matched = $this->create_global_size_color_taxonomy($role, $name);
+                    }
+                    if ($matched !== '' && taxonomy_exists($matched)) {
+                        $old_slug = sanitize_title($name);
+                        if ($old_slug !== '' && $old_slug !== $matched) {
+                            $slug_remap[$old_slug] = $matched;
+                        }
+                        $taxonomy = $matched;
+                    }
+                }
+            }
 
             $attribute = new WC_Product_Attribute();
 
@@ -2992,6 +3130,12 @@ class Brikpanel_Product_Editor {
                 foreach ($var_data['attributes'] as $key => $val) {
                     $key = sanitize_text_field($key);
                     $val = sanitize_text_field($val);
+                    // Promoted custom attributes change key from `color` to
+                    // `pa_color` (etc.) — JS sent the old slug, rewrite it
+                    // here so the variation stays attached to the parent.
+                    if (isset($slug_remap[$key])) {
+                        $key = $slug_remap[$key];
+                    }
                     if (strpos($key, 'pa_') === 0 && taxonomy_exists($key)) {
                         $term = get_term_by('name', $val, $key);
                         if (!$term) {
