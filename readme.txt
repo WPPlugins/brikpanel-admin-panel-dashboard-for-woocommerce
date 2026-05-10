@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.8.4
+Stable tag: 2.8.5
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -14,7 +14,7 @@ Free WooCommerce sales report dashboard, Shopify alternative: bulk editor, inven
 
 https://www.youtube.com/watch?v=cBJYPE1akJk
 
-**BrikPanel turns the default WooCommerce admin into a clean, fast, all-in-one store cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions. A self-hosted **Shopify alternative for WooCommerce** — own your data, your products, and your customer list, with no monthly platform fee and no transaction fee.
+**BrikPanel turns the default WooCommerce admin panel into a clean, fast, all-in-one cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions. A self-hosted **Shopify alternative for WooCommerce** — own your data, your products, and your customer list, with no monthly platform fee and no transaction fee.
 
 Built by a developer who shipped 1000+ WooCommerce stores and got tired of every workflow taking five extra clicks.
 
@@ -30,7 +30,7 @@ Built by a developer who shipped 1000+ WooCommerce stores and got tired of every
 
 = Modern WooCommerce Dashboard with Real-Time Sales Analytics =
 
-The heart of BrikPanel is a **modern WooCommerce dashboard** — a true **woocommerce admin dashboard plugin**, not a styling layer.
+The heart of BrikPanel is a **modern WooCommerce dashboard** — a true **woocommerce admin panel plugin**, not a styling layer.
 
 * **Total Sales, Total Orders, Average Order Value (AOV)** — today, yesterday, last 7/30 days, or any custom range, with **±% period-over-period delta** on every metric
 * **Visitors** counted from your own database (admins excluded), and **Conversion Rate** computed live from real visitors and real orders
@@ -103,7 +103,7 @@ A slide-in panel from any product row to edit name, SKU, regular/sale price, sto
 
 This is where BrikPanel pulls ahead of every other free **woocommerce bulk editor**. Most free plugins only handle simple products and only let you "increase price by X%". BrikPanel does much more — and does it for variable products too.
 
-* **Bulk edit WooCommerce products** prices (regular and sale) — by percentage, fixed amount, or absolute value, across the whole catalog or filtered by category
+* **WooCommerce bulk price** updates (regular and sale) — percentage, fixed amount, or absolute value, across the whole catalog or filtered by category
 * **Bulk update WooCommerce products** stock quantities (in/out of stock, set quantity, add/subtract)
 * **WooCommerce bulk price by category** — pick a category, set a rule, every product updates
 * **WooCommerce bulk sale price** updates with a date range
@@ -339,7 +339,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 2.8.4 (2026-05-07) =
+= 2.8.5 (2026-05-07) =
 * New: BrikControl — Store Health module. A new "Store Health" surface (shield icon in the BrikPanel topbar + dashboard alert banner + dedicated `admin.php?page=brikpanel-brikcontrol` report page) audits every published and private product (and variation) and scores the store on two e-commerce-critical axes: oversized product images (>1 MB) and modern format coverage (WebP / AVIF). Each finding ships a clear recommendation — BrikPanel does NOT bundle its own image converter (that would needlessly bloat the plugin); instead it detects already-active optimizers (Smush, ShortPixel, Imagify, EWWW, Optimole, reSmush.it, LiteSpeed, WebP Express, Converter for Media, ShortPixel Adaptive Images, Jetpack Boost…) and, when none is found, surfaces a critical flag with a curated install list. Scans run in the background through Action Scheduler (200 products per batch, idle when not needed) and the topbar updates without leaving the page
 * New: Vendor management settings under WooCommerce → Settings → BrikPanel → Vendors. New dedicated section pill exposes a master toggle for the Vendors / Stock Orders feature, a "Show vendor field in product editor" toggle (adds a Sourcing card with vendor + per-product vendor SKU; variations inherit the parent vendor unless overridden), a "Show vendor column on products list" toggle, the Stock Orders module toggle with a configurable PO reference prefix, and granular automations for the moment a purchase order is received (auto-increase WC stock, auto-update product cost / COGS with last-cost OR weighted-average method, auto-create matching expense entry under a configurable category). A "Settings" row is also injected into the top-level Vendors menu that links straight to the section
 * New: Full WordPress Multisite compatibility — BrikPanel can now be network-activated to deploy a separate, fully-isolated dashboard on every subsite. Each subsite gets its own products, orders, vendors, stock orders, expenses, customer analytics tables, settings and Action Scheduler queue, with zero cross-site leakage. Network activation provisions every existing subsite immediately, and a `wp_initialize_site` hook back-fills tables / defaults the moment a new subsite is created on a network where BrikPanel is already active. Per-site activation continues to work unchanged on single-site WordPress
