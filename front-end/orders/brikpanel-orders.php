@@ -392,28 +392,9 @@ function brikpanel_settings_fields() {
         ],
         [
             'name'     => __('Visible editor sections', 'brikpanel'),
-            'id'       => 'brikpanel_pe_visible_sections',
-            'type'     => 'multiselect',
-            'class'    => 'wc-enhanced-select',
-            'desc'     => __('Choose which BrikPanel sections appear in the simplified product editor.', 'brikpanel'),
-            'desc_tip' => true,
-            'options'  => [
-                'images'      => __('Product images', 'brikpanel'),
-                'pricing'     => __('Pricing', 'brikpanel'),
-                'cogs'        => __('Cost of goods (COGS)', 'brikpanel'),
-                'inventory'   => __('Inventory (stock & SKU)', 'brikpanel'),
-                'category'    => __('Category', 'brikpanel'),
-                'tags'        => __('Tags', 'brikpanel'),
-                'short_desc'  => __('Short description', 'brikpanel'),
-                'description' => __('Product description', 'brikpanel'),
-                'digital'     => __('Digital product (downloadable)', 'brikpanel'),
-                'weight'      => __('Shipping weight', 'brikpanel'),
-                'dimensions'  => __('Shipping dimensions', 'brikpanel'),
-                'seo'         => __('SEO settings', 'brikpanel'),
-                'attributes'  => __('Product attributes (specs)', 'brikpanel'),
-                'variations'  => __('Variations (sizes/colors)', 'brikpanel'),
-            ],
-            'default'  => ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'attributes', 'variations'],
+            'id'       => 'brikpanel_pe_visible_sections_field',
+            'type'     => 'brikpanel_section_order',
+            'desc'     => __('Toggle a section to show or hide it. Use the arrows to reorder — the product editor renders sections in the order shown here.', 'brikpanel'),
         ],
         [
             'name'     => __('Third-party plugin metaboxes', 'brikpanel'),
@@ -466,6 +447,13 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
+            'name'    => __('Custom taxonomies in Quick Edit', 'brikpanel'),
+            'id'      => 'brikpanel_qe_custom_taxonomies',
+            'type'    => 'checkbox',
+            'desc'    => __('Show custom product taxonomies (such as Brands or any other taxonomies added by third-party plugins) inside the Quick Edit drawer. Product attribute taxonomies are excluded.', 'brikpanel'),
+            'default' => 'no',
+        ],
+        [
             'name'    => __('Open product in new tab', 'brikpanel'),
             'id'      => 'brikpanel_open_edit_in_new_tab',
             'type'    => 'checkbox',
@@ -497,6 +485,20 @@ function brikpanel_settings_fields() {
                 'max'  => '200',
                 'step' => '1',
             ],
+        ],
+        [
+            'name'    => __('Featured product star', 'brikpanel'),
+            'id'      => 'brikpanel_show_featured_star',
+            'type'    => 'checkbox',
+            'desc'    => __('Show a clickable star icon next to each product — in the product editor header and in the products list — to mark it as a WooCommerce featured product.', 'brikpanel'),
+            'default' => 'no',
+        ],
+        [
+            'name'    => __('Backorder notification option', 'brikpanel'),
+            'id'      => 'brikpanel_pe_backorder_notify',
+            'type'    => 'checkbox',
+            'desc'    => __('Reveal a "Notify customer" choice under the stock status when "On backorder" is selected. Lets you allow backorders silently or with an order-note alert. Applies to simple products and variations.', 'brikpanel'),
+            'default' => 'no',
         ],
         [
             'type' => 'sectionend',
@@ -720,6 +722,7 @@ function brikpanel_settings_get_sections() {
         'coupons'       => __( 'Coupons', 'brikpanel' ),
         'login'         => __( 'Login page', 'brikpanel' ),
         'notifications' => __( 'Notifications', 'brikpanel' ),
+        'import-export' => __( 'Import / Export', 'brikpanel' ),
         'developers'    => __( 'Developers', 'brikpanel' ),
     ] );
 }
@@ -814,6 +817,15 @@ add_action( 'woocommerce_settings_tabs_brikpanel', function () {
     $current = brikpanel_settings_get_current_section();
     brikpanel_settings_render_section_nav( $current );
     echo '<div class="brikpanel-settings-section-body" data-section="' . esc_attr( $current ) . '">';
+
+    // The Import/Export section is non-standard — it does not save to options
+    // via the usual form-table flow. Hand off rendering to its own module so
+    // it can use whatever markup it needs without fighting WC field types.
+    if ( $current === 'import-export' && function_exists( 'brikpanel_import_export_render_section' ) ) {
+        brikpanel_import_export_render_section();
+        echo '</div>';
+        return;
+    }
 
     // Capture the standard WC field output so each title + description +
     // form-table block can be wrapped into a single visual card. The

@@ -15,6 +15,7 @@
         bindEvents();
         initStatusDropdown();
         initCatalogVisibility();
+        initFeaturedStar();
         initToggles();
         initImages();
         initCharCounter();
@@ -27,7 +28,21 @@
         initTags();
         initSaleDates();
         initAttributes();
+        initBackorderNotify();
         loadExistingData();
+    }
+
+    /* Backorder notification — opt-in via setting. The collapse opens
+       only when the simple-product stock status is "On backorder". */
+    function initBackorderNotify() {
+        var $collapse = $('#bpe-backorder-notify');
+        if (!$collapse.length) return;
+        var $sel = $('#bpe-stock-status');
+        function sync() {
+            $collapse.toggleClass('open', $sel.val() === 'onbackorder');
+        }
+        $sel.on('change', sync);
+        sync();
     }
 
     /* Sale schedule date pickers (flatpickr) */
@@ -171,6 +186,30 @@
         });
     }
 
+    /* Featured-product star button in the header. Toggles the visual state
+       and the hidden #bpe-is-featured field; the actual save fires when the
+       user hits Update/Publish (or the next auto-save tick). No standalone
+       AJAX — keeps the editor's single-commit save model intact. */
+    function initFeaturedStar() {
+        var $btn = $('#bpe-featured-star');
+        if (!$btn.length) return;
+        var $field = $('#bpe-is-featured');
+
+        $btn.on('click', function () {
+            var nowOn = !$btn.hasClass('is-on');
+            $btn.toggleClass('is-on', nowOn);
+            $btn.attr('aria-pressed', nowOn ? 'true' : 'false');
+            var label = nowOn
+                ? ($btn.data('label-on')  || 'Featured')
+                : ($btn.data('label-off') || 'Mark as featured');
+            $btn.attr('title', label);
+            $btn.find('.screen-reader-text').text(label);
+            $btn.find('svg').attr('fill', nowOn ? 'currentColor' : 'none');
+            $field.val(nowOn ? '1' : '0');
+            state.dirty = true;
+        });
+    }
+
     /* Catalog visibility dropdown */
     function initCatalogVisibility() {
         var $wrap = $('#bpe-catvis-wrap');
@@ -252,15 +291,31 @@
             syncProductType();
         }
 
-        // When digital is on, hide shipping (no physical shipping)
-        $('#bpe-digital-toggle').on('change', function () {
-            var on = this.checked;
-            $('#bpe-weight-card, #bpe-dims-card').toggle(!on);
-        });
-        // Initial state
-        if ($('#bpe-digital-toggle').is(':checked')) {
-            $('#bpe-weight-card, #bpe-dims-card').hide();
+        // Virtual = no physical shipping (service product). Downloadable
+        // products are implicitly virtual too — when Digital is toggled on
+        // we flip Virtual on and disable it so the user can't end up in an
+        // inconsistent "downloadable but ships physically" state by accident.
+        function syncShippingVisibility() {
+            var virtualOn = $('#bpe-virtual-toggle').is(':checked') || $('#bpe-digital-toggle').is(':checked');
+            $('#bpe-weight-card, #bpe-dims-card').toggle(!virtualOn);
         }
+        function syncVirtualLock() {
+            var digitalOn = $('#bpe-digital-toggle').is(':checked');
+            var $virtual = $('#bpe-virtual-toggle');
+            if (digitalOn) {
+                $virtual.prop('checked', true).prop('disabled', true);
+            } else {
+                $virtual.prop('disabled', false);
+            }
+        }
+        $('#bpe-digital-toggle').on('change', function () {
+            $('#bpe-digital-section').toggleClass('open', this.checked);
+            syncVirtualLock();
+            syncShippingVisibility();
+        });
+        $('#bpe-virtual-toggle').on('change', syncShippingVisibility);
+        syncVirtualLock();
+        syncShippingVisibility();
 
         // Add download file
         $('#bpe-add-download').on('click', openFilePicker);
@@ -914,6 +969,7 @@
                 regular_price: ex ? ex.regular_price : '', sale_price: ex ? ex.sale_price : '',
                 stock_quantity: ex ? (ex.stock_quantity !== null ? ex.stock_quantity : '') : '',
                 stock_status: ex ? (ex.stock_status || 'instock') : 'instock',
+                backorders: ex ? (ex.backorders || 'no') : 'no',
                 sale_from: ex ? (ex.sale_from || '') : '',
                 sale_to:   ex ? (ex.sale_to   || '') : '',
                 sku: ex ? ex.sku : sp.filter(Boolean).join('-').toUpperCase(),
@@ -946,6 +1002,7 @@
         var $tb = $('#bpe-var-table-body').empty(), sep = PE.decimal_sep || ',';
         var hasCogs   = productData.cogs_enabled || false;
         var hasVendor = !!productData.vendor_field_enabled;
+        var hasBackorderNotify = !!productData.backorder_notify;
         var vendorOpts = Array.isArray(productData.vendor_options) ? productData.vendor_options : [];
         var parentVendorId = productData.parent_vendor_id || 0;
         var parentVendorName = '';
@@ -983,11 +1040,30 @@
                 '<option value="outofstock"' + (varStatus === 'outofstock' ? ' selected' : '') + '>' + (PE.i18n.out_of_stock || 'Out of stock') + '</option>' +
                 '<option value="onbackorder"' + (varStatus === 'onbackorder' ? ' selected' : '') + '>' + (PE.i18n.on_backorder || 'On backorder') + '</option>' +
                 '</select></td>';
+            // Per-variation backorder mode — only injected when the merchant
+            // enabled the sub-option in settings. Hidden until the row's
+            // stock status is "On backorder".
+            var backorderRow = '';
+            if (hasBackorderNotify) {
+                var varBackVal = (v.backorders === 'notify') ? 'notify' : 'yes';
+                var showBack   = (varStatus === 'onbackorder');
+                backorderRow = '<tr class="var-backorder-row" data-idx="' + idx + '"' + (showBack ? '' : ' hidden') + '>' +
+                    '<td colspan="' + baseCols + '">' +
+                    '<div class="brikpanel-pe-var-backorder">' +
+                    '<span class="brikpanel-pe-var-backorder-label">' + esc(PE.i18n.backorder_label || 'Backorder') + '</span>' +
+                    '<div class="brikpanel-pe-radio-group">' +
+                    '<label class="brikpanel-pe-radio"><input type="radio" name="var-backorders-' + idx + '" value="yes"' + (varBackVal === 'yes' ? ' checked' : '') + '><span>' + esc(PE.i18n.backorder_silent || 'Allow without notification') + '</span></label>' +
+                    '<label class="brikpanel-pe-radio"><input type="radio" name="var-backorders-' + idx + '" value="notify"' + (varBackVal === 'notify' ? ' checked' : '') + '><span>' + esc(PE.i18n.backorder_notify || 'Allow and notify customer') + '</span></label>' +
+                    '</div></div></td></tr>';
+            }
             var hasExtra = v.id && extras[v.id];
             var expanderTd = hasExtra
                 ? '<td class="var-expand-cell"><button type="button" class="var-expand-btn" data-idx="' + idx + '" aria-label="' + esc(PE.i18n.more_fields || 'More fields') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button></td>'
                 : '<td class="var-expand-cell"></td>';
-            $tb.append('<tr data-idx="' + idx + '" class="var-main-row' + (hasExtra ? ' has-extra' : '') + '">' +
+            var rowClasses = 'var-main-row';
+            if (hasExtra) rowClasses += ' has-extra';
+            if (hasBackorderNotify && varStatus === 'onbackorder') rowClasses += ' has-backorder';
+            $tb.append('<tr data-idx="' + idx + '" class="' + rowClasses + '">' +
                 expanderTd +
                 '<td class="var-name">' + esc(v.name) + '</td>' +
                 '<td><input type="text" class="var-price" value="' + esc(pv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
@@ -1000,6 +1076,9 @@
                 vendorTd +
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
                 '<td>' + imgCellHtml + '</td></tr>');
+            if (backorderRow) {
+                $tb.append(backorderRow);
+            }
             if (hasExtra) {
                 $tb.append('<tr class="var-extras-row" data-idx="' + idx + '" data-variation-id="' + v.id + '" hidden>' +
                     '<td colspan="' + baseCols + '" class="var-extras-cell">' +
@@ -1015,6 +1094,20 @@
             if (open) { $row.removeAttr('hidden'); $(this).addClass('open'); }
             else      { $row.attr('hidden', 'hidden'); $(this).removeClass('open'); }
         });
+        // Reveal the per-variation backorder sub-row only when the row's
+        // stock status flips to "On backorder". Adds/removes the
+        // `has-backorder` class so the main row's bottom border merges.
+        if (hasBackorderNotify) {
+            $tb.on('change', '.var-stock-status', function () {
+                var $sel = $(this);
+                var idx = $sel.closest('tr.var-main-row').data('idx');
+                var $mainRow = $tb.find('tr.var-main-row[data-idx="' + idx + '"]');
+                var $backRow = $tb.find('tr.var-backorder-row[data-idx="' + idx + '"]');
+                var on = $sel.val() === 'onbackorder';
+                if (on) { $backRow.removeAttr('hidden'); $mainRow.addClass('has-backorder'); }
+                else    { $backRow.attr('hidden', 'hidden'); $mainRow.removeClass('has-backorder'); }
+            });
+        }
 
         // Flatpickr on every per-variation sale date input
         if (typeof flatpickr === 'function') {
@@ -1144,6 +1237,18 @@
         // Catalog visibility
         data.catalog_visibility = $('#bpe-catalog-visibility').val() || 'visible';
 
+        // Featured product — applies to both simple and variable products
+        // (WC stores it on the parent via the `product_visibility` taxonomy).
+        // Source of truth is the hidden #bpe-is-featured field, kept in sync
+        // by the header star button. The field is ONLY rendered when the
+        // "Featured product star" setting is on — when it's off we omit the
+        // key from the payload entirely so the server leaves the existing
+        // featured flag untouched (whatever set it elsewhere is preserved).
+        var $featuredField = $('#bpe-is-featured');
+        if ($featuredField.length) {
+            data.is_featured = $featuredField.val() === '1' ? 1 : 0;
+        }
+
         if (!isVar) {
             data.regular_price = parsePrice($('#bpe-price').val(), sep);
             // Sale fields are always visible now — the server treats empty
@@ -1154,6 +1259,15 @@
         }
         data.stock_quantity = $('#bpe-stock').val();
         data.stock_status = $('#bpe-stock-status').val() || 'instock';
+        // Backorder mode — only sent when the merchant turned on the
+        // "Notify customer" sub-option *and* the status is "On backorder".
+        // Falls through to the legacy yes/no mapping on the server otherwise.
+        if (data.stock_status === 'onbackorder') {
+            var $backRadio = $('input[name="backorders"]:checked');
+            if ($backRadio.length) {
+                data.backorders = $backRadio.val() === 'notify' ? 'notify' : 'yes';
+            }
+        }
         data.cogs_value = parsePrice($('#bpe-cogs').val() || '', sep);
 
         // Parent product vendor (only when the editor field is rendered).
@@ -1181,7 +1295,11 @@
         data.seo_noindex = $('#bpe-seo-noindex').is(':checked') ? 1 : 0;
         data.seo_description = $('#bpe-seo-desc').val() || '';
 
-        // Digital / downloads
+        // Virtual / Digital / downloads — flags are independent on the wire.
+        // The server treats `is_downloadable=1` as implying virtual too, but
+        // we send the explicit toggle state so the data round-trips back to
+        // the editor identically on next load.
+        data.is_virtual      = $('#bpe-virtual-toggle').is(':checked') ? 1 : 0;
         data.is_downloadable = $('#bpe-digital-toggle').is(':checked') ? 1 : 0;
         if (data.is_downloadable) {
             data.downloads = JSON.stringify(state.downloads);
@@ -1354,15 +1472,26 @@
             // would otherwise shift the idx → state.variations mapping.
             $('#bpe-var-table-body tr.var-main-row').each(function (idx) {
                 var v = state.variations[idx]; if (!v) return;
+                var $mainRow = $(this);
+                var varStockStatus = $mainRow.find('.var-stock-status').val() || 'instock';
                 var varObj = { id: v.id || 0, attributes: v.attributes,
-                    regular_price: parsePrice($(this).find('.var-price').val(), sep),
-                    sale_price: parsePrice($(this).find('.var-sale-price').val(), sep),
-                    sale_from: $(this).find('.var-sale-from').val() || '',
-                    sale_to:   $(this).find('.var-sale-to').val()   || '',
-                    stock_quantity: $(this).find('.var-stock').val(),
-                    stock_status: $(this).find('.var-stock-status').val() || 'instock',
-                    sku: $(this).find('.var-sku').val(),
+                    regular_price: parsePrice($mainRow.find('.var-price').val(), sep),
+                    sale_price: parsePrice($mainRow.find('.var-sale-price').val(), sep),
+                    sale_from: $mainRow.find('.var-sale-from').val() || '',
+                    sale_to:   $mainRow.find('.var-sale-to').val()   || '',
+                    stock_quantity: $mainRow.find('.var-stock').val(),
+                    stock_status: varStockStatus,
+                    sku: $mainRow.find('.var-sku').val(),
                     image_ids: (v.images || []).map(function(img) { return img.id; }) };
+                // Per-variation backorder mode — only relevant while status
+                // is "On backorder" and the sub-option is enabled.
+                if (varStockStatus === 'onbackorder') {
+                    var $backRow = $('#bpe-var-table-body tr.var-backorder-row[data-idx="' + idx + '"]');
+                    var $backSel = $backRow.find('input[type="radio"]:checked');
+                    if ($backSel.length) {
+                        varObj.backorders = $backSel.val() === 'notify' ? 'notify' : 'yes';
+                    }
+                }
                 var $cogsInput = $(this).find('.var-cogs');
                 if ($cogsInput.length) varObj.cogs_value = parsePrice($cogsInput.val(), sep);
                 var $varVendor = $(this).find('.var-vendor');
@@ -1536,7 +1665,7 @@
             state.tags = productData.tags.slice();
             renderProductTags();
         }
-        if (productData.is_downloadable) {
+        if (productData.is_downloadable || productData.is_virtual) {
             $('#bpe-weight-card, #bpe-dims-card').hide();
         }
         // Hydrate the Product attributes (specs) card if the section is

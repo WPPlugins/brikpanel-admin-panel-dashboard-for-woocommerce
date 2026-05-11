@@ -29,6 +29,7 @@ class Brikpanel_Products_List {
         add_action('wp_ajax_brikpanel_bulk_action_products', [$this, 'ajax_bulk_action']);
         add_action('wp_ajax_brikpanel_delete_product', [$this, 'ajax_delete_product']);
         add_action('wp_ajax_brikpanel_toggle_status', [$this, 'ajax_toggle_status']);
+        add_action('wp_ajax_brikpanel_toggle_featured', [$this, 'ajax_toggle_featured']);
         add_action('wp_ajax_brikpanel_get_variation_attributes', [$this, 'ajax_get_variation_attributes']);
         add_action('wp_ajax_brikpanel_get_variations', [$this, 'ajax_get_variations']);
         add_action('wp_ajax_brikpanel_save_variation', [$this, 'ajax_save_variation']);
@@ -76,6 +77,9 @@ class Brikpanel_Products_List {
         // from callbacks that assume an edit-screen baseline. The Columns
         // dropdown picks up extras dynamically from the AJAX response on
         // the JS side, so omitting them here costs nothing.
+        //
+        // Default OFF: newly-installed plugins should not silently widen the
+        // table without consent — users opt them in from the Columns popover.
         if (class_exists('Brikpanel_ASE_Bridge') && wp_doing_ajax()) {
             $extras = Brikpanel_ASE_Bridge::get_extra_columns('product');
             foreach ($extras as $col_id => $label) {
@@ -84,7 +88,7 @@ class Brikpanel_Products_List {
                 }
                 $defs[$col_id] = [
                     'label'   => ($label !== '' ? $label : $col_id),
-                    'default' => true,
+                    'default' => false,
                     'extra'   => true,
                 ];
             }
@@ -246,6 +250,78 @@ class Brikpanel_Products_List {
     }
 
     /**
+     * Returns the list of custom product taxonomies eligible for the quick-edit
+     * drawer. Empty when the feature is disabled. Built-in `product_cat` /
+     * `product_tag` and attribute taxonomies (`pa_*`) are excluded — the first
+     * pair has dedicated UI and the second is handled through variations.
+     *
+     * @return array Map of taxonomy_slug => WP_Taxonomy object.
+     */
+    public static function get_quick_edit_custom_taxonomies() {
+        if (get_option('brikpanel_qe_custom_taxonomies', 'no') !== 'yes') {
+            return [];
+        }
+        $attribute_taxonomies = function_exists('wc_get_attribute_taxonomy_names')
+            ? (array) wc_get_attribute_taxonomy_names()
+            : [];
+        $out = [];
+        $all = get_object_taxonomies('product', 'objects');
+        foreach ($all as $name => $tax) {
+            if (empty($tax->show_ui)) continue;
+            if (in_array($name, ['product_cat', 'product_tag'], true)) continue;
+            if (in_array($name, $attribute_taxonomies, true)) continue;
+            // Respect capability so editors without rights don't see fields
+            // they cannot save.
+            if (!empty($tax->cap->assign_terms) && !current_user_can($tax->cap->assign_terms)) continue;
+            $out[$name] = $tax;
+        }
+        return apply_filters('brikpanel_qe_custom_taxonomies', $out);
+    }
+
+    /**
+     * Renders a checkbox list for an arbitrary product taxonomy inside the
+     * quick-edit drawer. Mirrors the markup conventions used by the built-in
+     * categories / tags blocks so the existing `filterTermList()` JS handles
+     * both hierarchical and flat modes without modification.
+     */
+    private function render_qe_taxonomy_checklist($terms, $hierarchical, $parent = 0, $depth = 0) {
+        if (!$hierarchical) {
+            if (empty($terms)) {
+                echo '<p class="brikpanel-pl-qe-term-empty">' . esc_html__('No terms found.', 'brikpanel') . '</p>';
+                return;
+            }
+            foreach ($terms as $t) {
+                echo '<label class="brikpanel-pl-qe-term-item" data-name="' . esc_attr(mb_strtolower($t->name)) . '">';
+                echo '<input type="checkbox" class="bpl-qe-tax-cb" value="' . esc_attr($t->term_id) . '"> ' . esc_html($t->name);
+                echo '</label>';
+            }
+            return;
+        }
+
+        $children = [];
+        foreach ($terms as $t) {
+            if ((int) $t->parent === (int) $parent) {
+                $children[] = $t;
+            }
+        }
+        if (empty($children)) {
+            if ($depth === 0) {
+                echo '<p class="brikpanel-pl-qe-term-empty">' . esc_html__('No terms found.', 'brikpanel') . '</p>';
+            }
+            return;
+        }
+        $class = $parent === 0 ? 'brikpanel-pl-qe-term-tree' : 'brikpanel-pl-qe-term-children';
+        echo '<ul class="' . esc_attr($class) . '">';
+        foreach ($children as $t) {
+            echo '<li data-name="' . esc_attr(mb_strtolower($t->name)) . '" class="brikpanel-pl-qe-term-depth-' . esc_attr($depth) . '">';
+            echo '<label class="brikpanel-pl-qe-term-item"><input type="checkbox" class="bpl-qe-tax-cb" value="' . esc_attr($t->term_id) . '"> ' . esc_html($t->name) . '</label>';
+            $this->render_qe_taxonomy_checklist($terms, true, $t->term_id, $depth + 1);
+            echo '</li>';
+        }
+        echo '</ul>';
+    }
+
+    /**
      * Renders a hierarchical checkbox tree for product categories inside the
      * quick-edit drawer. Inputs have no `name` attribute; the JS layer reads
      * the checked values via the `.bpl-qe-cat-cb` selector when saving.
@@ -287,6 +363,19 @@ class Brikpanel_Products_List {
         $tags = get_terms(['taxonomy' => 'product_tag', 'hide_empty' => false, 'orderby' => 'name']);
         if (is_wp_error($tags)) {
             $tags = [];
+        }
+
+        // Custom taxonomies (Brands and other third-party product taxonomies).
+        // Disabled by default; opt-in via `brikpanel_qe_custom_taxonomies`.
+        $custom_taxonomies = self::get_quick_edit_custom_taxonomies();
+        $custom_taxonomy_terms = [];
+        foreach ($custom_taxonomies as $tax_slug => $tax_object) {
+            $terms = get_terms([
+                'taxonomy'   => $tax_slug,
+                'hide_empty' => false,
+                'orderby'    => 'name',
+            ]);
+            $custom_taxonomy_terms[$tax_slug] = is_wp_error($terms) ? [] : $terms;
         }
 
         $currency     = get_woocommerce_currency_symbol();
@@ -553,7 +642,20 @@ class Brikpanel_Products_List {
                         </div>
                         <div class="brikpanel-pl-qe-field brikpanel-pl-qe-digital">
                             <div class="brikpanel-pl-toggle-row">
-                                <span><?php esc_html_e('Digital product (downloadable)', 'brikpanel'); ?></span>
+                                <span class="brikpanel-pl-toggle-label">
+                                    <?php esc_html_e('Virtual (no shipping)', 'brikpanel'); ?>
+                                    <small class="brikpanel-pl-toggle-help"><?php esc_html_e('Service or intangible product — no physical shipping.', 'brikpanel'); ?></small>
+                                </span>
+                                <label class="brikpanel-pl-switch">
+                                    <input type="checkbox" id="bpl-qe-virtual-toggle">
+                                    <span class="brikpanel-pl-switch-slider"></span>
+                                </label>
+                            </div>
+                            <div class="brikpanel-pl-toggle-row">
+                                <span class="brikpanel-pl-toggle-label">
+                                    <?php esc_html_e('Digital (downloadable)', 'brikpanel'); ?>
+                                    <small class="brikpanel-pl-toggle-help"><?php esc_html_e('Customers receive download links after purchase.', 'brikpanel'); ?></small>
+                                </span>
                                 <label class="brikpanel-pl-switch">
                                     <input type="checkbox" id="bpl-qe-digital-toggle">
                                     <span class="brikpanel-pl-switch-slider"></span>
@@ -561,7 +663,6 @@ class Brikpanel_Products_List {
                             </div>
                             <div class="brikpanel-pl-collapse" id="bpl-qe-digital-section">
                                 <div>
-                                    <p class="brikpanel-pl-help-text"><?php esc_html_e('Customers will receive a download link after purchase. No physical shipping needed.', 'brikpanel'); ?></p>
                                     <div class="brikpanel-pl-downloads" id="bpl-qe-downloads-list"></div>
                                     <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-qe-add-download">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -607,6 +708,23 @@ class Brikpanel_Products_List {
                             </div>
                         </div>
                     </div>
+                    <?php foreach ($custom_taxonomies as $tax_slug => $tax_object) :
+                        $is_hierarchical = !empty($tax_object->hierarchical);
+                        $label_text      = isset($tax_object->labels->name) ? $tax_object->labels->name : $tax_slug;
+                        /* translators: %s: taxonomy label */
+                        $placeholder     = sprintf(__('Search %s...', 'brikpanel'), $label_text);
+                        $list_classes    = 'brikpanel-pl-qe-term-list bpl-qe-tax-list' . ($is_hierarchical ? '' : ' brikpanel-pl-qe-term-list-flat');
+                        ?>
+                        <div class="brikpanel-pl-qe-field">
+                            <label><?php echo esc_html($label_text); ?></label>
+                            <div class="brikpanel-pl-qe-term-wrap">
+                                <input type="text" class="brikpanel-pl-qe-term-search bpl-qe-tax-search" data-taxonomy="<?php echo esc_attr($tax_slug); ?>" placeholder="<?php echo esc_attr($placeholder); ?>">
+                                <div class="<?php echo esc_attr($list_classes); ?>" data-taxonomy="<?php echo esc_attr($tax_slug); ?>" id="bpl-qe-tax-list-<?php echo esc_attr($tax_slug); ?>">
+                                    <?php $this->render_qe_taxonomy_checklist($custom_taxonomy_terms[$tax_slug], $is_hierarchical); ?>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
                 <div class="brikpanel-pl-drawer-footer">
                     <button type="button" class="brikpanel-pl-btn secondary" id="bpl-qe-cancel"><?php esc_html_e('Cancel', 'brikpanel'); ?></button>
@@ -958,6 +1076,10 @@ class Brikpanel_Products_List {
             ? Brikpanel_ASE_Bridge::get_extra_columns('product')
             : [];
 
+        // Custom taxonomies surfaced in the quick-edit drawer. Resolved once
+        // per request so the per-product loop only iterates over the keys.
+        $qe_custom_taxonomies = array_keys(self::get_quick_edit_custom_taxonomies());
+
         foreach ($query->posts as $post) {
             $product = wc_get_product($post->ID);
             if (!$product) continue;
@@ -985,6 +1107,19 @@ class Brikpanel_Products_List {
             if (!is_wp_error($tag_terms)) {
                 foreach ($tag_terms as $tg) {
                     $tag_ids[] = (int) $tg->term_id;
+                }
+            }
+
+            // Collect selected term IDs for each opt-in custom taxonomy
+            // (Brands etc.) so the drawer can prime its checkboxes without
+            // a second roundtrip when the user clicks "Edit".
+            $custom_taxonomy_ids = [];
+            if (!empty($qe_custom_taxonomies)) {
+                foreach ($qe_custom_taxonomies as $tax_slug) {
+                    $tax_term_ids = wp_get_post_terms($post->ID, $tax_slug, ['fields' => 'ids']);
+                    $custom_taxonomy_ids[$tax_slug] = is_wp_error($tax_term_ids)
+                        ? []
+                        : array_map('intval', $tax_term_ids);
                 }
             }
 
@@ -1016,8 +1151,11 @@ class Brikpanel_Products_List {
                 'categories'     => $cat_names,
                 'category_ids'   => $cat_ids,
                 'tag_ids'        => $tag_ids,
+                'custom_taxonomies' => (object) $custom_taxonomy_ids,
                 'type'           => $product->get_type(),
+                'is_featured'    => $product->is_featured(),
                 'is_downloadable' => $product->is_downloadable(),
+                'is_virtual'     => $product->is_virtual(),
                 'downloads'      => self::serialize_downloads($product),
                 'edit_url'       => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $post->ID),
                 'view_url'       => get_permalink($post->ID),
@@ -1261,14 +1399,41 @@ class Brikpanel_Products_List {
             wp_set_object_terms($product_id, $tag_ids_in, 'product_tag');
         }
 
-        // Downloadable / Digital product. Only mutate when the drawer
-        // explicitly sends `is_downloadable` so callers that don't surface
-        // the digital UI (legacy inline edits) leave the flag untouched.
-        if (isset($_POST['is_downloadable']) && !$product->is_type('variable')) {
-            $is_downloadable = (bool) intval($_POST['is_downloadable']);
+        // Custom product taxonomies (Brands, etc.). The drawer sends one CSV
+        // per taxonomy under `custom_tax_ids[<slug>]` so empty selections still
+        // round-trip and "deselect all" actually clears the assignment. Only
+        // slugs in the enabled allowlist are honoured to keep the endpoint
+        // narrow even if a stale client sends extras.
+        if (isset($_POST['custom_tax_ids']) && is_array($_POST['custom_tax_ids'])) {
+            $allowed_custom_taxes = self::get_quick_edit_custom_taxonomies();
+            foreach ($_POST['custom_tax_ids'] as $raw_slug => $raw_csv) {
+                $tax_slug = sanitize_key($raw_slug);
+                if ($tax_slug === '' || !isset($allowed_custom_taxes[$tax_slug])) {
+                    continue;
+                }
+                $tax_object = $allowed_custom_taxes[$tax_slug];
+                if (!empty($tax_object->cap->assign_terms) && !current_user_can($tax_object->cap->assign_terms)) {
+                    continue;
+                }
+                $csv = sanitize_text_field(wp_unslash($raw_csv));
+                $term_ids = $csv === ''
+                    ? []
+                    : array_values(array_unique(array_filter(array_map('intval', explode(',', $csv)))));
+                wp_set_object_terms($product_id, $term_ids, $tax_slug);
+            }
+        }
+
+        // Virtual / Digital product. Only mutate when the drawer explicitly
+        // sends one of these flags so callers that don't surface the type UI
+        // (legacy inline edits) leave the flags untouched. The drawer hides
+        // these toggles for variable products entirely — that case is handled
+        // through the full editor where per-variation propagation happens.
+        if ((isset($_POST['is_downloadable']) || isset($_POST['is_virtual'])) && !$product->is_type('variable')) {
+            $is_downloadable = !empty($_POST['is_downloadable']);
+            $is_virtual      = !empty($_POST['is_virtual']) || $is_downloadable;
             $product->set_downloadable($is_downloadable);
+            $product->set_virtual($is_virtual);
             if ($is_downloadable) {
-                $product->set_virtual(true);
                 $downloads_json = isset($_POST['downloads']) ? wp_unslash($_POST['downloads']) : '[]';
                 $downloads_data = json_decode($downloads_json, true);
                 $download_objects = [];
@@ -1289,7 +1454,6 @@ class Brikpanel_Products_List {
                 $product->set_download_limit(-1);
                 $product->set_download_expiry(-1);
             } else {
-                $product->set_virtual(false);
                 $product->set_downloads([]);
             }
         }
@@ -1367,6 +1531,17 @@ class Brikpanel_Products_List {
             }
         }
 
+        // Refresh custom taxonomy assignments so the client cache stays in
+        // lockstep with the database after the save.
+        $custom_taxonomy_ids_qe = [];
+        $qe_custom_taxonomies_after = array_keys(self::get_quick_edit_custom_taxonomies());
+        foreach ($qe_custom_taxonomies_after as $tax_slug) {
+            $tax_term_ids = wp_get_post_terms($product_id, $tax_slug, ['fields' => 'ids']);
+            $custom_taxonomy_ids_qe[$tax_slug] = is_wp_error($tax_term_ids)
+                ? []
+                : array_map('intval', $tax_term_ids);
+        }
+
         $stock_info_qe = self::compute_stock_info($product);
 
         wp_send_json_success([
@@ -1387,8 +1562,10 @@ class Brikpanel_Products_List {
                 'categories'      => $cat_names,
                 'category_ids'    => $cat_ids,
                 'tag_ids'         => $tag_ids_qe,
+                'custom_taxonomies' => (object) $custom_taxonomy_ids_qe,
                 'type'            => $product->get_type(),
                 'is_downloadable' => $product->is_downloadable(),
+                'is_virtual'      => $product->is_virtual(),
                 'downloads'       => self::serialize_downloads($product),
                 'edit_url'        => admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $product_id),
                 'view_url'        => get_permalink($product_id),
@@ -1554,6 +1731,39 @@ class Brikpanel_Products_List {
             'status' => $new_status,
         ]);
     }
+
+    /**
+     * Inline featured-product toggle from the products list star icon.
+     * Backed by the same `featured` term in `product_visibility` taxonomy
+     * that powers the editor header star, WC core, and the storefront
+     * "featured" widgets — single source of truth.
+     */
+    public function ajax_toggle_featured() {
+        check_ajax_referer('brikpanel_products_list_nonce', 'security');
+
+        $product_id = intval($_POST['product_id'] ?? 0);
+
+        if (!$product_id || !current_user_can('edit_post', $product_id)) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
+        }
+
+        $product = wc_get_product($product_id);
+        if (!$product) {
+            wp_send_json_error(['message' => __('Product not found.', 'brikpanel')]);
+        }
+
+        $new_state = !$product->is_featured();
+        $product->set_featured($new_state);
+        $product->save();
+
+        wp_send_json_success([
+            'is_featured' => $new_state,
+            'message'     => $new_state
+                ? __('Marked as featured.', 'brikpanel')
+                : __('Removed from featured.', 'brikpanel'),
+        ]);
+    }
+
     // =========================================================================
     // AJAX: BULK JOBS (batched prepare/process/cancel)
     // =========================================================================

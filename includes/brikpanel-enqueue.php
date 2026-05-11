@@ -662,14 +662,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.6'
+            BRIKPANEL_VERSION . '.7'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery', 'jquery-ui-sortable'],
-            BRIKPANEL_VERSION . '.8',
+            BRIKPANEL_VERSION . '.9',
             true
         );
 
@@ -682,7 +682,8 @@ function brikpanel_enqueue_woo_assets($hook) {
             'export_url'    => wp_nonce_url(admin_url('admin-post.php?action=brikpanel_export_selected_products'), 'brikpanel_export_selected'),
             'currency'      => get_woocommerce_currency_symbol(),
             'per_page'      => (int) $per_page,
-            'open_in_new_tab' => get_option('brikpanel_open_edit_in_new_tab', 'yes') !== 'no',
+            'open_in_new_tab'    => get_option('brikpanel_open_edit_in_new_tab', 'yes') !== 'no',
+            'show_featured_star' => get_option('brikpanel_show_featured_star', 'no') === 'yes',
             'i18n'     => [
                 'no_products'         => __('No products found.', 'brikpanel'),
                 'error'               => __('An error occurred. Please try again.', 'brikpanel'),
@@ -711,6 +712,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'confirm_bulk_delete_perm' => __('Are you sure you want to permanently delete %d products? This cannot be undone.', 'brikpanel'),
                 'confirm_bulk_delete_perm_2' => __('FINAL WARNING: This will permanently delete the selected products. Are you absolutely sure?', 'brikpanel'),
                 'click_to_toggle'     => __('Click to toggle status', 'brikpanel'),
+                'mark_featured'       => __('Mark as featured', 'brikpanel'),
+                'unmark_featured'     => __('Featured — click to remove', 'brikpanel'),
                 'showing'             => __('Showing %1$d of %2$d products', 'brikpanel'),
                 'showing_range'       => __('Showing %1$d–%2$d of %3$d products', 'brikpanel'),
                 'bulk_confirm'        => __('Apply this action to the selected products? This cannot be undone.', 'brikpanel'),
@@ -1077,14 +1080,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION
+            BRIKPANEL_VERSION . '.1'
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION,
+            BRIKPANEL_VERSION . '.1',
             true
         );
 
@@ -1129,6 +1132,9 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'in_stock'         => __('In stock', 'brikpanel'),
                 'out_of_stock'     => __('Out of stock', 'brikpanel'),
                 'on_backorder'     => __('On backorder', 'brikpanel'),
+                'backorder_label'  => __('Backorder', 'brikpanel'),
+                'backorder_silent' => __('Allow without notification', 'brikpanel'),
+                'backorder_notify' => __('Allow and notify customer', 'brikpanel'),
                 'cost_of_goods'    => __('Cost of goods', 'brikpanel'),
                 'cogs'             => __('COGS', 'brikpanel'),
                 'inherit_parent'        => __('(parent)', 'brikpanel'),

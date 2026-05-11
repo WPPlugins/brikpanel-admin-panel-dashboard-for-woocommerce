@@ -178,7 +178,13 @@ class Brikpanel_Dashboard_Topbar {
         $profile_url  = admin_url( 'profile.php' );
         $logout_url   = wp_logout_url( admin_url() );
 
-        $icon_url = BRIKPANEL_URL . 'assets/icon.png';
+        // Custom brand logo overrides the default BrikPanel mark when the
+        // store owner has uploaded one and flipped the Appearance toggle. Helper
+        // lives in front-end/appearance/brikpanel-appearance.php (always loaded).
+        $brand_logo_url = function_exists( 'brikpanel_brand_logo_get_url' ) ? brikpanel_brand_logo_get_url() : '';
+        $has_brand_logo = $brand_logo_url !== '';
+        $icon_url       = $has_brand_logo ? $brand_logo_url : BRIKPANEL_URL . 'assets/icon.png';
+        $mark_class     = $has_brand_logo ? 'brikpanel-topbar-brand-mark has-custom-logo' : 'brikpanel-topbar-brand-mark';
 
         ?>
         <header class="brikpanel-topbar" id="brikpanel-topbar" role="banner">
@@ -194,7 +200,7 @@ class Brikpanel_Dashboard_Topbar {
                     </button>
 
                     <a class="brikpanel-topbar-brand" href="<?php echo esc_url( admin_url( 'admin.php?page=brikpanel-dashboard' ) ); ?>" aria-label="<?php esc_attr_e( 'BrikPanel dashboard', 'brikpanel' ); ?>">
-                        <span class="brikpanel-topbar-brand-mark" aria-hidden="true">
+                        <span class="<?php echo esc_attr( $mark_class ); ?>" aria-hidden="true">
                             <img src="<?php echo esc_url( $icon_url ); ?>" alt="" width="32" height="32">
                         </span>
                         <span class="brikpanel-topbar-brand-text">

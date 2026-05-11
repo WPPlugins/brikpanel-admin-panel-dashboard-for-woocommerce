@@ -332,6 +332,13 @@
         $('#bpl-qe-tag-search').on('input', function () {
             filterTermList($('#bpl-qe-tag-list'), $(this).val());
         });
+        // Custom taxonomy search inputs (Brands etc.). Delegated so it works
+        // even when the drawer is rendered before this binding runs.
+        $(document).on('input', '.bpl-qe-tax-search', function () {
+            var tax = $(this).data('taxonomy');
+            if (!tax) return;
+            filterTermList($('#bpl-qe-tax-list-' + tax), $(this).val());
+        });
 
         // Quick-edit stock status toggle
         $(document).on('click', '#bpl-qe-stock-status-toggle .brikpanel-pl-toggle-opt', function () {
@@ -342,9 +349,13 @@
             $('#bpl-qe-stock-status').val(v);
         });
 
-        // Quick-edit digital product toggle — collapses/expands the file list.
+        // Quick-edit Virtual / Digital toggles. Digital implies Virtual on
+        // the wire (a downloadable product has no shipping), so we lock the
+        // Virtual switch on when Digital is enabled and free it again when
+        // Digital flips off. Mirrors the full product editor's behavior.
         $('#bpl-qe-digital-toggle').on('change', function () {
             $('#bpl-qe-digital-section').toggleClass('open', this.checked);
+            syncQeVirtualLock();
         });
 
         // Quick-edit "Add downloadable file" — opens WP media library.
@@ -440,6 +451,14 @@
             e.stopPropagation();
             var id = parseInt($(this).closest('tr').data('id'));
             toggleStatus(id);
+        });
+
+        // Toggle featured (inline star in the name cell). Optimistic UI:
+        // flip immediately, AJAX in the background, revert on error.
+        $(document).on('click', '.brikpanel-pl-featured-star', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleFeatured($(this));
         });
 
         // Keyboard shortcut: Escape to close drawer
@@ -988,6 +1007,25 @@
             aseActionsHtml = '<div class="brikpanel-pl-row-actions">' + parts.join('') + '</div>';
         }
 
+        // Featured-product star — opt-in via the BrikPanel setting. Renders
+        // inline at the start of the product name cell. The click handler
+        // calls brikpanel_toggle_featured and flips the UI optimistically.
+        var featuredStarHtml = '';
+        if (PL.show_featured_star) {
+            var isFeatured = !!p.is_featured;
+            var starTitle  = isFeatured
+                ? (PL.i18n.unmark_featured || 'Featured — click to remove')
+                : (PL.i18n.mark_featured || 'Mark as featured');
+            featuredStarHtml =
+                '<button type="button" class="brikpanel-pl-featured-star' + (isFeatured ? ' is-on' : '') +
+                    '" data-id="' + p.id + '" aria-pressed="' + (isFeatured ? 'true' : 'false') + '" title="' + escAttr(starTitle) + '">' +
+                    '<svg width="16" height="16" viewBox="0 0 24 24" fill="' + (isFeatured ? 'currentColor' : 'none') +
+                        '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                        '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' +
+                    '</svg>' +
+                '</button>';
+        }
+
         var handleTitle = PL.i18n.sort_drag_handle || 'Drag to reorder';
         // Span instead of <button> on purpose: jQuery UI Sortable's default
         // `cancel` selector includes `button`, which blocks the drag from
@@ -1006,7 +1044,7 @@
             handleCell +
             '<td class="brikpanel-pl-cell-check"><input type="checkbox" class="brikpanel-pl-row-check brikpanel-pl-checkbox" value="' + p.id + '"' + checked + '></td>' +
             '<td class="brikpanel-pl-cell-image brikpanel-pl-col brikpanel-pl-col-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
-            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
+            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name">' + featuredStarHtml + '<a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
             '<td class="brikpanel-pl-cell-sku brikpanel-pl-col brikpanel-pl-col-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
             '<td class="brikpanel-pl-cell-price brikpanel-pl-col brikpanel-pl-col-price">' + priceEditable + '</td>' +
             '<td class="brikpanel-pl-cell-stock brikpanel-pl-col brikpanel-pl-col-stock" data-id="' + p.id + '">' + stockCellHtml + '</td>' +
@@ -1290,6 +1328,16 @@
     // Opens the WP media library to attach one or more downloadable files
     // to the product currently being quick-edited. Mirrors the editor flow,
     // de-duped by file URL so the same asset cannot be added twice.
+    function syncQeVirtualLock() {
+        var digitalOn = $('#bpl-qe-digital-toggle').is(':checked');
+        var $virtual = $('#bpl-qe-virtual-toggle');
+        if (digitalOn) {
+            $virtual.prop('checked', true).prop('disabled', true);
+        } else {
+            $virtual.prop('disabled', false);
+        }
+    }
+
     function openQeFilePicker() {
         if (typeof wp === 'undefined' || !wp.media) {
             showToast(PL.i18n.error, 'error');
@@ -1444,8 +1492,21 @@
             this.checked = !!tagIdSet[String(this.value)];
         });
 
+        // Custom taxonomies (Brands etc.). Clear every rendered taxonomy list
+        // first so a product that has no terms in a taxonomy ends up with all
+        // checkboxes unchecked, then re-check the assigned ones.
+        $('.bpl-qe-tax-list .bpl-qe-tax-cb').prop('checked', false);
+        var customTaxes = product.custom_taxonomies || {};
+        Object.keys(customTaxes).forEach(function (tax) {
+            var idSet = {};
+            (customTaxes[tax] || []).forEach(function (tid) { idSet[String(tid)] = true; });
+            $('#bpl-qe-tax-list-' + tax + ' .bpl-qe-tax-cb').each(function () {
+                this.checked = !!idSet[String(this.value)];
+            });
+        });
+
         // Reset term search fields so filters don't carry over between edits
-        $('#bpl-qe-cat-search, #bpl-qe-tag-search').val('').trigger('input');
+        $('#bpl-qe-cat-search, #bpl-qe-tag-search, .bpl-qe-tax-search').val('').trigger('input');
 
         // Variable vs Simple product handling
         if (product.type === 'variable') {
@@ -1466,10 +1527,13 @@
                 $(this).toggleClass('is-active', active).attr('aria-checked', active ? 'true' : 'false');
             });
 
-            // Digital / downloadable fields
+            // Virtual / Digital / downloadable fields
             var isDownloadable = !!product.is_downloadable;
+            var isVirtual      = !!product.is_virtual || isDownloadable;
+            $('#bpl-qe-virtual-toggle').prop('checked', isVirtual);
             $('#bpl-qe-digital-toggle').prop('checked', isDownloadable);
             $('#bpl-qe-digital-section').toggleClass('open', isDownloadable);
+            syncQeVirtualLock();
             state.qeDownloads = (product.downloads || []).map(function (d) {
                 return { id: d.id || '', name: d.name || '', file: d.file || '' };
             });
@@ -1519,14 +1583,31 @@
             tag_ids_csv: selectedTags.join(',')
         };
 
+        // Custom taxonomies (Brands etc.). Encoded as custom_tax_ids[<slug>]=
+        // so empty selections still arrive at the server and the assignment
+        // is cleared. jQuery's traditional param serialization is required
+        // for this PHP-friendly bracket syntax to survive intact.
+        $('.bpl-qe-tax-list').each(function () {
+            var $list = $(this);
+            var tax = $list.data('taxonomy');
+            if (!tax) return;
+            var ids = $list.find('.bpl-qe-tax-cb:checked').map(function () {
+                return parseInt(this.value, 10);
+            }).get();
+            mainData['custom_tax_ids[' + tax + ']'] = ids.join(',');
+        });
+
         if (!isVariable) {
             mainData.regular_price = $('#bpl-qe-price').val();
             mainData.sale_price = $('#bpl-qe-sale-price').val();
             mainData.stock = $('#bpl-qe-stock').val();
             mainData.stock_status = $('#bpl-qe-stock-status').val();
 
-            // Digital / downloadable. Only send fields when toggle is rendered
-            // (drawer state — variable products don't render this section).
+            // Virtual / Digital / downloadable. Only sent for non-variable
+            // products (the drawer hides the toggle group for variable types
+            // and routes them through the full editor where per-variation
+            // propagation runs).
+            mainData.is_virtual      = $('#bpl-qe-virtual-toggle').is(':checked') ? 1 : 0;
             mainData.is_downloadable = $('#bpl-qe-digital-toggle').is(':checked') ? 1 : 0;
             mainData.downloads = mainData.is_downloadable
                 ? JSON.stringify(state.qeDownloads)
@@ -1799,6 +1880,66 @@
                 showToast(PL.i18n.error, 'error');
             }
         });
+    }
+
+    /**
+     * Flip a product's featured flag from the row star. Updates the button
+     * UI optimistically; on failure we restore the previous state so the row
+     * never lies about server state. Single source of truth lives in WC's
+     * `product_visibility` taxonomy, written via WC_Product::set_featured()
+     * in the AJAX handler.
+     */
+    function toggleFeatured($btn) {
+        if ($btn.prop('disabled')) return;
+        var id = parseInt($btn.data('id'), 10);
+        if (!id) return;
+
+        var wasOn = $btn.hasClass('is-on');
+        var willBe = !wasOn;
+
+        $btn.prop('disabled', true);
+        applyFeaturedStarState($btn, willBe);
+
+        $.ajax({
+            url: PL.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'brikpanel_toggle_featured',
+                security: PL.nonce,
+                product_id: id
+            },
+            success: function (res) {
+                $btn.prop('disabled', false);
+                if (res.success) {
+                    applyFeaturedStarState($btn, !!res.data.is_featured);
+                    for (var i = 0; i < state.products.length; i++) {
+                        if (state.products[i].id === id) {
+                            state.products[i].is_featured = !!res.data.is_featured;
+                            break;
+                        }
+                    }
+                    showToast(res.data.message, 'success');
+                } else {
+                    applyFeaturedStarState($btn, wasOn);
+                    showToast((res.data && res.data.message) || PL.i18n.error, 'error');
+                }
+            },
+            error: function () {
+                $btn.prop('disabled', false);
+                applyFeaturedStarState($btn, wasOn);
+                showToast(PL.i18n.error, 'error');
+            }
+        });
+    }
+
+    function applyFeaturedStarState($btn, on) {
+        $btn.toggleClass('is-on', !!on);
+        $btn.attr('aria-pressed', on ? 'true' : 'false');
+        var label = on
+            ? (PL.i18n.unmark_featured || 'Featured — click to remove')
+            : (PL.i18n.mark_featured || 'Mark as featured');
+        $btn.attr('title', label);
+        $btn.find('svg').attr('fill', on ? 'currentColor' : 'none');
     }
 
     // =========================================================================

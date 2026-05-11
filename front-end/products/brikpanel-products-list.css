@@ -446,6 +446,45 @@
     max-width: 280px;
 }
 
+.brikpanel-pl-featured-star {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    margin-right: .375rem;
+    border: none;
+    background: transparent;
+    color: #8a8a8a;
+    border-radius: .375rem;
+    cursor: pointer;
+    vertical-align: middle;
+    transition: color .15s ease, background .15s ease, transform .08s ease;
+}
+.brikpanel-pl-featured-star:hover {
+    background: #f1f1f1;
+    color: #303030;
+}
+.brikpanel-pl-featured-star:active {
+    transform: scale(.9);
+}
+.brikpanel-pl-featured-star:focus-visible {
+    outline: 2px solid #303030;
+    outline-offset: 1px;
+}
+.brikpanel-pl-featured-star.is-on {
+    color: #eab308;
+}
+.brikpanel-pl-featured-star.is-on:hover {
+    color: #ca8a04;
+    background: #fef9c3;
+}
+.brikpanel-pl-featured-star:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
 .brikpanel-pl-product-name-link {
     display: inline-block;
     max-width: 280px;
@@ -2427,6 +2466,28 @@ body.brikpanel-pl-drawer-open {
     font-size: 0.8125rem;
     font-weight: 600;
     color: #303030;
+}
+.brikpanel-pl-toggle-row + .brikpanel-pl-toggle-row {
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e3e3e3;
+}
+.brikpanel-pl-toggle-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    flex: 1;
+}
+.brikpanel-pl-toggle-help {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #8a8a8a;
+    line-height: 1.4;
+}
+.brikpanel-pl-switch input:disabled + .brikpanel-pl-switch-slider {
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
 .brikpanel-pl-switch {

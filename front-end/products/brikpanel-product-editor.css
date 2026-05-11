@@ -21,6 +21,12 @@
 .brikpanel-pe-back:hover{color:var(--pe-text);background:var(--pe-bg)}
 .brikpanel-pe-header-right{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
 .brikpanel-pe-header-right a.brikpanel-pe-btn{text-decoration:none}
+.brikpanel-pe-featured-star{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;border:none;background:transparent;color:var(--pe-text-secondary,#616161);border-radius:var(--pe-radius-sm,.375rem);cursor:pointer;transition:color .15s ease,background .15s ease,transform .08s ease}
+.brikpanel-pe-featured-star:hover{background:#f1f1f1;color:var(--pe-text,#303030)}
+.brikpanel-pe-featured-star:active{transform:scale(.92)}
+.brikpanel-pe-featured-star:focus-visible{outline:2px solid var(--pe-text,#303030);outline-offset:1px}
+.brikpanel-pe-featured-star.is-on{color:#eab308}
+.brikpanel-pe-featured-star.is-on:hover{color:#ca8a04;background:#fef9c3}
 
 /* Content */
 .brikpanel-pe-content{max-width:820px;margin:0 auto;padding:1.5rem 2rem 3rem;display:flex;flex-direction:column;gap:1rem}
@@ -54,9 +60,13 @@
 .brikpanel-pe-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 
 /* Toggle Row */
-.brikpanel-pe-toggle-row{display:flex;align-items:center;justify-content:space-between;padding:.25rem 0;margin-bottom:.5rem}
+.brikpanel-pe-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.25rem 0;margin-bottom:.5rem}
 .brikpanel-pe-toggle-row:last-child{margin-bottom:0}
 .brikpanel-pe-toggle-row>span{font-size:.875rem;font-weight:500;color:var(--pe-text)}
+.brikpanel-pe-toggle-row+.brikpanel-pe-toggle-row{margin-top:.25rem;padding-top:.75rem;border-top:1px solid var(--pe-border)}
+.brikpanel-pe-toggle-label{display:flex;flex-direction:column;gap:.125rem;min-width:0;flex:1}
+.brikpanel-pe-toggle-help{font-size:.75rem;font-weight:400;color:var(--pe-text-muted);line-height:1.4}
+.brikpanel-pe-switch input:disabled+.brikpanel-pe-slider{cursor:not-allowed;opacity:.6}
 
 /* Switch */
 .brikpanel-pe-switch{position:relative;display:inline-block;width:40px;height:22px;flex-shrink:0}
@@ -708,3 +718,25 @@ ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item{padding:0;margin:0;list-st
 ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item-wrapper{padding:.375rem .625rem;border-radius:.3125rem;cursor:pointer;color:var(--pe-text);transition:background .1s ease}
 ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item-wrapper.ui-state-active,
 ul.ui-autocomplete.wp-tags-autocomplete .ui-menu-item-wrapper:hover{background:#f1f1f1;border:none;margin:0}
+
+/* Backorder "Notify customer" sub-control — collapse opens when stock
+   status flips to "On backorder". Reuses the standard collapse animation. */
+.brikpanel-pe-backorder-collapse>div{padding:0}
+.brikpanel-pe-backorder-collapse.open{margin-top:.75rem}
+.brikpanel-pe-backorder-field{margin-bottom:0;padding:.875rem 1rem;background:#fafafa;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm)}
+.brikpanel-pe-backorder-field>label{margin-bottom:.5rem}
+.brikpanel-pe-backorder-field .brikpanel-pe-help-text{margin:.5rem 0 0}
+.brikpanel-pe-radio-group{display:flex;flex-direction:column;gap:.375rem}
+.brikpanel-pe-radio{display:inline-flex;align-items:center;gap:.5rem;font-size:.8125rem;color:var(--pe-text);cursor:pointer;line-height:1.3;padding:.25rem 0;font-weight:400}
+.brikpanel-pe-radio input[type=radio]{appearance:none;-webkit-appearance:none;margin:0;width:16px;min-width:16px;height:16px;min-height:16px;border:1px solid var(--pe-input-border);border-radius:50%;background:#fff;cursor:pointer;position:relative;flex-shrink:0;flex-grow:0;flex-basis:16px;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box;padding:0}
+.brikpanel-pe-radio input[type=radio]:hover{border-color:var(--pe-text-secondary)}
+.brikpanel-pe-radio input[type=radio]:checked{border-color:var(--pe-primary);box-shadow:0 0 0 1px var(--pe-primary)}
+.brikpanel-pe-radio input[type=radio]:checked::after{content:"";position:absolute;top:50%;left:50%;width:8px;height:8px;border-radius:50%;background:var(--pe-primary);transform:translate(-50%,-50%)}
+.brikpanel-pe-radio input[type=radio]:focus{outline:none;border-color:var(--pe-primary);box-shadow:0 0 0 1px var(--pe-primary)}
+/* Per-variation backorder sub-row — sits between main row and any
+   third-party extras row when the merchant picks "On backorder". */
+.brikpanel-pe-var-table tr.var-backorder-row>td{padding:0;background:#fafafa;border-top:none}
+.brikpanel-pe-var-table tr.var-main-row.has-backorder{border-bottom:none}
+.brikpanel-pe-var-backorder{padding:.625rem 1.25rem;display:flex;align-items:center;gap:1.25rem;font-size:.8125rem;color:var(--pe-text)}
+.brikpanel-pe-var-backorder .brikpanel-pe-var-backorder-label{font-weight:600;color:var(--pe-text-secondary);font-size:.75rem;text-transform:uppercase;letter-spacing:.03em}
+.brikpanel-pe-var-backorder .brikpanel-pe-radio-group{flex-direction:row;gap:1rem}

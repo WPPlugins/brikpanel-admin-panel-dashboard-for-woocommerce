@@ -274,6 +274,18 @@ class Brikpanel_Product_Editor {
         $bp_current_vendor  = $bp_vendor_field_on && $product_id ? (int) get_post_meta($product_id, '_brikpanel_vendor_id', true) : 0;
         $bp_current_v_sku   = $bp_vendor_field_on && $product_id ? (string) get_post_meta($product_id, '_brikpanel_vendor_sku', true) : '';
 
+        // Featured-product star — opt-in via settings. The star sits in the
+        // editor header (next to the status dropdown). When enabled the
+        // products list page also renders a clickable star at the start of
+        // each row.
+        $featured_star_on = get_option('brikpanel_show_featured_star', 'no') === 'yes';
+
+        // Backorder "Notify customer" sub-option — opt-in via settings.
+        // When on, selecting "On backorder" reveals a radio group letting
+        // the merchant pick between silent backorders and ones that flag
+        // an order note for the customer (WC's `notify` value).
+        $backorder_notify_on = get_option('brikpanel_pe_backorder_notify', 'no') === 'yes';
+
         // JS data for existing product
         $js_data = wp_json_encode([
             'id'                => $product_id,
@@ -287,6 +299,7 @@ class Brikpanel_Product_Editor {
             'global_attributes' => $global_attributes,
             'downloads'         => $data['downloads'],
             'is_downloadable'   => $data['is_downloadable'],
+            'is_virtual'        => !empty($data['is_virtual']),
             'tags'              => $data['tags'],
             'all_tags'          => array_values($all_tags),
             'cogs_enabled'      => $cogs_enabled,
@@ -296,6 +309,11 @@ class Brikpanel_Product_Editor {
             'vendor_field_enabled' => $bp_vendor_field_on,
             'vendor_options'       => $bp_vendor_field_on ? array_map(static fn($k, $v) => ['id' => (int) $k, 'name' => (string) $v], array_keys($bp_vendor_options), $bp_vendor_options) : [],
             'parent_vendor_id'     => $bp_vendor_field_on ? (int) $bp_current_vendor : 0,
+            'backorder_notify'     => $backorder_notify_on,
+            // Parent backorder value — only used when the sub-option is on.
+            // For variable products the parent has no real backorder state,
+            // so JS simply hides the parent radio in that case.
+            'parent_backorders'    => (string) $data['backorders'],
         ]);
 
         // Pre-compute the "Additional product data" card once so we can echo
@@ -354,6 +372,25 @@ class Brikpanel_Product_Editor {
                         $effective_status = 'password';
                     }
                     ?>
+                    <?php if ($featured_star_on) :
+                        $is_featured = !empty($data['is_featured']);
+                        $star_label_on  = __('Featured', 'brikpanel');
+                        $star_label_off = __('Mark as featured', 'brikpanel');
+                    ?>
+                    <button type="button"
+                            class="brikpanel-pe-featured-star<?php echo $is_featured ? ' is-on' : ''; ?>"
+                            id="bpe-featured-star"
+                            aria-pressed="<?php echo $is_featured ? 'true' : 'false'; ?>"
+                            title="<?php echo esc_attr($is_featured ? $star_label_on : $star_label_off); ?>"
+                            data-label-on="<?php echo esc_attr($star_label_on); ?>"
+                            data-label-off="<?php echo esc_attr($star_label_off); ?>">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="<?php echo $is_featured ? 'currentColor' : 'none'; ?>" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                        </svg>
+                        <span class="screen-reader-text"><?php echo esc_html($is_featured ? $star_label_on : $star_label_off); ?></span>
+                    </button>
+                    <input type="hidden" id="bpe-is-featured" name="is_featured" value="<?php echo $is_featured ? '1' : '0'; ?>">
+                    <?php endif; ?>
                     <div class="brikpanel-pe-status-wrap" data-status="<?php echo esc_attr($effective_status); ?>">
                         <button type="button" class="brikpanel-pe-status-trigger" id="bpe-status-trigger" aria-haspopup="listbox" aria-expanded="false">
                             <span class="brikpanel-pe-status-dot" aria-hidden="true"></span>
@@ -480,9 +517,17 @@ class Brikpanel_Product_Editor {
                 if (function_exists('brikpanel_render_editor_boxes')) {
                     brikpanel_render_editor_boxes('top', (int) $product_id, $product);
                 }
+
+                // Capture each built-in section into its own output buffer.
+                // We render them at the bottom of this block in the order
+                // configured in settings (brikpanel_pe_section_order), so the
+                // admin's chosen layout takes effect without us reshuffling
+                // any of the per-section markup below.
+                $section_html = [];
+                $cogs_card    = '';
                 ?>
 
-                <?php if (in_array('images', $visible, true)) : ?>
+                <?php if (in_array('images', $visible, true)) : ob_start(); ?>
                 <!-- Product Images -->
                 <div class="brikpanel-pe-card">
                     <label><?php esc_html_e('Product images', 'brikpanel'); ?></label>
@@ -495,422 +540,9 @@ class Brikpanel_Product_Editor {
                         <div class="brikpanel-pe-gallery" id="bpe-gallery"></div>
                     </div>
                 </div>
-                <?php endif; ?>
+                <?php $section_html['images'] = ob_get_clean(); endif; ?>
 
-                <?php if (in_array('pricing', $visible, true)) : ?>
-                <!-- Pricing (hidden when the product has variations — each
-                     variation carries its own price/sale schedule) -->
-                <div class="brikpanel-pe-card" id="bpe-pricing-card">
-                    <div class="brikpanel-pe-row">
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-price"><?php esc_html_e('Price', 'brikpanel'); ?></label>
-                            <div class="brikpanel-pe-input-group">
-                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
-                                <input type="text" id="bpe-price" value="<?php echo esc_attr($reg_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-required="1" data-price="1">
-                            </div>
-                            <div class="brikpanel-pe-field-error"></div>
-                        </div>
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-sale-price"><?php esc_html_e('Sale price', 'brikpanel'); ?></label>
-                            <div class="brikpanel-pe-input-group">
-                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
-                                <input type="text" id="bpe-sale-price" value="<?php echo esc_attr($sale_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="brikpanel-pe-row">
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-sale-from"><?php esc_html_e('Sale start date', 'brikpanel'); ?></label>
-                            <input type="text" id="bpe-sale-from" value="<?php echo esc_attr($data['sale_from']); ?>" placeholder="<?php esc_attr_e('YYYY-MM-DD — optional', 'brikpanel'); ?>" autocomplete="off">
-                        </div>
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-sale-to"><?php esc_html_e('Sale end date', 'brikpanel'); ?></label>
-                            <input type="text" id="bpe-sale-to" value="<?php echo esc_attr($data['sale_to']); ?>" placeholder="<?php esc_attr_e('YYYY-MM-DD — optional', 'brikpanel'); ?>" autocomplete="off">
-                        </div>
-                    </div>
-                    <p class="brikpanel-pe-help-text"><?php esc_html_e('Schedule your sale in advance — leave the dates empty to start it immediately or keep it running indefinitely.', 'brikpanel'); ?></p>
-                </div>
-                <?php endif; ?>
-
-                <?php
-                // Cost of goods + Vendor are visually one card: vendor sits to
-                // the right of cost so admins can answer both questions
-                // ("how much does this cost me?" + "from whom?") in one
-                // glance. The four `$bp_vendor_*` variables are resolved at
-                // the top of render_page() so this block just consumes them.
-                ?>
-                <?php if ($cogs_enabled) : ?>
-                <!-- Cost of Goods + Vendor -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-row<?php echo $bp_vendor_field_on ? ' brikpanel-pe-row-cogs-vendor' : ''; ?>">
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-cogs"><?php esc_html_e('Cost of goods', 'brikpanel'); ?></label>
-                            <div class="brikpanel-pe-input-group">
-                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
-                                <input type="text" id="bpe-cogs" value="<?php echo esc_attr($cogs_val); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
-                            </div>
-                        </div>
-                        <?php if ($bp_vendor_field_on) : ?>
-                        <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
-                            <label for="bpe-vendor">
-                                <?php esc_html_e('Vendor', 'brikpanel'); ?>
-                            </label>
-                            <select id="bpe-vendor" class="brikpanel-pe-select brikpanel-pe-vendor-select" name="bp_vendor_id" data-vendor-current="<?php echo esc_attr((string) $bp_current_vendor); ?>">
-                                <option value="0"><?php esc_html_e('— None —', 'brikpanel'); ?></option>
-                                <?php foreach ($bp_vendor_options as $v_id => $v_name) : ?>
-                                    <option value="<?php echo esc_attr((string) $v_id); ?>" <?php selected($bp_current_vendor, $v_id); ?>><?php echo esc_html($v_name); ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <?php endif; ?>
-                    </div>
-                    <?php if ($bp_vendor_field_on) : ?>
-                    <div class="brikpanel-pe-row brikpanel-pe-row-cogs-vendor brikpanel-pe-vendor-sku-row" <?php echo $bp_current_vendor === 0 ? 'hidden' : ''; ?>>
-                        <div class="brikpanel-pe-field"><!-- spacer to keep alignment with COGS column --></div>
-                        <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
-                            <label for="bpe-vendor-sku">
-                                <?php esc_html_e('Vendor SKU', 'brikpanel'); ?>
-                                <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('The supplier\'s product code. Optional — used by stock orders to match this product on incoming POs.', 'brikpanel'); ?>">?</span>
-                            </label>
-                            <input type="text" id="bpe-vendor-sku" name="bp_vendor_sku" value="<?php echo esc_attr($bp_current_v_sku); ?>" placeholder="<?php esc_attr_e('Optional', 'brikpanel'); ?>">
-                        </div>
-                    </div>
-                    <?php endif; ?>
-                    <p class="brikpanel-pe-help-text">
-                        <?php
-                        if ($bp_vendor_field_on) {
-                            esc_html_e('What this product costs you, and where you buy it from. Used in profit calculations and stock orders.', 'brikpanel');
-                        } else {
-                            esc_html_e('The cost you pay for this product. Used to calculate profit margins.', 'brikpanel');
-                        }
-                        ?>
-                    </p>
-                </div>
-                <?php endif; ?>
-
-                <?php
-                // Render the "Additional product data" card at the position
-                // the admin picked in settings. `middle` is the default and
-                // keeps the historical layout.
-                if ($wc_extras_position === 'middle') {
-                    echo $wc_extras_card;
-                }
-                ?>
-
-                <?php if (in_array('inventory', $visible, true)) : ?>
-                <!-- Inventory (hidden when the product has variations — each
-                     variation carries its own stock + SKU) -->
-                <div class="brikpanel-pe-card" id="bpe-inventory-card">
-                    <div class="brikpanel-pe-row brikpanel-pe-row-3">
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
-                            <input type="number" id="bpe-stock" value="<?php echo esc_attr($data['stock_quantity']); ?>" min="0" placeholder="0">
-                        </div>
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-stock-status"><?php esc_html_e('Stock status', 'brikpanel'); ?></label>
-                            <select id="bpe-stock-status" class="brikpanel-pe-select">
-                                <option value="instock" <?php selected($data['stock_status'], 'instock'); ?>><?php esc_html_e('In stock', 'brikpanel'); ?></option>
-                                <option value="outofstock" <?php selected($data['stock_status'], 'outofstock'); ?>><?php esc_html_e('Out of stock', 'brikpanel'); ?></option>
-                                <option value="onbackorder" <?php selected($data['stock_status'], 'onbackorder'); ?>><?php esc_html_e('On backorder', 'brikpanel'); ?></option>
-                            </select>
-                        </div>
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-sku">
-                                <?php esc_html_e('SKU', 'brikpanel'); ?>
-                                <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('Important for marketplace synchronization. Should match your Trendyol/Hepsiburada product code.', 'brikpanel'); ?>">?</span>
-                            </label>
-                            <input type="text" id="bpe-sku" value="<?php echo esc_attr($data['sku']); ?>" placeholder="<?php esc_attr_e('e.g.: TSH-001', 'brikpanel'); ?>">
-                        </div>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('category', $visible, true)) : ?>
-                <!-- Category -->
-                <div class="brikpanel-pe-card">
-                    <label><?php esc_html_e('Category', 'brikpanel'); ?></label>
-                    <div class="brikpanel-pe-cat-wrap">
-                        <input type="text" class="brikpanel-pe-cat-search" id="bpe-cat-search" placeholder="<?php esc_attr_e('Search categories...', 'brikpanel'); ?>">
-                        <div class="brikpanel-pe-cat-list">
-                            <?php $this->render_category_checklist($categories, $data['category_ids']); ?>
-                        </div>
-                    </div>
-                    <a href="#" id="bpe-add-cat-toggle" class="brikpanel-pe-link"><?php esc_html_e('+ Add new category', 'brikpanel'); ?></a>
-                    <div class="brikpanel-pe-collapse" id="bpe-new-cat-section">
-                        <div>
-                            <div class="brikpanel-pe-inline-form">
-                                <input type="text" id="bpe-new-cat-name" placeholder="<?php esc_attr_e('Category name', 'brikpanel'); ?>">
-                                <select id="bpe-new-cat-parent">
-                                    <option value="0"><?php esc_html_e('— No parent —', 'brikpanel'); ?></option>
-                                    <?php $this->render_category_parent_options($categories); ?>
-                                </select>
-                                <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-cat-btn"><?php esc_html_e('Add', 'brikpanel'); ?></button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('tags', $visible, true)) : ?>
-                <!-- Tags -->
-                <div class="brikpanel-pe-card">
-                    <label><?php esc_html_e('Tags', 'brikpanel'); ?></label>
-                    <div class="brikpanel-pe-tag-input-wrap" id="bpe-tags-wrap">
-                        <input type="text" id="bpe-tag-input" placeholder="<?php esc_attr_e('Type and press Enter to add a tag...', 'brikpanel'); ?>" autocomplete="off">
-                    </div>
-                    <div class="brikpanel-pe-tag-suggestions" id="bpe-tag-suggestions"></div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('digital', $visible, true)) : ?>
-                <!-- Digital Product -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-toggle-row">
-                        <span><?php esc_html_e('Digital product (downloadable)', 'brikpanel'); ?></span>
-                        <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-digital-toggle" <?php checked($data['is_downloadable']); ?>>
-                            <span class="brikpanel-pe-slider"></span>
-                        </label>
-                    </div>
-                    <div class="brikpanel-pe-collapse <?php echo $data['is_downloadable'] ? 'open' : ''; ?>" id="bpe-digital-section">
-                        <div>
-                            <p class="brikpanel-pe-help-text"><?php esc_html_e('Customers will receive a download link after purchase. No physical shipping needed.', 'brikpanel'); ?></p>
-                            <div class="brikpanel-pe-downloads" id="bpe-downloads-list"></div>
-                            <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-download">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('short_desc', $visible, true)) : ?>
-                <!-- Short Description -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-field" data-editor-field="short-desc">
-                        <label><?php esc_html_e('Short description', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pe-editor-toolbar">
-                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
-                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
-                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
-                            </button>
-                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            </button>
-                        </div>
-                        <div class="brikpanel-pe-editor" id="bpe-short-desc" contenteditable="true" data-placeholder="<?php esc_attr_e('Brief product summary...', 'brikpanel'); ?>"><?php echo wp_kses_post($data['short_description']); ?></div>
-                        <textarea class="brikpanel-pe-editor-source" id="bpe-short-desc-source" spellcheck="false" hidden><?php echo esc_textarea($data['short_description']); ?></textarea>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('description', $visible, true)) : ?>
-                <!-- Description -->
-                <div class="brikpanel-pe-card">
-                    <div class="brikpanel-pe-field" data-editor-field="description">
-                        <label><?php esc_html_e('Product description', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pe-editor-toolbar">
-                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
-                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
-                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
-                            </button>
-                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            </button>
-                        </div>
-                        <div class="brikpanel-pe-editor" id="bpe-description" contenteditable="true"><?php echo wp_kses_post($data['description']); ?></div>
-                        <textarea class="brikpanel-pe-editor-source" id="bpe-description-source" spellcheck="false" hidden><?php echo esc_textarea($data['description']); ?></textarea>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('weight', $visible, true)) : ?>
-                <!-- Shipping Weight -->
-                <div class="brikpanel-pe-card" id="bpe-weight-card">
-                    <div class="brikpanel-pe-toggle-row">
-                        <span><?php esc_html_e('Shipping weight', 'brikpanel'); ?></span>
-                        <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-weight-toggle" <?php checked(!empty($weight_val)); ?>>
-                            <span class="brikpanel-pe-slider"></span>
-                        </label>
-                    </div>
-                    <div class="brikpanel-pe-collapse <?php echo !empty($weight_val) ? 'open' : ''; ?>" id="bpe-weight-section">
-                        <div>
-                            <div class="brikpanel-pe-field">
-                                <div class="brikpanel-pe-input-group">
-                                    <input type="text" id="bpe-weight" value="<?php echo esc_attr($weight_val); ?>" placeholder="0.0">
-                                    <span class="brikpanel-pe-input-suffix"><?php echo esc_html($weight_unit); ?></span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('dimensions', $visible, true)) : ?>
-                <!-- Shipping Dimensions -->
-                <div class="brikpanel-pe-card" id="bpe-dims-card">
-                    <div class="brikpanel-pe-toggle-row">
-                        <span><?php esc_html_e('Shipping dimensions', 'brikpanel'); ?></span>
-                        <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-dims-toggle" <?php checked(!empty($data['length']) || !empty($data['width']) || !empty($data['height'])); ?>>
-                            <span class="brikpanel-pe-slider"></span>
-                        </label>
-                    </div>
-                    <div class="brikpanel-pe-collapse <?php echo (!empty($data['length']) || !empty($data['width']) || !empty($data['height'])) ? 'open' : ''; ?>" id="bpe-dims-section">
-                        <div>
-                            <div class="brikpanel-pe-row brikpanel-pe-row-3">
-                                <div class="brikpanel-pe-field">
-                                    <label for="bpe-length"><?php esc_html_e('Length', 'brikpanel'); ?></label>
-                                    <div class="brikpanel-pe-input-group">
-                                        <input type="text" id="bpe-length" value="<?php echo esc_attr($data['length']); ?>" placeholder="0">
-                                        <span class="brikpanel-pe-input-suffix"><?php echo esc_html($dim_unit); ?></span>
-                                    </div>
-                                </div>
-                                <div class="brikpanel-pe-field">
-                                    <label for="bpe-width"><?php esc_html_e('Width', 'brikpanel'); ?></label>
-                                    <div class="brikpanel-pe-input-group">
-                                        <input type="text" id="bpe-width" value="<?php echo esc_attr($data['width']); ?>" placeholder="0">
-                                        <span class="brikpanel-pe-input-suffix"><?php echo esc_html($dim_unit); ?></span>
-                                    </div>
-                                </div>
-                                <div class="brikpanel-pe-field">
-                                    <label for="bpe-height"><?php esc_html_e('Height', 'brikpanel'); ?></label>
-                                    <div class="brikpanel-pe-input-group">
-                                        <input type="text" id="bpe-height" value="<?php echo esc_attr($data['height']); ?>" placeholder="0">
-                                        <span class="brikpanel-pe-input-suffix"><?php echo esc_html($dim_unit); ?></span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('seo', $visible, true)) :
-                    // When a supported SEO plugin is active, surface its full
-                    // native metabox inside the BrikPanel SEO card so users
-                    // keep every feature (schema, social, redirects, analysis,
-                    // readability score, etc.) the plugin ships with. When
-                    // no plugin is active, fall back to a unified 5-field form
-                    // whose values write to all four SEO plugins at once —
-                    // future-proofs the data whichever plugin is installed
-                    // later. The admin can also hand-pick the SEO metabox
-                    // in the "Additional fields" settings; in that case we
-                    // skip the SEO card entirely to avoid rendering twice.
-                    $active_seo = self::get_active_seo_plugin();
-                    $manual_seo_ids = (array) get_option('brikpanel_pe_selected_metaboxes', []);
-                    $seo_in_manual = false;
-                    if ($active_seo) {
-                        foreach ($active_seo['metabox_ids'] as $mid) {
-                            if (in_array($mid, $manual_seo_ids, true)) { $seo_in_manual = true; break; }
-                        }
-                    }
-                    if ($active_seo && !$seo_in_manual) : ?>
-                <!-- SEO — rendered by active plugin (<?php echo esc_html($active_seo['label']); ?>) -->
-                <div class="brikpanel-pe-card brikpanel-pe-seo-card brikpanel-pe-seo-card--plugin brikpanel-pe-metaboxes-wrap" data-seo-plugin="<?php echo esc_attr($active_seo['slug']); ?>">
-                    <label>
-                        <?php esc_html_e('SEO', 'brikpanel'); ?>
-                        <span class="brikpanel-pe-seo-plugin-badge"><?php echo esc_html($active_seo['label']); ?></span>
-                    </label>
-                    <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
-                        <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
-                        <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
-                        <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
-                    </div>
-                    <div class="brikpanel-pe-seo-plugin-inner">
-                        <?php $this->render_seo_plugin_metaboxes((int) $product_id, $active_seo); ?>
-                    </div>
-                </div>
-                    <?php else : ?>
-                <!-- SEO — unified fields that save to Yoast, Rank Math, All in
-                     One SEO and SEOPress meta keys at once. Shown when none of
-                     those plugins are active. -->
-                <div class="brikpanel-pe-card brikpanel-pe-seo-card">
-                    <label><?php esc_html_e('SEO', 'brikpanel'); ?></label>
-                    <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
-                        <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
-                        <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
-                        <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
-                    </div>
-                    <div class="brikpanel-pe-field">
-                        <label for="bpe-seo-title"><?php esc_html_e('SEO title', 'brikpanel'); ?></label>
-                        <input type="text" id="bpe-seo-title" value="<?php echo esc_attr($data['seo_title']); ?>" placeholder="<?php esc_attr_e('Leave empty to use product name', 'brikpanel'); ?>" maxlength="70">
-                        <div class="brikpanel-pe-char-count"><span id="bpe-seo-title-count"><?php echo strlen($data['seo_title']); ?></span>/70</div>
-                    </div>
-                    <div class="brikpanel-pe-field">
-                        <label for="bpe-seo-desc"><?php esc_html_e('Meta description', 'brikpanel'); ?></label>
-                        <textarea id="bpe-seo-desc" rows="2" maxlength="160" placeholder="<?php esc_attr_e('Brief description for search engines...', 'brikpanel'); ?>"><?php echo esc_textarea($data['seo_description']); ?></textarea>
-                        <div class="brikpanel-pe-char-count"><span id="bpe-seo-desc-count"><?php echo strlen($data['seo_description']); ?></span>/160</div>
-                    </div>
-                    <div class="brikpanel-pe-row">
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-seo-focus-kw"><?php esc_html_e('Focus keyword', 'brikpanel'); ?></label>
-                            <input type="text" id="bpe-seo-focus-kw" value="<?php echo esc_attr($data['seo_focus_kw']); ?>" placeholder="<?php esc_attr_e('e.g. cotton t-shirt', 'brikpanel'); ?>">
-                        </div>
-                        <div class="brikpanel-pe-field">
-                            <label for="bpe-seo-canonical"><?php esc_html_e('Canonical URL', 'brikpanel'); ?></label>
-                            <input type="url" id="bpe-seo-canonical" value="<?php echo esc_url($data['seo_canonical']); ?>" placeholder="<?php esc_attr_e('Defaults to product permalink', 'brikpanel'); ?>">
-                        </div>
-                    </div>
-                    <div class="brikpanel-pe-toggle-row">
-                        <span>
-                            <strong><?php esc_html_e('Hide from search engines', 'brikpanel'); ?></strong>
-                            <small style="display:block;color:#616161;font-weight:400;"><?php esc_html_e('Adds noindex — the product stays accessible but search engines will not list it.', 'brikpanel'); ?></small>
-                        </span>
-                        <label class="brikpanel-pe-switch">
-                            <input type="checkbox" id="bpe-seo-noindex" <?php checked(!empty($data['seo_noindex'])); ?>>
-                            <span class="brikpanel-pe-slider"></span>
-                        </label>
-                    </div>
-                    <p class="brikpanel-pe-help-text"><?php esc_html_e('These fields are saved to Yoast SEO, Rank Math, All in One SEO and SEOPress simultaneously, so switching SEO plugins never loses your work.', 'brikpanel'); ?></p>
-                </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-
-                <?php
-                // Developer-registered cards, middle slot.
-                if (function_exists('brikpanel_render_editor_boxes')) {
-                    brikpanel_render_editor_boxes('middle', (int) $product_id, $product);
-                }
-                ?>
-
-                <?php if (in_array('attributes', $visible, true)) : ?>
-                <!-- Product attributes (specs) — independent from variations.
-                     Lets the user manage non-variation attributes (Brand,
-                     Material, Country of origin, …) for both simple and
-                     variable products. Variation attributes stay inside the
-                     variations wizard below. -->
-                <div class="brikpanel-pe-card" id="bpe-attr-card">
-                    <label><?php esc_html_e('Product attributes', 'brikpanel'); ?></label>
-                    <p class="brikpanel-pe-help-text" style="margin-top:0"><?php esc_html_e('Specs that appear on the product page (e.g. Brand, Material). For variation attributes (Size, Color), use the Variations section.', 'brikpanel'); ?></p>
-
-                    <?php if (!empty($global_attributes)) : ?>
-                    <div class="brikpanel-pe-attr-select-wrap">
-                        <select class="brikpanel-pe-attr-select" id="bpe-attr-select">
-                            <option value=""><?php esc_html_e('Select existing attribute…', 'brikpanel'); ?></option>
-                            <?php foreach ($global_attributes as $ga) : ?>
-                                <option value="<?php echo esc_attr($ga['name']); ?>" data-taxonomy="<?php echo esc_attr($ga['taxonomy']); ?>" data-terms="<?php echo esc_attr(wp_json_encode($ga['terms'])); ?>"><?php echo esc_html($ga['name']); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="brikpanel-pe-attr-divider"><?php esc_html_e('or create new', 'brikpanel'); ?></div>
-                    <?php endif; ?>
-
-                    <div class="brikpanel-pe-inline-form" style="margin-bottom:.75rem">
-                        <input type="text" id="bpe-attr-new-name" placeholder="<?php esc_attr_e('Attribute name (e.g.: Brand)', 'brikpanel'); ?>">
-                        <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-attr-add"><?php esc_html_e('Add', 'brikpanel'); ?></button>
-                    </div>
-
-                    <div id="bpe-attr-list"></div>
-                </div>
-                <?php endif; ?>
-
-                <?php if (in_array('variations', $visible, true)) : ?>
+                <?php if (in_array('variations', $visible, true)) : ob_start(); ?>
                 <!-- Variations -->
                 <div class="brikpanel-pe-card" id="bpe-var-card">
                     <div class="brikpanel-pe-toggle-row" id="bpe-var-toggle-row"<?php echo $product_type_selector_enabled ? ' style="display:none"' : ''; ?>>
@@ -1014,9 +646,488 @@ class Brikpanel_Product_Editor {
                         </div>
                     </div>
                 </div>
-                <?php endif; ?>
+                <?php $section_html['variations'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('pricing', $visible, true)) : ob_start(); ?>
+                <!-- Pricing (hidden when the product has variations — each
+                     variation carries its own price/sale schedule) -->
+                <div class="brikpanel-pe-card" id="bpe-pricing-card">
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-price"><?php esc_html_e('Price', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pe-input-group">
+                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                <input type="text" id="bpe-price" value="<?php echo esc_attr($reg_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-required="1" data-price="1">
+                            </div>
+                            <div class="brikpanel-pe-field-error"></div>
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sale-price"><?php esc_html_e('Sale price', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pe-input-group">
+                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                <input type="text" id="bpe-sale-price" value="<?php echo esc_attr($sale_price); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sale-from"><?php esc_html_e('Sale start date', 'brikpanel'); ?></label>
+                            <input type="text" id="bpe-sale-from" value="<?php echo esc_attr($data['sale_from']); ?>" placeholder="<?php esc_attr_e('YYYY-MM-DD — optional', 'brikpanel'); ?>" autocomplete="off">
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sale-to"><?php esc_html_e('Sale end date', 'brikpanel'); ?></label>
+                            <input type="text" id="bpe-sale-to" value="<?php echo esc_attr($data['sale_to']); ?>" placeholder="<?php esc_attr_e('YYYY-MM-DD — optional', 'brikpanel'); ?>" autocomplete="off">
+                        </div>
+                    </div>
+                    <p class="brikpanel-pe-help-text"><?php esc_html_e('Schedule your sale in advance — leave the dates empty to start it immediately or keep it running indefinitely.', 'brikpanel'); ?></p>
+                </div>
+                <?php $section_html['pricing'] = ob_get_clean(); endif; ?>
 
                 <?php
+                // Cost of goods + Vendor are visually one card: vendor sits to
+                // the right of cost so admins can answer both questions
+                // ("how much does this cost me?" + "from whom?") in one
+                // glance. The four `$bp_vendor_*` variables are resolved at
+                // the top of render_page() so this block just consumes them.
+                ?>
+                <?php if ($cogs_enabled) : ob_start(); ?>
+                <!-- Cost of Goods + Vendor -->
+                <div class="brikpanel-pe-card">
+                    <div class="brikpanel-pe-row<?php echo $bp_vendor_field_on ? ' brikpanel-pe-row-cogs-vendor' : ''; ?>">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-cogs"><?php esc_html_e('Cost of goods', 'brikpanel'); ?></label>
+                            <div class="brikpanel-pe-input-group">
+                                <span class="brikpanel-pe-input-prefix"><?php echo esc_html($currency); ?></span>
+                                <input type="text" id="bpe-cogs" value="<?php echo esc_attr($cogs_val); ?>" placeholder="0<?php echo esc_attr($decimal_sep); ?>00" data-price="1">
+                            </div>
+                        </div>
+                        <?php if ($bp_vendor_field_on) : ?>
+                        <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
+                            <label for="bpe-vendor">
+                                <?php esc_html_e('Vendor', 'brikpanel'); ?>
+                            </label>
+                            <select id="bpe-vendor" class="brikpanel-pe-select brikpanel-pe-vendor-select" name="bp_vendor_id" data-vendor-current="<?php echo esc_attr((string) $bp_current_vendor); ?>">
+                                <option value="0"><?php esc_html_e('— None —', 'brikpanel'); ?></option>
+                                <?php foreach ($bp_vendor_options as $v_id => $v_name) : ?>
+                                    <option value="<?php echo esc_attr((string) $v_id); ?>" <?php selected($bp_current_vendor, $v_id); ?>><?php echo esc_html($v_name); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($bp_vendor_field_on) : ?>
+                    <div class="brikpanel-pe-row brikpanel-pe-row-cogs-vendor brikpanel-pe-vendor-sku-row" <?php echo $bp_current_vendor === 0 ? 'hidden' : ''; ?>>
+                        <div class="brikpanel-pe-field"><!-- spacer to keep alignment with COGS column --></div>
+                        <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
+                            <label for="bpe-vendor-sku">
+                                <?php esc_html_e('Vendor SKU', 'brikpanel'); ?>
+                                <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('The supplier\'s product code. Optional — used by stock orders to match this product on incoming POs.', 'brikpanel'); ?>">?</span>
+                            </label>
+                            <input type="text" id="bpe-vendor-sku" name="bp_vendor_sku" value="<?php echo esc_attr($bp_current_v_sku); ?>" placeholder="<?php esc_attr_e('Optional', 'brikpanel'); ?>">
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                    <p class="brikpanel-pe-help-text">
+                        <?php
+                        if ($bp_vendor_field_on) {
+                            esc_html_e('What this product costs you, and where you buy it from. Used in profit calculations and stock orders.', 'brikpanel');
+                        } else {
+                            esc_html_e('The cost you pay for this product. Used to calculate profit margins.', 'brikpanel');
+                        }
+                        ?>
+                    </p>
+                </div>
+                <?php $cogs_card = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('inventory', $visible, true)) : ob_start(); ?>
+                <!-- Inventory (hidden when the product has variations — each
+                     variation carries its own stock + SKU) -->
+                <div class="brikpanel-pe-card" id="bpe-inventory-card">
+                    <div class="brikpanel-pe-row brikpanel-pe-row-3">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
+                            <input type="number" id="bpe-stock" value="<?php echo esc_attr($data['stock_quantity']); ?>" min="0" placeholder="0">
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-stock-status"><?php esc_html_e('Stock status', 'brikpanel'); ?></label>
+                            <select id="bpe-stock-status" class="brikpanel-pe-select">
+                                <option value="instock" <?php selected($data['stock_status'], 'instock'); ?>><?php esc_html_e('In stock', 'brikpanel'); ?></option>
+                                <option value="outofstock" <?php selected($data['stock_status'], 'outofstock'); ?>><?php esc_html_e('Out of stock', 'brikpanel'); ?></option>
+                                <option value="onbackorder" <?php selected($data['stock_status'], 'onbackorder'); ?>><?php esc_html_e('On backorder', 'brikpanel'); ?></option>
+                            </select>
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-sku">
+                                <?php esc_html_e('SKU', 'brikpanel'); ?>
+                                <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('Important for marketplace synchronization. Should match your Trendyol/Hepsiburada product code.', 'brikpanel'); ?>">?</span>
+                            </label>
+                            <input type="text" id="bpe-sku" value="<?php echo esc_attr($data['sku']); ?>" placeholder="<?php esc_attr_e('e.g.: TSH-001', 'brikpanel'); ?>">
+                        </div>
+                    </div>
+                    <?php if ($backorder_notify_on) :
+                        // The radio is "yes" when the saved value is anything
+                        // other than `notify` so legacy products (and the
+                        // common case) stay on the silent option.
+                        $bp_backorder_value = $data['backorders'] === 'notify' ? 'notify' : 'yes';
+                    ?>
+                    <!-- Backorder notification — only meaningful while the
+                         stock status is "On backorder", so JS toggles the
+                         `open` class on this collapse based on the select. -->
+                    <div class="brikpanel-pe-collapse brikpanel-pe-backorder-collapse" id="bpe-backorder-notify">
+                        <div>
+                            <div class="brikpanel-pe-field brikpanel-pe-backorder-field">
+                                <label><?php esc_html_e('Backorder behavior', 'brikpanel'); ?></label>
+                                <div class="brikpanel-pe-radio-group">
+                                    <label class="brikpanel-pe-radio">
+                                        <input type="radio" name="backorders" value="yes" <?php checked($bp_backorder_value, 'yes'); ?>>
+                                        <span><?php esc_html_e('Allow without notification', 'brikpanel'); ?></span>
+                                    </label>
+                                    <label class="brikpanel-pe-radio">
+                                        <input type="radio" name="backorders" value="notify" <?php checked($bp_backorder_value, 'notify'); ?>>
+                                        <span><?php esc_html_e('Allow and notify customer', 'brikpanel'); ?></span>
+                                    </label>
+                                </div>
+                                <p class="brikpanel-pe-help-text"><?php esc_html_e('Notification adds a customer-visible note to backorder line items at checkout.', 'brikpanel'); ?></p>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php $section_html['inventory'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('category', $visible, true)) : ob_start(); ?>
+                <!-- Category -->
+                <div class="brikpanel-pe-card">
+                    <label><?php esc_html_e('Category', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pe-cat-wrap">
+                        <input type="text" class="brikpanel-pe-cat-search" id="bpe-cat-search" placeholder="<?php esc_attr_e('Search categories...', 'brikpanel'); ?>">
+                        <div class="brikpanel-pe-cat-list">
+                            <?php $this->render_category_checklist($categories, $data['category_ids']); ?>
+                        </div>
+                    </div>
+                    <a href="#" id="bpe-add-cat-toggle" class="brikpanel-pe-link"><?php esc_html_e('+ Add new category', 'brikpanel'); ?></a>
+                    <div class="brikpanel-pe-collapse" id="bpe-new-cat-section">
+                        <div>
+                            <div class="brikpanel-pe-inline-form">
+                                <input type="text" id="bpe-new-cat-name" placeholder="<?php esc_attr_e('Category name', 'brikpanel'); ?>">
+                                <select id="bpe-new-cat-parent">
+                                    <option value="0"><?php esc_html_e('— No parent —', 'brikpanel'); ?></option>
+                                    <?php $this->render_category_parent_options($categories); ?>
+                                </select>
+                                <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-cat-btn"><?php esc_html_e('Add', 'brikpanel'); ?></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php $section_html['category'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('tags', $visible, true)) : ob_start(); ?>
+                <!-- Tags -->
+                <div class="brikpanel-pe-card">
+                    <label><?php esc_html_e('Tags', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pe-tag-input-wrap" id="bpe-tags-wrap">
+                        <input type="text" id="bpe-tag-input" placeholder="<?php esc_attr_e('Type and press Enter to add a tag...', 'brikpanel'); ?>" autocomplete="off">
+                    </div>
+                    <div class="brikpanel-pe-tag-suggestions" id="bpe-tag-suggestions"></div>
+                </div>
+                <?php $section_html['tags'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('digital', $visible, true)) : ob_start(); ?>
+                <!-- Virtual & Digital product type -->
+                <div class="brikpanel-pe-card" id="bpe-virtual-card">
+                    <div class="brikpanel-pe-toggle-row">
+                        <span class="brikpanel-pe-toggle-label">
+                            <?php esc_html_e('Virtual (no shipping)', 'brikpanel'); ?>
+                            <small class="brikpanel-pe-toggle-help"><?php esc_html_e('Service or intangible product — no physical shipping.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-virtual-toggle" <?php checked(!empty($data['is_virtual'])); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-toggle-row">
+                        <span class="brikpanel-pe-toggle-label">
+                            <?php esc_html_e('Digital (downloadable)', 'brikpanel'); ?>
+                            <small class="brikpanel-pe-toggle-help"><?php esc_html_e('Customers receive download links after purchase.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-digital-toggle" <?php checked($data['is_downloadable']); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-collapse <?php echo $data['is_downloadable'] ? 'open' : ''; ?>" id="bpe-digital-section">
+                        <div>
+                            <div class="brikpanel-pe-downloads" id="bpe-downloads-list"></div>
+                            <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-download">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <?php $section_html['digital'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('short_desc', $visible, true)) : ob_start(); ?>
+                <!-- Short Description -->
+                <div class="brikpanel-pe-card">
+                    <div class="brikpanel-pe-field" data-editor-field="short-desc">
+                        <label><?php esc_html_e('Short description', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pe-editor-toolbar">
+                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
+                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
+                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
+                            </button>
+                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            </button>
+                        </div>
+                        <div class="brikpanel-pe-editor" id="bpe-short-desc" contenteditable="true" data-placeholder="<?php esc_attr_e('Brief product summary...', 'brikpanel'); ?>"><?php echo wp_kses_post($data['short_description']); ?></div>
+                        <textarea class="brikpanel-pe-editor-source" id="bpe-short-desc-source" spellcheck="false" hidden><?php echo esc_textarea($data['short_description']); ?></textarea>
+                    </div>
+                </div>
+                <?php $section_html['short_desc'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('description', $visible, true)) : ob_start(); ?>
+                <!-- Description -->
+                <div class="brikpanel-pe-card">
+                    <div class="brikpanel-pe-field" data-editor-field="description">
+                        <label><?php esc_html_e('Product description', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pe-editor-toolbar">
+                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
+                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
+                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
+                            </button>
+                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                            </button>
+                        </div>
+                        <div class="brikpanel-pe-editor" id="bpe-description" contenteditable="true"><?php echo wp_kses_post($data['description']); ?></div>
+                        <textarea class="brikpanel-pe-editor-source" id="bpe-description-source" spellcheck="false" hidden><?php echo esc_textarea($data['description']); ?></textarea>
+                    </div>
+                </div>
+                <?php $section_html['description'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('weight', $visible, true)) : ob_start(); ?>
+                <!-- Shipping Weight -->
+                <div class="brikpanel-pe-card" id="bpe-weight-card">
+                    <div class="brikpanel-pe-toggle-row">
+                        <span><?php esc_html_e('Shipping weight', 'brikpanel'); ?></span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-weight-toggle" <?php checked(!empty($weight_val)); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-collapse <?php echo !empty($weight_val) ? 'open' : ''; ?>" id="bpe-weight-section">
+                        <div>
+                            <div class="brikpanel-pe-field">
+                                <div class="brikpanel-pe-input-group">
+                                    <input type="text" id="bpe-weight" value="<?php echo esc_attr($weight_val); ?>" placeholder="0.0">
+                                    <span class="brikpanel-pe-input-suffix"><?php echo esc_html($weight_unit); ?></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php $section_html['weight'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('dimensions', $visible, true)) : ob_start(); ?>
+                <!-- Shipping Dimensions -->
+                <div class="brikpanel-pe-card" id="bpe-dims-card">
+                    <div class="brikpanel-pe-toggle-row">
+                        <span><?php esc_html_e('Shipping dimensions', 'brikpanel'); ?></span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-dims-toggle" <?php checked(!empty($data['length']) || !empty($data['width']) || !empty($data['height'])); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-collapse <?php echo (!empty($data['length']) || !empty($data['width']) || !empty($data['height'])) ? 'open' : ''; ?>" id="bpe-dims-section">
+                        <div>
+                            <div class="brikpanel-pe-row brikpanel-pe-row-3">
+                                <div class="brikpanel-pe-field">
+                                    <label for="bpe-length"><?php esc_html_e('Length', 'brikpanel'); ?></label>
+                                    <div class="brikpanel-pe-input-group">
+                                        <input type="text" id="bpe-length" value="<?php echo esc_attr($data['length']); ?>" placeholder="0">
+                                        <span class="brikpanel-pe-input-suffix"><?php echo esc_html($dim_unit); ?></span>
+                                    </div>
+                                </div>
+                                <div class="brikpanel-pe-field">
+                                    <label for="bpe-width"><?php esc_html_e('Width', 'brikpanel'); ?></label>
+                                    <div class="brikpanel-pe-input-group">
+                                        <input type="text" id="bpe-width" value="<?php echo esc_attr($data['width']); ?>" placeholder="0">
+                                        <span class="brikpanel-pe-input-suffix"><?php echo esc_html($dim_unit); ?></span>
+                                    </div>
+                                </div>
+                                <div class="brikpanel-pe-field">
+                                    <label for="bpe-height"><?php esc_html_e('Height', 'brikpanel'); ?></label>
+                                    <div class="brikpanel-pe-input-group">
+                                        <input type="text" id="bpe-height" value="<?php echo esc_attr($data['height']); ?>" placeholder="0">
+                                        <span class="brikpanel-pe-input-suffix"><?php echo esc_html($dim_unit); ?></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php $section_html['dimensions'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('seo', $visible, true)) : ob_start();
+                    // When a supported SEO plugin is active, surface its full
+                    // native metabox inside the BrikPanel SEO card so users
+                    // keep every feature (schema, social, redirects, analysis,
+                    // readability score, etc.) the plugin ships with. When
+                    // no plugin is active, fall back to a unified 5-field form
+                    // whose values write to all four SEO plugins at once —
+                    // future-proofs the data whichever plugin is installed
+                    // later. The admin can also hand-pick the SEO metabox
+                    // in the "Additional fields" settings; in that case we
+                    // skip the SEO card entirely to avoid rendering twice.
+                    $active_seo = self::get_active_seo_plugin();
+                    $manual_seo_ids = (array) get_option('brikpanel_pe_selected_metaboxes', []);
+                    $seo_in_manual = false;
+                    if ($active_seo) {
+                        foreach ($active_seo['metabox_ids'] as $mid) {
+                            if (in_array($mid, $manual_seo_ids, true)) { $seo_in_manual = true; break; }
+                        }
+                    }
+                    if ($active_seo && !$seo_in_manual) : ?>
+                <!-- SEO — rendered by active plugin (<?php echo esc_html($active_seo['label']); ?>) -->
+                <div class="brikpanel-pe-card brikpanel-pe-seo-card brikpanel-pe-seo-card--plugin brikpanel-pe-metaboxes-wrap" data-seo-plugin="<?php echo esc_attr($active_seo['slug']); ?>">
+                    <label>
+                        <?php esc_html_e('SEO', 'brikpanel'); ?>
+                        <span class="brikpanel-pe-seo-plugin-badge"><?php echo esc_html($active_seo['label']); ?></span>
+                    </label>
+                    <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
+                        <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
+                    </div>
+                    <div class="brikpanel-pe-seo-plugin-inner">
+                        <?php $this->render_seo_plugin_metaboxes((int) $product_id, $active_seo); ?>
+                    </div>
+                </div>
+                    <?php else : ?>
+                <!-- SEO — unified fields that save to Yoast, Rank Math, All in
+                     One SEO and SEOPress meta keys at once. Shown when none of
+                     those plugins are active. -->
+                <div class="brikpanel-pe-card brikpanel-pe-seo-card">
+                    <label><?php esc_html_e('SEO', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
+                        <span class="brikpanel-pe-seo-preview-title" id="bpe-seo-preview-title"><?php echo esc_html($data['seo_title'] ?: $data['name'] ?: __('Product title', 'brikpanel')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-url"><?php echo esc_html($is_edit ? get_permalink($product_id) : home_url('/product/...')); ?></span>
+                        <span class="brikpanel-pe-seo-preview-desc" id="bpe-seo-preview-desc"><?php echo esc_html($data['seo_description'] ?: mb_substr(wp_strip_all_tags($data['short_description'] ?: $data['description']), 0, 160)); ?></span>
+                    </div>
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-seo-title"><?php esc_html_e('SEO title', 'brikpanel'); ?></label>
+                        <input type="text" id="bpe-seo-title" value="<?php echo esc_attr($data['seo_title']); ?>" placeholder="<?php esc_attr_e('Leave empty to use product name', 'brikpanel'); ?>" maxlength="70">
+                        <div class="brikpanel-pe-char-count"><span id="bpe-seo-title-count"><?php echo strlen($data['seo_title']); ?></span>/70</div>
+                    </div>
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-seo-desc"><?php esc_html_e('Meta description', 'brikpanel'); ?></label>
+                        <textarea id="bpe-seo-desc" rows="2" maxlength="160" placeholder="<?php esc_attr_e('Brief description for search engines...', 'brikpanel'); ?>"><?php echo esc_textarea($data['seo_description']); ?></textarea>
+                        <div class="brikpanel-pe-char-count"><span id="bpe-seo-desc-count"><?php echo strlen($data['seo_description']); ?></span>/160</div>
+                    </div>
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-seo-focus-kw"><?php esc_html_e('Focus keyword', 'brikpanel'); ?></label>
+                            <input type="text" id="bpe-seo-focus-kw" value="<?php echo esc_attr($data['seo_focus_kw']); ?>" placeholder="<?php esc_attr_e('e.g. cotton t-shirt', 'brikpanel'); ?>">
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-seo-canonical"><?php esc_html_e('Canonical URL', 'brikpanel'); ?></label>
+                            <input type="url" id="bpe-seo-canonical" value="<?php echo esc_url($data['seo_canonical']); ?>" placeholder="<?php esc_attr_e('Defaults to product permalink', 'brikpanel'); ?>">
+                        </div>
+                    </div>
+                    <div class="brikpanel-pe-toggle-row">
+                        <span>
+                            <strong><?php esc_html_e('Hide from search engines', 'brikpanel'); ?></strong>
+                            <small style="display:block;color:#616161;font-weight:400;"><?php esc_html_e('Adds noindex — the product stays accessible but search engines will not list it.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-seo-noindex" <?php checked(!empty($data['seo_noindex'])); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <p class="brikpanel-pe-help-text"><?php esc_html_e('These fields are saved to Yoast SEO, Rank Math, All in One SEO and SEOPress simultaneously, so switching SEO plugins never loses your work.', 'brikpanel'); ?></p>
+                </div>
+                    <?php endif; ?>
+                <?php $section_html['seo'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('attributes', $visible, true)) : ob_start(); ?>
+                <!-- Product attributes (specs) — independent from variations.
+                     Lets the user manage non-variation attributes (Brand,
+                     Material, Country of origin, …) for both simple and
+                     variable products. Variation attributes stay inside the
+                     variations wizard below. -->
+                <div class="brikpanel-pe-card" id="bpe-attr-card">
+                    <label><?php esc_html_e('Product attributes', 'brikpanel'); ?></label>
+                    <p class="brikpanel-pe-help-text" style="margin-top:0"><?php esc_html_e('Specs that appear on the product page (e.g. Brand, Material). For variation attributes (Size, Color), use the Variations section.', 'brikpanel'); ?></p>
+
+                    <?php if (!empty($global_attributes)) : ?>
+                    <div class="brikpanel-pe-attr-select-wrap">
+                        <select class="brikpanel-pe-attr-select" id="bpe-attr-select">
+                            <option value=""><?php esc_html_e('Select existing attribute…', 'brikpanel'); ?></option>
+                            <?php foreach ($global_attributes as $ga) : ?>
+                                <option value="<?php echo esc_attr($ga['name']); ?>" data-taxonomy="<?php echo esc_attr($ga['taxonomy']); ?>" data-terms="<?php echo esc_attr(wp_json_encode($ga['terms'])); ?>"><?php echo esc_html($ga['name']); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="brikpanel-pe-attr-divider"><?php esc_html_e('or create new', 'brikpanel'); ?></div>
+                    <?php endif; ?>
+
+                    <div class="brikpanel-pe-inline-form" style="margin-bottom:.75rem">
+                        <input type="text" id="bpe-attr-new-name" placeholder="<?php esc_attr_e('Attribute name (e.g.: Brand)', 'brikpanel'); ?>">
+                        <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-attr-add"><?php esc_html_e('Add', 'brikpanel'); ?></button>
+                    </div>
+
+                    <div id="bpe-attr-list"></div>
+                </div>
+                <?php $section_html['attributes'] = ob_get_clean(); endif; ?>
+
+                <?php
+                // Emit each captured section in the admin-configured order.
+                // Three fixed anchors are injected mid-flight:
+                //   - The Cost of goods card sticks to "right after pricing".
+                //   - The "Additional product data" card with $wc_extras_position
+                //     'middle' renders right after pricing too — matching the
+                //     historical "between pricing and inventory" placement.
+                //   - The developer middle-slot boxes render right after seo.
+                foreach ($visible as $rendered_slug) {
+                    if (isset($section_html[$rendered_slug]) && $section_html[$rendered_slug] !== '') {
+                        echo $section_html[$rendered_slug];
+                    }
+                    if ($rendered_slug === 'pricing') {
+                        if ($cogs_card !== '') {
+                            echo $cogs_card;
+                        }
+                        if ($wc_extras_position === 'middle') {
+                            echo $wc_extras_card;
+                        }
+                    }
+                    if ($rendered_slug === 'seo' && function_exists('brikpanel_render_editor_boxes')) {
+                        brikpanel_render_editor_boxes('middle', (int) $product_id, $product);
+                    }
+                }
+                // If COGS was captured but pricing is hidden, render COGS just
+                // once before the trailing third-party block so the card never
+                // disappears entirely on a pricing-hidden layout.
+                if ($cogs_card !== '' && !in_array('pricing', $visible, true)) {
+                    echo $cogs_card;
+                }
+                // If wc_extras 'middle' was selected but pricing is hidden,
+                // fall back to rendering it at the end of the ordered list so
+                // it never silently vanishes.
+                if ($wc_extras_position === 'middle' && !in_array('pricing', $visible, true)) {
+                    echo $wc_extras_card;
+                }
+                // If developer middle boxes are registered but seo is hidden,
+                // emit them at the end of the ordered list so the slot does
+                // not silently disappear.
+                if (!in_array('seo', $visible, true) && function_exists('brikpanel_render_editor_boxes')) {
+                    brikpanel_render_editor_boxes('middle', (int) $product_id, $product);
+                }
+
                 // Third-party metaboxes — now driven by an explicit picker
                 // instead of a catch-all "show all" toggle. Also runs for
                 // brand-new products (product_id = 0) so users can prefill
@@ -1054,20 +1165,29 @@ class Brikpanel_Product_Editor {
     // =========================================================================
 
     private function get_visible_sections() {
-        $default = ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'attributes', 'variations'];
-        $visible = get_option('brikpanel_pe_visible_sections');
-        if ($visible === false || !is_array($visible)) {
-            $visible = $default;
+        $default = function_exists('brikpanel_pe_section_default_visible')
+            ? brikpanel_pe_section_default_visible()
+            : ['images', 'pricing', 'inventory', 'category', 'tags', 'short_desc', 'description', 'digital', 'weight', 'dimensions', 'seo', 'attributes', 'variations'];
+
+        // Helper returns the visible slugs already in the admin-configured
+        // display order so the template can iterate without sorting.
+        if (function_exists('brikpanel_pe_get_visible_sections_ordered')) {
+            $visible = brikpanel_pe_get_visible_sections_ordered();
+        } else {
+            $visible = get_option('brikpanel_pe_visible_sections');
+            if ($visible === false || !is_array($visible)) {
+                $visible = $default;
+            }
         }
         $product_id = isset($_GET['product_id']) ? intval($_GET['product_id']) : 0;
         /**
          * Filter which built-in BrikPanel editor sections are rendered.
          *
-         * @param array $visible    Section slugs currently set to render.
+         * @param array $visible    Section slugs currently set to render, in display order.
          * @param int   $product_id Product ID being edited (0 for new).
          */
         $visible = apply_filters('brikpanel_editor_visible_sections', $visible, $product_id);
-        return is_array($visible) ? $visible : $default;
+        return is_array($visible) ? array_values($visible) : $default;
     }
 
     /**
@@ -1807,9 +1927,11 @@ class Brikpanel_Product_Editor {
             'seo_title'         => '',
             'seo_description'   => '',
             'is_downloadable'   => false,
+            'is_virtual'        => false,
             'downloads'         => [],
             'tags'              => [],
             'stock_status'      => 'instock',
+            'backorders'        => 'no',
             'cogs_value'        => '',
             'sale_from'         => '',
             'sale_to'           => '',
@@ -1818,6 +1940,7 @@ class Brikpanel_Product_Editor {
             'seo_noindex'       => false,
             'post_password'     => '',
             'catalog_visibility' => 'visible',
+            'is_featured'       => false,
         ];
 
         if (!$product) {
@@ -1951,6 +2074,10 @@ class Brikpanel_Product_Editor {
                     'images'         => $var_images,
                     'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? get_post_meta($variation->get_id(), '_brikpanel_cogs', true)) : get_post_meta($variation->get_id(), '_brikpanel_cogs', true),
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
+                    // WC stores three backorder values: no / yes / notify.
+                    // Pass the raw value so the editor can roundtrip it
+                    // when the "Notify customer" sub-control is enabled.
+                    'backorders'     => $variation->get_backorders() ?: 'no',
                     'sale_from'      => $variation->get_date_on_sale_from() ? $variation->get_date_on_sale_from()->date('Y-m-d') : '',
                     'sale_to'        => $variation->get_date_on_sale_to()   ? $variation->get_date_on_sale_to()->date('Y-m-d')   : '',
                     // Per-variation vendor override. 0 means "inherit from
@@ -2108,17 +2235,50 @@ class Brikpanel_Product_Editor {
             'seo_focus_kw'      => $seo_focus_kw,
             'seo_canonical'     => $seo_canonical,
             'seo_noindex'       => $seo_noindex,
-            'is_downloadable'   => $product->is_downloadable(),
+            // WC's variable product data store does not persist parent-level
+            // `_virtual` / `_downloadable` meta — they're always read as false
+            // on the parent. Derive the toggle state from the variations so
+            // re-opening a variable product surfaces the real per-variation
+            // state in the editor.
+            'is_downloadable'   => $is_variable ? $this->variations_all_have_flag($product, 'is_downloadable') : $product->is_downloadable(),
+            'is_virtual'        => $is_variable ? $this->variations_all_have_flag($product, 'is_virtual')      : $product->is_virtual(),
             'downloads'         => $downloads,
             'gallery'           => $gallery,
             'tags'              => wp_get_object_terms($product->get_id(), 'product_tag', ['fields' => 'names']),
             'stock_status'      => $product->get_stock_status() ?: 'instock',
+            // Same as variations — keep the raw `no/yes/notify` so the
+            // editor's optional "Notify customer" radio survives a save.
+            'backorders'        => $product->get_backorders() ?: 'no',
             'cogs_value'        => method_exists($product, 'get_cogs_value') ? ($product->get_cogs_value() ?? get_post_meta($product->get_id(), '_brikpanel_cogs', true)) : get_post_meta($product->get_id(), '_brikpanel_cogs', true),
             'sale_from'         => $product->get_date_on_sale_from() ? $product->get_date_on_sale_from()->date('Y-m-d') : '',
             'sale_to'           => $product->get_date_on_sale_to()   ? $product->get_date_on_sale_to()->date('Y-m-d')   : '',
             'post_password'     => get_post_field('post_password', $product->get_id()),
             'catalog_visibility' => $product->get_catalog_visibility() ?: 'visible',
+            'is_featured'       => $product->is_featured(),
         ];
+    }
+
+    /**
+     * Returns true only when every variation of a variable product reports
+     * the requested flag (`is_virtual` or `is_downloadable`). Used to derive
+     * the apparent parent-level toggle state because WC does not persist
+     * these flags on variable parents.
+     *
+     * @param WC_Product $product Variable parent product.
+     * @param string     $method  Method name to invoke on each variation.
+     */
+    private function variations_all_have_flag($product, $method) {
+        $children = $product->get_children();
+        if (empty($children)) {
+            return false;
+        }
+        foreach ($children as $child_id) {
+            $child = wc_get_product($child_id);
+            if (!$child || !$child->$method()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private function render_category_checklist($categories, $selected_ids, $parent = 0, $depth = 0) {
@@ -2303,6 +2463,15 @@ class Brikpanel_Product_Editor {
         }
         $product->set_catalog_visibility($catalog_vis);
 
+        // Featured flag — backed by the `featured` term in the
+        // `product_visibility` taxonomy. Applies to simple AND variable
+        // parent products (variations don't carry their own featured state).
+        // Only writes when the key is present so saves from contexts where
+        // the star UI is hidden (setting off) leave the existing flag intact.
+        if (array_key_exists('is_featured', $_POST)) {
+            $product->set_featured(!empty($_POST['is_featured']));
+        }
+
         $product->set_short_description(wp_kses_post(wp_unslash($_POST['short_description'] ?? '')));
         $product->set_description(wp_kses_post(wp_unslash($_POST['description'] ?? '')));
 
@@ -2327,14 +2496,26 @@ class Brikpanel_Product_Editor {
         if (!in_array($stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
             $stock_status = 'instock';
         }
+        // Backorder behavior. WC supports three values: no / yes / notify.
+        // The "notify" sub-option is opt-in via settings and only relevant
+        // while the stock status is "On backorder"; in every other case we
+        // collapse to the legacy yes/no mapping so existing saves keep
+        // working unchanged.
+        $backorders_raw = sanitize_key($_POST['backorders'] ?? '');
+        if ($stock_status === 'onbackorder') {
+            $backorders_value = in_array($backorders_raw, ['yes', 'notify'], true) ? $backorders_raw : 'yes';
+        } else {
+            $backorders_value = 'no';
+        }
         if (!$is_variable && $stock !== null) {
             $product->set_manage_stock(true);
             $product->set_stock_quantity($stock);
             $product->set_stock_status($stock_status);
-            $product->set_backorders($stock_status === 'onbackorder' ? 'yes' : 'no');
+            $product->set_backorders($backorders_value);
         } elseif (!$is_variable) {
             $product->set_manage_stock(false);
             $product->set_stock_status($stock_status);
+            $product->set_backorders($backorders_value);
         }
 
         // SKU
@@ -2370,11 +2551,17 @@ class Brikpanel_Product_Editor {
         $cat_ids = $cat_ids_raw ? array_map('intval', explode(',', $cat_ids_raw)) : [];
         $product->set_category_ids($cat_ids);
 
-        // Downloadable / Digital product
+        // Product type flags — Virtual and Downloadable are independent.
+        // A downloadable physical product (book + bonus PDF) needs Digital=on, Virtual=off.
+        // A service/yoga session needs Virtual=on, Digital=off.
+        // A standard eBook needs both on. WC stores both flags on the parent;
+        // for variable products we also propagate to every variation below so
+        // the storefront (which reads per-variation flags) stays consistent.
         $is_downloadable = !empty($_POST['is_downloadable']);
+        $is_virtual      = !empty($_POST['is_virtual']) || $is_downloadable;
         $product->set_downloadable($is_downloadable);
+        $product->set_virtual($is_virtual);
         if ($is_downloadable) {
-            $product->set_virtual(true);
             $downloads_json = isset($_POST['downloads']) ? wp_unslash($_POST['downloads']) : '[]';
             $downloads_data = json_decode($downloads_json, true);
             $download_objects = [];
@@ -2395,7 +2582,6 @@ class Brikpanel_Product_Editor {
             $product->set_download_limit(-1); // unlimited
             $product->set_download_expiry(-1); // never expires
         } else {
-            $product->set_virtual(false);
             $product->set_downloads([]);
         }
 
@@ -2435,20 +2621,10 @@ class Brikpanel_Product_Editor {
             'post_password' => $post_password,
         ]);
 
-        // WC core's validate_props() auto-syncs stock_status from quantity
-        // during save() (stock > 0 forces "instock"), overriding the user's
-        // explicit choice. Write the meta directly to keep the requested
-        // status and notify listeners.
-        if (!$is_variable && isset($_POST['stock_status'])) {
-            $requested_status = sanitize_key($_POST['stock_status']);
-            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
-                && get_post_meta($saved_id, '_stock_status', true) !== $requested_status) {
-                update_post_meta($saved_id, '_stock_status', $requested_status);
-                wp_cache_delete('product-' . $saved_id, 'products');
-                clean_post_cache($saved_id);
-                do_action('woocommerce_product_set_stock_status', $saved_id, $requested_status, wc_get_product($saved_id));
-            }
-        }
+        // Stock status workaround is now applied AFTER the secondary
+        // $refreshed->save() further down so WC core's validate_props()
+        // (which auto-syncs stock_status from quantity during save) cannot
+        // undo it. See the matching block right after `$refreshed->save()`.
 
         // Rank Math — forwarded from the client via `bpe_rm_*` fields because
         // its React metabox stores user edits in a wp.data store and only
@@ -2719,6 +2895,22 @@ class Brikpanel_Product_Editor {
         if ($refreshed) {
             do_action('woocommerce_admin_process_product_object', $refreshed);
             $refreshed->save();
+        }
+
+        // WC core's validate_props() auto-syncs stock_status from quantity
+        // every time save() is called (stock > 0 forces "instock"), which
+        // overrides the user's explicit choice — and the secondary
+        // $refreshed->save() above re-runs it. Write the meta directly here,
+        // *after* every WC save has finished, so the requested status sticks.
+        if (!$is_variable && isset($_POST['stock_status'])) {
+            $requested_status = sanitize_key($_POST['stock_status']);
+            if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
+                && get_post_meta($saved_id, '_stock_status', true) !== $requested_status) {
+                update_post_meta($saved_id, '_stock_status', $requested_status);
+                wp_cache_delete('product-' . $saved_id, 'products');
+                clean_post_cache($saved_id);
+                do_action('woocommerce_product_set_stock_status', $saved_id, $requested_status, wc_get_product($saved_id));
+            }
         }
 
         // Restore context
@@ -3098,6 +3290,31 @@ class Brikpanel_Product_Editor {
         $product->set_attributes($wc_attributes);
         $product->save();
 
+        // Parent product type flags. We propagate Virtual + Downloadable to
+        // every variation below so the storefront (which reads per-variation
+        // flags for shipping / download delivery) stays in sync with the
+        // editor's parent-level toggle.
+        $parent_is_downloadable = !empty($post_data['is_downloadable']);
+        $parent_is_virtual      = !empty($post_data['is_virtual']) || $parent_is_downloadable;
+        $parent_download_objects = [];
+        if ($parent_is_downloadable) {
+            $downloads_json = isset($post_data['downloads']) ? wp_unslash($post_data['downloads']) : '[]';
+            $downloads_data = json_decode($downloads_json, true);
+            if (is_array($downloads_data)) {
+                foreach ($downloads_data as $d) {
+                    $file = esc_url_raw($d['file'] ?? '');
+                    $name = sanitize_text_field($d['name'] ?? '');
+                    if (!$file) continue;
+                    $download = new WC_Product_Download();
+                    $dl_id = !empty($d['id']) ? sanitize_text_field($d['id']) : wp_generate_uuid4();
+                    $download->set_id($dl_id);
+                    $download->set_name($name ?: basename($file));
+                    $download->set_file($file);
+                    $parent_download_objects[] = $download;
+                }
+            }
+        }
+
         // Track submitted variation IDs. `$loop_index` mirrors WC's own
         // variation-metabox loop counter — 3rd-party per-variation save
         // handlers read `$_POST['field_name'][$loop]` so the index here must
@@ -3170,10 +3387,19 @@ class Brikpanel_Product_Editor {
             if (!in_array($var_stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
                 $var_stock_status = 'instock';
             }
+            // Same three-value backorder mapping as the simple-product
+            // branch — the JS only sends `backorders` while the variation
+            // is "On backorder", so other statuses fall back to "no".
+            $var_backorders_raw = isset($var_data['backorders']) ? sanitize_key($var_data['backorders']) : '';
+            if ($var_stock_status === 'onbackorder') {
+                $var_backorders_value = in_array($var_backorders_raw, ['yes', 'notify'], true) ? $var_backorders_raw : 'yes';
+            } else {
+                $var_backorders_value = 'no';
+            }
             $variation->set_manage_stock(true);
             $variation->set_stock_quantity($var_stock);
             $variation->set_stock_status($var_stock_status);
-            $variation->set_backorders($var_stock_status === 'onbackorder' ? 'yes' : 'no');
+            $variation->set_backorders($var_backorders_value);
 
             // SKU
             $var_sku = sanitize_text_field($var_data['sku'] ?? '');
@@ -3203,6 +3429,20 @@ class Brikpanel_Product_Editor {
                     isset( $var_data['vendor_id'] ) ? (int) $var_data['vendor_id'] : 0,
                     isset( $var_data['vendor_sku'] ) ? (string) $var_data['vendor_sku'] : ''
                 );
+            }
+
+            // Propagate parent's Virtual / Downloadable flags to each variation.
+            // The storefront reads per-variation flags (shipping calc, download
+            // delivery) so the parent prop alone is not enough — without this,
+            // a variable "yoga session" still asks for shipping at checkout.
+            $variation->set_virtual($parent_is_virtual);
+            $variation->set_downloadable($parent_is_downloadable);
+            if ($parent_is_downloadable) {
+                $variation->set_downloads($parent_download_objects);
+                $variation->set_download_limit(-1);
+                $variation->set_download_expiry(-1);
+            } else {
+                $variation->set_downloads([]);
             }
 
             // Images: first = WC thumbnail, rest = custom gallery meta.
