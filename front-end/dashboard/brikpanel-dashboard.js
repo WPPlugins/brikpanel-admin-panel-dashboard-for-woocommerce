@@ -54,6 +54,7 @@
         initLocTabs();
         initDeviceTabs();
         initCopySummary();
+        initRowLinks();
         fetchDashboardData();
         startLivePolling();
 
@@ -521,6 +522,41 @@
         wrap.innerHTML = html;
     }
 
+    function initRowLinks() {
+        // Delegated handler for any clickable row inside the dashboard.
+        // Always opens the target in a new tab.
+        document.addEventListener('click', function (e) {
+            var row = e.target.closest && e.target.closest('.brikpanel-dash-row-link');
+            if (!row) return;
+            var href = row.getAttribute('data-href');
+            if (!href) return;
+            // Don't intercept clicks on actual links/buttons inside the row.
+            if (e.target.closest('a, button')) return;
+            e.preventDefault();
+            window.open(href, '_blank', 'noopener');
+        });
+
+        document.addEventListener('auxclick', function (e) {
+            if (e.button !== 1) return;
+            var row = e.target.closest && e.target.closest('.brikpanel-dash-row-link');
+            if (!row) return;
+            var href = row.getAttribute('data-href');
+            if (!href) return;
+            e.preventDefault();
+            window.open(href, '_blank', 'noopener');
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            var row = e.target.closest && e.target.closest('.brikpanel-dash-row-link');
+            if (!row || row !== document.activeElement) return;
+            var href = row.getAttribute('data-href');
+            if (!href) return;
+            e.preventDefault();
+            window.open(href, '_blank', 'noopener');
+        });
+    }
+
     function renderRecentOrders(orders) {
         var wrap = document.getElementById('recent-orders-table');
         if (!wrap) return;
@@ -544,7 +580,11 @@
                 sourceHtml = '<span class="brikpanel-dash-source" style="background:' + escapeHtml(o.source.color) + ';">' + escapeHtml(o.source.label) + '</span>';
             }
 
-            html += '<tr>' +
+            var rowAttr = o.edit_url
+                ? ' class="brikpanel-dash-row-link" data-href="' + escapeHtml(o.edit_url) + '" tabindex="0" role="link"'
+                : '';
+
+            html += '<tr' + rowAttr + '>' +
                 '<td>#' + o.id + '</td>' +
                 '<td>' + escapeHtml(o.customer) + '</td>' +
                 '<td>' + sourceHtml + '</td>' +

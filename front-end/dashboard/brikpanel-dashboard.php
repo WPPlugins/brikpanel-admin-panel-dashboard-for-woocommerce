@@ -2142,6 +2142,7 @@ class Brikpanel_Dashboard {
                 'total'    => wc_price( $order->get_total() ),
                 'date'     => wp_date( get_option( 'date_format' ), $order->get_date_created()->getTimestamp() ),
                 'source'   => $source,
+                'edit_url' => $order->get_edit_order_url(),
             ];
         }
         return $data;

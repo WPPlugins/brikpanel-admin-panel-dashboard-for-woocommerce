@@ -15,6 +15,8 @@
         status: 'any',
         category: '',
         stock_filter: '',
+        product_type: '',
+        featured: '',
         sort: 'date-desc',
         selected: [],
         products: [],
@@ -109,6 +111,18 @@
 
         $('#bpl-stock-filter').on('change', function () {
             state.stock_filter = $(this).val();
+            state.page = 1;
+            fetchProducts();
+        });
+
+        $('#bpl-type-filter').on('change', function () {
+            state.product_type = $(this).val();
+            state.page = 1;
+            fetchProducts();
+        });
+
+        $('#bpl-featured-filter').on('change', function () {
+            state.featured = $(this).val();
             state.page = 1;
             fetchProducts();
         });
@@ -675,6 +689,8 @@
                 status: state.status,
                 category: state.category,
                 stock_filter: state.stock_filter,
+                product_type: state.product_type,
+                featured: state.featured,
                 sort: state.sort
             },
             success: function (res) {

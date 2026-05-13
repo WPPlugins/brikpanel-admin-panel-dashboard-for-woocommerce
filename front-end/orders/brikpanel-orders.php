@@ -501,6 +501,13 @@ function brikpanel_settings_fields() {
             'default' => 'no',
         ],
         [
+            'name'    => __('Multiple images per variation', 'brikpanel'),
+            'id'      => 'brikpanel_variation_gallery_enabled',
+            'type'    => 'checkbox',
+            'desc'    => __('Allow each variation to have its own image gallery (multiple images), and swap the product gallery on the storefront when a variation is selected. When off, each variation is limited to a single image — the WooCommerce default. Existing extra variation images are kept in the database and will reappear if you re-enable this option.', 'brikpanel'),
+            'default' => 'yes',
+        ],
+        [
             'type' => 'sectionend',
             'id'   => 'brk_products_title',
         ],

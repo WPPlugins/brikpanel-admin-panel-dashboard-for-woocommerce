@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d9'
+        BRIKPANEL_VERSION . '.d10'
     );
 
     // Dashboard scripts
@@ -137,7 +137,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION . '.d8',
+        BRIKPANEL_VERSION . '.d10',
         true
     );
 
@@ -662,7 +662,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.8'
+            BRIKPANEL_VERSION . '.9'
         );
 
         wp_enqueue_script(
@@ -1080,14 +1080,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.4'
+            BRIKPANEL_VERSION . '.5'
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.4',
+            BRIKPANEL_VERSION . '.6',
             true
         );
 
@@ -1097,6 +1097,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'nonce'       => wp_create_nonce('brikpanel_product_editor_nonce'),
             'currency'    => get_woocommerce_currency_symbol(),
             'decimal_sep' => wc_get_price_decimal_separator(),
+            'variation_gallery_enabled' => get_option('brikpanel_variation_gallery_enabled', 'yes') === 'yes' ? '1' : '0',
             'i18n'        => [
                 'product_saved'  => __('Product saved!', 'brikpanel'),
                 'fill_required'  => __('Please fill in the required fields', 'brikpanel'),

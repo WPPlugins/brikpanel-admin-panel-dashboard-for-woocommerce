@@ -1158,6 +1158,12 @@
             var idx = $(this).data('idx');
             var confirmMsg = PE.i18n.confirm_delete_variation || 'Delete this variation? This change is applied when you save the product.';
             if (!window.confirm(confirmMsg)) return;
+            // Pull live DOM edits back into state.variations BEFORE the splice
+            // so unsaved price/stock/SKU edits on sibling rows survive the
+            // re-render. Without this, renderVarTable() restores those rows
+            // from the stale server-hydrated values and the user perceives
+            // deleting one variation as wiping data from the others.
+            captureVarTableInputs();
             state.variations.splice(idx, 1);
             state.dirty = true;
             renderVarTable();
@@ -1205,9 +1211,12 @@
     }
 
     function openVarImagePicker(idx) {
+        // wp_localize_script flattens booleans to strings (true → "1", false → ""),
+        // so check truthiness against the "1"/"0" payload instead of === false.
+        var galleryEnabled = String(PE.variation_gallery_enabled) === '1';
         var frame = wp.media({
-            title: PE.i18n.select_images || 'Select images',
-            multiple: true,
+            title: galleryEnabled ? (PE.i18n.select_images || 'Select images') : (PE.i18n.select_image || 'Select image'),
+            multiple: galleryEnabled,
             library: { type: 'image' },
             button: { text: PE.i18n.select || 'Select' }
         });
@@ -1223,6 +1232,7 @@
             var selection = frame.state().get('selection');
             selection.reset();
             var imgs = state.variations[idx].images || [];
+            if (!galleryEnabled) imgs = imgs.slice(0, 1);
             imgs.forEach(function (img) {
                 var attachment = wp.media.attachment(img.id);
                 attachment.fetch();
@@ -1238,6 +1248,7 @@
                     url: (att.sizes && att.sizes.thumbnail) ? att.sizes.thumbnail.url : att.url
                 };
             });
+            if (!galleryEnabled) newImages = newImages.slice(0, 1);
             state.variations[idx].images = newImages;
             // Re-render just this cell
             var $btn = $('.var-image-btn[data-idx="' + idx + '"]');

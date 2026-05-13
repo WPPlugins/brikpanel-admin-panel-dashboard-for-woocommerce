@@ -476,6 +476,33 @@ class Brikpanel_Products_List {
                         <option value="outofstock"><?php esc_html_e('Out of stock', 'brikpanel'); ?></option>
                         <option value="lowstock"><?php esc_html_e('Low stock', 'brikpanel'); ?></option>
                     </select>
+                    <?php
+                    // Product types: pull all `product_type` terms so third-party
+                    // types (subscription, booking, bundle, etc.) registered by
+                    // other plugins surface automatically. wc_get_product_types()
+                    // gives nicely translated labels for the four core types.
+                    $core_type_labels = function_exists('wc_get_product_types') ? wc_get_product_types() : [];
+                    $type_terms = get_terms([
+                        'taxonomy'   => 'product_type',
+                        'hide_empty' => false,
+                    ]);
+                    if (!is_wp_error($type_terms) && !empty($type_terms)) : ?>
+                    <select id="bpl-type-filter" class="brikpanel-pl-select">
+                        <option value=""><?php esc_html_e('All types', 'brikpanel'); ?></option>
+                        <?php foreach ($type_terms as $type_term) :
+                            $label = isset($core_type_labels[$type_term->slug])
+                                ? $core_type_labels[$type_term->slug]
+                                : ucfirst($type_term->name);
+                            ?>
+                            <option value="<?php echo esc_attr($type_term->slug); ?>"><?php echo esc_html($label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <?php endif; ?>
+                    <select id="bpl-featured-filter" class="brikpanel-pl-select">
+                        <option value=""><?php esc_html_e('All products', 'brikpanel'); ?></option>
+                        <option value="yes"><?php esc_html_e('Featured only', 'brikpanel'); ?></option>
+                        <option value="no"><?php esc_html_e('Not featured', 'brikpanel'); ?></option>
+                    </select>
                     <select id="bpl-sort" class="brikpanel-pl-select">
                         <option value="date-desc"><?php esc_html_e('Newest first', 'brikpanel'); ?></option>
                         <option value="date-asc"><?php esc_html_e('Oldest first', 'brikpanel'); ?></option>
@@ -981,6 +1008,8 @@ class Brikpanel_Products_List {
         $status   = sanitize_key($_POST['status'] ?? 'any');
         $category = intval($_POST['category'] ?? 0);
         $stock_filter = sanitize_key($_POST['stock_filter'] ?? '');
+        $product_type = sanitize_key($_POST['product_type'] ?? '');
+        $featured     = sanitize_key($_POST['featured'] ?? '');
         $sort     = sanitize_text_field($_POST['sort'] ?? 'date-desc');
 
         // Parse sort
@@ -1031,14 +1060,45 @@ class Brikpanel_Products_List {
             $args['s'] = $search;
         }
 
+        // Build tax_query incrementally so category + type + featured can
+        // co-exist; WP_Query ANDs the clauses together when relation is AND
+        // (the default with 2+ clauses).
+        $tax_query = [];
+
         if ($category > 0) {
-            $args['tax_query'] = [
-                [
-                    'taxonomy' => 'product_cat',
-                    'field'    => 'term_id',
-                    'terms'    => $category,
-                ],
+            $tax_query[] = [
+                'taxonomy' => 'product_cat',
+                'field'    => 'term_id',
+                'terms'    => $category,
             ];
+        }
+
+        if ($product_type !== '') {
+            $tax_query[] = [
+                'taxonomy' => 'product_type',
+                'field'    => 'slug',
+                'terms'    => [$product_type],
+            ];
+        }
+
+        if ($featured === 'yes') {
+            $tax_query[] = [
+                'taxonomy' => 'product_visibility',
+                'field'    => 'name',
+                'terms'    => ['featured'],
+                'operator' => 'IN',
+            ];
+        } elseif ($featured === 'no') {
+            $tax_query[] = [
+                'taxonomy' => 'product_visibility',
+                'field'    => 'name',
+                'terms'    => ['featured'],
+                'operator' => 'NOT IN',
+            ];
+        }
+
+        if (!empty($tax_query)) {
+            $args['tax_query'] = $tax_query;
         }
 
         // Stock filter via meta query

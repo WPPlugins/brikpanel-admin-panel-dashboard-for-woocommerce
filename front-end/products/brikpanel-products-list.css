@@ -1747,6 +1747,8 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-modal-check input[type="checkbox"] {
     width: 16px;
     height: 16px;
+    border: 1px solid #8a8a8a;
+    border-radius: 4px;
     accent-color: var(--primary);
     cursor: pointer;
 }
@@ -2347,6 +2349,12 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-qe-term-item input[type="checkbox"] {
     margin: 0;
     flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border: 1px solid #8a8a8a;
+    border-radius: 4px;
+    accent-color: var(--primary);
+    cursor: pointer;
 }
 .brikpanel-pl-qe-term-list-flat {
     display: flex;
