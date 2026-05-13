@@ -225,15 +225,14 @@ class Brikpanel_Dashboard {
     private function resolve_section_order( array $sections ) {
         $default = array_keys( $sections );
 
-        // Simple UI toggle: "WordPress widgets position" (top|bottom). When
-        // `top`, move the wp_widgets key in front of kpis so shop managers
-        // see their shortcut widgets without scrolling past analytics.
-        $wp_pos = get_option( 'brikpanel_dashboard_wp_widgets_position', 'bottom' );
-        $order  = $default;
-        if ( $wp_pos === 'top' ) {
-            $order = array_values( array_filter( $order, function ( $k ) { return $k !== 'wp_widgets'; } ) );
-            array_unshift( $order, 'wp_widgets' );
-        }
+        // Order comes from the Settings UI's reorderable picker (see
+        // brikpanel-dashboard-section-order.php). When nothing is persisted
+        // yet, that helper falls back to the legacy
+        // `brikpanel_dashboard_wp_widgets_position` toggle so installs
+        // upgrading from pre-reorder versions don't see wp_widgets jump.
+        $order = function_exists( 'brikpanel_dashboard_get_section_order' )
+            ? brikpanel_dashboard_get_section_order()
+            : $default;
 
         $order = apply_filters( 'brikpanel_dashboard_section_order', $order, $sections );
         if ( ! is_array( $order ) ) {
@@ -281,14 +280,27 @@ class Brikpanel_Dashboard {
                     <?php endif; ?>
                 </h1>
                 <div class="brikpanel-dash-filters">
-                    <button type="button" class="brikpanel-dash-copy-summary" id="brikpanel-copy-summary"
-                            title="<?php esc_attr_e( 'Generate a comprehensive Markdown summary of your store and copy it to the clipboard. Paste into ChatGPT/Claude/etc. for analysis.', 'brikpanel' ); ?>">
-                        <span class="brikpanel-dash-copy-icon" aria-hidden="true">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    <div class="brikpanel-dash-copy-wrap">
+                        <button type="button" class="brikpanel-dash-copy-summary" id="brikpanel-copy-summary">
+                            <span class="brikpanel-dash-copy-icon" aria-hidden="true">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            </span>
+                            <span class="brikpanel-dash-copy-label"><?php esc_html_e( 'Copy everything', 'brikpanel' ); ?></span>
+                            <span class="brikpanel-dash-copy-progress" aria-hidden="true"><span></span></span>
+                        </button>
+                        <span class="brikpanel-dash-copy-help" tabindex="0" role="button"
+                              aria-label="<?php esc_attr_e( 'What does “Copy everything” do?', 'brikpanel' ); ?>">
+                            <svg class="brikpanel-dash-copy-help-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                            <span class="brikpanel-dash-copy-help-tip" role="tooltip">
+                                <span class="brikpanel-dash-copy-help-title"><?php esc_html_e( 'Copy everything', 'brikpanel' ); ?></span>
+                                <span class="brikpanel-dash-copy-help-body"><?php esc_html_e( 'Bundles your store’s key data — KPIs, top products, recent orders, customers and settings — into a single Markdown report and copies it to your clipboard. Paste it into ChatGPT, Claude or any AI tool to get instant analysis, insights and recommendations about your store.', 'brikpanel' ); ?></span>
+                            </span>
                         </span>
-                        <span class="brikpanel-dash-copy-label"><?php esc_html_e( 'Copy everything', 'brikpanel' ); ?></span>
-                        <span class="brikpanel-dash-copy-progress" aria-hidden="true"><span></span></span>
-                    </button>
+                    </div>
                     <div class="brikpanel-dash-presets">
                         <button class="brikpanel-dash-preset active" data-range="today"><?php esc_html_e( 'Today', 'brikpanel' ); ?></button>
                         <button class="brikpanel-dash-preset" data-range="yesterday"><?php esc_html_e( 'Yesterday', 'brikpanel' ); ?></button>

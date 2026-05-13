@@ -1,14 +1,14 @@
-=== BrikPanel — WooCommerce Dashboard, Sales Report, Inventory Management & Bulk Editor ===
+=== BrikPanel — WooCommerce Dashboard, Sales Report, Google Sheets Sync, Inventory Management & Bulk Editor ===
 Contributors: brksoft
-Tags: woocommerce dashboard, woocommerce inventory management, bulk edit, order management, conversion tracking
+Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, customer analytics
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 2.8.6
+Stable tag: 2.9.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Free WooCommerce sales report dashboard, Shopify alternative: bulk editor, inventory management, customer analytics (LTV, RFM, cohort) & live visitors
+Free WooCommerce dashboard & sales report: Google Sheets sync, bulk editor, inventory management, customer analytics & live visitors
 
 == Description ==
 
@@ -21,7 +21,7 @@ Built by a developer who shipped 1000+ WooCommerce stores and got tired of every
 = Who is BrikPanel for? =
 
 * Store owners who want a **modern WooCommerce dashboard** with real numbers, not the slow built-in reports — and a **self-hosted WooCommerce analytics** solution instead of paying monthly fees to external SaaS tools
-* Stores using ATUM who want a lighter **ATUM alternative** built into a complete admin redesign
+* Stores that want a lighter **woocommerce inventory management** workspace built into a complete admin redesign
 * Anyone who needs to **bulk edit WooCommerce products** — including variations — without a premium plugin
 * Agencies handing off stores to non-technical clients who need a **simplified WooCommerce admin**
 * Shop owners migrating from Shopify who want a familiar, modern admin for their WooCommerce store — a free, self-hosted **Shopify alternative**
@@ -85,7 +85,7 @@ A real **woocommerce order management plugin**, not a reskin. Disable from setti
 
 = WooCommerce Product List Plugin — Built for People Who Actually Edit Products =
 
-The default WooCommerce product list is fine for browsing, painful for editing. BrikPanel ships a complete **woocommerce product list plugin** that fixes it.
+The default **WooCommerce product list** is fine for browsing, painful for editing. BrikPanel ships a complete **woocommerce product list plugin** that fixes it.
 
 * Thumbnail, name, SKU, regular/sale price, stock badge, category
 * **Publish status toggle** — flip draft ↔ published with one click, no reload
@@ -99,11 +99,11 @@ The default WooCommerce product list is fine for browsing, painful for editing. 
 
 A slide-in panel from any product row to edit name, SKU, regular/sale price, stock, and category — save without leaving the list. The **woocommerce quick edit** experience WooCommerce should have shipped years ago. Update **woocommerce quick edit price**, stock, or category in two clicks.
 
-= Bulk Edit WooCommerce Products — With Full Variation Support =
+= Bulk Edit WooCommerce Products with the Variation Editor — Full Variation Support =
 
 This is where BrikPanel pulls ahead of every other free **woocommerce bulk editor**. Most free plugins only handle simple products and only let you "increase price by X%". BrikPanel does much more — and does it for variable products too.
 
-* **WooCommerce bulk price** updates (regular and sale) — percentage, fixed amount, or absolute value, across the whole catalog or filtered by category
+* **WooCommerce bulk price update** (regular and sale) — percentage, fixed amount, or absolute value, across the whole catalog or filtered by category
 * **Bulk update WooCommerce products** stock quantities (in/out of stock, set quantity, add/subtract)
 * **WooCommerce bulk price by category** — pick a category, set a rule, every product updates
 * **WooCommerce bulk sale price** updates with a date range
@@ -111,7 +111,7 @@ This is where BrikPanel pulls ahead of every other free **woocommerce bulk edito
 
 Now the part nobody else does for free: **variation support**.
 
-* **WooCommerce variation price editor** — open any variable product and edit every variation in one modal
+* **WooCommerce variation editor** — open any variable product and edit every variation in one modal (regular price, sale price, stock, SKU)
 * **Bulk edit variation prices WooCommerce** — set the same price for all variations of an attribute (every "Red" variation, every "L" size), or apply a percentage rule
 * **Bulk update variation stock** — set or adjust the stock of every variation in one click
 * Attribute filter to narrow visible variations when a product has 50+ combinations
@@ -170,11 +170,22 @@ BrikPanel includes a complete **woocommerce inventory management** workspace. Th
 * Update stock inline from the quick edit sidebar, or bulk update across categories and variations
 * HPOS-enabled stores supported
 
-A free **woocommerce inventory management plugin** that covers the daily workflow without installing ATUM or another heavy stock control plugin.
+A free **woocommerce inventory management plugin** that covers the daily workflow without installing another heavy stock control plugin.
 
 = Custom Top Admin Bar & Notifications =
 
 A **Custom BrikPanel-styled top admin bar** replaces the default WordPress toolbar across the entire admin with a larger, e-commerce-focused notification bell and quick links — toggleable from settings. Notification sound, confetti animation and a top-right popup the moment a new completed order arrives, with no external services.
+
+= Google Sheets Sync — Real-Time WooCommerce Google Sheets Integration =
+
+BrikPanel ships a free **WooCommerce Google Sheets sync** — a fully native **WooCommerce to Google Sheets** integration that streams orders, customers and analytics into a Google Sheet you control. The free **GSheetConnector alternative** with no Zapier, no Make, no monthly fee.
+
+* **Real-time order sync** — every new WooCommerce order is appended within seconds, one row per line item so variations get their own columns. Free **woocommerce order sync to google sheets** with no external automation tool
+* **Scheduled WooCommerce Google Sheets export** — hourly, every 4h or daily catch-up; idempotent so re-runs never duplicate rows
+* **Analytics report snapshots** — Sales Summary, Daily KPIs, Top Products and Funnel tabs refreshed on an interval for pivots and dashboards in Sheets
+* **Customer + RFM snapshot** — chained to the nightly RFM recompute
+
+HPOS-compatible. A real **google sheets woocommerce sync** for stores that want orders, customers and analytics in Sheets without paying a monthly fee.
 
 = BrikMarket Marketplace Analytics =
 
@@ -197,10 +208,10 @@ A **developer hooks and filters system** for agencies — `brikpanel_after_produ
 
 Many store owners pay monthly subscriptions to external SaaS tools that do parts of what BrikPanel does for free.
 
-* **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, geographic data, customer LTV, RFM segmentation, and cohort retention without sending any data to a third-party service
-* A simpler **ATUM alternative** for stores that only used ATUM for daily stock work
-* A free alternative to Metorik for store owners who want analytics on their own server
-* **Shopify alternative for WooCommerce** — the clean, focused admin experience of Shopify, but your storefront, customer data, and orders stay on your own server
+* **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, geographic data, customer LTV, RFM, cohort retention without sending data to a third-party
+* A simpler inventory workspace for stores that only need stock-level visibility and bulk updates
+* A free Metorik alternative for owners who want analytics on their own server
+* **Shopify alternative for WooCommerce** — the clean admin experience of Shopify with your storefront, customer data and orders on your own server
 
 Your data stays on your server. No external account, no monthly fee, no premium upgrade path.
 
@@ -208,7 +219,7 @@ Your data stays on your server. No external account, no monthly fee, no premium 
 
 WooCommerce's built-in analytics are slow, refresh hourly, and have no live visitor tracking, no conversion funnel, no geographic data, no customer LTV / RFM / cohort reports, no Cmd+K order search, no quick edit sidebar, no variation bulk editor, no custom login, and no coupon manager. BrikPanel fixes every one of those gaps inside a single **free WooCommerce admin plugin** — built across 1000+ WooCommerce stores.
 
-== Performance & Compatibility ==
+== WooCommerce HPOS Compatibility & Performance ==
 
 * **Zero impact on storefront speed** — only loads inside wp-admin
 * **Hardened performance for low-resource hosting** — heavy queries are batched, cached and run through Action Scheduler so the dashboard, customer analytics and bulk editor stay responsive on shared hosting
@@ -250,7 +261,7 @@ Yes, for store owners who want to stay self-hosted. BrikPanel gives your WooComm
 
 = Is BrikPanel an ATUM alternative for inventory management? =
 
-For most stores, yes. BrikPanel includes complete **woocommerce inventory management** — stock levels, low stock badges, bulk stock updates, variation stock updates — all integrated into the same dashboard you use for sales and orders. If you only installed ATUM for daily stock work and never used its advanced supplier or purchase order features, BrikPanel is a much lighter **ATUM alternative**.
+For most stores, yes. BrikPanel includes complete **woocommerce inventory management** — stock levels, low stock badges, bulk stock updates, variation stock updates — all integrated into the same dashboard you use for sales and orders. If you only need daily stock work without advanced supplier or purchase order features, BrikPanel is a much lighter **ATUM alternative**.
 
 = How do I bulk edit WooCommerce products including variations? =
 
@@ -287,6 +298,22 @@ Yes. BrikPanel includes a **woocommerce live visitors** widget on the dashboard 
 = Does BrikPanel track WooCommerce conversion rate and conversion funnel? =
 
 Yes. BrikPanel includes a complete **woocommerce conversion tracking** system that records visitors, add-to-cart events, checkout starts, and completed orders. The dashboard shows your **woocommerce conversion funnel** as a four-step visual: Visitors → Add to Cart → Checkout → Orders, with the conversion percentage at every step.
+
+= Is there a free WooCommerce conversion tracking plugin built into BrikPanel? =
+
+Yes. BrikPanel ships a free **WooCommerce conversion tracking plugin** that records every visitor, add-to-cart, checkout start and completed order in your own database — no Google Analytics setup, no Hotjar, no monthly fee. The funnel and conversion-rate widgets on the dashboard are computed from this same dataset in real time.
+
+= How do I sync WooCommerce orders to Google Sheets for free? =
+
+Open **WooCommerce → BrikPanel → Google Sheets**, click "Connect Google account", pick or create a target spreadsheet, and toggle "Real-time order sync" on. Every new WooCommerce order is then appended to your Sheet within seconds, with one row per line item so variations land in their own columns. Status changes update the existing row in place. No Zapier, no Make, no monthly fee — a real **woocommerce google sheets sync** built into BrikPanel.
+
+= Does BrikPanel work as a free GSheetConnector or WPSyncSheets alternative? =
+
+Yes. BrikPanel includes a complete **WooCommerce to Google Sheets** integration in the free version — real-time order sync, scheduled bulk export, analytics snapshot tabs (Sales Summary, Daily KPIs, Top Products, Funnel) and a customer + RFM snapshot. All four flows ship free with no row limit, no premium tier, and OAuth-based authentication that requests minimum scopes only (`drive.file` — never full Drive access).
+
+= Is there a free WooCommerce variation editor for bulk price and stock updates? =
+
+Yes. BrikPanel includes a complete **WooCommerce variation editor** in the free version. Open any variable product, click "Edit Variations", and you can bulk update every variation's price, sale price, stock and SKU in one modal — with attribute filtering when a product has 50+ combinations. The same **woocommerce variation editor** also supports per-attribute rules ("set every Red variation to $X").
 
 = What makes BrikPanel different from the built-in WooCommerce analytics? =
 
@@ -338,6 +365,33 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 22. **Custom WP Login Page** — modern, branded login screen replacing the default WordPress login
 
 == Changelog ==
+
+= 2.9.2 (2026-05-13) =
+* New: Multisite network access rules — when BrikPanel is network-activated, every subsite admin used to inherit full visibility of the WooCommerce → BrikPanel settings tab; a new "BrikPanel Access" page under Network Admin → Settings now lets the Super Admin enforce a role allowlist (`brikpanel_network_access` site-option). When enforcement is on, only users whose role is in the allowlist see the settings tab, the BrikPanel sidebar menus, and can hit any `brikpanel_*` AJAX endpoint — gated centrally through `brikpanel_user_can_access()` so a single check applies across surfaces and the `administrator` role can never be removed from the allowlist (defense-in-depth)
+* New: **Delete individual variations** from inside the BrikPanel product editor — every row in the variation table now has a per-row trash button with an in-place confirmation, and the deletion is finalized when the parent product is saved. Combined with the existing **Generate variations** button this closes the last gap users hit when migrating away from the default WooCommerce variations tab. Works on both brand-new variable products and existing ones with attribute combinations already generated
+* New: Unsaved-changes guard on the product editor — clicking the top-left "Back to Products" arrow (or closing the tab / reloading) while any field is dirty now triggers the browser's native `beforeunload` confirmation instead of silently discarding edits. Dirty state is tracked on every input / textarea / select / contenteditable inside the editor body
+* New: Quick-edit drawer **featured product star** — the slide-in quick edit panel from the products list now exposes the same featured-product star that lives in the row and the full product editor, so a product can be flipped in/out of WooCommerce's featured pool without opening either screen. Backed by the same `brikpanel_toggle_featured` AJAX endpoint as the row icon; row + drawer star sync via a shared `applyQeFeaturedState()` so toggling either surface updates the other instantly. Works for both simple and variable products
+* New: Optional advanced coupon restriction fields — the slide-over coupon editor stays minimal by default, but six WC-native restriction fields can now be enabled individually under WooCommerce → Settings → BrikPanel → Coupons: **Products**, **Exclude products**, **Product categories**, **Exclude categories**, **Allowed billing emails** and **Limit usage to X items**. Each toggle is checked both on the editor render side AND inside the AJAX save handler so a hostile payload cannot write to a field that an admin has not enabled. Closes the migration gap reported by users moving from heavy WC coupon workflows
+* New: Drag-free **dashboard section ordering** — the existing "Visible dashboard sections" multiselect is now an ordered list with per-row visibility checkbox and up/down arrow buttons (same pattern as the product editor section ordering), so dashboard cards can be both hidden and reordered without touching the drag-and-drop API. Order persists as `brikpanel_dashboard_section_order` JSON, and the dashboard renderer resolves the final order through a `brikpanel_dashboard_section_order` filter so developers can override programmatically
+* New: "Copy everything" help tooltip — the previously-cryptic dashboard "Copy everything" button now ships with a question-mark icon next to it whose hover/focus tooltip explains exactly what it does: bundles every dashboard metric (KPIs, top products, recent orders, customers, settings) into a single Markdown report and copies it to the clipboard, ready to paste into ChatGPT / Claude for instant store analysis. CSS-only popover, repositions right-aligned on screens under 900px
+* New: **Google Sheets** integration ships with a "Beta" badge on its menu item and page header, and can now be fully disabled from WooCommerce → Settings → BrikPanel → "Google Sheets integration" with a single checkbox (`brikpanel_gs_module_enabled`, default on). When disabled, no admin page, no sync classes, no OAuth handlers and no `woocommerce_new_order` listener are registered — zero overhead on stores that do not use the connector
+* Fix: Third-party **brand / taxonomy columns** in the products list now render as comma-separated, locale-aware brand labels instead of dumping the raw array (`Array` or `["Brand1","Brand2"]`). The ASE bridge routes any column whose source is a taxonomy through `get_the_terms()` + `sanitize_term_field()` + `wp_get_list_item_separator()` before output, with per-term escaping — fixes brand columns added by WooCommerce Brands, Perfect WooCommerce Brands, YITH Brands and any plugin that registers a taxonomy column on the products list
+* Fix: Variable products created through the BrikPanel editor sometimes lost their variation selector on the storefront (notably reported on stores running the Blocksy Pro theme). Root cause: an in-flight `save_post` hook reloaded the parent product through WC's poisoned factory cache and silently flipped the `product_type` term back to "simple". `save_variations()` now reasserts the `variable` term with `wp_set_object_terms()`, clears WC's per-product `_type_` cache via `WC_Cache_Helper::get_cache_prefix()`, calls `clean_post_cache()`, and finally calls `WC_Product_Variable::sync()` on a freshly-instantiated parent so the frontend always recognizes the product as variable
+
+= 2.9.1 (2026-05-12) =
+* Critical fix: Google Sheets sync handlers were registered only inside the `is_admin()` gate, so Action Scheduler workers (WP-Cron / CLI) and the front-end `woocommerce_new_order` hook never saw them — real-time sync silently dropped new orders and bulk export failed with "no callbacks registered". Bootstrap now loads outside the admin gate (same pattern as BrikControl); admin menu / AJAX endpoints still self-gate to admin context
+* Critical fix: "Sync now" was queueing an Action Scheduler job and returning immediately, leaving the user with no progress, no row count, and no completion signal. Now runs inline with a spinner, sticky "Syncing…" toast, and a final success toast reporting actual rows + duration. Bulk export still paginates in the background via Action Scheduler when more rows remain
+* New: "Reset & re-push everything" button on the Orders tab — clears the `_brikpanel_gs_synced_at` flag from every order so the next Sync re-pushes the full history to the currently configured tab. Useful when renaming the target tab so the old history appears in the new tab
+* New: switching the target spreadsheet now automatically resets sync state — every order is re-pushed to the new sheet on the next sync (was: silently kept the old "synced" flags so new sheet stayed empty)
+* Improvement: Sync now feedback is data-driven — when nothing new was synced, the toast explains "every order is already marked synced" and points to the Reset button instead of returning silent zero
+* Improvement: Reports / Customers / Orders sync handlers return structured stats (`rows`, `orders`, `more`) so manual sync can report exact numbers and the JS UI can refresh the "Last successful sync" stamp inline without a page reload
+* Improvement: `ensure_tab` now detects pre-seeded empty tabs (created via the "Create new spreadsheet" flow) and writes their header on first sync instead of leaving them headerless. Existing tabs with non-empty headers are never overwritten
+* Improvement: Reports analytics helpers (`brikpanel_get_total_revenue`, `brikpanel_get_visitor_count`, etc.) are now explicitly loaded by the reports-sync handler, so Sales Summary / Daily KPIs / Top Products / Funnel tabs work when running inside Action Scheduler workers (previously silently emitted zero rows)
+* Improvement: Token refresh stays robust when `expires_at` has already lapsed — the lazy refresh path runs synchronously through the brksoft.com proxy and surfaces auth errors clearly
+
+= 2.9.0 (2026-05-12) =
+* New: **Google Sheets integration** — a fully native, one-click connector that streams BrikPanel data into a Google Sheet of your choice. Four flows ship in V1: (1) **Real-time order sync** — every new WooCommerce order is appended to a dedicated tab within seconds, with one row per line item so variations get their own row and attribute columns; status changes update the existing row in place via stored row indices kept in order meta. (2) **Scheduled bulk export** — Action Scheduler-backed hourly/4h/daily job that catches up historical orders matching a configurable date range and status set; same idempotency guarantee, so manually re-running "Sync now" never duplicates rows. (3) **Analytics report snapshots** — four overwrite-mode tabs (Sales Summary, Daily KPIs, Top Products, Funnel) are refreshed on an interval, exposing total-sales, conversion, AOV, refund/conversion rates and the visitor → checkout funnel directly in Sheets for formulas and pivots. (4) **Customer + RFM snapshot** — chained to the nightly RFM recompute so the segments tab refreshes the moment the metrics table does. Authentication uses an OAuth proxy that BrikPanel hosts on brksoft.com (PKCE-protected handoff token, never sends the auth code through the browser URL); the plugin stores only encrypted access/refresh tokens locally (sodium_crypto_secretbox keyed off AUTH_KEY + SECURE_AUTH_KEY) and requests minimum scopes — `spreadsheets` + `drive.file` (NOT full Drive). HPOS-compatible queries throughout, custom error log with bearer/token redaction, exponential backoff on 429/5xx, and full re-pin into the modern sidebar. Top-level menu page (Google Sheets) under WooCommerce → BrikPanel
+* Developer: New WP-CLI-compatible Sheets API client (`Brikpanel_Sheets_Client`) using `wp_remote_*` with built-in 401-refresh, 429 exponential backoff, and 403 rateLimitExceeded handling — no Composer dependency added. Reusable foundation for the planned Google Ads integration in 3.0
 
 = 2.8.6 (2026-05-11) =
 * New: Featured product star — a new opt-in setting adds a clickable star next to the status dropdown in the simplified product editor and at the start of every row in the products list, so any product can be flipped in or out of WooCommerce's featured pool without opening the full editor. Backed by WC's native `featured` term on the `product_visibility` taxonomy (single source of truth shared with storefront shortcodes and "featured" widgets), with optimistic UI and a dedicated `brikpanel_toggle_featured` AJAX endpoint. Off by default so existing installs are unchanged

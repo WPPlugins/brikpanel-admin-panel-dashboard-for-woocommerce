@@ -170,6 +170,7 @@
 .brikpanel-pe-var-step h3{font-size:.875rem;font-weight:600;margin:0 0 .75rem;color:var(--pe-text)}
 .brikpanel-pe-var-step-header{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem}
 .brikpanel-pe-var-step-header h3{margin:0}
+.brikpanel-pe-var-step-header .brikpanel-pe-var-forward{margin-left:auto}
 
 /* Template Cards — 2 cards side by side */
 .brikpanel-pe-var-templates{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
@@ -296,6 +297,11 @@
 .brikpanel-pe-var-table .var-expand-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid var(--pe-border);border-radius:4px;background:#fff;color:var(--pe-text-secondary);cursor:pointer;transition:background .15s ease,transform .15s ease}
 .brikpanel-pe-var-table .var-expand-btn:hover{background:#f7f7f7;color:var(--pe-text)}
 .brikpanel-pe-var-table .var-expand-btn.open{transform:rotate(180deg);background:#f0f0f0}
+/* Per-row variation delete button — last column, monochrome until hover */
+.brikpanel-pe-var-table .var-delete-col{width:32px}
+.brikpanel-pe-var-table .var-delete-cell{width:32px;padding:.5rem .25rem;vertical-align:middle;text-align:center}
+.brikpanel-pe-var-table .var-delete-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--pe-border);border-radius:4px;background:#fff;color:var(--pe-text-muted);cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.brikpanel-pe-var-table .var-delete-btn:hover{background:#fce4e4;color:var(--pe-error,#d72c0d);border-color:#f1b0b0}
 .brikpanel-pe-var-table tr.var-extras-row>td{padding:0;background:#fafafa;border-top:none}
 .brikpanel-pe-var-table tr.var-main-row.has-extra{border-bottom:none}
 .brikpanel-pe-var-extras{padding:1rem 1.25rem;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:.875rem;color:var(--pe-text)}

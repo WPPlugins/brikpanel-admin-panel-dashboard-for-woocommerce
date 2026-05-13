@@ -1,0 +1,246 @@
+<?php
+/**
+ * BrikPanel — Sheets OAuth proxy handshake.
+ *
+ * Implements the plugin-side of the proxy OAuth flow described in the plan:
+ *
+ *   1. ajax_start() generates state + PKCE verifier, stashes them in a
+ *      short-lived transient, and returns the authorize URL pointing at the
+ *      brksoft.com /oauth/start proxy endpoint.
+ *   2. The browser visits brksoft.com → Google consent → brksoft.com /callback
+ *      → 302 back to admin.php?page=brikpanel-google-sheets&brikpanel_oauth_return=<handoff>&state=<state>.
+ *   3. handle_return() (admin_init) sees the return params, validates state
+ *      against the transient, POSTs to brksoft.com /oauth/redeem with the
+ *      handoff token + site_url + code_verifier, persists the returned tokens
+ *      via Brikpanel_Sheets_Tokens, then redirects to a clean URL.
+ *
+ * @package BrikPanel
+ * @since   2.9.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Brikpanel_Sheets_OAuth {
+
+	const STATE_TRANSIENT_PREFIX = 'bp_gs_state_';
+	const STATE_TTL              = 600; // 10 minutes
+	const NONCE_ACTION           = 'brikpanel_gs_nonce';
+	const RETURN_PARAM           = 'brikpanel_oauth_return';
+
+	/**
+	 * Scopes requested at consent.
+	 *
+	 * - spreadsheets: read/write Sheets values + metadata.
+	 * - drive.file:   create files + access ones the user explicitly picks
+	 *                 (NOT full Drive — required for "Create new" + URL paste).
+	 * - openid email: surface the connected email on the settings UI.
+	 */
+	const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file openid email';
+
+	public function __construct() {
+		add_action( 'wp_ajax_brikpanel_gs_oauth_start',      [ $this, 'ajax_start' ] );
+		add_action( 'wp_ajax_brikpanel_gs_oauth_disconnect', [ $this, 'ajax_disconnect' ] );
+		add_action( 'admin_init',                            [ $this, 'handle_return' ] );
+	}
+
+	// =========================================================================
+	// AJAX — generate authorize URL
+	// =========================================================================
+
+	public function ajax_start() {
+		check_ajax_referer( self::NONCE_ACTION, '_ajax_nonce' );
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'brikpanel' ) ], 403 );
+		}
+
+		$state    = bin2hex( random_bytes( 16 ) );
+		$verifier = self::base64url( random_bytes( 32 ) );
+		$challenge = self::base64url( hash( 'sha256', $verifier, true ) );
+
+		$return_url = admin_url( 'admin.php?page=brikpanel-google-sheets' );
+
+		set_transient(
+			self::STATE_TRANSIENT_PREFIX . hash( 'sha256', $state ),
+			[
+				'verifier'   => $verifier,
+				'return_url' => $return_url,
+				'user_id'    => get_current_user_id(),
+				'created_at' => time(),
+			],
+			self::STATE_TTL
+		);
+
+		$payload = [
+			'return_url'            => $return_url,
+			'state'                 => $state,
+			'code_challenge'        => $challenge,
+			'code_challenge_method' => 'S256',
+			'site_url'              => home_url(),
+			'scope'                 => self::SCOPES,
+		];
+
+		$resp = wp_remote_post( BRIKPANEL_GS_PROXY_BASE . '/oauth/start', [
+			'timeout'   => 20,
+			'sslverify' => true,
+			'headers'   => [ 'Content-Type' => 'application/json', 'Accept' => 'application/json' ],
+			'body'      => wp_json_encode( $payload ),
+		] );
+
+		if ( is_wp_error( $resp ) ) {
+			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/start', $resp );
+			wp_send_json_error( [ 'message' => __( 'Could not reach the BrikPanel proxy. Please try again in a moment.', 'brikpanel' ) ], 502 );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
+		if ( $code !== 200 || empty( $body['authorize_url'] ) ) {
+			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/start', $resp, $code );
+			$message = is_array( $body ) && ! empty( $body['message'] )
+				? (string) $body['message']
+				: __( 'Could not start OAuth: proxy returned an error.', 'brikpanel' );
+			wp_send_json_error( [ 'message' => $message ], 502 );
+		}
+
+		wp_send_json_success( [ 'authorize_url' => (string) $body['authorize_url'] ] );
+	}
+
+	// =========================================================================
+	// AJAX — disconnect
+	// =========================================================================
+
+	public function ajax_disconnect() {
+		check_ajax_referer( self::NONCE_ACTION, '_ajax_nonce' );
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'brikpanel' ) ], 403 );
+		}
+
+		// Best-effort proxy revoke (does not need to succeed for local cleanup).
+		$tokens_desc = Brikpanel_Sheets_Tokens::describe();
+		if ( $tokens_desc['connected'] ) {
+			wp_remote_post( BRIKPANEL_GS_PROXY_BASE . '/oauth/revoke', [
+				'timeout'   => 8,
+				'sslverify' => true,
+				'headers'   => [ 'Content-Type' => 'application/json' ],
+				'body'      => wp_json_encode( [ 'site_url' => home_url() ] ),
+			] );
+		}
+
+		Brikpanel_Sheets_Tokens::clear();
+		wp_send_json_success( [ 'message' => __( 'Disconnected.', 'brikpanel' ) ] );
+	}
+
+	// =========================================================================
+	// Return handler (admin_init)
+	// =========================================================================
+
+	public function handle_return() {
+		if ( ! isset( $_GET[ self::RETURN_PARAM ] ) || ! isset( $_GET['state'] ) ) {
+			return;
+		}
+		if ( ! is_admin() ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		$state   = sanitize_text_field( wp_unslash( $_GET['state'] ) );
+		$handoff = sanitize_text_field( wp_unslash( $_GET[ self::RETURN_PARAM ] ) );
+
+		// Optional: an `?brikpanel_oauth_error=...` short-circuit so the proxy
+		// can bubble user-facing errors (e.g. consent denied) back without
+		// going through the redeem step.
+		if ( isset( $_GET['brikpanel_oauth_error'] ) ) {
+			$err = sanitize_text_field( wp_unslash( $_GET['brikpanel_oauth_error'] ) );
+			Brikpanel_Sheets_Logger::log( 'oauth', 'Proxy reported error during consent: ' . $err );
+			$this->finish_with_notice( 'error', $err );
+		}
+
+		$trans_key = self::STATE_TRANSIENT_PREFIX . hash( 'sha256', $state );
+		$stash     = get_transient( $trans_key );
+		if ( ! is_array( $stash ) || empty( $stash['verifier'] ) ) {
+			Brikpanel_Sheets_Logger::log( 'oauth', 'OAuth return with unknown / expired state.' );
+			$this->finish_with_notice( 'error', __( 'OAuth session expired. Please try connecting again.', 'brikpanel' ) );
+		}
+		// Single-use state.
+		delete_transient( $trans_key );
+
+		// User identity binding — refuse to apply tokens for a different user.
+		if ( (int) ( $stash['user_id'] ?? 0 ) !== get_current_user_id() ) {
+			Brikpanel_Sheets_Logger::log( 'oauth', 'OAuth return user mismatch.' );
+			$this->finish_with_notice( 'error', __( 'OAuth callback was for a different user. Aborted.', 'brikpanel' ) );
+		}
+
+		$resp = wp_remote_post( BRIKPANEL_GS_PROXY_BASE . '/oauth/redeem', [
+			'timeout'   => 20,
+			'sslverify' => true,
+			'headers'   => [ 'Content-Type' => 'application/json', 'Accept' => 'application/json' ],
+			'body'      => wp_json_encode( [
+				'handoff_token' => $handoff,
+				'site_url'      => home_url(),
+				'code_verifier' => $stash['verifier'],
+			] ),
+		] );
+
+		if ( is_wp_error( $resp ) ) {
+			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/redeem', $resp );
+			$this->finish_with_notice( 'error', __( 'Could not reach the BrikPanel proxy.', 'brikpanel' ) );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
+		if ( $code !== 200 || empty( $body['access_token'] ) ) {
+			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/redeem', $resp, $code );
+			$this->finish_with_notice( 'error', __( 'OAuth redemption failed. Please try connecting again.', 'brikpanel' ) );
+		}
+
+		$ok = Brikpanel_Sheets_Tokens::save( [
+			'access_token'    => (string) $body['access_token'],
+			'refresh_token'   => (string) ( $body['refresh_token'] ?? '' ),
+			'expires_in'      => (int) ( $body['expires_in'] ?? 3600 ),
+			'scope'           => (string) ( $body['scope'] ?? '' ),
+			'token_type'      => (string) ( $body['token_type'] ?? 'Bearer' ),
+			'connected_email' => (string) ( $body['email'] ?? '' ),
+		] );
+
+		if ( ! $ok ) {
+			$this->finish_with_notice( 'error', __( 'Could not save tokens. Please try again.', 'brikpanel' ) );
+		}
+
+		$this->finish_with_notice( 'success', __( 'Google Sheets connected.', 'brikpanel' ) );
+	}
+
+	// =========================================================================
+	// Helpers
+	// =========================================================================
+
+	/**
+	 * Redirect back to the settings page with a query flag the JS picks up
+	 * to surface a toast. Exits the request.
+	 *
+	 * @param string $tone    success|error
+	 * @param string $message
+	 */
+	private function finish_with_notice( $tone, $message ) {
+		$url = add_query_arg(
+			[
+				'page'                  => 'brikpanel-google-sheets',
+				'brikpanel_oauth_flash' => $tone,
+				'brikpanel_msg'         => rawurlencode( $message ),
+			],
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
+	 * URL-safe Base64 without padding (per RFC 4648 §5 / PKCE spec).
+	 *
+	 * @param string $bin
+	 * @return string
+	 */
+	public static function base64url( $bin ) {
+		return rtrim( strtr( base64_encode( $bin ), '+/', '-_' ), '=' );
+	}
+}

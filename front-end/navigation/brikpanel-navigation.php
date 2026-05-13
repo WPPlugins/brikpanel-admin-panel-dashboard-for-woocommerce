@@ -231,6 +231,7 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 				// sit directly under Products in the sidebar.
 				$menu = brikpanel_move_item_after( $menu, 'brikpanel-segments', 'edit.php?post_type=product' );
 				$menu = brikpanel_move_item_after( $menu, 'brikpanel-customer-analytics', 'brikpanel-segments' );
+				$menu = brikpanel_move_item_after( $menu, 'brikpanel-google-sheets', 'brikpanel-customer-analytics' );
 			}
 
 			// Apply user-defined sidebar customization (reorder / hide / inject
@@ -438,6 +439,7 @@ function brikpanel_get_navigation_items( $submenu_as_parent = true ) {
 			'edit.php?post_type=product' => 'products',
 			'brikpanel-segments' => 'payments',
 			'brikpanel-customer-analytics' => 'credit-card',
+			'brikpanel-google-sheets' => 'google-sheets',
 			'brikpanel-vendors' => 'invoice',
 			'wf_woocommerce_packing_list' => 'invoice',
 			'admin.php?page=wc-settings&tab=checkout' => 'payments',

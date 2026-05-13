@@ -558,7 +558,13 @@ class Brikpanel_Product_Editor {
 
                             <!-- Step 1: Template Selection -->
                             <div class="brikpanel-pe-var-step" data-step="1">
-                                <h3><?php esc_html_e('Choose variation type', 'brikpanel'); ?></h3>
+                                <div class="brikpanel-pe-var-step-header">
+                                    <h3><?php esc_html_e('Choose variation type', 'brikpanel'); ?></h3>
+                                    <button type="button" class="brikpanel-pe-btn-text brikpanel-pe-var-forward" id="bpe-var-forward-1" style="display:none">
+                                        <?php esc_html_e('Forward', 'brikpanel'); ?>
+                                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    </button>
+                                </div>
                                 <div class="brikpanel-pe-var-templates">
                                     <div class="brikpanel-pe-var-template" data-template="size-color">
                                         <div class="brikpanel-pe-var-template-icon">
@@ -585,6 +591,10 @@ class Brikpanel_Product_Editor {
                                         <?php esc_html_e('Back', 'brikpanel'); ?>
                                     </button>
                                     <h3><?php esc_html_e('Enter values', 'brikpanel'); ?></h3>
+                                    <button type="button" class="brikpanel-pe-btn-text brikpanel-pe-var-forward" id="bpe-var-forward-2" style="display:none">
+                                        <?php esc_html_e('Forward', 'brikpanel'); ?>
+                                        <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    </button>
                                 </div>
                                 <div id="bpe-var-attributes"></div>
                                 <button type="button" class="brikpanel-pe-btn primary" id="bpe-generate-vars"><?php esc_html_e('Generate variations', 'brikpanel'); ?></button>
@@ -636,6 +646,7 @@ class Brikpanel_Product_Editor {
                                                 <?php if ($bp_vendor_field_on) : ?><th class="bpe-var-vendor-th"><?php esc_html_e('Vendor', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('SKU', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Image', 'brikpanel'); ?></th>
+                                                <th class="var-delete-col" aria-hidden="true"></th>
                                             </tr>
                                         </thead>
                                         <tbody id="bpe-var-table-body"></tbody>
@@ -3504,8 +3515,30 @@ class Brikpanel_Product_Editor {
             }
         }
 
-        // Sync variable product data
-        WC_Product_Variable::sync($product->get_id());
+        // Force the `product_type` term back to `variable`. WC's
+        // update_version_and_type() writes the term from $product->get_type()
+        // during parent save() above — when the parent was just promoted
+        // from simple (the editor flips it inside ajax_save_product, not the
+        // user re-loading the form), an in-flight save_post listener can
+        // reload the product through wc_get_product() (factory → cached
+        // `simple` type) and the next ->save() flips the term back to
+        // simple. The variations stay on disk but the storefront treats the
+        // parent as a simple product and no variation selector renders.
+        // Clear the WC type cache first so subsequent reads pick up the
+        // restored term, then pass the in-memory instance into ::sync() so
+        // it doesn't re-hit the (still-poisoned) factory cache itself.
+        $product_id = $product->get_id();
+        wp_set_object_terms($product_id, 'variable', 'product_type', false);
+        wp_cache_delete(
+            WC_Cache_Helper::get_cache_prefix('product_' . $product_id) . '_type_' . $product_id,
+            'products'
+        );
+        clean_post_cache($product_id);
+
+        $variable_for_sync = $product instanceof WC_Product_Variable
+            ? $product
+            : new WC_Product_Variable($product_id);
+        WC_Product_Variable::sync($variable_for_sync);
     }
 
     // =========================================================================

@@ -461,6 +461,16 @@
             toggleFeatured($(this));
         });
 
+        // Quick-edit drawer featured star. Same backend and optimistic
+        // contract as the row star — flips locally, calls the shared
+        // toggle endpoint, and reverts on failure. Both stars (row +
+        // drawer) read from state.products.is_featured, so a successful
+        // toggle from either surface propagates to the other on next render.
+        $(document).on('click', '#bpl-qe-featured-star', function (e) {
+            e.preventDefault();
+            toggleQeFeatured($(this));
+        });
+
         // Keyboard shortcut: Escape to close drawer
         $(document).on('keydown', function (e) {
             if (e.key === 'Escape' && $('#bpl-drawer').hasClass('open')) {
@@ -1479,6 +1489,14 @@
         $('#bpl-qe-sku').val(product.sku || '');
         $('#bpl-qe-status').val(product.status);
 
+        // Featured star — gated by the same opt-in setting as the row star;
+        // when the option is off the button isn't rendered at all.
+        var $qeStar = $('#bpl-qe-featured-star');
+        if ($qeStar.length) {
+            $qeStar.data('id', product.id).attr('data-id', product.id);
+            applyQeFeaturedState($qeStar, !!product.is_featured);
+        }
+
         // Sync category / tag checkboxes with current selection
         var catIdSet = {};
         (product.category_ids || []).forEach(function (cid) { catIdSet[String(cid)] = true; });
@@ -1940,6 +1958,73 @@
             : (PL.i18n.mark_featured || 'Mark as featured');
         $btn.attr('title', label);
         $btn.find('svg').attr('fill', on ? 'currentColor' : 'none');
+    }
+
+    /**
+     * Quick-edit drawer counterpart of toggleFeatured. Hits the same
+     * brikpanel_toggle_featured endpoint, then mirrors the result onto the
+     * matching row's star (if rendered) and into state.products so the next
+     * fetchProducts/refreshRow keeps both surfaces consistent.
+     */
+    function toggleQeFeatured($btn) {
+        if ($btn.prop('disabled')) return;
+        var id = parseInt($btn.data('id') || $btn.attr('data-id'), 10);
+        if (!id) return;
+
+        var wasOn = $btn.hasClass('is-on');
+        var willBe = !wasOn;
+
+        $btn.prop('disabled', true);
+        applyQeFeaturedState($btn, willBe);
+
+        $.ajax({
+            url: PL.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'brikpanel_toggle_featured',
+                security: PL.nonce,
+                product_id: id
+            },
+            success: function (res) {
+                $btn.prop('disabled', false);
+                if (res.success) {
+                    var nowOn = !!res.data.is_featured;
+                    applyQeFeaturedState($btn, nowOn);
+                    for (var i = 0; i < state.products.length; i++) {
+                        if (state.products[i].id === id) {
+                            state.products[i].is_featured = nowOn;
+                            break;
+                        }
+                    }
+                    // Mirror the change onto the row star so both surfaces
+                    // stay in lockstep without waiting for a refetch.
+                    var $rowStar = $('.brikpanel-pl-featured-star[data-id="' + id + '"]');
+                    if ($rowStar.length) {
+                        applyFeaturedStarState($rowStar, nowOn);
+                    }
+                    showToast(res.data.message, 'success');
+                } else {
+                    applyQeFeaturedState($btn, wasOn);
+                    showToast((res.data && res.data.message) || PL.i18n.error, 'error');
+                }
+            },
+            error: function () {
+                $btn.prop('disabled', false);
+                applyQeFeaturedState($btn, wasOn);
+                showToast(PL.i18n.error, 'error');
+            }
+        });
+    }
+
+    function applyQeFeaturedState($btn, on) {
+        $btn.toggleClass('is-on', !!on);
+        $btn.attr('aria-pressed', on ? 'true' : 'false');
+        var label = on
+            ? (PL.i18n.unmark_featured || 'Featured — click to remove')
+            : (PL.i18n.mark_featured || 'Mark as featured');
+        $btn.attr('title', label);
+        $btn.find('svg').attr('fill', on ? 'currentColor' : 'none');
+        $btn.find('.screen-reader-text').text(label);
     }
 
     // =========================================================================

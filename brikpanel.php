@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 2.8.6
+ * Version: 2.9.2
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,10 +23,19 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.8.6');
+define('BRIKPANEL_VERSION', '2.9.2');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
+
+// =============================================================================
+// NETWORK ACCESS RULES (multisite-only Super Admin gate)
+//
+// Loaded *before* the WooCommerce dependency guard below so the Network Admin
+// settings page stays reachable even on networks whose main site does not
+// have WooCommerce active. The module is a no-op on single-site installs.
+// =============================================================================
+require_once BRIKPANEL_PATH . 'includes/brikpanel-network-access.php';
 
 // =============================================================================
 // WOOCOMMERCE DEPENDENCY GUARD (multisite-critical)
@@ -193,6 +202,7 @@ function brikpanel_init_admin() {
     // Front-end files (for admin)
     require_once BRIKPANEL_PATH . 'includes/brikpanel-cache-clear.php';
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.php';
+    require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard-section-order.php';
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard-topbar.php';
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
         require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
@@ -414,6 +424,18 @@ require_once BRIKPANEL_PATH . 'includes/cron/customer-analytics-jobs.php';
 // WP-Cron / CLI). Admin menu + AJAX hooks self-gate to admin context.
 // =============================================================================
 require_once BRIKPANEL_PATH . 'front-end/brikcontrol/brikpanel-brikcontrol.php';
+
+// =============================================================================
+// GOOGLE SHEETS — must load outside is_admin so:
+//   1. Action Scheduler workers (WP-Cron / CLI context) can resolve the sync
+//      handlers (real-time order flush, bulk export, reports snapshot,
+//      customers snapshot).
+//   2. The `woocommerce_new_order` hook fires inside a non-admin checkout
+//      request — the order-sync class must be instantiated by then or new
+//      orders silently bypass the realtime queue.
+// Admin menu, asset enqueue, AJAX endpoints all self-gate to admin context.
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/google-sheets/brikpanel-google-sheets.php';
 
 // =============================================================================
 // STORE SUMMARY (on-demand Markdown digest, triggered from dashboard "Copy

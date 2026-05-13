@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d8'
+        BRIKPANEL_VERSION . '.d9'
     );
 
     // Dashboard scripts
@@ -662,14 +662,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.7'
+            BRIKPANEL_VERSION . '.8'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery', 'jquery-ui-sortable'],
-            BRIKPANEL_VERSION . '.9',
+            BRIKPANEL_VERSION . '.10',
             true
         );
 
@@ -1080,14 +1080,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.1'
+            BRIKPANEL_VERSION . '.4'
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.1',
+            BRIKPANEL_VERSION . '.4',
             true
         );
 
@@ -1147,6 +1147,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'schedule_hint'    => __('Optional — leave empty to keep the sale active indefinitely.', 'brikpanel'),
                 'size'             => __('Size', 'brikpanel'),
                 'color'            => __('Color', 'brikpanel'),
+                'delete_variation' => __('Delete variation', 'brikpanel'),
+                'confirm_delete_variation' => __('Delete this variation? This change is applied when you save the product.', 'brikpanel'),
             ],
         ]);
     }
@@ -1169,10 +1171,11 @@ function brikpanel_enqueue_woo_assets($hook) {
         );
 
         wp_localize_script('brikpanel_coupons_scripts', 'brikpanelCP', [
-            'ajax_url'  => admin_url('admin-ajax.php'),
-            'nonce'     => wp_create_nonce('brikpanel_coupons_nonce'),
-            'currency'  => get_woocommerce_currency_symbol(),
-            'per_page'  => 20,
+            'ajax_url'        => admin_url('admin-ajax.php'),
+            'nonce'           => wp_create_nonce('brikpanel_coupons_nonce'),
+            'currency'        => get_woocommerce_currency_symbol(),
+            'per_page'        => 20,
+            'enabled_fields'  => class_exists('Brikpanel_Coupons') ? Brikpanel_Coupons::enabled_fields() : [],
             'i18n'      => [
                 'no_coupons'              => __('No coupons found.', 'brikpanel'),
                 'error'                   => __('An error occurred. Please try again.', 'brikpanel'),
@@ -1206,6 +1209,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'type_percent'            => __('Percentage', 'brikpanel'),
                 'type_fixed_cart'         => __('Fixed cart', 'brikpanel'),
                 'type_fixed_product'      => __('Fixed product', 'brikpanel'),
+                'no_results'              => __('No matches found.', 'brikpanel'),
+                'remove'                  => __('Remove', 'brikpanel'),
             ],
         ]);
     }

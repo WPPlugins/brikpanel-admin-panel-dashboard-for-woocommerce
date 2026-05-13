@@ -1348,6 +1348,13 @@
 /* =========================================================================
    COPY EVERYTHING BUTTON (store summary)
    ========================================================================= */
+.brikpanel-dash-copy-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
 .brikpanel-dash-copy-summary {
     position: relative;
     display: inline-flex;
@@ -1368,6 +1375,114 @@
     white-space: nowrap;
     -webkit-appearance: none;
     appearance: none;
+}
+
+/* Help icon — sits next to the Copy everything button */
+.brikpanel-dash-copy-help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    color: var(--bp-text-muted, #8a8a8a);
+    border-radius: 50%;
+    cursor: help;
+    transition: color 0.15s ease, background 0.15s ease;
+    outline: none;
+}
+
+.brikpanel-dash-copy-help:hover,
+.brikpanel-dash-copy-help:focus-visible {
+    color: var(--bp-text, #303030);
+    background: rgba(48,48,48,0.08);
+}
+
+.brikpanel-dash-copy-help:focus-visible {
+    box-shadow: 0 0 0 2px var(--bp-primary, #303030);
+}
+
+.brikpanel-dash-copy-help-icon {
+    display: block;
+    pointer-events: none;
+}
+
+.brikpanel-dash-copy-help-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    z-index: 100;
+    display: block;
+    width: max-content;
+    max-width: 280px;
+    padding: 0.625rem 0.75rem;
+    background: #303030;
+    color: #fff;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+}
+
+/* Arrow */
+.brikpanel-dash-copy-help-tip::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 8px;
+    height: 8px;
+    background: #303030;
+    border-radius: 1px;
+}
+
+.brikpanel-dash-copy-help:hover .brikpanel-dash-copy-help-tip,
+.brikpanel-dash-copy-help:focus-visible .brikpanel-dash-copy-help-tip,
+.brikpanel-dash-copy-help:focus-within .brikpanel-dash-copy-help-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+.brikpanel-dash-copy-help-title {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    margin-bottom: 0.1875rem;
+    color: #fff;
+}
+
+.brikpanel-dash-copy-help-body {
+    display: block;
+    color: rgba(255,255,255,0.85);
+}
+
+/* When the wrapper is near the right edge of the viewport on smaller screens,
+   anchor the tooltip to the right so it doesn't get clipped. */
+@media (max-width: 900px) {
+    .brikpanel-dash-copy-help-tip {
+        left: auto;
+        right: -4px;
+        transform: translateY(-4px);
+    }
+    .brikpanel-dash-copy-help-tip::before {
+        left: auto;
+        right: 8px;
+        transform: rotate(45deg);
+    }
+    .brikpanel-dash-copy-help:hover .brikpanel-dash-copy-help-tip,
+    .brikpanel-dash-copy-help:focus-visible .brikpanel-dash-copy-help-tip,
+    .brikpanel-dash-copy-help:focus-within .brikpanel-dash-copy-help-tip {
+        transform: translateY(0);
+    }
 }
 
 .brikpanel-dash-copy-summary:hover:not(:disabled) {
@@ -1488,9 +1603,13 @@
 }
 
 @media (max-width: 600px) {
-    .brikpanel-dash-copy-summary {
+    .brikpanel-dash-copy-wrap {
         order: -1;
         flex: 1 1 100%;
+        justify-content: center;
+    }
+    .brikpanel-dash-copy-summary {
+        flex: 1 1 auto;
         justify-content: center;
     }
 }

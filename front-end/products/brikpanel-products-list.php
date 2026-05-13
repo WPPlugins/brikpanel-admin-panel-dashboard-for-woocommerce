@@ -583,10 +583,21 @@ class Brikpanel_Products_List {
             </div>
 
             <!-- Quick Edit Drawer -->
+            <?php $featured_star_on = get_option('brikpanel_show_featured_star', 'no') === 'yes'; ?>
             <div class="brikpanel-pl-drawer-overlay" id="bpl-drawer-overlay"></div>
             <div class="brikpanel-pl-drawer" id="bpl-drawer">
                 <div class="brikpanel-pl-drawer-header">
-                    <h3><?php esc_html_e('Quick edit', 'brikpanel'); ?></h3>
+                    <div class="brikpanel-pl-drawer-title">
+                        <h3><?php esc_html_e('Quick edit', 'brikpanel'); ?></h3>
+                        <?php if ($featured_star_on) : ?>
+                            <button type="button" class="brikpanel-pl-qe-featured-star" id="bpl-qe-featured-star" aria-pressed="false" title="<?php esc_attr_e('Mark as featured', 'brikpanel'); ?>">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                                </svg>
+                                <span class="screen-reader-text"><?php esc_html_e('Mark as featured', 'brikpanel'); ?></span>
+                            </button>
+                        <?php endif; ?>
+                    </div>
                     <button type="button" class="brikpanel-pl-drawer-close" id="bpl-drawer-close">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>

@@ -85,7 +85,9 @@
 
         $('.brikpanel-pe-var-template').on('click', function () { selectTemplate($(this).data('template')); });
         $('#bpe-var-back').on('click', function () { showVarStep(1); });
-        $('#bpe-var-back-2').on('click', function () { showVarStep(2); });
+        $('#bpe-var-back-2').on('click', function () { captureVarTableInputs(); showVarStep(2); });
+        $('#bpe-var-forward-1').on('click', function () { showVarStep(2); });
+        $('#bpe-var-forward-2').on('click', function () { showVarStep(3); });
         $('#bpe-generate-vars').on('click', generateVariations);
         $('#bpe-apply-bulk').on('click', applyBulk);
 
@@ -703,6 +705,12 @@
     }
 
     function selectTemplate(template) {
+        // Re-selecting the same template after going Back must not wipe the
+        // values the user already typed — only advance to step 2.
+        if (state.varTemplate === template && $('#bpe-var-attributes').children().length) {
+            showVarStep(2);
+            return;
+        }
         state.varTemplate = template;
         $('.brikpanel-pe-var-template').removeClass('active');
         $('.brikpanel-pe-var-template[data-template="' + template + '"]').addClass('active');
@@ -938,7 +946,48 @@
         return a;
     }
 
-    function showVarStep(s) { $('.brikpanel-pe-var-step').hide(); $('.brikpanel-pe-var-step[data-step="' + s + '"]').show(); }
+    function showVarStep(s) {
+        $('.brikpanel-pe-var-step').hide();
+        $('.brikpanel-pe-var-step[data-step="' + s + '"]').show();
+        updateVarWizardNav();
+    }
+
+    /* Show the Forward (→) button only when the next step has something to
+       show. Lets the user retrace step1 → step2 → step3 after clicking Back
+       without re-running the template picker or Generate. */
+    function updateVarWizardNav() {
+        var hasAttrs = $('#bpe-var-attributes').children().length > 0;
+        var hasVars  = state.variations && state.variations.length > 0;
+        $('#bpe-var-forward-1').toggle(hasAttrs);
+        $('#bpe-var-forward-2').toggle(hasVars);
+    }
+
+    /* Sync the variation table's live DOM inputs back into state.variations.
+       Called before any step transition that may rebuild the table so the
+       user's in-flight edits (prices, stock, SKU, dates, vendor, cogs) are
+       not silently dropped when they go Back and re-generate. */
+    function captureVarTableInputs() {
+        var sep = PE.decimal_sep || ',';
+        $('#bpe-var-table-body tr.var-main-row').each(function (idx) {
+            var v = state.variations[idx]; if (!v) return;
+            var $row = $(this);
+            v.regular_price  = parsePrice($row.find('.var-price').val(), sep);
+            v.sale_price     = parsePrice($row.find('.var-sale-price').val(), sep);
+            v.sale_from      = $row.find('.var-sale-from').val() || '';
+            v.sale_to        = $row.find('.var-sale-to').val()   || '';
+            v.stock_quantity = $row.find('.var-stock').val();
+            v.stock_status   = $row.find('.var-stock-status').val() || 'instock';
+            v.sku            = $row.find('.var-sku').val();
+            var $cogs = $row.find('.var-cogs');
+            if ($cogs.length) v.cogs_value = parsePrice($cogs.val(), sep);
+            var $vendor = $row.find('.var-vendor');
+            if ($vendor.length) v.vendor_id = parseInt($vendor.val(), 10) || 0;
+            if (v.stock_status === 'onbackorder') {
+                var $back = $('#bpe-var-table-body tr.var-backorder-row[data-idx="' + idx + '"] input[type="radio"]:checked');
+                if ($back.length) v.backorders = $back.val() === 'notify' ? 'notify' : 'yes';
+            }
+        });
+    }
 
     function collectAttributes() {
         var a = [], seen = {};
@@ -973,7 +1022,10 @@
                 sale_from: ex ? (ex.sale_from || '') : '',
                 sale_to:   ex ? (ex.sale_to   || '') : '',
                 sku: ex ? ex.sku : sp.filter(Boolean).join('-').toUpperCase(),
-                images: ex && ex.images ? ex.images : [] };
+                images: ex && ex.images ? ex.images : [],
+                cogs_value: ex ? (ex.cogs_value || '') : '',
+                vendor_id:  ex ? (ex.vendor_id || 0) : 0,
+                vendor_sku: ex ? (ex.vendor_sku || '') : '' };
         });
         renderVarTable();
         showVarStep(3);
@@ -992,10 +1044,23 @@
     }
 
     function findExVar(combo) {
-        if (!productData.variations || !productData.variations.length) return null;
-        return productData.variations.find(function (v) {
-            return Object.keys(combo).every(function (k) { return (v.attributes[k] || '').toLowerCase() === (combo[k] || '').toLowerCase(); });
-        }) || null;
+        // Look in the in-flight state first so user edits made before clicking
+        // Back survive when the table is regenerated. Fall back to the server-
+        // hydrated snapshot for the initial render of a saved product.
+        var pools = [];
+        if (state.variations && state.variations.length) pools.push(state.variations);
+        if (productData.variations && productData.variations.length) pools.push(productData.variations);
+        function matches(v) {
+            if (!v || !v.attributes) return false;
+            return Object.keys(combo).every(function (k) {
+                return (v.attributes[k] || '').toString().toLowerCase() === (combo[k] || '').toString().toLowerCase();
+            });
+        }
+        for (var p = 0; p < pools.length; p++) {
+            var hit = pools[p].find(matches);
+            if (hit) return hit;
+        }
+        return null;
     }
 
     function renderVarTable() {
@@ -1010,8 +1075,8 @@
             if (vendorOpts[pi].id === parentVendorId) { parentVendorName = vendorOpts[pi].name; break; }
         }
         var extras = productData.variation_extras || {};
-        // colspan for the extras row — main row has 9 base cols + optional cogs + optional vendor + image
-        var baseCols = 9 + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 1; // +1 expander toggle cell
+        // colspan for the extras row — main row has 9 base cols + optional cogs + optional vendor + expander + delete
+        var baseCols = 9 + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // +1 expander toggle, +1 delete cell
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
@@ -1075,7 +1140,9 @@
                 cogsTd +
                 vendorTd +
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
-                '<td>' + imgCellHtml + '</td></tr>');
+                '<td>' + imgCellHtml + '</td>' +
+                '<td class="var-delete-cell"><button type="button" class="var-delete-btn" data-idx="' + idx + '" aria-label="' + esc(PE.i18n.delete_variation || 'Delete variation') + '" title="' + esc(PE.i18n.delete_variation || 'Delete variation') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></button></td>' +
+                '</tr>');
             if (backorderRow) {
                 $tb.append(backorderRow);
             }
@@ -1087,6 +1154,14 @@
             }
         });
         $tb.find('.var-image-btn').on('click', function () { openVarImagePicker($(this).data('idx')); });
+        $tb.find('.var-delete-btn').on('click', function () {
+            var idx = $(this).data('idx');
+            var confirmMsg = PE.i18n.confirm_delete_variation || 'Delete this variation? This change is applied when you save the product.';
+            if (!window.confirm(confirmMsg)) return;
+            state.variations.splice(idx, 1);
+            state.dirty = true;
+            renderVarTable();
+        });
         $tb.find('.var-expand-btn').on('click', function () {
             var idx = $(this).data('idx');
             var $row = $tb.find('.var-extras-row[data-idx="' + idx + '"]');
