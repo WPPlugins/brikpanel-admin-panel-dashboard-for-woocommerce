@@ -122,11 +122,8 @@ class Brikpanel_BrikControl {
     // TOPBAR ASSET ENQUEUE (every admin page where topbar renders)
     // =========================================================================
 
-    public function enqueue_topbar_assets() {
+    public function enqueue_topbar_assets( $hook = '' ) {
         if ( ! class_exists( 'Brikpanel_Dashboard_Topbar' ) ) {
-            return;
-        }
-        if ( ! Brikpanel_Dashboard_Topbar::is_enabled() ) {
             return;
         }
         if ( ! current_user_can( 'manage_woocommerce' ) ) {
@@ -136,12 +133,28 @@ class Brikpanel_BrikControl {
             return;
         }
 
+        $topbar_enabled = Brikpanel_Dashboard_Topbar::is_enabled();
+        $on_dashboard   = ( $hook === 'admin_page_brikpanel-dashboard' );
+
+        // The CSS file is shared by the topbar AND the dashboard banner. The
+        // banner can render on the BrikPanel dashboard even when the topbar
+        // is disabled, so we must load the CSS in that case too — otherwise
+        // the unstyled SVG falls back to the 300×150 browser default.
+        if ( ! $topbar_enabled && ! $on_dashboard ) {
+            return;
+        }
+
         wp_enqueue_style(
             self::TOPBAR_HANDLE,
             BRIKPANEL_URL . 'front-end/brikcontrol/assets/brikpanel-brikcontrol.css',
             [],
             BRIKPANEL_VERSION
         );
+
+        // Topbar JS is the topbar's own concern; the banner doesn't need it.
+        if ( ! $topbar_enabled ) {
+            return;
+        }
 
         wp_enqueue_script(
             self::TOPBAR_HANDLE,
@@ -348,7 +361,7 @@ class Brikpanel_BrikControl {
         ?>
         <div class="brikpanel-bc-banner" data-bc-banner role="alert">
             <div class="brikpanel-bc-banner-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </div>
             <div class="brikpanel-bc-banner-text">
                 <strong>
