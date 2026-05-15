@@ -507,6 +507,11 @@ function brikpanel_enqueue_woo_assets($hook) {
             'i18n'     => [
                 'change_status' => __('Change status', 'brikpanel'),
                 'error'         => __('An error occurred. Please try again.', 'brikpanel'),
+                /* translators: 1: order number, 2: original status label, 3: new status label */
+                'pending_text'  => __('Order #%1$s: %2$s → %3$s', 'brikpanel'),
+                'save'          => __('Save', 'brikpanel'),
+                'discard'       => __('Discard', 'brikpanel'),
+                'saving'        => __('Saving…', 'brikpanel'),
             ],
         ]);
 
@@ -551,7 +556,6 @@ function brikpanel_enqueue_woo_assets($hook) {
                     'copy'                => __( 'Copy', 'brikpanel' ),
                     'copied'              => __( 'Copied!', 'brikpanel' ),
                     'address_copied'      => __( 'Address copied to clipboard', 'brikpanel' ),
-                    'status_changed'      => __( 'Status changed to %s', 'brikpanel' ),
                     'note_added'          => __( 'Note added', 'brikpanel' ),
                     'error'               => __( 'An error occurred. Please try again.', 'brikpanel' ),
                     'downloads'           => __( 'Downloads', 'brikpanel' ),

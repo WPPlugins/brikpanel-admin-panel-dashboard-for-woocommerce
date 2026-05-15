@@ -160,7 +160,7 @@
 	}
 
 	/* ============================================================
-	   AJAX STATUS CHANGE
+	   STAGE STATUS CHANGE — no AJAX, WC's own Update button persists it
 	   ============================================================ */
 	function changeStatus(slug, label) {
 		var badge = document.querySelector('.brikpanel-order-header__status-badge');
@@ -172,7 +172,7 @@
 		dropdown.classList.remove('is-open');
 		badge.setAttribute('aria-expanded', 'false');
 
-		// Optimistic UI update
+		// Visual update on the BrikPanel badge
 		badge.className = 'brikpanel-order-header__status-badge status--' + slug;
 		badge.querySelector('.brk-status-label').textContent = label;
 
@@ -181,32 +181,13 @@
 			item.classList.toggle('is-active', item.getAttribute('data-status') === slug);
 		});
 
-		// Also sync WooCommerce's own status select
+		// Sync WooCommerce's own status select so the native Update button
+		// commits this status when the user submits the form.
 		var wcSelect = document.querySelector('#order_status');
 		if (wcSelect) {
 			wcSelect.value = 'wc-' + slug;
 			wcSelect.dispatchEvent(new Event('change', { bubbles: true }));
 		}
-
-		// AJAX request
-		var fd = new FormData();
-		fd.append('action', 'brikpanel_change_order_status');
-		fd.append('order_id', cfg.order_id);
-		fd.append('new_status', slug);
-		fd.append('_ajax_nonce', cfg.nonce);
-
-		fetch(cfg.ajax_url, { method: 'POST', body: fd, credentials: 'same-origin' })
-			.then(function (r) { return r.json(); })
-			.then(function (res) {
-				if (res.success) {
-					showToast(cfg.i18n.status_changed.replace('%s', label), 'success');
-				} else {
-					showToast(res.data && res.data.message ? res.data.message : cfg.i18n.error, 'error');
-				}
-			})
-			.catch(function () {
-				showToast(cfg.i18n.error, 'error');
-			});
 	}
 
 	/* ============================================================

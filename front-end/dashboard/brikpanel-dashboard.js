@@ -159,6 +159,14 @@
             if (!res.success) return;
             var d = res.data;
 
+            // Broadcast the payload so dashboard add-ons (Ad Platforms, etc.)
+            // can fill their own cards without each having to make a separate
+            // AJAX round-trip. Subscribers listen on document for
+            // `brikpanel:dashboardData` and read e.detail.
+            try {
+                document.dispatchEvent(new CustomEvent('brikpanel:dashboardData', { detail: d }));
+            } catch (err) { /* IE / old WebView fallback: ignored */ }
+
             // Summary cards
             updateCard('card-total-sales', d.total_sales);
             updateCard('card-orders', formatNumber(d.order_count));
@@ -511,7 +519,10 @@
             '</tr></thead><tbody>';
 
         products.forEach(function (p, i) {
-            html += '<tr>' +
+            var rowAttr = p.url
+                ? ' class="brikpanel-dash-row-link" data-href="' + escapeHtml(p.url) + '" tabindex="0" role="link"'
+                : '';
+            html += '<tr' + rowAttr + '>' +
                 '<td class="rank">' + (i + 1) + '</td>' +
                 '<td>' + escapeHtml(p.name) + '</td>' +
                 '<td>' + formatNumber(p.qty) + '</td>' +
@@ -613,7 +624,10 @@
             '</tr></thead><tbody>';
 
         pages.forEach(function (p, i) {
-            html += '<tr>' +
+            var rowAttr = p.url
+                ? ' class="brikpanel-dash-row-link" data-href="' + escapeHtml(p.url) + '" tabindex="0" role="link"'
+                : '';
+            html += '<tr' + rowAttr + '>' +
                 '<td class="rank">' + (i + 1) + '</td>' +
                 '<td>' + escapeHtml(p.title) + '</td>' +
                 '<td>' + formatNumber(p.views) + '</td>' +
@@ -640,7 +654,10 @@
             '</tr></thead><tbody>';
 
         products.forEach(function (p, i) {
-            html += '<tr>' +
+            var rowAttr = p.url
+                ? ' class="brikpanel-dash-row-link" data-href="' + escapeHtml(p.url) + '" tabindex="0" role="link"'
+                : '';
+            html += '<tr' + rowAttr + '>' +
                 '<td class="rank">' + (i + 1) + '</td>' +
                 '<td>' + escapeHtml(p.name) + '</td>' +
                 '<td>' + formatNumber(p.count) + '</td>' +

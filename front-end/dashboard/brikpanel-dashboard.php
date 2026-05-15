@@ -300,6 +300,28 @@ class Brikpanel_Dashboard {
                                 <span class="brikpanel-dash-copy-help-body"><?php esc_html_e( 'Bundles your store’s key data — KPIs, top products, recent orders, customers and settings — into a single Markdown report and copies it to your clipboard. Paste it into ChatGPT, Claude or any AI tool to get instant analysis, insights and recommendations about your store.', 'brikpanel' ); ?></span>
                             </span>
                         </span>
+                        <?php
+                        // Ad Platforms quick-access CTA. Self-gates: only renders
+                        // when the module is enabled. Label adapts to whether any
+                        // platform is already connected.
+                        if ( class_exists( 'Brikpanel_Ads_Tokens' )
+                            && function_exists( 'brikpanel_ads_module_is_enabled' )
+                            && brikpanel_ads_module_is_enabled() ) :
+                            $bp_ads_connected = Brikpanel_Ads_Tokens::is_connected( 'google_ads' )
+                                || Brikpanel_Ads_Tokens::is_connected( 'meta_ads' );
+                            ?>
+                            <a class="brikpanel-dash-ads-cta" href="<?php echo esc_url( admin_url( 'admin.php?page=brikpanel-ad-platforms' ) ); ?>">
+                                <span class="brikpanel-dash-ads-cta-icon" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path></svg>
+                                </span>
+                                <span class="brikpanel-dash-ads-cta-label">
+                                    <?php echo $bp_ads_connected
+                                        ? esc_html__( 'Ad spend settings', 'brikpanel' )
+                                        : esc_html__( 'Connect ad accounts', 'brikpanel' ); ?>
+                                </span>
+                                <span class="brikpanel-beta-badge"><?php esc_html_e( 'Beta', 'brikpanel' ); ?></span>
+                            </a>
+                        <?php endif; ?>
                     </div>
                     <div class="brikpanel-dash-presets">
                         <button class="brikpanel-dash-preset active" data-range="today"><?php esc_html_e( 'Today', 'brikpanel' ); ?></button>
@@ -363,6 +385,16 @@ class Brikpanel_Dashboard {
                     <span class="brikpanel-dash-card-delta" id="delta-conversion"></span>
                 </div>
             </div>
+            <?php
+            /**
+             * Fires immediately after the headline KPI cards render. Used by
+             * the Ad Platforms module to inject its Ad Spend / ROAS / Net
+             * Profit cards in-place when at least one platform is connected.
+             *
+             * @since 3.0.0
+             */
+            do_action( 'brikpanel_dashboard_after_kpis' );
+            ?>
         <?php
     }
 
@@ -1171,6 +1203,28 @@ class Brikpanel_Dashboard {
             'rfm_distribution' => $rfm_distribution,
         ];
 
+        /**
+         * Filter the dashboard data payload before it's cached + returned.
+         *
+         * Used by the Ad Platforms module to attach ad_spend / roas / net_profit
+         * figures alongside the headline KPIs. Receives the date-range bounds
+         * so subscribers can run their own queries against the same window.
+         *
+         * @since 3.0.0
+         *
+         * @param array  $payload          The full response payload.
+         * @param array  $date_window      [start_local => Y-m-d H:i:s, end_local => Y-m-d H:i:s]
+         * @param string $range            today | this_week | last_7_days | ...
+         * @param float  $total_sales      The KPI Total Sales value already computed for $range.
+         */
+        $payload = apply_filters(
+            'brikpanel_dashboard_data',
+            $payload,
+            [ 'start_local' => $start_local, 'end_local' => $end_local ],
+            $range,
+            (float) $total_sales
+        );
+
         $ttl = function_exists( 'brikpanel_cache_ttl' )
             ? brikpanel_cache_ttl( self::CACHE_TTL )
             : self::CACHE_TTL;
@@ -1400,10 +1454,12 @@ class Brikpanel_Dashboard {
         foreach ( $results as $row ) {
             $product = isset( $products_map[ $row->product_id ] ) ? $products_map[ $row->product_id ] : null;
             if ( $product ) {
+                $permalink = $product->get_permalink();
                 $data[] = [
                     'name' => $product->get_name(),
                     'qty'  => (int) $row->total_sold,
                     'id'   => (int) $row->product_id,
+                    'url'  => $permalink ? $permalink : '',
                 ];
             }
         }
@@ -1442,10 +1498,12 @@ class Brikpanel_Dashboard {
         foreach ( $results as $row ) {
             $title = get_the_title( $row->page_id );
             if ( $title ) {
+                $permalink = get_permalink( $row->page_id );
                 $data[] = [
                     'title' => $title,
                     'views' => (int) $row->total_views,
                     'id'    => (int) $row->page_id,
+                    'url'   => $permalink ? $permalink : '',
                 ];
             }
         }
@@ -1488,10 +1546,12 @@ class Brikpanel_Dashboard {
         foreach ( $results as $row ) {
             $product = isset( $products_map[ $row->product_id ] ) ? $products_map[ $row->product_id ] : null;
             if ( $product ) {
+                $permalink = $product->get_permalink();
                 $data[] = [
                     'name'  => $product->get_name(),
                     'count' => (int) $row->total_count,
                     'id'    => (int) $row->product_id,
+                    'url'   => $permalink ? $permalink : '',
                 ];
             }
         }

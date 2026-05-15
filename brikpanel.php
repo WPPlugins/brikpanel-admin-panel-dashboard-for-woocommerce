@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 2.9.4
+ * Version: 3.0.0
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '2.9.4');
+define('BRIKPANEL_VERSION', '3.0.0');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -438,6 +438,17 @@ require_once BRIKPANEL_PATH . 'front-end/brikcontrol/brikpanel-brikcontrol.php';
 require_once BRIKPANEL_PATH . 'front-end/google-sheets/brikpanel-google-sheets.php';
 
 // =============================================================================
+// AD PLATFORMS — Google Ads + Meta Ads daily-spend integration.
+//
+// Loaded outside the is_admin gate (like Google Sheets) because Action
+// Scheduler workers running under WP-Cron / CLI need the sync + backfill
+// handlers registered to dispatch the daily pull. Admin menu, AJAX
+// endpoints, and asset enqueue all self-gate to admin context inside the
+// module classes.
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/ad-platforms/brikpanel-ad-platforms.php';
+
+// =============================================================================
 // STORE SUMMARY (on-demand Markdown digest, triggered from dashboard "Copy
 // everything" button — no cron, generated on click only)
 // =============================================================================
@@ -608,6 +619,28 @@ function brikpanel_create_table() {
         KEY idx_variation (variation_id)
     ) $charset_collate;";
 
+    // Ad spend — daily totals per (platform, account). Populated by the
+    // Action Scheduler daily sync from Google Ads + Meta Ads APIs.
+    // raw_data is a JSON column reserved for the BrikMentor AI addon, which
+    // will later want to ask "why did spend spike yesterday?" — keeping the
+    // upstream payload around costs little and unblocks that feature.
+    $ad_spend_table = $wpdb->prefix . "brikpanel_ad_spend";
+    $sql_ad_spend = "CREATE TABLE $ad_spend_table (
+        id BIGINT(20) UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        date DATE NOT NULL,
+        platform VARCHAR(20) NOT NULL DEFAULT '',
+        account_id VARCHAR(64) NOT NULL DEFAULT '',
+        spend_amount DECIMAL(20,4) NOT NULL DEFAULT 0,
+        spend_currency VARCHAR(8) NOT NULL DEFAULT '',
+        impressions BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+        clicks BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+        raw_data LONGTEXT NULL,
+        fetched_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_date_platform_account (date, platform, account_id),
+        KEY idx_platform_date (platform, date),
+        KEY idx_date (date)
+    ) $charset_collate;";
+
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     dbDelta($sql_visitors);
     dbDelta($sql_cart_tracking);
@@ -618,6 +651,7 @@ function brikpanel_create_table() {
     dbDelta($sql_vendors);
     dbDelta($sql_stock_orders);
     dbDelta($sql_stock_order_items);
+    dbDelta($sql_ad_spend);
 }
 
 /**
@@ -739,6 +773,7 @@ function brikpanel_drop_subsite_tables($tables, $blog_id) {
         'brikpanel_vendors',
         'brikpanel_stock_orders',
         'brikpanel_stock_order_items',
+        'brikpanel_ad_spend',
     ] as $name) {
         $tables[] = $prefix . $name;
     }
