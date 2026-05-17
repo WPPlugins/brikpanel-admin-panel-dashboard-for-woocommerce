@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 3.0.1
+Stable tag: 3.0.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -384,13 +384,13 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 3.0.1 (2026-05-16) =
+= 3.0.2 (2026-05-16) =
 * Security: **Signed proxy responses** — every reply from the brksoft.com proxy (Google Ads, Meta Ads and Google Sheets OAuth) is now HMAC-SHA256 signed with a freshness timestamp. The plugin verifies the signature on every successful response and refuses to act on any unsigned, tampered, replayed or stale body instead of trusting it — closing cache-poisoning / transport-tampering / log-only attack paths
 * Security: **Remote kill-switch** — a signed `revoke` directive lets the proxy operator make all installs immediately wipe their stored Google / Meta / Sheets tokens and stop calling the proxy until the user reconnects, so a suspected proxy compromise can be contained without a plugin update
 * Security: **Google Ads query allow-list** on the proxy — only the exact daily-spend query is accepted; any attempt to pull search terms, PII or other resources through a connected account is rejected
 * Security: **Hostile `raw_data` handling** — ad-spend API payloads are depth-, size- and charset-capped before they are stored, so a malicious response cannot bloat the table or smuggle content to later consumers
 * Security: Proxy global off-switch, `no-store` / `noindex` response headers, and operational hardening notes for the brksoft.com proxy
-* Tweak: Version bump to 3.0.1; no functional changes to the dashboard, sync or UI
+* Tweak: Version bump to 3.0.2; no functional changes to the dashboard, sync or UI
 
 = 3.0.0 (2026-05-15) =
 * New: **Google Ads & Meta Ads integration** — BrikPanel now pulls daily ad spend from Google Ads and Meta (Facebook / Instagram) Ads into a local table so the dashboard can show **real ROAS and Net Profit** next to store revenue. Three new KPI cards render under the existing dashboard metrics: **Ad Spend** (summed across every connected platform for the active date range), **ROAS** (store revenue ÷ ad spend), and **Net Profit** (revenue − COGS − ad spend − manual expenses). The cards are multi-currency aware — when an ad account reports in a different currency than the store, spend is shown split as "₺X + $Y" and ROAS / Net Profit are intentionally omitted (UI shows "—") instead of printing a misleading converted number. COGS is read from WooCommerce's native order COGS meta through a dedicated HPOS-compatible query; manual expenses come from the existing BrikPanel expenses table. The cards only appear once the first sync has written real data

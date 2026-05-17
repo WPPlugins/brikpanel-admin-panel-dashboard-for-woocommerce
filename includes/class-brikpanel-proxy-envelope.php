@@ -49,7 +49,7 @@
  * never honours a directive from them.
  *
  * @package BrikPanel
- * @since   3.0.1
+ * @since   3.0.2
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -46,8 +46,14 @@ const BRIKPANEL_NETWORK_ACCESS_OPTION = 'brikpanel_network_access';
  */
 function brikpanel_network_access_settings() {
     $defaults = [
-        'enforce' => 'no',
-        'roles'   => [ 'administrator', 'shop_manager' ],
+        'enforce'        => 'no',
+        'roles'          => [ 'administrator', 'shop_manager' ],
+        // Settings lock: when 'yes', subsite users cannot view or change the
+        // BrikPanel settings tab unless their site id is in settings_sites.
+        // Default 'no' so existing network-activated installs are untouched
+        // by an update — the lock only ever applies after an explicit opt-in.
+        'lock_settings'  => 'no',
+        'settings_sites' => [],
     ];
 
     if ( ! is_multisite() ) {
@@ -71,10 +77,71 @@ function brikpanel_network_access_settings() {
         $roles[] = 'administrator';
     }
 
+    $lock_settings  = isset( $stored['lock_settings'] ) && $stored['lock_settings'] === 'yes' ? 'yes' : 'no';
+    $settings_sites = isset( $stored['settings_sites'] ) && is_array( $stored['settings_sites'] )
+        ? array_values( array_unique( array_filter( array_map( 'absint', $stored['settings_sites'] ) ) ) )
+        : [];
+
     return [
-        'enforce' => $enforce,
-        'roles'   => $roles,
+        'enforce'        => $enforce,
+        'roles'          => $roles,
+        'lock_settings'  => $lock_settings,
+        'settings_sites' => $settings_sites,
     ];
+}
+
+/**
+ * Decide whether the current user may VIEW or CHANGE BrikPanel's settings
+ * (the WooCommerce → Settings → BrikPanel tab — the plugin's single canonical
+ * configuration screen) on the current subsite.
+ *
+ * This is intentionally independent of brikpanel_user_can_access(): a denied
+ * user here can still *use* BrikPanel (dashboard, reports, product/coupon
+ * tools) — they simply cannot reconfigure how it behaves. That mirrors the
+ * customer ask: lock the plugin's settings network-wide by default and let
+ * the Super Admin hand specific subsites permission to manage their own.
+ *
+ * Returns true when:
+ *   - We're not on multisite, OR
+ *   - BrikPanel is not network-active here, OR
+ *   - The Super Admin has not turned the settings lock on, OR
+ *   - The user is a Super Admin, OR
+ *   - The current subsite is in the Super Admin's settings allowlist.
+ *
+ * NOTE: the scope is deliberately the single WC settings tab. Extending the
+ * lock to additional config surfaces later means adding their gate next to
+ * the existing ones below — the helper itself does not change.
+ *
+ * @param int|null $user_id User to evaluate, or null for current user.
+ * @return bool
+ */
+function brikpanel_user_can_manage_settings( $user_id = null ) {
+    if ( ! is_multisite() ) {
+        return true;
+    }
+
+    if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    }
+    if ( ! is_plugin_active_for_network( BRIKPANEL_BASENAME ) ) {
+        return true;
+    }
+
+    $settings = brikpanel_network_access_settings();
+    if ( $settings['lock_settings'] !== 'yes' ) {
+        return true;
+    }
+
+    $user = $user_id ? get_user_by( 'id', (int) $user_id ) : wp_get_current_user();
+    if ( ! $user || empty( $user->ID ) ) {
+        return false;
+    }
+
+    if ( is_super_admin( (int) $user->ID ) ) {
+        return true;
+    }
+
+    return in_array( (int) get_current_blog_id(), $settings['settings_sites'], true );
 }
 
 /**
@@ -183,9 +250,16 @@ function brikpanel_network_access_handle_save() {
         $roles[] = 'administrator';
     }
 
+    $lock_settings  = ! empty( $_POST['brikpanel_lock_settings'] ) ? 'yes' : 'no';
+    $settings_sites = isset( $_POST['brikpanel_settings_sites'] ) && is_array( $_POST['brikpanel_settings_sites'] )
+        ? array_values( array_unique( array_filter( array_map( 'absint', wp_unslash( $_POST['brikpanel_settings_sites'] ) ) ) ) )
+        : [];
+
     update_site_option( BRIKPANEL_NETWORK_ACCESS_OPTION, [
-        'enforce' => $enforce,
-        'roles'   => array_values( array_unique( $roles ) ),
+        'enforce'        => $enforce,
+        'roles'          => array_values( array_unique( $roles ) ),
+        'lock_settings'  => $lock_settings,
+        'settings_sites' => $settings_sites,
     ] );
 
     $redirect = add_query_arg(
@@ -231,6 +305,21 @@ function brikpanel_network_access_render_page() {
     $settings  = brikpanel_network_access_settings();
     $all_roles = brikpanel_network_access_collect_roles();
     $updated   = ! empty( $_GET['updated'] );
+
+    // Sites the Super Admin can hand settings-management permission to. Capped
+    // so a very large network can't blow up the page; networks past the cap
+    // get a notice rather than a silently truncated list.
+    $site_cap   = 500;
+    $site_query = get_sites( [
+        'number'   => $site_cap + 1,
+        'archived' => 0,
+        'deleted'  => 0,
+        'spam'     => 0,
+        'orderby'  => 'id',
+        'order'    => 'ASC',
+    ] );
+    $sites_over_cap = count( $site_query ) > $site_cap;
+    $all_sites      = array_slice( $site_query, 0, $site_cap );
 
     $form_action = add_query_arg(
         [ 'page' => 'brikpanel-network-access' ],
@@ -299,6 +388,70 @@ function brikpanel_network_access_render_page() {
                                     <?php if ( $is_admin ) : ?>
                                         <span class="bp-roles-list__pill"><?php esc_html_e( 'Always on', 'brikpanel' ); ?></span>
                                     <?php endif; ?>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="bp-card">
+                <header class="bp-card__header">
+                    <h2><?php esc_html_e( 'Lock BrikPanel settings on subsites', 'brikpanel' ); ?></h2>
+                    <p class="bp-card__desc">
+                        <?php esc_html_e( 'When on, subsite owners can still use BrikPanel (dashboard, reports, product and coupon tools) but cannot open or change the BrikPanel settings tab. Only the subsites you grant below — and Network Super Admins — may manage BrikPanel settings.', 'brikpanel' ); ?>
+                    </p>
+                </header>
+                <div class="bp-card__body">
+                    <label class="bp-field bp-field--toggle">
+                        <span class="bp-field__label"><?php esc_html_e( 'Lock the BrikPanel settings tab on subsites', 'brikpanel' ); ?></span>
+                        <span class="bp-toggle">
+                            <input type="checkbox" name="brikpanel_lock_settings" value="1" <?php checked( $settings['lock_settings'], 'yes' ); ?>>
+                            <span class="bp-toggle__slider" aria-hidden="true"></span>
+                        </span>
+                    </label>
+                    <p class="bp-field__help">
+                        <?php esc_html_e( 'Off by default — turning this on never affects how BrikPanel works elsewhere, it only hides and blocks the settings tab for subsites that are not granted below.', 'brikpanel' ); ?>
+                    </p>
+                </div>
+            </section>
+
+            <section class="bp-card">
+                <header class="bp-card__header">
+                    <h2><?php esc_html_e( 'Subsites allowed to manage BrikPanel settings', 'brikpanel' ); ?></h2>
+                    <p class="bp-card__desc">
+                        <?php esc_html_e( 'Only used when the lock above is on. Tick a subsite to let its administrators open and change the BrikPanel settings tab on that site. Super Admins always have access regardless of this list.', 'brikpanel' ); ?>
+                    </p>
+                </header>
+                <div class="bp-card__body">
+                    <?php if ( $sites_over_cap ) : ?>
+                        <p class="bp-field__help">
+                            <?php
+                            printf(
+                                /* translators: %d: number of sites shown */
+                                esc_html__( 'This network has more sites than can be listed here. Showing the first %d by site ID.', 'brikpanel' ),
+                                500
+                            );
+                            ?>
+                        </p>
+                    <?php endif; ?>
+                    <ul class="bp-roles-list">
+                        <?php foreach ( $all_sites as $site ) :
+                            $blog_id = (int) $site->blog_id;
+                            $checked = in_array( $blog_id, $settings['settings_sites'], true );
+                            $details = get_blog_details( $blog_id );
+                            $name    = $details && $details->blogname ? $details->blogname : ( '#' . $blog_id );
+                            $url     = $details ? $details->siteurl : '';
+                            ?>
+                            <li class="bp-roles-list__item">
+                                <label>
+                                    <input type="checkbox"
+                                        name="brikpanel_settings_sites[]"
+                                        value="<?php echo esc_attr( $blog_id ); ?>"
+                                        <?php checked( $checked ); ?>>
+                                    <span class="bp-roles-list__name"><?php echo esc_html( $name ); ?></span>
+                                    <span class="bp-roles-list__slug"><?php echo esc_html( $url ); ?></span>
+                                    <span class="bp-roles-list__pill"><?php echo esc_html( 'ID ' . $blog_id ); ?></span>
                                 </label>
                             </li>
                         <?php endforeach; ?>
@@ -386,6 +539,103 @@ add_action( 'woocommerce_update_options_brikpanel', function () {
         return;
     }
     wp_die( esc_html__( 'You do not have permission to change BrikPanel settings.', 'brikpanel' ), 403 );
+}, 1 );
+
+/**
+ * Settings lock (independent of the access gate above): when the Super Admin
+ * has locked BrikPanel settings network-wide, a subsite that is not in the
+ * allowlist can still USE BrikPanel but must not see or change the settings
+ * tab. Mirrors the three surfaces above so the rule cannot diverge.
+ *
+ * Different priorities (101 / 2) so this gate stays independent of the
+ * access gate — either one denying is sufficient, order is irrelevant.
+ */
+add_filter( 'woocommerce_settings_tabs_array', function ( $tabs ) {
+    if ( ! is_array( $tabs ) || empty( $tabs['brikpanel'] ) ) {
+        return $tabs;
+    }
+    if ( brikpanel_user_can_manage_settings() ) {
+        return $tabs;
+    }
+    unset( $tabs['brikpanel'] );
+    return $tabs;
+}, 101 );
+
+add_action( 'woocommerce_settings_tabs_brikpanel', function () {
+    if ( brikpanel_user_can_manage_settings() ) {
+        return;
+    }
+    wp_die( esc_html__( 'BrikPanel settings are managed by the network administrator on this site.', 'brikpanel' ), 403 );
+}, 2 );
+
+add_action( 'woocommerce_update_options_brikpanel', function () {
+    if ( brikpanel_user_can_manage_settings() ) {
+        return;
+    }
+    wp_die( esc_html__( 'BrikPanel settings are managed by the network administrator on this site.', 'brikpanel' ), 403 );
+}, 2 );
+
+/**
+ * Clean denial path for the WC → Settings → BrikPanel tab.
+ *
+ * Why a redirect instead of leaning on the wp_die() guards above: WooCommerce
+ * core builds the wc-admin breadcrumb from the *filtered* settings-tabs array
+ * (connect-existing-pages.php). Because we remove the `brikpanel` tab for a
+ * denied user, that core code dereferences a now-missing key and emits an
+ * "Undefined array key \"brikpanel\"" warning *before* our render-stage
+ * wp_die() ever runs — so the blocked user sees a broken-looking screen.
+ *
+ * Intercepting on admin_init (priority 0, before WC renders anything or
+ * processes a settings POST) sidesteps that entirely: the user is bounced to
+ * the standard WC General settings tab with a single, branded notice. The
+ * wp_die() guards stay as defense-in-depth for any non-HTTP code path.
+ *
+ * Covers both gates (USE + settings-lock) so the same clean experience
+ * applies however the user lost access, and works for GET and the save POST
+ * alike (the POST action URL still carries page=wc-settings&tab=brikpanel,
+ * so the redirect discards the unauthorised save before WC handles it).
+ */
+add_action( 'admin_init', function () {
+    if ( ! is_admin() || wp_doing_ajax() ) {
+        return;
+    }
+    // phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only routing on menu params, no state change here.
+    $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+    $tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+    // phpcs:enable WordPress.Security.NonceVerification.Recommended
+    if ( $page !== 'wc-settings' || $tab !== 'brikpanel' ) {
+        return;
+    }
+    if ( brikpanel_user_can_access() && brikpanel_user_can_manage_settings() ) {
+        return;
+    }
+
+    wp_safe_redirect( add_query_arg(
+        [ 'page' => 'wc-settings', 'tab' => 'general', 'brikpanel_locked' => 1 ],
+        admin_url( 'admin.php' )
+    ) );
+    exit;
+}, 0 );
+
+/**
+ * Explain the bounce on the destination screen. Generic admin_notices output
+ * is swallowed on WooCommerce's settings screen (it only surfaces messages
+ * registered through its own API), so we register through WC_Admin_Settings
+ * — the static message store persists for the request and WC renders it via
+ * show_messages() when the settings page outputs. Guarded so it is a no-op
+ * if WC ever renames the helper.
+ */
+add_action( 'admin_init', function () {
+    if ( ! is_admin() || empty( $_GET['brikpanel_locked'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing flag.
+        return;
+    }
+    $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+    if ( $page !== 'wc-settings' ) {
+        return;
+    }
+    if ( is_callable( [ 'WC_Admin_Settings', 'add_error' ] ) ) {
+        WC_Admin_Settings::add_error( __( 'BrikPanel settings are managed by the network administrator on this site.', 'brikpanel' ) );
+    }
 }, 1 );
 
 /**
