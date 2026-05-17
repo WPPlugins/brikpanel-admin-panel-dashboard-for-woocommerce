@@ -55,6 +55,7 @@
         initDeviceTabs();
         initCopySummary();
         initRowLinks();
+        initProfitBreakdownToggle();
         fetchDashboardData();
         startLivePolling();
 
@@ -169,10 +170,10 @@
 
             // Summary cards
             updateCard('card-total-sales', d.total_sales);
-            updateCard('card-orders', formatNumber(d.order_count));
+            updateCard('card-orders', d.order_count_display != null ? d.order_count_display : formatNumber(d.order_count));
             updateCard('card-aov', d.aov);
-            updateCard('card-visitors', formatNumber(d.visitor_count));
-            updateCard('card-conversion', d.conversion_rate + '%');
+            updateCard('card-visitors', d.visitor_count_display != null ? d.visitor_count_display : formatNumber(d.visitor_count));
+            updateCard('card-conversion', (d.conversion_rate_display != null ? d.conversion_rate_display : d.conversion_rate) + '%');
 
             // Deltas
             updateDelta('delta-total-sales', d.deltas.sales);
@@ -180,6 +181,9 @@
             updateDelta('delta-aov', d.deltas.aov);
             updateDelta('delta-visitors', d.deltas.visitors);
             updateDelta('delta-conversion', d.deltas.conversion);
+
+            // Profit (Revenue − Cost of goods − Expenses)
+            renderProfit(d.profit);
 
             // Charts
             renderSalesChart(d.sales_over_time);
@@ -237,15 +241,37 @@
         var el = document.getElementById(id);
         if (!el) return;
 
-        if (value === 0 || value === null) {
+        // No baseline (previous period was zero): server sends null. Label it
+        // rather than inventing a "+100%" that reads like ordinary growth.
+        if (value === null || value === undefined) {
+            el.textContent = i18n.delta_new || 'New';
+            el.className = 'brikpanel-dash-card-delta is-new';
+            return;
+        }
+
+        // Genuinely flat / no movement.
+        if (value === 0) {
             el.textContent = '--';
             el.className = 'brikpanel-dash-card-delta neutral';
             return;
         }
 
         var arrow = value > 0 ? '\u2191' : '\u2193';
-        el.textContent = arrow + ' ' + Math.abs(value) + '%';
+        el.textContent = arrow + ' ' + formatDeltaPct(Math.abs(value));
         el.className = 'brikpanel-dash-card-delta ' + (value > 0 ? 'positive' : 'negative');
+    }
+
+    // A raw "+3704%" is technically right but unreadable. Past ~10\u00d7 growth,
+    // show the multiplier ("38\u00d7") which people parse instantly; mid-range
+    // drops the noisy decimal; small moves keep one decimal of precision.
+    function formatDeltaPct(abs) {
+        if (abs >= 1000) {
+            return (Math.round((abs / 100 + 1) * 10) / 10) + '\u00d7';
+        }
+        if (abs >= 100) {
+            return Math.round(abs) + '%';
+        }
+        return abs + '%';
     }
 
     function setLoadingState(loading) {
@@ -262,6 +288,171 @@
     function formatNumber(n) {
         if (n === null || n === undefined) return '0';
         return Number(n).toLocaleString();
+    }
+
+    // =========================================================================
+    // PROFIT (Revenue − Cost of goods − Expenses)
+    // =========================================================================
+
+    function renderProfit(p) {
+        if (!p) return;
+
+        var ofRev = i18n.profit_of_revenue || 'of revenue';
+
+        updateCard('card-profit-revenue', p.revenue);
+        updateCard('card-profit-cogs', p.cogs);
+        updateCard('card-profit-expenses', p.expenses);
+        updateCard('card-profit-net', p.net);
+
+        // Revenue here is the SAME figure as the "Total Sales" KPI card and
+        // is just the top line of the P&L — repeating its trend arrow makes
+        // users think they're two different numbers. Label the relationship
+        // instead of duplicating the delta.
+        var revDelta = document.getElementById('delta-profit-revenue');
+        if (revDelta) {
+            revDelta.textContent = i18n.profit_revenue_note || 'Same as Total Sales';
+            revDelta.className = 'brikpanel-dash-card-delta brikpanel-dash-card-delta-static';
+        }
+        updateDelta('delta-profit-net', p.delta_net);
+
+        // Cost of Goods: share of revenue. Two failure modes are called out
+        // because both silently overstate Net profit: (a) no product has a
+        // cost at all, (b) some sold products have no cost on file.
+        var cogsDelta = document.getElementById('delta-profit-cogs');
+        if (cogsDelta) {
+            var cogsWarn = false;
+            if (!p.has_cogs) {
+                cogsDelta.textContent = i18n.profit_cogs_hint || 'Set “Cost of goods” on products';
+                cogsWarn = true;
+            } else if (p.cogs_incomplete) {
+                var tpl = i18n.profit_cogs_partial || 'cost missing on %d items — profit overstated';
+                cogsDelta.textContent = tpl.replace('%d', p.cogs_missing_lines);
+                cogsWarn = true;
+            } else {
+                cogsDelta.textContent = p.cogs_pct + '% ' + ofRev;
+            }
+            cogsDelta.className = 'brikpanel-dash-card-delta brikpanel-dash-card-delta-static'
+                + (cogsWarn ? ' warn' : '');
+        }
+
+        // Expenses: share of revenue under the card; the composition itself
+        // lives in a full-width ribbon below so the four hero cards stay
+        // perfectly uniform in height.
+        var expDelta = document.getElementById('delta-profit-expenses');
+        if (expDelta) {
+            expDelta.textContent = p.expenses_pct + '% ' + ofRev;
+        }
+        renderExpenseBreakdown(p);
+
+        // Net profit: colour green/red and show the margin %.
+        var netCard = document.querySelector('.brikpanel-dash-card[data-metric="profit_net"]');
+        if (netCard) {
+            netCard.classList.toggle('is-loss', p.net_raw < 0);
+            netCard.classList.toggle('is-profit', p.net_raw > 0);
+            // Missing costs make this optimistic, not exact. Instead of a
+            // loud border, mark it with a quiet "!" that explains — on
+            // hover/focus — exactly what to do to make it accurate.
+            var estTip = (i18n.profit_estimate_tip
+                || '%d sold items have no cost set. Add their “Cost of goods” so Net profit is accurate.')
+                .replace('%d', p.cogs_missing_lines);
+            setEstimateFlag(netCard, !!p.cogs_incomplete, estTip);
+        }
+        var netDelta = document.getElementById('delta-profit-net');
+        if (netDelta && (p.margin || p.margin === 0)) {
+            var marginTxt = (p.net_raw < 0 ? (i18n.profit_loss || 'Loss') + ' · ' : '')
+                + p.margin + '% ' + ofRev;
+            var base = netDelta.textContent && netDelta.textContent !== '--'
+                ? netDelta.textContent + ' · ' : '';
+            netDelta.textContent = base + marginTxt;
+        }
+    }
+
+    // Add/remove a small "!" marker (with a hover/focus tooltip telling the
+    // user what to fix) next to a card's label. Idempotent — safe to call
+    // on every render. Keyboard-reachable via tabindex; the styled tooltip
+    // is the only visible one (no native `title` so it doesn't double up).
+    function setEstimateFlag(card, show, msg) {
+        if (!card) return;
+        var label = card.querySelector('.brikpanel-dash-card-label');
+        if (!label) return;
+        var flag = label.querySelector('.brikpanel-dash-flag');
+
+        if (!show) {
+            if (flag) flag.parentNode.removeChild(flag);
+            return;
+        }
+        if (!flag) {
+            flag = document.createElement('span');
+            flag.className = 'brikpanel-dash-flag';
+            flag.setAttribute('tabindex', '0');
+            flag.setAttribute('role', 'note');
+            flag.innerHTML =
+                '<span class="brikpanel-dash-flag-mark" aria-hidden="true">!</span>'
+                + '<span class="brikpanel-dash-flag-tip"></span>';
+            label.appendChild(flag);
+        }
+        flag.setAttribute('aria-label', msg);
+        flag.querySelector('.brikpanel-dash-flag-tip').textContent = msg;
+    }
+
+    // Fill the (collapsed-by-default) breakdown list inside the Expenses
+    // card. The list itself is hidden behind a toggle so all four hero
+    // cards stay the same compact height until the user opts to expand it.
+    function renderExpenseBreakdown(p) {
+        var box    = document.getElementById('profit-expenses-breakdown');
+        var toggle = document.getElementById('profit-bd-toggle');
+        if (!box) return;
+
+        var items = (p && p.breakdown) ? p.breakdown : [];
+        var total = 0;
+        items.forEach(function (b) { total += Number(b.raw) || 0; });
+
+        box.innerHTML = '';
+
+        // No expenses at all → no toggle, card stays minimal.
+        if (!items.length || total <= 0) {
+            if (toggle) {
+                toggle.hidden = true;
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+            var cardEmpty = document.getElementById('profit-expenses-card');
+            if (cardEmpty) cardEmpty.classList.remove('is-bd-open');
+            return;
+        }
+        if (toggle) toggle.hidden = false;
+
+        items.forEach(function (b) {
+            var pct = Math.round((b.raw / total) * 100);
+
+            var row = document.createElement('div');
+            row.className = 'brikpanel-dash-bd-row';
+
+            var k = document.createElement('span');
+            k.className = 'brikpanel-dash-bd-k';
+            k.textContent = b.label;
+
+            var v = document.createElement('span');
+            v.className = 'brikpanel-dash-bd-v';
+            v.innerHTML = b.amount + ' <span class="brikpanel-dash-bd-pct">' + pct + '%</span>';
+
+            row.appendChild(k);
+            row.appendChild(v);
+            box.appendChild(row);
+        });
+    }
+
+    // Wire the Expenses "Breakdown ⌄" toggle once. Open/closed state is kept
+    // across data refreshes so a refresh never collapses what the user opened.
+    function initProfitBreakdownToggle() {
+        var toggle = document.getElementById('profit-bd-toggle');
+        var card   = document.getElementById('profit-expenses-card');
+        if (!toggle || !card) return;
+
+        toggle.addEventListener('click', function () {
+            var open = !card.classList.contains('is-bd-open');
+            card.classList.toggle('is-bd-open', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
     }
 
     // =========================================================================

@@ -222,7 +222,7 @@
                     '<td>' +
                         '<a class="brikpanel-ven-vendor-name brikpanel-ven-vendor-link" href="' + escapeAttr(detailUrl) + '">' + escapeHtml(v.name) + '</a>' + archived +
                         (v.address ? '<div class="brikpanel-ven-vendor-meta">' + escapeHtml(truncate(v.address, 60)) + '</div>' : '') +
-                        (v.default_shipping_fee_fmt ? '<div class="brikpanel-ven-vendor-meta">Ship: ' + escapeHtml(v.default_shipping_fee_fmt) + '</div>' : '') +
+                        (v.default_shipping_fee_fmt ? '<div class="brikpanel-ven-vendor-meta">' + escapeHtml(cfg.i18n.ship || 'Shipping') + ': ' + escapeHtml(v.default_shipping_fee_fmt) + '</div>' : '') +
                     '</td>' +
                     '<td>' + (contact ? escapeHtml(contact) : '<span style="color:#8a8a8a;">—</span>') + '</td>' +
                     '<td class="brikpanel-ven-num">' + escapeHtml(v.spend_90d_fmt) + '</td>' +
@@ -230,13 +230,13 @@
                     '<td class="brikpanel-ven-num">' + (v.open_pos > 0 ? v.open_pos : '<span style="color:#8a8a8a;">0</span>') + '</td>' +
                     '<td class="brikpanel-ven-num">' +
                         '<div class="brikpanel-ven-row-actions">' +
-                            '<a class="brikpanel-ven-btn brikpanel-ven-btn-icon" href="' + escapeAttr(detailUrl) + '" title="View">' +
+                            '<a class="brikpanel-ven-btn brikpanel-ven-btn-icon" href="' + escapeAttr(detailUrl) + '" title="' + escapeAttr(cfg.i18n.view || 'View') + '">' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 2l7 6-7 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                             '</a>' +
-                            '<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-icon" data-action="edit" data-id="' + v.id + '" title="Edit">' +
+                            '<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-icon" data-action="edit" data-id="' + v.id + '" title="' + escapeAttr(cfg.i18n.edit || 'Edit') + '">' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.5 2.5a1.414 1.414 0 1 1 2 2L5 13l-3 1 1-3 8.5-8.5z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                             '</button>' +
-                            '<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-icon" data-action="delete" data-id="' + v.id + '" title="Delete">' +
+                            '<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-icon" data-action="delete" data-id="' + v.id + '" title="' + escapeAttr(cfg.i18n.delete || 'Delete') + '">' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 4h10M6 4V2.5C6 2 6.5 2 7 2h2c.5 0 1 0 1 .5V4M5 4l.5 9.5c0 .5.5.5 1 .5h3c.5 0 1 0 1-.5L11 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                             '</button>' +
                         '</div>' +

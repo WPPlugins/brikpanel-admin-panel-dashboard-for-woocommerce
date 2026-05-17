@@ -238,6 +238,8 @@ class Brikpanel_Stock_Orders {
 				partial:        <?php echo wp_json_encode( __( 'Partial', 'brikpanel' ) ); ?>,
 				received:       <?php echo wp_json_encode( __( 'Received', 'brikpanel' ) ); ?>,
 				cancelled:      <?php echo wp_json_encode( __( 'Cancelled', 'brikpanel' ) ); ?>,
+				open:           <?php echo wp_json_encode( __( 'Open', 'brikpanel' ) ); ?>,
+				delete:         <?php echo wp_json_encode( __( 'Delete', 'brikpanel' ) ); ?>,
 			}
 		};
 		</script>

@@ -15,6 +15,12 @@ if (!defined('ABSPATH')) {
 
 class Brikpanel_Products_List {
 
+    /**
+     * Holds the active search term while the posts_search filter is attached.
+     * Empty string means the SKU search clause must not be injected.
+     */
+    private static $sku_search_term = '';
+
     public function __construct() {
         if (get_option('brikpanel_modern_products_list', 'yes') !== 'yes') {
             return;
@@ -60,6 +66,7 @@ class Brikpanel_Products_List {
             'image'    => ['label' => __('Image', 'brikpanel'),    'default' => true],
             'name'     => ['label' => __('Product', 'brikpanel'),  'default' => true, 'locked' => true],
             'sku'      => ['label' => __('SKU', 'brikpanel'),      'default' => true],
+            'global_unique_id' => ['label' => __('GTIN', 'brikpanel'), 'default' => false],
             'price'    => ['label' => __('Price', 'brikpanel'),    'default' => true],
             'stock'    => ['label' => __('Stock', 'brikpanel'),    'default' => true],
             'category' => ['label' => __('Category', 'brikpanel'), 'default' => true],
@@ -226,6 +233,53 @@ class Brikpanel_Products_List {
             'manage_stock' => $manage_stock,
             'backorders'   => $backorders,
         ];
+    }
+
+    /**
+     * Builds the Global Unique ID (GTIN/UPC/EAN/ISBN) cell payload.
+     *
+     * Simple products and variable products that carry the value on the
+     * parent show it directly. For variable products whose GTIN lives on the
+     * variations, the distinct values are collected: a single shared value is
+     * shown as-is, multiple values collapse into a "N GTINs" badge with the
+     * full list in a tooltip.
+     *
+     * @param WC_Product $product
+     * @return array{value:string,tooltip:string,multi:bool}
+     */
+    private static function compute_global_unique_id_display($product) {
+        $value = trim((string) $product->get_global_unique_id());
+
+        if ($value === '' && $product->is_type('variable')) {
+            $found = [];
+            foreach ($product->get_children() as $cid) {
+                $v = wc_get_product($cid);
+                if (!$v) continue;
+                $vid = trim((string) $v->get_global_unique_id());
+                if ($vid !== '') {
+                    $found[$vid] = true;
+                }
+            }
+            $found = array_keys($found);
+
+            if (count($found) === 1) {
+                return ['value' => $found[0], 'tooltip' => '', 'multi' => false];
+            }
+            if (count($found) > 1) {
+                return [
+                    'value'   => sprintf(
+                        /* translators: %d: number of distinct variation GTINs. */
+                        _n('%d GTIN', '%d GTINs', count($found), 'brikpanel'),
+                        count($found)
+                    ),
+                    'tooltip' => implode(', ', $found),
+                    'multi'   => true,
+                ];
+            }
+            return ['value' => '', 'tooltip' => '', 'multi' => false];
+        }
+
+        return ['value' => $value, 'tooltip' => '', 'multi' => false];
     }
 
     /**
@@ -588,6 +642,7 @@ class Brikpanel_Products_List {
                                 <th class="brikpanel-pl-th-image brikpanel-pl-col brikpanel-pl-col-image"></th>
                                 <th class="brikpanel-pl-th-name brikpanel-pl-col brikpanel-pl-col-name"><?php esc_html_e('Product', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-sku brikpanel-pl-col brikpanel-pl-col-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-guid brikpanel-pl-col brikpanel-pl-col-global_unique_id"><?php esc_html_e('GTIN', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-price brikpanel-pl-col brikpanel-pl-col-price"><?php esc_html_e('Price', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-stock brikpanel-pl-col brikpanel-pl-col-stock"><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-cat brikpanel-pl-col brikpanel-pl-col-category"><?php esc_html_e('Category', 'brikpanel'); ?></th>
@@ -597,7 +652,7 @@ class Brikpanel_Products_List {
                         </thead>
                         <tbody id="bpl-table-body">
                             <tr class="brikpanel-pl-loading-row">
-                                <td colspan="10">
+                                <td colspan="11">
                                     <div class="brikpanel-pl-spinner"></div>
                                 </td>
                             </tr>
@@ -995,6 +1050,59 @@ class Brikpanel_Products_List {
     // AJAX: FETCH PRODUCTS
     // =========================================================================
 
+    /**
+     * Extend the default WP_Query search so it also matches products by SKU.
+     *
+     * WordPress core only searches post_title/content/excerpt. WooCommerce
+     * stores the SKU in the `_sku` post meta, so without this a merchant
+     * cannot locate a product by typing its SKU. We OR an additional clause
+     * onto core's generated search SQL that matches:
+     *   1. A product whose own `_sku` LIKEs the term, and
+     *   2. A product that has a variation whose `_sku` LIKEs the term
+     *      (so variable products surface when a child SKU is searched).
+     *
+     * The injected SQL is fully prepared/escaped; the LIKE value is wrapped
+     * with $wpdb->esc_like() so user input cannot break out of the pattern.
+     *
+     * @param string   $search   The core-generated search SQL fragment.
+     * @param WP_Query  $wp_query The query being filtered.
+     * @return string
+     */
+    public static function filter_search_include_sku($search, $wp_query) {
+        global $wpdb;
+
+        $term = self::$sku_search_term;
+        if ($term === '' || $search === '') {
+            return $search;
+        }
+
+        $like = '%' . $wpdb->esc_like($term) . '%';
+
+        $sku_clause = $wpdb->prepare(
+            "{$wpdb->posts}.ID IN (
+                SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                WHERE pm.meta_key = '_sku' AND pm.meta_value LIKE %s
+            ) OR {$wpdb->posts}.ID IN (
+                SELECT v.post_parent FROM {$wpdb->posts} v
+                INNER JOIN {$wpdb->postmeta} vpm ON vpm.post_id = v.ID
+                WHERE v.post_type = 'product_variation'
+                  AND vpm.meta_key = '_sku' AND vpm.meta_value LIKE %s
+            )",
+            $like,
+            $like
+        );
+
+        // Core builds $search as " AND (( ...title/content... ))". Strip the
+        // leading " AND " and re-wrap so the SKU match is ORed with the
+        // original title/content group rather than ANDed.
+        $core = preg_replace('/^\s*AND\s+/', '', $search);
+        if ($core === null || $core === '') {
+            return $search;
+        }
+
+        return " AND ( ({$core}) OR ({$sku_clause}) )";
+    }
+
     public function ajax_fetch_products() {
         check_ajax_referer('brikpanel_products_list_nonce', 'security');
 
@@ -1058,6 +1166,11 @@ class Brikpanel_Products_List {
 
         if ($search) {
             $args['s'] = $search;
+            // The default WP_Query `s` only scans title/content/excerpt. Extend
+            // it to also match a product's own SKU and, for variable products,
+            // the SKU of any of its variations (returns the parent product).
+            self::$sku_search_term = $search;
+            add_filter('posts_search', [__CLASS__, 'filter_search_include_sku'], 10, 2);
         }
 
         // Build tax_query incrementally so category + type + featured can
@@ -1139,6 +1252,13 @@ class Brikpanel_Products_List {
         }
 
         $query = new WP_Query($args);
+
+        // Scope the SKU search strictly to the query above.
+        if ($search) {
+            remove_filter('posts_search', [__CLASS__, 'filter_search_include_sku'], 10);
+            self::$sku_search_term = '';
+        }
+
         $products = [];
 
         // Resolve once per request: third-party (ASE etc.) extra columns
@@ -1210,6 +1330,7 @@ class Brikpanel_Products_List {
                 'id'             => $post->ID,
                 'name'           => $product->get_name() ?? '',
                 'sku'            => $product->get_sku() ?? '',
+                'global_unique_id' => self::compute_global_unique_id_display($product),
                 'regular_price'  => $product->get_regular_price(),
                 'sale_price'     => $product->get_sale_price(),
                 'price_html'     => $product->get_price_html(),

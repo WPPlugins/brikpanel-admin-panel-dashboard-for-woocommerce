@@ -305,13 +305,14 @@ class Brikpanel_Ads_Tokens {
 			'body'      => wp_json_encode( $body ),
 		] );
 
-		if ( is_wp_error( $resp ) ) {
+		$open = Brikpanel_Ads_Proxy::open( $resp, $platform . ' token refresh' );
+		if ( $open['wp_error'] ) {
 			Brikpanel_Ads_Logger::log_request_error( 'oauth', $platform . ' token refresh', $resp );
 			return false;
 		}
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
-		if ( $code !== 200 || ! is_array( $body ) || empty( $body['access_token'] ) ) {
+		$code = (int) $open['code'];
+		$body = $open['data'];
+		if ( ! $open['ok'] || ! is_array( $body ) || empty( $body['access_token'] ) ) {
 			Brikpanel_Ads_Logger::log_request_error( 'oauth', $platform . ' token refresh', $resp, $code );
 			// Permanent revocation / invalid_grant — wipe so the UI shows
 			// "Disconnected" cleanly and the user is prompted to reconnect.

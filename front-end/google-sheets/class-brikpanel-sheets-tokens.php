@@ -162,6 +162,10 @@ class Brikpanel_Sheets_Tokens {
 	 * @return string|null Null on failure (no tokens stored, or refresh failed).
 	 */
 	public static function get_access_token() {
+		if ( class_exists( 'Brikpanel_Sheets_Proxy' ) && Brikpanel_Sheets_Proxy::is_killed() ) {
+			return null;
+		}
+
 		$tokens = self::load();
 		if ( ! $tokens || empty( $tokens['access_token'] ) ) {
 			return null;
@@ -200,13 +204,14 @@ class Brikpanel_Sheets_Tokens {
 			] ),
 		] );
 
-		if ( is_wp_error( $resp ) ) {
+		$open = Brikpanel_Sheets_Proxy::open( $resp, 'token refresh' );
+		if ( $open['wp_error'] ) {
 			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'token refresh', $resp );
 			return false;
 		}
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
-		if ( $code !== 200 || ! is_array( $body ) || empty( $body['access_token'] ) ) {
+		$code = (int) $open['code'];
+		$body = $open['data'];
+		if ( ! $open['ok'] || ! is_array( $body ) || empty( $body['access_token'] ) ) {
 			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'token refresh', $resp, $code );
 			// 400 invalid_grant means the user revoked the grant — wipe tokens so
 			// the UI surfaces "Disconnected" cleanly on the next render.

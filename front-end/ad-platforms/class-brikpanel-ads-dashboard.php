@@ -55,20 +55,10 @@ class Brikpanel_Ads_Dashboard {
 		}
 		?>
 		<div class="brikpanel-dash-cards brikpanel-dash-cards-ads" id="brikpanel-ads-kpis">
-			<div class="brikpanel-dash-card" data-metric="ad_spend">
-				<span class="brikpanel-dash-card-label"><?php esc_html_e( 'Ad Spend', 'brikpanel' ); ?></span>
-				<span class="brikpanel-dash-card-value" id="card-ad-spend">--</span>
-				<span class="brikpanel-dash-card-delta" id="delta-ad-spend"></span>
-			</div>
 			<div class="brikpanel-dash-card" data-metric="roas">
 				<span class="brikpanel-dash-card-label"><?php esc_html_e( 'ROAS', 'brikpanel' ); ?></span>
 				<span class="brikpanel-dash-card-value" id="card-roas">--</span>
 				<span class="brikpanel-dash-card-delta brikpanel-dash-card-delta-static" id="delta-roas"></span>
-			</div>
-			<div class="brikpanel-dash-card" data-metric="net_profit">
-				<span class="brikpanel-dash-card-label"><?php esc_html_e( 'Net Profit', 'brikpanel' ); ?></span>
-				<span class="brikpanel-dash-card-value" id="card-net-profit">--</span>
-				<span class="brikpanel-dash-card-delta brikpanel-dash-card-delta-static" id="delta-net-profit"></span>
 			</div>
 		</div>
 		<?php
@@ -241,9 +231,22 @@ class Brikpanel_Ads_Dashboard {
 		}
 
 		$css = '
-			.brikpanel-dash-cards-ads { margin-top: 0.75rem; }
-			.brikpanel-dash-cards-ads .brikpanel-dash-card[data-metric="roas"] .brikpanel-dash-card-delta,
-			.brikpanel-dash-cards-ads .brikpanel-dash-card[data-metric="net_profit"] .brikpanel-dash-card-delta {
+			/* ROAS is relocated by JS into the main KPI grid so it sits inline
+			   as the 6th card instead of dropping to its own row below. */
+			.brikpanel-dash-cards.brikpanel-dash-cards--has-roas {
+				grid-template-columns: repeat(6, 1fr);
+			}
+			@media (max-width: 1200px) {
+				.brikpanel-dash-cards.brikpanel-dash-cards--has-roas { grid-template-columns: repeat(3, 1fr); }
+			}
+			@media (max-width: 960px) {
+				.brikpanel-dash-cards.brikpanel-dash-cards--has-roas { grid-template-columns: repeat(2, 1fr); }
+			}
+			@media (max-width: 600px) {
+				.brikpanel-dash-cards.brikpanel-dash-cards--has-roas { grid-template-columns: 1fr; }
+			}
+			.brikpanel-dash-card[data-metric="roas"] .brikpanel-dash-card-delta,
+			.brikpanel-dash-card[data-metric="net_profit"] .brikpanel-dash-card-delta {
 				color: #616161; font-size: 0.75rem;
 			}
 			.brikpanel-dash-card[data-metric="net_profit"].is-loss .brikpanel-dash-card-value { color: #d72c0d; }
@@ -272,21 +275,45 @@ class Brikpanel_Ads_Dashboard {
 		$js = <<<JS
 		(function () {
 			if (typeof window === 'undefined') return;
+
+			// Move the ROAS card out of its standalone wrapper and into the
+			// main KPI grid so it sits inline as the 6th card instead of
+			// wrapping onto its own row underneath the other five.
+			function relocateRoas() {
+				var adsWrap = document.getElementById('brikpanel-ads-kpis');
+				if (!adsWrap) return;
+				var roasCard = adsWrap.querySelector('.brikpanel-dash-card[data-metric="roas"]');
+				if (!roasCard) return;
+				// The ROAS wrapper is rendered by the after-KPIs hook immediately
+				// following the headline KPI grid, so the KPI grid is its nearest
+				// preceding .brikpanel-dash-cards sibling. Anchoring this way keeps
+				// ROAS on the KPI row even though other grids (Profit) also use
+				// the .brikpanel-dash-cards class.
+				var mainGrid = adsWrap.previousElementSibling;
+				while ( mainGrid && ! ( mainGrid.classList && mainGrid.classList.contains('brikpanel-dash-cards') ) ) {
+					mainGrid = mainGrid.previousElementSibling;
+				}
+				if (!mainGrid) return;
+				mainGrid.appendChild(roasCard);
+				mainGrid.classList.add('brikpanel-dash-cards--has-roas');
+				if (adsWrap.parentNode) { adsWrap.parentNode.removeChild(adsWrap); }
+			}
+			if (document.readyState === 'loading') {
+				document.addEventListener('DOMContentLoaded', relocateRoas);
+			} else {
+				relocateRoas();
+			}
+
 			document.addEventListener('brikpanel:dashboardData', function (e) {
 				var data = e && e.detail ? e.detail : null;
 				if (!data || !data.ad_spend) return;
 				var ad = data.ad_spend;
 				if (!ad.has_data) return;
 
-				// --- Ad Spend (multi-currency aware) ---
-				var \$spend = document.getElementById('card-ad-spend');
-				if (\$spend) {
-					var parts = [];
-					Object.keys(ad.currencies || {}).forEach(function (cur) {
-						parts.push(formatMoney(ad.currencies[cur], cur, ad));
-					});
-					\$spend.textContent = parts.length ? parts.join(' + ') : '—';
-				}
+				// Ad Spend + Net Profit now live in the unified Profit section
+				// at the top of the dashboard (single source of truth). This
+				// row only keeps ROAS, which is an ad-specific efficiency
+				// metric that doesn't belong in the P&L cards.
 
 				// --- ROAS (only when single currency matches store) ---
 				var \$roas = document.getElementById('card-roas');
@@ -299,28 +326,6 @@ class Brikpanel_Ads_Dashboard {
 						\$roas.textContent = '—';
 						if (\$roasDelta) {
 							\$roasDelta.textContent = ad.has_data
-								? 'Ad currency differs from store'
-								: '';
-						}
-					}
-				}
-
-				// --- Net Profit ---
-				var \$np = document.getElementById('card-net-profit');
-				var \$npCard = \$np ? \$np.closest('.brikpanel-dash-card') : null;
-				var \$npDelta = document.getElementById('delta-net-profit');
-				if (\$np) {
-					if (typeof ad.net_profit === 'number' && isFinite(ad.net_profit)) {
-						\$np.textContent = formatMoney(ad.net_profit, ad.net_profit_currency, ad);
-						if (\$npCard) {
-							\$npCard.classList.toggle('is-loss',   ad.net_profit < 0);
-							\$npCard.classList.toggle('is-profit', ad.net_profit > 0);
-						}
-						if (\$npDelta) { \$npDelta.textContent = 'Revenue − COGS − Ad spend − Expenses'; }
-					} else {
-						\$np.textContent = '—';
-						if (\$npDelta) {
-							\$npDelta.textContent = ad.has_data
 								? 'Ad currency differs from store'
 								: '';
 						}

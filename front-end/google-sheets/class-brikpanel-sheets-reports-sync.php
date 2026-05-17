@@ -33,6 +33,7 @@ class Brikpanel_Sheets_Reports_Sync {
 	const TAB_KPIS    = 'BrikPanel - Daily KPIs';
 	const TAB_TOP     = 'BrikPanel - Top Products';
 	const TAB_FUNNEL  = 'BrikPanel - Funnel';
+	const TAB_PROFIT  = 'BrikPanel - Profit';
 
 	public function __construct() {
 		add_action( 'brikpanel_cron_register', [ $this, 'register' ] );
@@ -119,13 +120,14 @@ class Brikpanel_Sheets_Reports_Sync {
 			[ self::TAB_KPIS,    $this->build_daily_kpis( 90 ) ],
 			[ self::TAB_TOP,     $this->build_top_products( 50, 90 ) ],
 			[ self::TAB_FUNNEL,  $this->build_funnel( 90 ) ],
+			[ self::TAB_PROFIT,  $this->build_profit() ],
 		] as $pair ) {
 			$this->snapshot_tab( $client, $sid, $pair[0], $pair[1] );
 			$total_rows += count( (array) ( $pair[1]['rows'] ?? [] ) );
 		}
 
 		update_option( self::OPT_LAST, [ 'ts' => time(), 'rows' => $total_rows ], false );
-		return [ 'tabs' => 4, 'rows' => $total_rows ];
+		return [ 'tabs' => 5, 'rows' => $total_rows ];
 	}
 
 	/**
@@ -200,6 +202,72 @@ class Brikpanel_Sheets_Reports_Sync {
 				round( $aov, 4 ),
 				$successful,
 				$conversion,
+			];
+		}
+
+		return [ 'header' => $header, 'rows' => $rows ];
+	}
+
+	/**
+	 * Profit snapshot per rolling window. Uses the shared profit helper so
+	 * the sheet always matches the dashboard's Profit section exactly.
+	 */
+	private function build_profit() {
+		$header = [
+			__( 'Window',          'brikpanel' ),
+			__( 'Revenue',         'brikpanel' ),
+			__( 'Cost of goods',   'brikpanel' ),
+			__( 'COGS %',          'brikpanel' ),
+			__( 'Ad spend',        'brikpanel' ),
+			__( 'Tax',             'brikpanel' ),
+			__( 'Vendor / stock',  'brikpanel' ),
+			__( 'Other expenses',  'brikpanel' ),
+			__( 'Total expenses',  'brikpanel' ),
+			__( 'Expenses %',      'brikpanel' ),
+			__( 'Net profit',      'brikpanel' ),
+			__( 'Net margin %',    'brikpanel' ),
+		];
+
+		if ( ! function_exists( 'brikpanel_profit_snapshot' ) || ! function_exists( 'brikpanel_get_total_revenue' ) ) {
+			return [ 'header' => $header, 'rows' => [] ];
+		}
+
+		$windows = [
+			'7d'  => 7 * DAY_IN_SECONDS,
+			'30d' => 30 * DAY_IN_SECONDS,
+			'90d' => 90 * DAY_IN_SECONDS,
+			'all' => null,
+		];
+		$rows = [];
+		foreach ( $windows as $label => $seconds ) {
+			$end_gmt     = gmdate( 'Y-m-d H:i:s' );
+			$end_local   = wp_date( 'Y-m-d H:i:s' );
+			if ( $seconds === null ) {
+				$start_gmt   = '1970-01-01 00:00:00';
+				$start_local = '1970-01-01 00:00:00';
+				$rev_start   = null; // brikpanel_get_total_revenue: null = all time
+			} else {
+				$start_gmt   = gmdate( 'Y-m-d H:i:s', time() - $seconds );
+				$start_local = wp_date( 'Y-m-d H:i:s', time() - $seconds );
+				$rev_start   = $start_gmt;
+			}
+
+			$revenue = (float) brikpanel_get_total_revenue( $rev_start, $end_gmt );
+			$s       = brikpanel_profit_snapshot( $revenue, $start_gmt, $end_gmt, $start_local, $end_local );
+
+			$rows[] = [
+				$label === 'all' ? __( 'All time', 'brikpanel' ) : $label,
+				round( $s['revenue_raw'], 2 ),
+				round( $s['cogs_raw'], 2 ),
+				$s['cogs_pct'],
+				round( $s['ad_spend_raw'], 2 ),
+				round( $s['tax_raw'], 2 ),
+				round( $s['exp_inventory_raw'], 2 ),
+				round( $s['exp_other_raw'], 2 ),
+				round( $s['expenses_total_raw'], 2 ),
+				$s['expenses_pct'],
+				round( $s['net_raw'], 2 ),
+				$s['margin'],
 			];
 		}
 

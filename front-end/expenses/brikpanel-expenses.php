@@ -230,10 +230,18 @@ class Brikpanel_Expenses {
 				no_expenses:    <?php echo wp_json_encode( __( 'No expenses found.', 'brikpanel' ) ); ?>,
 				edit_title:     <?php echo wp_json_encode( __( 'Edit expense', 'brikpanel' ) ); ?>,
 				add_title:      <?php echo wp_json_encode( __( 'Add expense', 'brikpanel' ) ); ?>,
+				save:           <?php echo wp_json_encode( __( 'Save', 'brikpanel' ) ); ?>,
 				recurring_none:    <?php echo wp_json_encode( __( 'One-time', 'brikpanel' ) ); ?>,
 				recurring_monthly: <?php echo wp_json_encode( __( 'Monthly', 'brikpanel' ) ); ?>,
 				recurring_weekly:  <?php echo wp_json_encode( __( 'Weekly', 'brikpanel' ) ); ?>,
 				recurring_yearly:  <?php echo wp_json_encode( __( 'Yearly', 'brikpanel' ) ); ?>,
+				edit:              <?php echo wp_json_encode( __( 'Edit', 'brikpanel' ) ); ?>,
+				delete:            <?php echo wp_json_encode( __( 'Delete', 'brikpanel' ) ); ?>,
+				csv_date:          <?php echo wp_json_encode( __( 'Date', 'brikpanel' ) ); ?>,
+				csv_category:      <?php echo wp_json_encode( __( 'Category', 'brikpanel' ) ); ?>,
+				csv_description:   <?php echo wp_json_encode( __( 'Description', 'brikpanel' ) ); ?>,
+				csv_recurring:     <?php echo wp_json_encode( __( 'Recurring', 'brikpanel' ) ); ?>,
+				csv_amount:        <?php echo wp_json_encode( __( 'Amount', 'brikpanel' ) ); ?>,
 			}
 		};
 		</script>

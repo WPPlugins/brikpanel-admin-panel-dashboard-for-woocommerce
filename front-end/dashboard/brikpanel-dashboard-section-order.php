@@ -90,10 +90,32 @@ function brikpanel_dashboard_get_section_order() {
         $order = brikpanel_dashboard_default_section_order();
     }
 
+    // Slot any newly introduced section into its factory-default position
+    // rather than dumping it at the very end. A user who customised their
+    // layout still keeps that order; a brand-new flagship section (e.g.
+    // Profit) shows up where it was designed to sit, not buried at the
+    // bottom where nobody would find it.
+    $factory = brikpanel_dashboard_default_section_order();
     foreach ( $known as $slug ) {
-        if ( ! in_array( $slug, $order, true ) ) {
-            $order[] = $slug;
+        if ( in_array( $slug, $order, true ) ) {
+            continue;
         }
+        $factory_idx = array_search( $slug, $factory, true );
+        if ( false === $factory_idx ) {
+            $order[] = $slug;
+            continue;
+        }
+        // Find the first already-present section that sits AFTER this one in
+        // the factory order and insert just before it; fall back to append.
+        $insert_at = count( $order );
+        for ( $i = $factory_idx + 1; $i < count( $factory ); $i++ ) {
+            $pos = array_search( $factory[ $i ], $order, true );
+            if ( false !== $pos ) {
+                $insert_at = $pos;
+                break;
+            }
+        }
+        array_splice( $order, $insert_at, 0, [ $slug ] );
     }
     return $order;
 }

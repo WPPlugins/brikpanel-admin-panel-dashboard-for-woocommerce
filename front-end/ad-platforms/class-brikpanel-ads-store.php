@@ -61,7 +61,7 @@ class Brikpanel_Ads_Store {
 			'impressions'    => max( 0, (int) ( $data['impressions'] ?? 0 ) ),
 			'clicks'         => max( 0, (int) ( $data['clicks'] ?? 0 ) ),
 			'raw_data'       => isset( $data['raw'] ) && is_array( $data['raw'] )
-				? wp_json_encode( $data['raw'] )
+				? self::sanitize_raw_json( $data['raw'] )
 				: null,
 			'fetched_at'     => current_time( 'mysql', true ),
 		];
@@ -133,7 +133,7 @@ class Brikpanel_Ads_Store {
 			$args[] = self::sanitize_currency( $row['spend_currency'] ?? '' );
 			$args[] = max( 0, (int) ( $row['impressions'] ?? 0 ) );
 			$args[] = max( 0, (int) ( $row['clicks'] ?? 0 ) );
-			$args[] = isset( $row['raw'] ) && is_array( $row['raw'] ) ? (string) wp_json_encode( $row['raw'] ) : '';
+			$args[] = isset( $row['raw'] ) && is_array( $row['raw'] ) ? (string) self::sanitize_raw_json( $row['raw'] ) : '';
 			$args[] = $now;
 		}
 		if ( empty( $values ) ) {
@@ -338,6 +338,87 @@ class Brikpanel_Ads_Store {
 			return false;
 		}
 		return checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+	}
+
+	/**
+	 * `raw_data` is attacker-influenced: it is whatever the brksoft.com proxy
+	 * (or anything upstream of it) put in the API response. Even though the
+	 * envelope signature now authenticates the proxy, this column is persisted
+	 * verbatim and is earmarked for the BrikMentor AI addon — i.e. it will be
+	 * fed to an LLM and may later be rendered. So we treat it as hostile data
+	 * at rest:
+	 *
+	 *   - hard caps on depth / breadth / total size so a rogue response cannot
+	 *     bloat the table or build a billion-node structure (DoS),
+	 *   - every string is control-char-stripped and length-capped so a future
+	 *     UI consumer cannot be stored-XSS'd and an LLM consumer cannot be
+	 *     prompt-injected with megabytes of crafted text.
+	 *
+	 * IMPORTANT for future consumers: still escape on output (esc_html) and
+	 * wrap as untrusted when sending to any LLM. Sanitisation here reduces
+	 * blast radius; it is not a substitute for output-side encoding.
+	 *
+	 * @param mixed $raw
+	 * @return string|null JSON string, or null if nothing usable survived.
+	 */
+	private static function sanitize_raw_json( $raw ) {
+		$budget = 1500; // max total scalar/array nodes
+		$clean  = self::sanitize_raw_node( $raw, 0, $budget );
+		if ( $clean === null ) {
+			return null;
+		}
+		$json = wp_json_encode( $clean );
+		if ( ! is_string( $json ) || $json === '' || $json === 'null' ) {
+			return null;
+		}
+		// Final overall ceiling (defence in depth on top of the node budget).
+		if ( strlen( $json ) > 32 * 1024 ) {
+			$json = (string) wp_json_encode( [ '_truncated' => true ] );
+		}
+		return $json;
+	}
+
+	/**
+	 * Recursive value sanitiser with a shared node budget passed by reference.
+	 *
+	 * @param mixed $v
+	 * @param int   $depth
+	 * @param int   $budget  Remaining node budget (by reference).
+	 * @return mixed Sanitised value (scalars/arrays only).
+	 */
+	private static function sanitize_raw_node( $v, $depth, &$budget ) {
+		if ( $budget-- <= 0 || $depth > 6 ) {
+			return null;
+		}
+		if ( is_array( $v ) ) {
+			$out = [];
+			$n   = 0;
+			foreach ( $v as $k => $vv ) {
+				if ( $n++ >= 200 ) {
+					break;
+				}
+				$key = is_int( $k ) ? $k : substr( preg_replace( '/[^\x20-\x7E]/', '', (string) $k ), 0, 64 );
+				$out[ $key ] = self::sanitize_raw_node( $vv, $depth + 1, $budget );
+			}
+			return $out;
+		}
+		if ( is_bool( $v ) || is_int( $v ) || is_null( $v ) ) {
+			return $v;
+		}
+		if ( is_float( $v ) ) {
+			return is_finite( $v ) ? $v : 0;
+		}
+		if ( is_string( $v ) ) {
+			// Drop control chars (keep tab/newline), then hard length cap.
+			$s = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $v );
+			if ( strlen( $s ) > 2048 ) {
+				$s = substr( $s, 0, 2048 );
+			}
+			return $s;
+		}
+		// Objects / resources / closures are never expected from a JSON
+		// response — drop them.
+		return null;
 	}
 
 	private static function sanitize_decimal( $v ) {

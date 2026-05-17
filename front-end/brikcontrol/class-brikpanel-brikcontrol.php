@@ -108,12 +108,13 @@ class Brikpanel_BrikControl {
             'nonce'    => wp_create_nonce( self::NONCE_ACTION ),
             'page_url' => admin_url( 'admin.php?page=' . self::PAGE_SLUG ),
             'i18n'     => [
-                'rescan'           => __( 'Rescan now', 'brikpanel' ),
-                'rescanning'       => __( 'Scan queued — refreshing…', 'brikpanel' ),
-                'rescan_failed'    => __( 'Could not start scan.', 'brikpanel' ),
-                'never_scanned'    => __( 'Not scanned yet', 'brikpanel' ),
-                'scan_in_progress' => __( 'Scanning in background…', 'brikpanel' ),
-                'just_now'         => __( 'just now', 'brikpanel' ),
+                'rescan'             => __( 'Rescan now', 'brikpanel' ),
+                'rescanning'         => __( 'Scan queued — refreshing…', 'brikpanel' ),
+                'rescan_failed'      => __( 'Could not start scan.', 'brikpanel' ),
+                'never_scanned'      => __( 'Not scanned yet', 'brikpanel' ),
+                'scan_in_progress'   => __( 'Scanning in background…', 'brikpanel' ),
+                'just_now'           => __( 'just now', 'brikpanel' ),
+                'scanning_progress'  => __( 'Scanning {cursor} / {total} products…', 'brikpanel' ),
             ],
         ] );
     }

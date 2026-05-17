@@ -9,7 +9,7 @@
     var PE = brikpanelPE || {};
     var productData = window.brikpanelProductData || {};
 
-    var state = { images: [], saving: false, dirty: false, varTemplate: null, varAttributes: [], variations: [], downloads: [], tags: [] };
+    var state = { images: [], saving: false, dirty: false, varTemplate: null, varAttributes: [], variations: [], downloads: [], tags: [], linked: { upsells: [], cross_sells: [] } };
 
     function init() {
         bindEvents();
@@ -29,7 +29,88 @@
         initSaleDates();
         initAttributes();
         initBackorderNotify();
+        initLinkedProducts();
         loadExistingData();
+    }
+
+    /* Linked products (upsells & cross-sells) — opt-in card. Lightweight
+       chip + AJAX search picker; only active when the card is rendered. */
+    function initLinkedProducts() {
+        if (!$('#bpe-linked-card').length) return;
+        state.linked.upsells     = (productData.upsells || []).slice();
+        state.linked.cross_sells = (productData.cross_sells || []).slice();
+
+        ['upsells', 'cross_sells'].forEach(function (field) {
+            var $wrap = $('.brikpanel-pe-linked[data-field="' + field + '"]');
+            if (!$wrap.length) return;
+            var $chips   = $wrap.find('.brikpanel-pe-linked-chips');
+            var $search  = $wrap.find('.brikpanel-pe-linked-search');
+            var $results = $wrap.find('.brikpanel-pe-linked-results');
+            var timer = null;
+
+            function renderChips() {
+                $chips.empty();
+                state.linked[field].forEach(function (item, i) {
+                    $chips.append(
+                        '<span class="brikpanel-pe-linked-chip" data-i="' + i + '">' +
+                            esc(item.text) +
+                            '<button type="button" class="brikpanel-pe-linked-remove" aria-label="Remove">&times;</button>' +
+                        '</span>'
+                    );
+                });
+            }
+            renderChips();
+
+            $chips.on('click', '.brikpanel-pe-linked-remove', function () {
+                var i = $(this).closest('.brikpanel-pe-linked-chip').data('i');
+                state.linked[field].splice(i, 1);
+                renderChips();
+                state.dirty = true;
+            });
+
+            function hideResults() { $results.attr('hidden', true).empty(); }
+
+            $search.on('input', function () {
+                var q = $.trim($search.val());
+                clearTimeout(timer);
+                if (q.length < 2) { hideResults(); return; }
+                timer = setTimeout(function () {
+                    $.get(PE.ajax_url, {
+                        action: 'brikpanel_pe_search_products',
+                        security: PE.nonce,
+                        q: q,
+                        exclude: $('#bpe-product-id').val() || 0
+                    }).done(function (res) {
+                        if (!res || !res.success) { hideResults(); return; }
+                        var chosen = {};
+                        state.linked[field].forEach(function (it) { chosen[it.id] = true; });
+                        var list = (res.data.results || []).filter(function (r) { return !chosen[r.id]; });
+                        if (!list.length) { hideResults(); return; }
+                        $results.empty();
+                        list.forEach(function (r) {
+                            $results.append('<button type="button" class="brikpanel-pe-linked-option" data-id="' + r.id + '">' + esc(r.text) + '</button>');
+                        });
+                        $results.removeAttr('hidden');
+                    }).fail(hideResults);
+                }, 250);
+            });
+
+            $results.on('click', '.brikpanel-pe-linked-option', function () {
+                var id = parseInt($(this).data('id'), 10);
+                var text = $(this).text();
+                if (!state.linked[field].some(function (it) { return it.id === id; })) {
+                    state.linked[field].push({ id: id, text: text });
+                    renderChips();
+                    state.dirty = true;
+                }
+                $search.val('');
+                hideResults();
+            });
+
+            $(document).on('click', function (e) {
+                if (!$wrap[0].contains(e.target)) hideResults();
+            });
+        });
     }
 
     /* Backorder notification — opt-in via setting. The collapse opens
@@ -263,7 +344,7 @@
         // variations wizard handles attribute editing in that mode.
         function syncVariableMode() {
             var isVar = $('#bpe-var-toggle').is(':checked');
-            $('#bpe-pricing-card, #bpe-inventory-card, #bpe-attr-card').toggle(!isVar);
+            $('#bpe-pricing-card, #bpe-inventory-card, #bpe-gtin-card, #bpe-attr-card').toggle(!isVar);
         }
         $('#bpe-var-toggle').on('change', syncVariableMode);
         syncVariableMode();
@@ -978,6 +1059,10 @@
             v.stock_quantity = $row.find('.var-stock').val();
             v.stock_status   = $row.find('.var-stock-status').val() || 'instock';
             v.sku            = $row.find('.var-sku').val();
+            var $vgtin = $row.find('.var-gtin');
+            if ($vgtin.length) v.global_unique_id = $vgtin.val();
+            var $vtax = $row.find('.var-tax-class');
+            if ($vtax.length) v.tax_class = $vtax.val();
             var $cogs = $row.find('.var-cogs');
             if ($cogs.length) v.cogs_value = parsePrice($cogs.val(), sep);
             var $vendor = $row.find('.var-vendor');
@@ -1022,6 +1107,8 @@
                 sale_from: ex ? (ex.sale_from || '') : '',
                 sale_to:   ex ? (ex.sale_to   || '') : '',
                 sku: ex ? ex.sku : sp.filter(Boolean).join('-').toUpperCase(),
+                global_unique_id: ex ? (ex.global_unique_id || '') : '',
+                tax_class: ex ? (ex.tax_class !== undefined && ex.tax_class !== null ? ex.tax_class : 'parent') : 'parent',
                 images: ex && ex.images ? ex.images : [],
                 cogs_value: ex ? (ex.cogs_value || '') : '',
                 vendor_id:  ex ? (ex.vendor_id || 0) : 0,
@@ -1066,6 +1153,9 @@
     function renderVarTable() {
         var $tb = $('#bpe-var-table-body').empty(), sep = PE.decimal_sep || ',';
         var hasCogs   = productData.cogs_enabled || false;
+        var hasGtin   = !!productData.gtin_enabled;
+        var hasTax    = !!productData.tax_enabled;
+        var taxClassOpts = productData.tax_class_options || {};
         var hasVendor = !!productData.vendor_field_enabled;
         var hasBackorderNotify = !!productData.backorder_notify;
         var vendorOpts = Array.isArray(productData.vendor_options) ? productData.vendor_options : [];
@@ -1075,8 +1165,8 @@
             if (vendorOpts[pi].id === parentVendorId) { parentVendorName = vendorOpts[pi].name; break; }
         }
         var extras = productData.variation_extras || {};
-        // colspan for the extras row — main row has 9 base cols + optional cogs + optional vendor + expander + delete
-        var baseCols = 9 + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // +1 expander toggle, +1 delete cell
+        // colspan for the extras row — main row has 9 base cols + optional gtin + optional tax class + optional cogs + optional vendor + expander + delete
+        var baseCols = 9 + (hasGtin ? 1 : 0) + (hasTax ? 1 : 0) + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // +1 expander toggle, +1 delete cell
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
@@ -1085,6 +1175,15 @@
             var varStatus = v.stock_status || 'instock';
             var imgCellHtml = buildVarImageCell(v.images, idx);
             var cogsTd = hasCogs ? '<td><input type="text" class="var-cogs" value="' + esc(cogsv) + '" data-price="1" placeholder="0' + sep + '00"></td>' : '';
+            var taxTd = '';
+            if (hasTax) {
+                var vtc = (v.tax_class === undefined || v.tax_class === null) ? 'parent' : ('' + v.tax_class);
+                var taxOptsHtml = '';
+                Object.keys(taxClassOpts).forEach(function (slug) {
+                    taxOptsHtml += '<option value="' + esc(slug) + '"' + (slug === vtc ? ' selected' : '') + '>' + esc(taxClassOpts[slug]) + '</option>';
+                });
+                taxTd = '<td><select class="var-tax-class brikpanel-pe-select">' + taxOptsHtml + '</select></td>';
+            }
             // Vendor select per variation. The "(parent)" option keeps cells
             // visually clean when most variations share the parent vendor.
             var vendorTd = '';
@@ -1140,6 +1239,8 @@
                 cogsTd +
                 vendorTd +
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
+                (hasGtin ? '<td><input type="text" class="var-gtin" value="' + esc(v.global_unique_id || '') + '" inputmode="numeric" autocomplete="off"></td>' : '') +
+                taxTd +
                 '<td>' + imgCellHtml + '</td>' +
                 '<td class="var-delete-cell"><button type="button" class="var-delete-btn" data-idx="' + idx + '" aria-label="' + esc(PE.i18n.delete_variation || 'Delete variation') + '" title="' + esc(PE.i18n.delete_variation || 'Delete variation') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></button></td>' +
                 '</tr>');
@@ -1303,7 +1404,32 @@
         var data = { action: 'brikpanel_save_product', security: PE.nonce,
             product_id: $('#bpe-product-id').val() || 0, status: status, name: name,
             short_description: getEditorHtml('bpe-short-desc'), description: getEditorHtml('bpe-description'),
-            sku: $('#bpe-sku').val(), is_variable: isVar ? 1 : 0 };
+            sku: $('#bpe-sku').val(),
+            is_variable: isVar ? 1 : 0 };
+        // Only send the GTIN when the field is actually rendered (the section
+        // is opt-in). Omitting the key lets the server leave any existing
+        // value untouched instead of wiping it.
+        var $gtinField = $('#bpe-gtin');
+        if ($gtinField.length) data.global_unique_id = $gtinField.val();
+
+        // Opt-in WC-core sections — only send a key when its card is rendered
+        // so a disabled section never wipes the stored value server-side.
+        if ($('#bpe-tax-card').length) {
+            data.tax_status = $('#bpe-tax-status').val();
+            data.tax_class  = $('#bpe-tax-class').val();
+        }
+        if ($('#bpe-sold-individually-card').length) {
+            data.sold_individually = $('#bpe-sold-individually').is(':checked') ? 1 : 0;
+        }
+        if ($('#bpe-linked-card').length) {
+            data.upsell_ids     = JSON.stringify(state.linked.upsells.map(function (i) { return i.id; }));
+            data.cross_sell_ids = JSON.stringify(state.linked.cross_sells.map(function (i) { return i.id; }));
+        }
+        if ($('#bpe-advanced-card').length) {
+            data.purchase_note   = $('#bpe-purchase-note').val();
+            data.reviews_allowed = $('#bpe-reviews-allowed').is(':checked') ? 1 : 0;
+            data.menu_order      = $('#bpe-menu-order').val();
+        }
 
         // Product type — only when the selector is enabled. Server falls
         // back to the is_variable flag when missing. We send the selected
@@ -1569,6 +1695,10 @@
                     stock_status: varStockStatus,
                     sku: $mainRow.find('.var-sku').val(),
                     image_ids: (v.images || []).map(function(img) { return img.id; }) };
+                var $varGtin = $mainRow.find('.var-gtin');
+                if ($varGtin.length) varObj.global_unique_id = $varGtin.val();
+                var $varTax = $mainRow.find('.var-tax-class');
+                if ($varTax.length) varObj.tax_class = $varTax.val();
                 // Per-variation backorder mode — only relevant while status
                 // is "On backorder" and the sub-option is enabled.
                 if (varStockStatus === 'onbackorder') {

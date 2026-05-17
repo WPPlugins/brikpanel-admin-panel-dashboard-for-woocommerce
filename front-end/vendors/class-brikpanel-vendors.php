@@ -297,6 +297,10 @@ class Brikpanel_Vendors {
 				not_enough_data:  <?php echo wp_json_encode( __( '—', 'brikpanel' ) ); ?>,
 				active:           <?php echo wp_json_encode( __( 'Active', 'brikpanel' ) ); ?>,
 				archived:         <?php echo wp_json_encode( __( 'Archived', 'brikpanel' ) ); ?>,
+				view:             <?php echo wp_json_encode( __( 'View', 'brikpanel' ) ); ?>,
+				edit:             <?php echo wp_json_encode( __( 'Edit', 'brikpanel' ) ); ?>,
+				delete:           <?php echo wp_json_encode( __( 'Delete', 'brikpanel' ) ); ?>,
+				ship:             <?php echo wp_json_encode( __( 'Shipping', 'brikpanel' ) ); ?>,
 			}
 		};
 		</script>

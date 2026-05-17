@@ -55,10 +55,51 @@ class Brikpanel_Product_Editor {
         add_filter('manage_edit-product_columns', [$this, 'set_columns'], 99);
         add_action('manage_product_posts_custom_column', [$this, 'render_column'], 10, 2);
 
+        // The Global Unique ID (GTIN/UPC/EAN/ISBN) column ships hidden by
+        // default; users can reveal it from the "Screen Options" panel and
+        // WordPress remembers that choice per user.
+        add_filter('default_hidden_columns', [$this, 'default_hidden_columns'], 10, 2);
+
         // AJAX
         add_action('wp_ajax_brikpanel_save_product', [$this, 'ajax_save_product']);
         add_action('wp_ajax_brikpanel_add_category', [$this, 'ajax_add_category']);
         add_action('wp_ajax_brikpanel_upload_image', [$this, 'ajax_upload_image']);
+        add_action('wp_ajax_brikpanel_pe_search_products', [$this, 'ajax_search_products']);
+    }
+
+    /**
+     * Lightweight product search for the Linked products (upsell/cross-sell)
+     * picker. Returns up to 20 matches as {id, text} pairs.
+     */
+    public function ajax_search_products() {
+        check_ajax_referer('brikpanel_product_editor_nonce', 'security');
+        if (!current_user_can('edit_products')) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')], 403);
+        }
+        $term    = isset($_GET['q']) ? sanitize_text_field(wp_unslash($_GET['q'])) : '';
+        $exclude = isset($_GET['exclude']) ? absint($_GET['exclude']) : 0;
+        if (strlen($term) < 2) {
+            wp_send_json_success(['results' => []]);
+        }
+        $ids = wc_get_products([
+            'status'  => ['publish', 'private', 'draft'],
+            'limit'   => 20,
+            'return'  => 'ids',
+            's'       => $term,
+            'exclude' => $exclude ? [$exclude] : [],
+            'orderby' => 'relevance',
+        ]);
+        $results = [];
+        foreach ($ids as $pid) {
+            $p = wc_get_product($pid);
+            if (!$p) continue;
+            $sku = $p->get_sku();
+            $results[] = [
+                'id'   => (int) $pid,
+                'text' => $p->get_name() . ($sku !== '' ? ' (' . $sku . ')' : ''),
+            ];
+        }
+        wp_send_json_success(['results' => $results]);
     }
 
     // =========================================================================
@@ -188,6 +229,15 @@ class Brikpanel_Product_Editor {
         $weight_unit = get_option('woocommerce_weight_unit', 'kg');
         $visible     = $this->get_visible_sections();
         $dim_unit    = get_option('woocommerce_dimension_unit', 'cm');
+
+        // Tax classes: '' is always WooCommerce's "Standard" rate. Variations
+        // additionally expose "Same as parent" (stored as the literal
+        // `parent`). Built once and reused by the Tax card + variation column.
+        $tax_class_options = ['' => __('Standard', 'brikpanel')];
+        foreach (WC_Tax::get_tax_classes() as $tc_name) {
+            $tax_class_options[sanitize_title($tc_name)] = $tc_name;
+        }
+        $tax_class_options_variation = ['parent' => __('Same as parent', 'brikpanel')] + $tax_class_options;
         $categories  = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false]);
         if (is_wp_error($categories)) {
             $categories = [];
@@ -306,6 +356,11 @@ class Brikpanel_Product_Editor {
             'tags'              => $data['tags'],
             'all_tags'          => array_values($all_tags),
             'cogs_enabled'      => $cogs_enabled,
+            'gtin_enabled'      => in_array('gtin', $visible, true),
+            'tax_enabled'       => in_array('tax', $visible, true),
+            'tax_class_options' => $tax_class_options_variation,
+            'upsells'           => $data['upsells'],
+            'cross_sells'       => $data['cross_sells'],
             'variation_extras'  => $variation_extras,
             // Empty array when the toggle is off so the JS dropdown renderer
             // skips the column without extra checks.
@@ -648,6 +703,8 @@ class Brikpanel_Product_Editor {
                                                 <?php if ($cogs_enabled) : ?><th><?php esc_html_e('COGS', 'brikpanel'); ?></th><?php endif; ?>
                                                 <?php if ($bp_vendor_field_on) : ?><th class="bpe-var-vendor-th"><?php esc_html_e('Vendor', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('SKU', 'brikpanel'); ?></th>
+                                                <?php if (in_array('gtin', $visible, true)) : ?><th><?php esc_html_e('GTIN', 'brikpanel'); ?></th><?php endif; ?>
+                                                <?php if (in_array('tax', $visible, true)) : ?><th><?php esc_html_e('Tax class', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('Image', 'brikpanel'); ?></th>
                                                 <th class="var-delete-col" aria-hidden="true"></th>
                                             </tr>
@@ -809,6 +866,113 @@ class Brikpanel_Product_Editor {
                     <?php endif; ?>
                 </div>
                 <?php $section_html['inventory'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('gtin', $visible, true)) : ob_start(); ?>
+                <!-- GTIN / Barcode (opt-in via settings; hidden for variable
+                     products, which carry a GTIN per variation instead). -->
+                <div class="brikpanel-pe-card" id="bpe-gtin-card">
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-gtin">
+                            <?php esc_html_e('GTIN, UPC, EAN, or ISBN', 'brikpanel'); ?>
+                            <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('The global product barcode. Used by Google Shopping and marketplace feeds. Leave empty if you do not have one.', 'brikpanel'); ?>">?</span>
+                        </label>
+                        <input type="text" id="bpe-gtin" value="<?php echo esc_attr($data['global_unique_id']); ?>" placeholder="<?php esc_attr_e('e.g.: 0012345678905', 'brikpanel'); ?>" inputmode="numeric" autocomplete="off">
+                    </div>
+                </div>
+                <?php $section_html['gtin'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('tax', $visible, true)) : ob_start(); ?>
+                <!-- Tax (status & class) — opt-in via settings. -->
+                <div class="brikpanel-pe-card" id="bpe-tax-card">
+                    <div class="brikpanel-pe-row">
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-tax-status"><?php esc_html_e('Tax status', 'brikpanel'); ?></label>
+                            <select id="bpe-tax-status" class="brikpanel-pe-select">
+                                <option value="taxable" <?php selected($data['tax_status'], 'taxable'); ?>><?php esc_html_e('Taxable', 'brikpanel'); ?></option>
+                                <option value="shipping" <?php selected($data['tax_status'], 'shipping'); ?>><?php esc_html_e('Shipping only', 'brikpanel'); ?></option>
+                                <option value="none" <?php selected($data['tax_status'], 'none'); ?>><?php esc_html_e('None', 'brikpanel'); ?></option>
+                            </select>
+                        </div>
+                        <div class="brikpanel-pe-field">
+                            <label for="bpe-tax-class"><?php esc_html_e('Tax class', 'brikpanel'); ?></label>
+                            <select id="bpe-tax-class" class="brikpanel-pe-select">
+                                <?php foreach ($tax_class_options as $tc_slug => $tc_label) : ?>
+                                    <option value="<?php echo esc_attr($tc_slug); ?>" <?php selected($data['tax_class'], $tc_slug); ?>><?php echo esc_html($tc_label); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="brikpanel-pe-help-text"><?php esc_html_e('Variable products: each variation can override the tax class from the variations table.', 'brikpanel'); ?></p>
+                </div>
+                <?php $section_html['tax'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('sold_individually', $visible, true)) : ob_start(); ?>
+                <!-- Sold individually — opt-in via settings. -->
+                <div class="brikpanel-pe-card" id="bpe-sold-individually-card">
+                    <div class="brikpanel-pe-toggle-row">
+                        <span class="brikpanel-pe-toggle-label">
+                            <?php esc_html_e('Sold individually', 'brikpanel'); ?>
+                            <small class="brikpanel-pe-toggle-help"><?php esc_html_e('Limit purchases to one of this product per order.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-sold-individually" <?php checked(!empty($data['sold_individually'])); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <?php $section_html['sold_individually'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('linked', $visible, true)) : ob_start(); ?>
+                <!-- Linked products (upsells & cross-sells) — opt-in via settings. -->
+                <div class="brikpanel-pe-card" id="bpe-linked-card">
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-upsells-search">
+                            <?php esc_html_e('Upsells', 'brikpanel'); ?>
+                            <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('Products promoted on the product page as a higher-value alternative.', 'brikpanel'); ?>">?</span>
+                        </label>
+                        <div class="brikpanel-pe-linked" data-field="upsells">
+                            <div class="brikpanel-pe-linked-chips" id="bpe-upsells-chips"></div>
+                            <input type="text" id="bpe-upsells-search" class="brikpanel-pe-linked-search" placeholder="<?php esc_attr_e('Search products...', 'brikpanel'); ?>" autocomplete="off">
+                            <div class="brikpanel-pe-linked-results" hidden></div>
+                        </div>
+                    </div>
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-crosssells-search">
+                            <?php esc_html_e('Cross-sells', 'brikpanel'); ?>
+                            <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('Products promoted in the cart alongside this one.', 'brikpanel'); ?>">?</span>
+                        </label>
+                        <div class="brikpanel-pe-linked" data-field="cross_sells">
+                            <div class="brikpanel-pe-linked-chips" id="bpe-crosssells-chips"></div>
+                            <input type="text" id="bpe-crosssells-search" class="brikpanel-pe-linked-search" placeholder="<?php esc_attr_e('Search products...', 'brikpanel'); ?>" autocomplete="off">
+                            <div class="brikpanel-pe-linked-results" hidden></div>
+                        </div>
+                    </div>
+                </div>
+                <?php $section_html['linked'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('advanced', $visible, true)) : ob_start(); ?>
+                <!-- Advanced (purchase note, reviews, menu order) — opt-in via settings. -->
+                <div class="brikpanel-pe-card" id="bpe-advanced-card">
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-purchase-note"><?php esc_html_e('Purchase note', 'brikpanel'); ?></label>
+                        <textarea id="bpe-purchase-note" rows="3" placeholder="<?php esc_attr_e('Note sent to the customer after they buy this product.', 'brikpanel'); ?>"><?php echo esc_textarea($data['purchase_note']); ?></textarea>
+                    </div>
+                    <div class="brikpanel-pe-toggle-row">
+                        <span class="brikpanel-pe-toggle-label">
+                            <?php esc_html_e('Enable reviews', 'brikpanel'); ?>
+                            <small class="brikpanel-pe-toggle-help"><?php esc_html_e('Allow customers to leave reviews on this product.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-reviews-allowed" <?php checked(!empty($data['reviews_allowed'])); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-menu-order"><?php esc_html_e('Menu order', 'brikpanel'); ?></label>
+                        <input type="number" id="bpe-menu-order" value="<?php echo esc_attr($data['menu_order']); ?>" step="1" placeholder="0">
+                    </div>
+                </div>
+                <?php $section_html['advanced'] = ob_get_clean(); endif; ?>
 
                 <?php if (in_array('category', $visible, true)) : ob_start(); ?>
                 <!-- Category -->
@@ -1924,6 +2088,7 @@ class Brikpanel_Product_Editor {
             'sale_price'        => '',
             'stock_quantity'    => '',
             'sku'               => '',
+            'global_unique_id'  => '',
             'short_description' => '',
             'description'       => '',
             'weight'            => '',
@@ -1955,6 +2120,15 @@ class Brikpanel_Product_Editor {
             'post_password'     => '',
             'catalog_visibility' => 'visible',
             'is_featured'       => false,
+            // Opt-in WC-core sections (off by default; toggled from settings).
+            'tax_status'        => 'taxable',
+            'tax_class'         => '',
+            'sold_individually' => false,
+            'upsells'           => [],
+            'cross_sells'       => [],
+            'purchase_note'     => '',
+            'reviews_allowed'   => true,
+            'menu_order'        => 0,
         ];
 
         if (!$product) {
@@ -2087,6 +2261,8 @@ class Brikpanel_Product_Editor {
                     'sale_price'     => $variation->get_sale_price(),
                     'stock_quantity' => $variation->get_stock_quantity(),
                     'sku'            => $variation->get_sku() ?? '',
+                    'global_unique_id' => $variation->get_global_unique_id() ?? '',
+                    'tax_class'      => (string) $variation->get_tax_class('edit'),
                     'images'         => $var_images,
                     'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? get_post_meta($variation->get_id(), '_brikpanel_cogs', true)) : get_post_meta($variation->get_id(), '_brikpanel_cogs', true),
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
@@ -2223,12 +2399,29 @@ class Brikpanel_Product_Editor {
             $name = '';
         }
 
+        // Linked products → {id, text} pairs so the picker can render chips
+        // without a second round-trip.
+        $linked_pairs = static function ($ids) {
+            $out = [];
+            foreach ((array) $ids as $lid) {
+                $lp = wc_get_product((int) $lid);
+                if (!$lp) continue;
+                $sku = $lp->get_sku();
+                $out[] = [
+                    'id'   => (int) $lid,
+                    'text' => $lp->get_name() . ($sku !== '' ? ' (' . $sku . ')' : ''),
+                ];
+            }
+            return $out;
+        };
+
         return [
             'name'              => $name,
             'regular_price'     => $regular_price,
             'sale_price'        => $sale_price,
             'stock_quantity'    => $stock_qty,
             'sku'               => $product->get_sku() ?? '',
+            'global_unique_id'  => $product->get_global_unique_id() ?? '',
             'short_description' => $product->get_short_description() ?? '',
             'description'       => $product->get_description() ?? '',
             'weight'            => $product->get_weight() ?? '',
@@ -2271,6 +2464,14 @@ class Brikpanel_Product_Editor {
             'post_password'     => get_post_field('post_password', $product->get_id()),
             'catalog_visibility' => $product->get_catalog_visibility() ?: 'visible',
             'is_featured'       => $product->is_featured(),
+            'tax_status'        => $product->get_tax_status() ?: 'taxable',
+            'tax_class'         => (string) $product->get_tax_class('edit'),
+            'sold_individually' => $product->is_sold_individually(),
+            'upsells'           => $linked_pairs($product->get_upsell_ids()),
+            'cross_sells'       => $linked_pairs($product->get_cross_sell_ids()),
+            'purchase_note'     => $product->get_purchase_note() ?? '',
+            'reviews_allowed'   => (bool) $product->get_reviews_allowed(),
+            'menu_order'        => (int) $product->get_menu_order(),
         ];
     }
 
@@ -2540,6 +2741,51 @@ class Brikpanel_Product_Editor {
             $product->set_sku($sku);
         } catch (\Exception $e) {
             // SKU might be duplicate — continue without it
+        }
+
+        // Global Unique ID (GTIN/UPC/EAN/ISBN). Only touch it when the field
+        // was actually submitted — the section is opt-in, so a missing key
+        // means "leave the stored value alone" rather than "clear it".
+        if (array_key_exists('global_unique_id', $_POST)) {
+            $gtin = sanitize_text_field(wp_unslash($_POST['global_unique_id']));
+            try {
+                $product->set_global_unique_id($gtin);
+            } catch (\Exception $e) {
+                // Value might be a duplicate or invalid — continue without it
+            }
+        }
+
+        // Opt-in WC-core sections. Each is guarded by array_key_exists so a
+        // disabled section (key absent from the request) never overwrites the
+        // stored value.
+        if (array_key_exists('tax_status', $_POST)) {
+            $ts = sanitize_text_field(wp_unslash($_POST['tax_status']));
+            if (in_array($ts, ['taxable', 'shipping', 'none'], true)) {
+                $product->set_tax_status($ts);
+            }
+        }
+        if (array_key_exists('tax_class', $_POST)) {
+            $product->set_tax_class(sanitize_text_field(wp_unslash($_POST['tax_class'])));
+        }
+        if (array_key_exists('sold_individually', $_POST)) {
+            $product->set_sold_individually(!empty($_POST['sold_individually']) && $_POST['sold_individually'] !== '0');
+        }
+        if (array_key_exists('upsell_ids', $_POST)) {
+            $up = json_decode(wp_unslash($_POST['upsell_ids']), true);
+            $product->set_upsell_ids(is_array($up) ? array_values(array_unique(array_filter(array_map('absint', $up)))) : []);
+        }
+        if (array_key_exists('cross_sell_ids', $_POST)) {
+            $cs = json_decode(wp_unslash($_POST['cross_sell_ids']), true);
+            $product->set_cross_sell_ids(is_array($cs) ? array_values(array_unique(array_filter(array_map('absint', $cs)))) : []);
+        }
+        if (array_key_exists('purchase_note', $_POST)) {
+            $product->set_purchase_note(sanitize_textarea_field(wp_unslash($_POST['purchase_note'])));
+        }
+        if (array_key_exists('reviews_allowed', $_POST)) {
+            $product->set_reviews_allowed(!empty($_POST['reviews_allowed']) && $_POST['reviews_allowed'] !== '0');
+        }
+        if (array_key_exists('menu_order', $_POST)) {
+            $product->set_menu_order((int) $_POST['menu_order']);
         }
 
         // Weight
@@ -3425,6 +3671,24 @@ class Brikpanel_Product_Editor {
                 // Ignore duplicate SKU
             }
 
+            // Global Unique ID (GTIN/UPC/EAN/ISBN) per variation. Opt-in
+            // section: only write when the key was submitted so leaving the
+            // section disabled never wipes existing variation barcodes.
+            if (array_key_exists('global_unique_id', $var_data)) {
+                $var_gtin = sanitize_text_field($var_data['global_unique_id']);
+                try {
+                    $variation->set_global_unique_id($var_gtin);
+                } catch (\Exception $e) {
+                    // Ignore duplicate / invalid value
+                }
+            }
+
+            // Per-variation tax class. Opt-in: only write when submitted.
+            // The literal `parent` means "inherit the parent's tax class".
+            if (array_key_exists('tax_class', $var_data)) {
+                $variation->set_tax_class(sanitize_text_field($var_data['tax_class']));
+            }
+
             // COGS per variation — always save to _brikpanel_cogs, also WC native if available.
             $var_cogs_raw     = isset( $var_data['cogs_value'] ) ? sanitize_text_field( $var_data['cogs_value'] ) : '';
             $var_cogs_decimal = $var_cogs_raw !== '' ? wc_format_decimal( $var_cogs_raw ) : '';
@@ -3736,15 +4000,32 @@ class Brikpanel_Product_Editor {
 
     public function set_columns($columns) {
         return [
-            'cb'             => $columns['cb'] ?? '<input type="checkbox" />',
-            'thumb'          => $columns['thumb'] ?? __('Image', 'brikpanel'),
-            'name'           => $columns['name'] ?? __('Product', 'brikpanel'),
-            'sku'            => $columns['sku'] ?? __('SKU', 'brikpanel'),
-            'price'          => $columns['price'] ?? __('Price', 'brikpanel'),
-            'bpe_stock'      => __('Stock', 'brikpanel'),
-            'product_cat'    => $columns['product_cat'] ?? __('Category', 'brikpanel'),
-            'product_status' => __('Status', 'brikpanel'),
+            'cb'                    => $columns['cb'] ?? '<input type="checkbox" />',
+            'thumb'                 => $columns['thumb'] ?? __('Image', 'brikpanel'),
+            'name'                  => $columns['name'] ?? __('Product', 'brikpanel'),
+            'sku'                   => $columns['sku'] ?? __('SKU', 'brikpanel'),
+            'bpe_global_unique_id'  => __('GTIN', 'brikpanel'),
+            'price'                 => $columns['price'] ?? __('Price', 'brikpanel'),
+            'bpe_stock'             => __('Stock', 'brikpanel'),
+            'product_cat'           => $columns['product_cat'] ?? __('Category', 'brikpanel'),
+            'product_status'        => __('Status', 'brikpanel'),
         ];
+    }
+
+    /**
+     * Hide the GTIN column by default. It stays available in the list-table
+     * "Screen Options" panel so users can opt in, and WordPress persists that
+     * preference per user.
+     *
+     * @param string[]  $hidden Column IDs hidden by default.
+     * @param WP_Screen $screen Current screen.
+     * @return string[]
+     */
+    public function default_hidden_columns($hidden, $screen) {
+        if ($screen && isset($screen->id) && $screen->id === 'edit-product') {
+            $hidden[] = 'bpe_global_unique_id';
+        }
+        return $hidden;
     }
 
     public function render_column($column, $post_id) {
@@ -3753,6 +4034,60 @@ class Brikpanel_Product_Editor {
             $label  = $status === 'publish' ? __('Published', 'brikpanel') : __('Draft', 'brikpanel');
             $class  = $status === 'publish' ? 'published' : 'draft';
             echo '<span class="brikpanel-pe-list-status brikpanel-pe-list-status--' . esc_attr($class) . '">' . esc_html($label) . '</span>';
+        }
+
+        if ($column === 'bpe_global_unique_id') {
+            $product = wc_get_product($post_id);
+            if (!$product) {
+                echo '<span class="brikpanel-pe-gid-empty">&mdash;</span>';
+                return;
+            }
+
+            // Parent-level value covers simple products and variable products
+            // whose GTIN is set on the parent.
+            $value = (string) $product->get_global_unique_id();
+
+            if ($value === '' && $product->is_type('variable')) {
+                // GTIN is usually stored per variation. Collect the distinct
+                // non-empty values so the column stays meaningful for
+                // variable products too.
+                $found = [];
+                foreach ($product->get_children() as $child_id) {
+                    $variation = wc_get_product($child_id);
+                    if (!$variation) {
+                        continue;
+                    }
+                    $vid = trim((string) $variation->get_global_unique_id());
+                    if ($vid !== '') {
+                        $found[$vid] = true;
+                    }
+                }
+                $found = array_keys($found);
+
+                if (count($found) === 1) {
+                    echo esc_html($found[0]);
+                } elseif (count($found) > 1) {
+                    printf(
+                        '<span class="brikpanel-pe-gid-multi" title="%s">%s</span>',
+                        esc_attr(implode(', ', $found)),
+                        esc_html(sprintf(
+                            /* translators: %d: number of distinct variation GTINs. */
+                            _n('%d GTIN', '%d GTINs', count($found), 'brikpanel'),
+                            count($found)
+                        ))
+                    );
+                } else {
+                    echo '<span class="brikpanel-pe-gid-empty">&mdash;</span>';
+                }
+                return;
+            }
+
+            if ($value !== '') {
+                echo esc_html($value);
+            } else {
+                echo '<span class="brikpanel-pe-gid-empty">&mdash;</span>';
+            }
+            return;
         }
 
         if ($column === 'bpe_stock') {

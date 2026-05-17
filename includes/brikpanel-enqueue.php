@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d10'
+        BRIKPANEL_VERSION . '.d19'
     );
 
     // Dashboard scripts
@@ -137,7 +137,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION . '.d10',
+        BRIKPANEL_VERSION . '.d19',
         true
     );
 
@@ -263,6 +263,14 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'summary_collecting'    => __('Collecting data…', 'brikpanel'),
             'summary_copied'        => __('Copied to clipboard!', 'brikpanel'),
             'summary_failed'        => __('Failed — try again', 'brikpanel'),
+            'profit_margin'         => __('margin', 'brikpanel'),
+            'profit_loss'           => __('Loss', 'brikpanel'),
+            'profit_cogs_hint'      => __('Set “Cost of goods” on products', 'brikpanel'),
+            'profit_cogs_partial'   => __('cost missing on %d items — profit overstated', 'brikpanel'),
+            'profit_estimate_tip'   => __('%d sold items have no cost set. Add their “Cost of goods” so Net profit is accurate.', 'brikpanel'),
+            'profit_revenue_note'   => __('Same as Total Sales', 'brikpanel'),
+            'profit_of_revenue'     => __('of revenue', 'brikpanel'),
+            'delta_new'             => __('New', 'brikpanel'),
         ],
     ]);
 }
@@ -338,6 +346,7 @@ function brikpanel_enqueue_segments_assets($hook) {
             'preset_one_time'      => __('One-time buyers', 'brikpanel'),
             'preset_dormant'       => __('Dormant (90+ days)', 'brikpanel'),
             'preset_repeat'        => __('Repeat buyers', 'brikpanel'),
+            'remove'               => __('Remove', 'brikpanel'),
         ],
     ]);
 }
@@ -591,17 +600,23 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'ajax_url' => admin_url( 'admin-ajax.php' ),
                 'nonce'    => wp_create_nonce( 'brikpanel_nonce_action' ),
                 'i18n'     => [
-                    'last_30_days' => __( 'Last 30 days', 'brikpanel' ),
-                    'orders'       => __( 'Orders', 'brikpanel' ),
-                    'completed'    => __( 'Completed', 'brikpanel' ),
-                    'refunded'     => __( 'Refunded', 'brikpanel' ),
-                    'cancelled'    => __( 'Cancelled', 'brikpanel' ),
-                    'revenue'      => __( 'Revenue', 'brikpanel' ),
-                    'marketplaces' => __( 'Marketplaces', 'brikpanel' ),
-                    'products'     => __( 'products', 'brikpanel' ),
-                    'orders_low'   => __( 'orders', 'brikpanel' ),
-                    'show_all'     => __( 'Show all', 'brikpanel' ),
-                    'show_less'    => __( 'Show less', 'brikpanel' ),
+                    'last_30_days'      => __( 'Last 30 days', 'brikpanel' ),
+                    'orders'            => __( 'Orders', 'brikpanel' ),
+                    'completed'         => __( 'Completed', 'brikpanel' ),
+                    'refunded'          => __( 'Refunded', 'brikpanel' ),
+                    'cancelled'         => __( 'Cancelled', 'brikpanel' ),
+                    'revenue'           => __( 'Revenue', 'brikpanel' ),
+                    'marketplaces'      => __( 'Marketplaces', 'brikpanel' ),
+                    'products'          => __( 'products', 'brikpanel' ),
+                    'orders_low'        => __( 'orders', 'brikpanel' ),
+                    'show_all'          => __( 'Show all', 'brikpanel' ),
+                    'show_less'         => __( 'Show less', 'brikpanel' ),
+                    'search'            => __( 'Search', 'brikpanel' ),
+                    'searching_by'      => __( 'Searching by', 'brikpanel' ),
+                    'search_and_filter' => __( 'Search and filter (F)', 'brikpanel' ),
+                    'cancel'            => __( 'Cancel', 'brikpanel' ),
+                    'filter_by'         => __( 'Filter by', 'brikpanel' ),
+                    'clear_filters'     => __( 'Clear filters', 'brikpanel' ),
                 ],
             ] );
         }
@@ -666,14 +681,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.9'
+            BRIKPANEL_VERSION . '.10'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery', 'jquery-ui-sortable'],
-            BRIKPANEL_VERSION . '.10',
+            BRIKPANEL_VERSION . '.11',
             true
         );
 
@@ -1084,14 +1099,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.5'
+            BRIKPANEL_VERSION . '.6'
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.6',
+            BRIKPANEL_VERSION . '.9',
             true
         );
 

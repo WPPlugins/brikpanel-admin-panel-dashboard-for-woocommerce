@@ -1,14 +1,14 @@
 === BrikPanel — WooCommerce Dashboard, Sales Report, Google Sheets Sync, Inventory Management & Bulk Editor ===
 Contributors: brksoft
-Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, customer analytics
+Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 3.0.0
+Stable tag: 3.0.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
-Free WooCommerce dashboard & sales report: Google Sheets sync, bulk editor, inventory management, customer analytics & live visitors
+Free WooCommerce dashboard & sales report: Google Sheets sync, ROAS, bulk editor, inventory management & live visitors
 
 == Description ==
 
@@ -187,37 +187,41 @@ BrikPanel ships a free **WooCommerce Google Sheets sync** — a fully native **W
 
 HPOS-compatible. A real **google sheets woocommerce sync** for stores that want orders, customers and analytics in Sheets without paying a monthly fee.
 
+= WooCommerce ROAS, Net Profit & Ad Spend — Google Ads + Meta Ads =
+
+BrikPanel pulls daily spend from **Google Ads** and **Meta Ads** (Facebook / Instagram) so you see real **WooCommerce ROAS**, **Net Profit** and **ad spend** next to revenue. Multi-currency aware. A free **Triple Whale alternative** and **woocommerce profit tracking** dashboard with no monthly fee.
+
 = BrikMarket Marketplace Analytics =
 
-When BrikMarket is active, marketplace orders are excluded from the storefront conversion rate, and a dedicated dashboard block shows orders per marketplace, share by marketplace, and top categories from marketplace orders.
+When BrikMarket is active, marketplace orders are excluded from the storefront conversion rate and a dedicated dashboard block breaks down orders, share and top categories per marketplace.
 
 = Subscription & Membership Plugin Compatibility =
 
-Compatible with WooCommerce Subscriptions, Subscriptions for WooCommerce (WP Swings), MemberPress, Paid Memberships Pro, WooCommerce Memberships, YITH WooCommerce Subscription, SUMO Subscriptions, WebToffee Subscriptions for WooCommerce, and Restrict Content Pro — subscription products and member orders show up in the same product list, order screens and customer analytics.
+Compatible with major subscription and membership plugins (WooCommerce Subscriptions, MemberPress, Paid Memberships Pro and more) — subscription products and member orders show up in the same product list, order screens and customer analytics.
 
 = Developer Hooks & Filters =
 
-A **developer hooks and filters system** for agencies — `brikpanel_after_product_save` action, `brikpanel_product_editor_boxes` filter and many more, with a built-in developer documentation popup in settings (one-click copy buttons for every snippet).
+A **developer hooks and filters system** for agencies — actions and filters like `brikpanel_after_product_save`, plus a built-in docs popup in settings with one-click copy buttons.
 
 = Navigation & Admin UI Cleanup =
 
-* BrikPanel dashboard becomes the first item in the WordPress admin menu; admin bar gains BrikPanel quick links, footer replaced with branding
-* Optional **simplified mode** hides the full WordPress menu (Posts, Media, Plugins, Tools, Settings) and shows only BrikPanel + WooCommerce — for non-technical clients
+* BrikPanel dashboard becomes the first WordPress admin menu item; admin bar gains quick links, footer rebranded
+* Optional **simplified mode** hides the full WordPress menu, showing only BrikPanel + WooCommerce for non-technical clients
 
 == A Free, Self-Hosted WooCommerce Analytics & Inventory Suite ==
 
-Many store owners pay monthly subscriptions to external SaaS tools that do parts of what BrikPanel does for free.
+Store owners pay monthly SaaS fees for parts of what BrikPanel does free:
 
-* **Self-hosted WooCommerce analytics** — sales, AOV, conversion rate, funnels, geographic data, customer LTV, RFM, cohort retention without sending data to a third-party
+* **Self-hosted WooCommerce analytics** — sales, AOV, conversion, funnels, geo data, customer LTV, RFM, cohort retention, no third-party
 * A simpler inventory workspace for stores that only need stock-level visibility and bulk updates
-* A free Metorik alternative for owners who want analytics on their own server
+* A free Metorik and Triple Whale alternative — analytics, ROAS and profit on your own server
 * **Shopify alternative for WooCommerce** — the clean admin experience of Shopify with your storefront, customer data and orders on your own server
 
-Your data stays on your server. No external account, no monthly fee, no premium upgrade path.
+Your data stays on your server — no external account, no monthly fee.
 
 == Why BrikPanel and not the default WooCommerce admin? ==
 
-WooCommerce's built-in analytics are slow, refresh hourly, and have no live visitor tracking, no conversion funnel, no geographic data, no customer LTV / RFM / cohort reports, no Cmd+K order search, no quick edit sidebar, no variation bulk editor, no custom login, and no coupon manager. BrikPanel fixes every one of those gaps inside a single **free WooCommerce admin plugin** — built across 1000+ WooCommerce stores.
+WooCommerce's built-in analytics are slow, refresh hourly, and have no live visitor tracking, conversion funnel, geographic data, customer LTV / RFM / cohort reports, Cmd+K order search, quick edit sidebar, variation bulk editor, custom login or coupon manager. BrikPanel fixes every one of those gaps inside a single **free WooCommerce admin plugin** — built across 1000+ WooCommerce stores.
 
 == WooCommerce HPOS Compatibility & Performance ==
 
@@ -315,6 +319,18 @@ Open **WooCommerce → BrikPanel → Google Sheets**, click "Connect Google acco
 
 Yes. BrikPanel includes a complete **WooCommerce to Google Sheets** integration in the free version — real-time order sync, scheduled bulk export, analytics snapshot tabs (Sales Summary, Daily KPIs, Top Products, Funnel) and a customer + RFM snapshot. All four flows ship free with no row limit, no premium tier, and OAuth-based authentication that requests minimum scopes only (`drive.file` — never full Drive access).
 
+= How do I see real ROAS and net profit in WooCommerce? =
+
+Connect **Google Ads** and/or **Meta Ads** from the BrikPanel Ad Platforms page. BrikPanel then pulls your daily ad spend and shows three new dashboard cards: **Ad Spend** (summed across every connected platform for the active date range), **WooCommerce ROAS** (store revenue ÷ ad spend), and **Net Profit** (revenue − COGS − ad spend − manual expenses). COGS comes from WooCommerce's native order cost meta and expenses from the BrikPanel expenses table, so the **woocommerce roas** and net profit numbers are real, not estimates. The cards are multi-currency aware — if an ad account reports in a different currency than the store, spend is shown split and ROAS / Net Profit are omitted instead of printing a misleading converted number.
+
+= Is BrikPanel a free Triple Whale alternative for WooCommerce? =
+
+For self-hosted stores, yes. BrikPanel gives you the **WooCommerce ROAS** and **net profit** view store owners buy Triple Whale, TrueProfit or BeProfit for — daily **Google Ads** and **Meta Ads** spend pulled in next to store revenue, COGS and expenses — but it runs entirely on your own server with no monthly fee and no data sent to a third party. If you only need true ROAS and profit (not full multi-touch ad attribution), this is the free **Triple Whale alternative** built for that exact use case.
+
+= Does BrikPanel connect to Google Ads and Meta (Facebook / Instagram) Ads? =
+
+Yes. BrikPanel connects to both **Google Ads** and **Meta Ads** through a secure OAuth proxy (the plugin only ever stores encrypted tokens, never your password). It pulls daily spend per platform, backfills history, and re-syncs recent days automatically so the dashboard ROAS and net profit stay accurate. The integration is spend-and-profit focused — it does not install a Facebook pixel or do multi-touch attribution; it gives you true **woocommerce roas** and net profit without a paid SaaS.
+
 = Is there a free WooCommerce variation editor for bulk price and stock updates? =
 
 Yes. BrikPanel includes a complete **WooCommerce variation editor** in the free version. Open any variable product, click "Edit Variations", and you can bulk update every variation's price, sale price, stock and SKU in one modal — with attribute filtering when a product has 50+ combinations. The same **woocommerce variation editor** also supports per-attribute rules ("set every Red variation to $X").
@@ -345,30 +361,36 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Screenshots ==
 
-1. **Modern WooCommerce Dashboard** — real-time sales, orders, AOV, visitors, and conversion rate with an interactive sales chart, live visitors widget, conversion funnel, and order status donut
-2. **Geographic Analytics & WooCommerce Sales by Country** — conversion funnel, order status donut, 3D globe of order locations, and top countries and cities tables
-3. **Store Activity Widgets** — top-selling products, recent orders with status badges, most viewed pages, most added-to-cart products, visitors by device, and new vs. repeat customer split
-4. **Customer Insights at a Glance** — RFM customer segments donut, low-stock alerts, and customer lifetime value summary
-5. **Segments — Orders Explorer** — saved segments with quick filters, totals (orders, revenue, AOV), and a clean order list with payment method, location, and status
-6. **WooCommerce Product List Plugin** — clean product table with thumbnails, SKU, pricing, stock badges, categories, and one-click publish toggle
-7. **Bulk Edit WooCommerce Products** — bulk update prices, sale prices, and stock for all products, by category, or selected, with full simple and variable product support
-8. **Segments — Customers Explorer** — segmentable customer list (new buyers, repeat, VIP, dormant, high value) with totals, total spent, AOV, and last order
-9. **Customer Analytics — Lifetime Value** — total customers, average and top LTV, full LTV distribution histogram, and a sortable top-customers table
-10. **Customer Analytics — RFM Segments** — Champions, Loyal, At Risk, Hibernating, About to Sleep, Lost — every customer scored on Recency, Frequency, Monetary, with revenue per segment
-11. **Customer Analytics — Cohort Retention** — month-by-month cohort retention grid plus average retention by month-offset trend line
-12. **Modern WooCommerce Order Management** — redesigned orders page with 30-day overview bar, color-coded status tabs, and inline status change
-13. **Quick Edit Sidebar** — slide-in panel to edit name, prices, stock, and category without leaving the product list, including per-variation rows for variable products
-14. **WooCommerce Variation Price Editor** — modal to bulk edit variation prices and stock for variable products with attribute filtering
-15. **Lightning-Fast WooCommerce Order Search** — Cmd/Ctrl + K opens an instant order search overlay across order ID, customer name, email, phone, and SKU
-16. **Simplified WooCommerce Product Editor — Images & Pricing** — drag-and-drop image upload, gallery management, and clean pricing fields
-17. **Simplified WooCommerce Product Editor — Categories & Description** — searchable category picker, quick-create category button, short description, and rich text description editor
-18. **Simplified WooCommerce Product Editor — SEO & Variations** — custom slug, meta title, meta description, live SERP preview, and Size + Color or Custom variation builder
-19. **WooCommerce Categories Page** — drag-and-drop parent/child nesting with circular reference protection
-20. **WooCommerce Coupon Manager** — clean coupon list with code copy, discount type icons, usage stats, and expiry highlighting
-21. **Add Coupon Slide-Over Panel** — create or edit coupons with all WooCommerce coupon options without leaving the page
-22. **Custom WP Login Page** — modern, branded login screen replacing the default WordPress login
+1. **Modern WooCommerce Dashboard** — a real-time WooCommerce sales report and admin panel: Total Sales, Orders, AOV, Visitors and Conversion Rate with period-over-period deltas, an interactive sales chart, Net Profit, ROAS and a live visitors widget
+2. **Real ROAS & Net Profit with Google Ads + Meta Ads** — native Google Ads and Meta (Facebook / Instagram) Ads integration that pulls daily ad spend into the dashboard so you see true return on ad spend and net profit next to store revenue
+3. **WooCommerce Google Sheets Sync** — real-time order sync to a Google Sheet, scheduled bulk export, per-status filters and reorderable columns — a free GSheetConnector alternative
+4. **WooCommerce Inventory Management & Product List** — clean product table with thumbnails, SKU, regular/sale price, color-coded stock badges, category and a one-click publish toggle, for both simple and variable products
+5. **Quick Edit Sidebar** — a slide-in panel to edit name, prices, SKU, stock and category without ever leaving the product list
+6. **Bulk Edit WooCommerce Products** — bulk update prices, sale prices and stock for the whole catalog, by category or by selection, with full variation support (e.g. only "Size: XL")
+7. **Simplified WooCommerce Product Editor** — drag-and-drop image gallery, clean pricing and an inline variation builder for simple and variable products
+8. **WooCommerce Customer Analytics — Lifetime Value (LTV)** — total customers, average and top customer lifetime value, the full LTV distribution histogram, and a sortable top-customers table
+9. **WooCommerce Customer Analytics — RFM Segmentation** — every customer scored on Recency, Frequency and Monetary and grouped into Champions, Loyal, At Risk, Hibernating, About to Sleep and Lost, with revenue per segment
+10. **WooCommerce Customer Analytics — Cohort Retention** — a month-by-month cohort retention grid plus an average retention by month-offset trend
+11. **Geographic Analytics — WooCommerce Sales by Country** — a 3D globe of order locations with Top Countries and Top Cities by orders and revenue
+12. **Live Visitors & Conversion Funnel** — real-time WooCommerce live visitors with cart status, plus the Visitors → Add to Cart → Checkout → Orders conversion funnel and order-status breakdown
+13. **Lightning-Fast Order Search (Cmd/Ctrl + K)** — an instant order search overlay across order ID, customer name, email, phone and product SKU from anywhere in wp-admin
+14. **Segments — Orders Explorer** — saved segments and quick filters with totals (orders, revenue, AOV) and a clean order list with location, payment method and status
+15. **Segments — Customers Explorer** — a segmentable customer list (new, repeat, VIP, dormant, high value) with total spent, AOV and first/last order
+16. **Modern WooCommerce Order Management** — a redesigned orders page with a 30-day overview bar, color-coded status tabs and inline status change
+17. **WooCommerce Categories Page** — drag-and-drop parent/child category and tag management with circular-reference protection
+18. **WooCommerce Coupon Manager** — a clean coupon table with discount-type badges, usage stats, revenue and expiry highlighting
+19. **Add Coupon Slide-Over Panel** — create or edit coupons with all WooCommerce coupon options without leaving the page
+20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.0.1 (2026-05-16) =
+* Security: **Signed proxy responses** — every reply from the brksoft.com proxy (Google Ads, Meta Ads and Google Sheets OAuth) is now HMAC-SHA256 signed with a freshness timestamp. The plugin verifies the signature on every successful response and refuses to act on any unsigned, tampered, replayed or stale body instead of trusting it — closing cache-poisoning / transport-tampering / log-only attack paths
+* Security: **Remote kill-switch** — a signed `revoke` directive lets the proxy operator make all installs immediately wipe their stored Google / Meta / Sheets tokens and stop calling the proxy until the user reconnects, so a suspected proxy compromise can be contained without a plugin update
+* Security: **Google Ads query allow-list** on the proxy — only the exact daily-spend query is accepted; any attempt to pull search terms, PII or other resources through a connected account is rejected
+* Security: **Hostile `raw_data` handling** — ad-spend API payloads are depth-, size- and charset-capped before they are stored, so a malicious response cannot bloat the table or smuggle content to later consumers
+* Security: Proxy global off-switch, `no-store` / `noindex` response headers, and operational hardening notes for the brksoft.com proxy
+* Tweak: Version bump to 3.0.1; no functional changes to the dashboard, sync or UI
 
 = 3.0.0 (2026-05-15) =
 * New: **Google Ads & Meta Ads integration** — BrikPanel now pulls daily ad spend from Google Ads and Meta (Facebook / Instagram) Ads into a local table so the dashboard can show **real ROAS and Net Profit** next to store revenue. Three new KPI cards render under the existing dashboard metrics: **Ad Spend** (summed across every connected platform for the active date range), **ROAS** (store revenue ÷ ad spend), and **Net Profit** (revenue − COGS − ad spend − manual expenses). The cards are multi-currency aware — when an ad account reports in a different currency than the store, spend is shown split as "₺X + $Y" and ROAS / Net Profit are intentionally omitted (UI shows "—") instead of printing a misleading converted number. COGS is read from WooCommerce's native order COGS meta through a dedicated HPOS-compatible query; manual expenses come from the existing BrikPanel expenses table. The cards only appear once the first sync has written real data

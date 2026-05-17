@@ -2372,11 +2372,29 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-table[data-hide-image] .brikpanel-pl-col-image,
 .brikpanel-pl-table[data-hide-name] .brikpanel-pl-col-name,
 .brikpanel-pl-table[data-hide-sku] .brikpanel-pl-col-sku,
+.brikpanel-pl-table[data-hide-global_unique_id] .brikpanel-pl-col-global_unique_id,
 .brikpanel-pl-table[data-hide-price] .brikpanel-pl-col-price,
 .brikpanel-pl-table[data-hide-stock] .brikpanel-pl-col-stock,
 .brikpanel-pl-table[data-hide-category] .brikpanel-pl-col-category,
 .brikpanel-pl-table[data-hide-status] .brikpanel-pl-col-status {
     display: none;
+}
+
+/* ---------- Global Unique ID (GTIN) column ---------- */
+.brikpanel-pl-cell-guid {
+    white-space: nowrap;
+    color: #303030;
+}
+.brikpanel-pl-gid-multi {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 10px;
+    background: #f1f1f1;
+    color: #616161;
+    font-size: 0.75rem;
+    font-weight: 550;
+    line-height: 1.5;
+    cursor: default;
 }
 
 /* ---------- Category "+N more" badge + floating popover ---------- */

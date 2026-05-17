@@ -551,13 +551,13 @@
      * Used for full-width loading / empty rows.
      */
     function totalColumnCount() {
-        // 1 sort handle (hidden unless sortMode) + 8 native BrikPanel cols
-        // (check, image, name, sku, price, stock, cat, status) + 1 actions
-        // col + N ASE extras. The handle <th>/<td> is always present in
-        // the DOM so colspan calculations stay stable; CSS hides it when
+        // 1 sort handle (hidden unless sortMode) + 9 native BrikPanel cols
+        // (check, image, name, sku, gtin, price, stock, cat, status) + 1
+        // actions col + N ASE extras. The handle <th>/<td> is always present
+        // in the DOM so colspan calculations stay stable; CSS hides it when
         // sortMode is off, but it still counts as a real column.
         var extras = state.extraColumns ? Object.keys(state.extraColumns).length : 0;
-        return 10 + extras;
+        return 11 + extras;
     }
 
     /**
@@ -1052,6 +1052,16 @@
                 '</button>';
         }
 
+        // Global Unique ID (GTIN/UPC/EAN/ISBN) cell. Hidden by default; the
+        // value object is built server-side and already accounts for variable
+        // products (single shared value vs. an "N GTINs" multi badge).
+        var gid = p.global_unique_id || { value: '', tooltip: '', multi: false };
+        var gidInner = gid.value
+            ? (gid.multi
+                ? '<span class="brikpanel-pl-gid-multi" title="' + escAttr(gid.tooltip) + '">' + escHtml(gid.value) + '</span>'
+                : escHtml(gid.value))
+            : '<span class="brikpanel-pl-text-muted">—</span>';
+
         var handleTitle = PL.i18n.sort_drag_handle || 'Drag to reorder';
         // Span instead of <button> on purpose: jQuery UI Sortable's default
         // `cancel` selector includes `button`, which blocks the drag from
@@ -1072,6 +1082,7 @@
             '<td class="brikpanel-pl-cell-image brikpanel-pl-col brikpanel-pl-col-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
             '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name">' + featuredStarHtml + '<a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
             '<td class="brikpanel-pl-cell-sku brikpanel-pl-col brikpanel-pl-col-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
+            '<td class="brikpanel-pl-cell-guid brikpanel-pl-col brikpanel-pl-col-global_unique_id">' + gidInner + '</td>' +
             '<td class="brikpanel-pl-cell-price brikpanel-pl-col brikpanel-pl-col-price">' + priceEditable + '</td>' +
             '<td class="brikpanel-pl-cell-stock brikpanel-pl-col brikpanel-pl-col-stock" data-id="' + p.id + '">' + stockCellHtml + '</td>' +
             '<td class="brikpanel-pl-cell-cat brikpanel-pl-col brikpanel-pl-col-category">' + catText + '</td>' +

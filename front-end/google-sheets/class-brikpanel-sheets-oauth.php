@@ -88,17 +88,20 @@ class Brikpanel_Sheets_OAuth {
 			'body'      => wp_json_encode( $payload ),
 		] );
 
-		if ( is_wp_error( $resp ) ) {
+		$open = Brikpanel_Sheets_Proxy::open( $resp, 'oauth/start' );
+		if ( $open['wp_error'] ) {
 			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/start', $resp );
 			wp_send_json_error( [ 'message' => __( 'Could not reach the BrikPanel proxy. Please try again in a moment.', 'brikpanel' ) ], 502 );
 		}
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
-		if ( $code !== 200 || empty( $body['authorize_url'] ) ) {
+		$code = (int) $open['code'];
+		$body = $open['data'];
+		if ( ! $open['ok'] || empty( $body['authorize_url'] ) ) {
 			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/start', $resp, $code );
-			$message = is_array( $body ) && ! empty( $body['message'] )
-				? (string) $body['message']
-				: __( 'Could not start OAuth: proxy returned an error.', 'brikpanel' );
+			$message = in_array( $open['error'], [ 'unsigned', 'bad_sig', 'stale', 'malformed' ], true )
+				? __( 'The BrikPanel proxy returned an unverifiable response and was rejected.', 'brikpanel' )
+				: ( is_array( $body ) && ! empty( $body['message'] )
+					? (string) $body['message']
+					: __( 'Could not start OAuth: proxy returned an error.', 'brikpanel' ) );
 			wp_send_json_error( [ 'message' => $message ], 502 );
 		}
 
@@ -183,14 +186,18 @@ class Brikpanel_Sheets_OAuth {
 			] ),
 		] );
 
-		if ( is_wp_error( $resp ) ) {
+		$open = Brikpanel_Sheets_Proxy::open( $resp, 'oauth/redeem' );
+		if ( $open['wp_error'] ) {
 			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/redeem', $resp );
 			$this->finish_with_notice( 'error', __( 'Could not reach the BrikPanel proxy.', 'brikpanel' ) );
 		}
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$body = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
-		if ( $code !== 200 || empty( $body['access_token'] ) ) {
+		$code = (int) $open['code'];
+		$body = $open['data'];
+		if ( ! $open['ok'] || empty( $body['access_token'] ) ) {
 			Brikpanel_Sheets_Logger::log_request_error( 'oauth', 'oauth/redeem', $resp, $code );
+			if ( in_array( $open['error'], [ 'unsigned', 'bad_sig', 'stale', 'malformed' ], true ) ) {
+				$this->finish_with_notice( 'error', __( 'The BrikPanel proxy returned an unverifiable response and was rejected.', 'brikpanel' ) );
+			}
 			$this->finish_with_notice( 'error', __( 'OAuth redemption failed. Please try connecting again.', 'brikpanel' ) );
 		}
 
@@ -206,6 +213,9 @@ class Brikpanel_Sheets_OAuth {
 		if ( ! $ok ) {
 			$this->finish_with_notice( 'error', __( 'Could not save tokens. Please try again.', 'brikpanel' ) );
 		}
+
+		// Successful reconnect clears any operator kill-switch latch.
+		Brikpanel_Sheets_Proxy::clear_killswitch();
 
 		$this->finish_with_notice( 'success', __( 'Google Sheets connected.', 'brikpanel' ) );
 	}

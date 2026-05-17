@@ -156,8 +156,10 @@ if ( ! brikpanel_gs_module_is_enabled() ) {
 // =============================================================================
 // Class loader (manual — no Composer)
 // =============================================================================
+require_once BRIKPANEL_PATH . 'includes/class-brikpanel-proxy-envelope.php';
 require_once BRIKPANEL_GS_DIR . 'class-brikpanel-sheets-logger.php';
 require_once BRIKPANEL_GS_DIR . 'class-brikpanel-sheets-tokens.php';
+require_once BRIKPANEL_GS_DIR . 'class-brikpanel-sheets-proxy.php';
 require_once BRIKPANEL_GS_DIR . 'class-brikpanel-sheets-oauth.php';
 require_once BRIKPANEL_GS_DIR . 'class-brikpanel-sheets-client.php';
 require_once BRIKPANEL_GS_DIR . 'class-brikpanel-sheets-mapping.php';

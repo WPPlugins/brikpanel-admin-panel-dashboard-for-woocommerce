@@ -72,6 +72,25 @@ add_action( 'woocommerce_order_status_changed', 'brikpanel_bust_data_caches' );
 add_action( 'woocommerce_order_refunded',       'brikpanel_bust_data_caches' );
 
 /**
+ * Bust the shared data cache when a product's cost of goods changes so the
+ * dashboard Profit section reflects new costs immediately instead of after
+ * the cache TTL. Fires for every write path (BrikPanel editor, import,
+ * programmatic update) since it hooks the meta change itself.
+ *
+ * @param int    $meta_id    Unused.
+ * @param int    $object_id  Unused.
+ * @param string $meta_key   Meta key that changed.
+ */
+function brikpanel_bust_data_caches_on_cogs_meta( $meta_id, $object_id, $meta_key ) {
+    if ( '_brikpanel_cogs' === $meta_key ) {
+        brikpanel_bust_data_caches();
+    }
+}
+add_action( 'added_post_meta',   'brikpanel_bust_data_caches_on_cogs_meta', 10, 3 );
+add_action( 'updated_post_meta', 'brikpanel_bust_data_caches_on_cogs_meta', 10, 3 );
+add_action( 'deleted_post_meta', 'brikpanel_bust_data_caches_on_cogs_meta', 10, 3 );
+
+/**
  * Get all administrator user IDs (users with manage_options capability).
  * Cached in object cache for 5 minutes to avoid repeated DB queries.
  *

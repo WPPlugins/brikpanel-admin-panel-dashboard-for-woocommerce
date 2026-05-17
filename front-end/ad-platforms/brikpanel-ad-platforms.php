@@ -185,8 +185,10 @@ if ( ! brikpanel_ads_module_is_enabled() ) {
 // =============================================================================
 // Class loader (manual — matches Sheets module convention; no Composer)
 // =============================================================================
+require_once BRIKPANEL_PATH . 'includes/class-brikpanel-proxy-envelope.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-logger.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-tokens.php';
+require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-proxy.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-oauth.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-google-client.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-meta-client.php';

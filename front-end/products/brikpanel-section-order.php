@@ -38,6 +38,11 @@ function brikpanel_pe_section_options() {
         'variations'  => __('Variations (sizes/colors)', 'brikpanel'),
         'pricing'     => __('Pricing', 'brikpanel'),
         'inventory'   => __('Inventory (stock & SKU)', 'brikpanel'),
+        'gtin'        => __('GTIN / barcode (UPC, EAN, ISBN)', 'brikpanel'),
+        'tax'         => __('Tax (status & class)', 'brikpanel'),
+        'sold_individually' => __('Sold individually (limit 1 per order)', 'brikpanel'),
+        'linked'      => __('Linked products (upsells & cross-sells)', 'brikpanel'),
+        'advanced'    => __('Advanced (purchase note, reviews, menu order)', 'brikpanel'),
         'category'    => __('Category', 'brikpanel'),
         'tags'        => __('Tags', 'brikpanel'),
         'short_desc'  => __('Short description', 'brikpanel'),
@@ -51,12 +56,27 @@ function brikpanel_pe_section_options() {
 }
 
 /**
- * Factory-default visible set (everything).
+ * Sections that are hidden out of the box. They still appear in the
+ * "Additional product data sections" settings list so an admin can opt in,
+ * but they stay off until then. Keeps the editor lean by default while
+ * letting power users surface niche fields like the product GTIN/barcode.
+ *
+ * @return string[]
+ */
+function brikpanel_pe_section_default_hidden() {
+    return ['gtin', 'tax', 'sold_individually', 'linked', 'advanced'];
+}
+
+/**
+ * Factory-default visible set (everything except the opt-in sections).
  *
  * @return string[]
  */
 function brikpanel_pe_section_default_visible() {
-    return array_keys(brikpanel_pe_section_options());
+    return array_values(array_diff(
+        array_keys(brikpanel_pe_section_options()),
+        brikpanel_pe_section_default_hidden()
+    ));
 }
 
 /**
@@ -157,7 +177,7 @@ function brikpanel_render_section_order_field($field) {
             <?php echo $tooltip; ?>
         </th>
         <td class="forminp">
-            <div class="brikpanel-section-order" id="brikpanel-section-order" data-default-order="<?php echo esc_attr(wp_json_encode(array_keys(brikpanel_pe_section_options()))); ?>">
+            <div class="brikpanel-section-order" id="brikpanel-section-order" data-default-order="<?php echo esc_attr(wp_json_encode(array_keys(brikpanel_pe_section_options()))); ?>" data-default-hidden="<?php echo esc_attr(wp_json_encode(array_values(brikpanel_pe_section_default_hidden()))); ?>">
                 <?php if ($help !== '') : ?>
                     <p class="brikpanel-section-order-help"><?php echo esc_html($help); ?></p>
                 <?php endif; ?>
@@ -374,6 +394,10 @@ function brikpanel_render_section_order_field($field) {
                         try { defaults = JSON.parse(root.dataset.defaultOrder || '[]'); }
                         catch (err) { defaults = []; }
                         if (!Array.isArray(defaults) || defaults.length === 0) return;
+                        var defaultHidden;
+                        try { defaultHidden = JSON.parse(root.dataset.defaultHidden || '[]'); }
+                        catch (err2) { defaultHidden = []; }
+                        if (!Array.isArray(defaultHidden)) defaultHidden = [];
                         var rowMap = {};
                         list.querySelectorAll('.brikpanel-section-order-row').forEach(function (row) {
                             rowMap[row.getAttribute('data-slug')] = row;
@@ -382,9 +406,10 @@ function brikpanel_render_section_order_field($field) {
                             var row = rowMap[slug];
                             if (!row) return;
                             list.appendChild(row);
+                            var visible = defaultHidden.indexOf(slug) === -1;
                             var cb = row.querySelector('.brikpanel-section-order-checkbox');
-                            if (cb) cb.checked = true;
-                            row.classList.remove('is-hidden-section');
+                            if (cb) cb.checked = visible;
+                            row.classList.toggle('is-hidden-section', !visible);
                         });
                         refresh();
                     });

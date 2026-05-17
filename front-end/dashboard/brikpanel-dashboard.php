@@ -13,6 +13,25 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+if ( ! function_exists( 'brikpanel_dash_format_count' ) ) {
+    /**
+     * Format an integer count using WooCommerce's configured thousand
+     * separator (no decimals) so KPI counts line up visually with the
+     * currency cards on the same dashboard row, independent of WP locale.
+     *
+     * @param int|float $value
+     * @return string
+     */
+    function brikpanel_dash_format_count( $value ) {
+        return number_format(
+            (float) $value,
+            0,
+            wc_get_price_decimal_separator(),
+            wc_get_price_thousand_separator()
+        );
+    }
+}
+
 class Brikpanel_Dashboard {
 
     private $is_hpos = null;
@@ -123,6 +142,7 @@ class Brikpanel_Dashboard {
      */
     private function get_sections() {
         $sections = [
+            'profit'          => [ $this, 'render_section_profit' ],
             'kpis'            => [ $this, 'render_section_kpis' ],
             'sales_live'      => [ $this, 'render_section_sales_live' ],
             'funnel_rates'    => [ $this, 'render_section_funnel_rates' ],
@@ -160,6 +180,7 @@ class Brikpanel_Dashboard {
      */
     public static function get_section_labels() {
         $labels = [
+            'profit'            => __( 'Profit (Revenue, Cost of goods, Net profit)', 'brikpanel' ),
             'kpis'              => __( 'KPI cards (Sales, Orders, AOV, Visitors, Conversion)', 'brikpanel' ),
             'sales_live'        => __( 'Sales over time + Live visitors', 'brikpanel' ),
             'funnel_rates'      => __( 'Conversion funnel + Order rates', 'brikpanel' ),
@@ -203,6 +224,32 @@ class Brikpanel_Dashboard {
             $visible = array_values( array_intersect( $saved, $default ) );
             if ( empty( $visible ) ) {
                 $visible = $default;
+            }
+
+            // Newly introduced sections must default to VISIBLE — otherwise a
+            // flagship feature shipped in an update (e.g. Profit) would stay
+            // hidden forever on every install that ever touched these
+            // settings, because it can't appear in a list saved before it
+            // existed. The persisted section-order option records every
+            // section key known at the last save (the save handler appends
+            // all known keys), so any current key missing from it is brand
+            // new — show it. Keys that ARE in the order list but absent from
+            // the visible list were deliberately hidden and stay hidden.
+            $order_raw = get_option( 'brikpanel_dashboard_section_order', '' );
+            $known_at_save = [];
+            if ( is_string( $order_raw ) && '' !== $order_raw ) {
+                $decoded = json_decode( $order_raw, true );
+                if ( is_array( $decoded ) ) {
+                    $known_at_save = array_values( array_filter( $decoded, 'is_string' ) );
+                }
+            }
+            if ( ! empty( $known_at_save ) ) {
+                foreach ( $default as $slug ) {
+                    if ( ! in_array( $slug, $known_at_save, true )
+                        && ! in_array( $slug, $visible, true ) ) {
+                        $visible[] = $slug;
+                    }
+                }
             }
         }
 
@@ -395,6 +442,54 @@ class Brikpanel_Dashboard {
              */
             do_action( 'brikpanel_dashboard_after_kpis' );
             ?>
+        <?php
+    }
+
+    /**
+     * Profit section — Revenue, Cost of goods, Expenses and Net profit for the
+     * selected date range. Standalone: it does NOT require any ad platform to
+     * be connected. Values fill in from the shared AJAX payload (data.profit).
+     */
+    public function render_section_profit() {
+        ?>
+            <!-- Profit -->
+            <div class="brikpanel-dash-profit" id="brikpanel-profit-section">
+                <div class="brikpanel-dash-cards brikpanel-dash-cards-profit" id="brikpanel-profit-cards">
+                    <div class="brikpanel-dash-card" data-metric="profit_revenue">
+                        <span class="brikpanel-dash-card-label"><?php esc_html_e( 'Revenue', 'brikpanel' ); ?></span>
+                        <span class="brikpanel-dash-card-value" id="card-profit-revenue">--</span>
+                        <span class="brikpanel-dash-card-delta" id="delta-profit-revenue"></span>
+                    </div>
+                    <div class="brikpanel-dash-card" data-metric="profit_cogs">
+                        <span class="brikpanel-dash-card-label"><?php esc_html_e( 'Cost of Goods', 'brikpanel' ); ?></span>
+                        <span class="brikpanel-dash-card-value" id="card-profit-cogs">--</span>
+                        <span class="brikpanel-dash-card-delta brikpanel-dash-card-delta-static" id="delta-profit-cogs"></span>
+                    </div>
+                    <div class="brikpanel-dash-card" data-metric="profit_expenses" id="profit-expenses-card">
+                        <span class="brikpanel-dash-card-label"><?php esc_html_e( 'Expenses', 'brikpanel' ); ?></span>
+                        <span class="brikpanel-dash-card-value" id="card-profit-expenses">--</span>
+                        <span class="brikpanel-dash-card-delta brikpanel-dash-card-delta-static" id="delta-profit-expenses"></span>
+                        <button type="button" class="brikpanel-dash-bd-toggle" id="profit-bd-toggle"
+                                aria-expanded="false" aria-controls="profit-bd-collapse" hidden
+                                title="<?php esc_attr_e( 'Show expense breakdown', 'brikpanel' ); ?>"
+                                aria-label="<?php esc_attr_e( 'Show expense breakdown', 'brikpanel' ); ?>">
+                            <svg class="brikpanel-dash-bd-chevron" width="14" height="14" viewBox="0 0 24 24"
+                                 fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        <div class="brikpanel-dash-bd-collapse" id="profit-bd-collapse">
+                            <div class="brikpanel-dash-bd-inner">
+                                <div class="brikpanel-dash-bd-list" id="profit-expenses-breakdown"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="brikpanel-dash-card" data-metric="profit_net">
+                        <span class="brikpanel-dash-card-label"><?php esc_html_e( 'Net Profit', 'brikpanel' ); ?></span>
+                        <span class="brikpanel-dash-card-value" id="card-profit-net">--</span>
+                        <span class="brikpanel-dash-card-delta" id="delta-profit-net"></span>
+                    </div>
+                </div>
+            </div>
         <?php
     }
 
@@ -994,6 +1089,61 @@ class Brikpanel_Dashboard {
         return $result;
     }
 
+    /**
+     * Build the Profit payload block for a single period from the shared
+     * profit helper (the same code the Google Sheets snapshot uses, so the
+     * two never disagree). Revenue is passed in so it always matches the
+     * headline Total Sales KPI exactly — the customer never sees two
+     * different "revenue" numbers on the same screen.
+     *
+     * Expenses is the composite of ad spend + tax + manual operating
+     * expenses (which already includes vendor/inventory PO auto-expenses);
+     * the breakdown lets the card explain what it's made of.
+     *
+     * @return array
+     */
+    private function build_profit_block( $revenue, $start_gmt, $end_gmt, $start_local, $end_local ) {
+        $s = brikpanel_profit_snapshot( $revenue, $start_gmt, $end_gmt, $start_local, $end_local );
+
+        $labels = [
+            'ads'       => __( 'Ads', 'brikpanel' ),
+            'tax'       => __( 'Tax', 'brikpanel' ),
+            'inventory' => __( 'Vendor / stock', 'brikpanel' ),
+            'other'     => __( 'Other', 'brikpanel' ),
+        ];
+        $breakdown = [];
+        foreach ( $s['breakdown'] as $key => $amount ) {
+            if ( (float) $amount <= 0 ) {
+                continue; // hide empty components to keep the card clean
+            }
+            $breakdown[] = [
+                'key'    => $key,
+                'label'  => $labels[ $key ],
+                'amount' => wc_price( (float) $amount ),
+                'raw'    => (float) $amount,
+            ];
+        }
+
+        return [
+            'revenue'       => wc_price( $s['revenue_raw'] ),
+            'revenue_raw'   => $s['revenue_raw'],
+            'cogs'          => wc_price( $s['cogs_raw'] ),
+            'cogs_raw'      => $s['cogs_raw'],
+            'cogs_pct'      => $s['cogs_pct'],
+            'has_cogs'      => $s['has_cogs'],
+            'cogs_incomplete'    => $s['cogs_incomplete'],
+            'cogs_missing_lines' => $s['cogs_missing_lines'],
+            'cogs_coverage_pct'  => $s['cogs_coverage_pct'],
+            'expenses'      => wc_price( $s['expenses_total_raw'] ),
+            'expenses_raw'  => $s['expenses_total_raw'],
+            'expenses_pct'  => $s['expenses_pct'],
+            'breakdown'     => $breakdown,
+            'net'           => wc_price( $s['net_raw'] ),
+            'net_raw'       => $s['net_raw'],
+            'margin'        => $s['margin'],
+        ];
+    }
+
     // =========================================================================
     // AJAX: BATCH DASHBOARD DATA
     // =========================================================================
@@ -1161,6 +1311,14 @@ class Brikpanel_Dashboard {
         $prev_visitor_count = brikpanel_get_visitor_count( $prev_start_local, $prev_end_local );
         $prev_conversion    = $prev_visitor_count > 0 ? round( ( $prev_order_count / $prev_visitor_count ) * 100, 2 ) : 0;
 
+        // Profit: Revenue − Cost of goods − Expenses, for the current and the
+        // previous comparison period. Standalone — never depends on any ad
+        // platform being connected.
+        $profit_curr = $this->build_profit_block( $total_sales, $start_gmt, $end_gmt, $start_local, $end_local );
+        $profit_prev = $this->build_profit_block( $prev_total_sales, $prev_start_gmt, $prev_end_gmt, $prev_start_local, $prev_end_local );
+        $profit_curr['delta_revenue'] = $this->calc_delta( $profit_curr['revenue_raw'], $profit_prev['revenue_raw'] );
+        $profit_curr['delta_net']     = $this->calc_delta( $profit_curr['net_raw'], $profit_prev['net_raw'] );
+
         $deltas = [
             'sales'      => $this->calc_delta( $total_sales, $prev_total_sales ),
             'orders'     => $this->calc_delta( $order_count, $prev_order_count ),
@@ -1173,10 +1331,24 @@ class Brikpanel_Dashboard {
             'total_sales'      => wc_price( $total_sales ),
             'total_sales_raw'  => $total_sales,
             'order_count'      => $order_count,
+            // Display strings formatted with WooCommerce's OWN separators so
+            // the whole KPI row matches the currency cards (e.g. "10.001" /
+            // "0,62") regardless of the WP locale — under this store WC uses
+            // "." thousands and "," decimals while the site locale is en_US,
+            // so number_format_i18n() alone would still mismatch. Raw values
+            // are kept untouched for charts/add-ons.
+            'order_count_display'     => brikpanel_dash_format_count( $order_count ),
             'aov'              => wc_price( $aov ),
             'aov_raw'          => $aov,
             'visitor_count'    => $visitor_count,
+            'visitor_count_display'   => brikpanel_dash_format_count( $visitor_count ),
             'conversion_rate'  => $conversion,
+            'conversion_rate_display' => number_format(
+                (float) $conversion,
+                2,
+                wc_get_price_decimal_separator(),
+                wc_get_price_thousand_separator()
+            ),
             'funnel'           => [
                 'visitors' => $visitor_count,
                 'products' => $product_views,
@@ -1198,6 +1370,7 @@ class Brikpanel_Dashboard {
             'low_stock'          => $low_stock,
             'returns'          => $returns_data,
             'deltas'           => $deltas,
+            'profit'           => $profit_curr,
             'marketplace'      => $marketplace_analytics,
             'ltv_panel'        => $ltv_panel,
             'rfm_distribution' => $rfm_distribution,
@@ -1344,7 +1517,10 @@ class Brikpanel_Dashboard {
             return 0;
         }
         if ( $previous == 0 ) {
-            return 100;
+            // No baseline to grow from. A flat "+100%" reads like real
+            // growth and understates a jump from 0 to anything; null lets
+            // the UI label it "New" instead of inventing a percentage.
+            return null;
         }
         return round( ( ( $current - $previous ) / $previous ) * 100, 1 );
     }

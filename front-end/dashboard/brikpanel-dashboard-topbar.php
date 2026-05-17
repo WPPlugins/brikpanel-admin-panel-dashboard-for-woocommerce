@@ -157,6 +157,7 @@ class Brikpanel_Dashboard_Topbar {
             'i18n'            => [
                 'cache_clearing' => __( 'Clearing cache…', 'brikpanel' ),
                 'cache_failed'   => __( 'Cache could not be cleared.', 'brikpanel' ),
+                'close'          => __( 'Close', 'brikpanel' ),
             ],
         ] );
     }

@@ -120,10 +120,10 @@
                     '<td class="brikpanel-so-num">' + escapeHtml(po.total_fmt) + '</td>' +
                     '<td class="brikpanel-so-num">' +
                         '<div class="brikpanel-so-row-actions">' +
-                            '<a class="brikpanel-so-btn brikpanel-so-btn-icon" href="' + url + '" title="Open">' +
+                            '<a class="brikpanel-so-btn brikpanel-so-btn-icon" href="' + url + '" title="' + escapeHtml(cfg.i18n.open || 'Open') + '">' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M5 2l7 6-7 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                             '</a>' +
-                            '<button type="button" class="brikpanel-so-btn brikpanel-so-btn-icon" data-action="delete" data-id="' + po.id + '" title="Delete">' +
+                            '<button type="button" class="brikpanel-so-btn brikpanel-so-btn-icon" data-action="delete" data-id="' + po.id + '" title="' + escapeHtml(cfg.i18n.delete || 'Delete') + '">' +
                                 '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V2.5C6 2 6.5 2 7 2h2c.5 0 1 0 1 .5V4M5 4l.5 9.5c0 .5.5.5 1 .5h3c.5 0 1 0 1-.5L11 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                             '</button>' +
                         '</div>' +

@@ -38,11 +38,16 @@ class Brikpanel_Ads_Sync {
 	public function __construct() {
 		// Register handlers with the BrikPanel Action Scheduler wrapper so the
 		// scheduled tasks admin page can list them with friendly labels.
+		//
+		// `brikpanel_cron_register` fires on `init` priority 20 on *every*
+		// request whenever Action Scheduler is available (CLI / WP-Cron /
+		// admin / front-end alike), which is before AS dispatches any due
+		// action — so this single hook is sufficient for worker contexts to
+		// resolve the handler. Calling register_handlers() directly here
+		// instead would run `__()` during plugin load (before `init`), which
+		// trips WP 6.7's "_load_textdomain_just_in_time was called
+		// incorrectly" notice. This matches the Sheets module convention.
 		add_action( 'brikpanel_cron_register', [ $this, 'register_handlers' ] );
-
-		// Also register on every request so worker contexts (CLI / WP-Cron)
-		// resolve the handler even when no admin code has run yet.
-		$this->register_handlers();
 
 		// Schedule the recurring daily sync (idempotent; AS dedupes by group+hook).
 		add_action( 'init', [ $this, 'schedule_daily' ], 20 );

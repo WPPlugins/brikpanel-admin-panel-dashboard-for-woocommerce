@@ -128,7 +128,7 @@ class Brikpanel_Pro_Search {
 		if ( isset($_POST['query']) ) {
 			$query = sanitize_text_field(wp_unslash($_POST['query']));
 		}
-		$no_results_found_html = '<p class="hint-text">No results found</p>';
+		$no_results_found_html = '<p class="hint-text">' . esc_html__( 'No results found', 'brikpanel' ) . '</p>';
 
 		$order_ids = $this->search_order_ids( $query );
 		$orders    = array();

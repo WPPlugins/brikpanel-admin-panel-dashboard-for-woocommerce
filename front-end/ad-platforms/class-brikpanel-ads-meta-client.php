@@ -197,6 +197,14 @@ class Brikpanel_Ads_Meta_Client {
 		$last_message   = '';
 		$last_meta_code = 0;
 
+		if ( Brikpanel_Ads_Proxy::is_killed() ) {
+			throw new Brikpanel_Ads_Meta_Exception(
+				__( 'Meta Ads connection was revoked for security. Please reconnect.', 'brikpanel' ),
+				0,
+				0
+			);
+		}
+
 		while ( $attempt < self::MAX_ATTEMPTS ) {
 			$token = Brikpanel_Ads_Tokens::get_access_token( Brikpanel_Ads_Tokens::PLATFORM_META );
 			if ( $token === null ) {
@@ -224,20 +232,33 @@ class Brikpanel_Ads_Meta_Client {
 			];
 
 			$resp = wp_remote_request( BRIKPANEL_ADS_PROXY_BASE . $path, $args );
-			if ( is_wp_error( $resp ) ) {
-				$last_message = $resp->get_error_message();
+			$open = Brikpanel_Ads_Proxy::open( $resp, 'meta ' . $path );
+
+			if ( $open['wp_error'] ) {
+				$last_message = is_wp_error( $resp ) ? $resp->get_error_message() : 'Network error.';
 				$this->sleep_backoff( $attempt );
 				$attempt++;
 				continue;
 			}
 
-			$code     = (int) wp_remote_retrieve_response_code( $resp );
-			$body_raw = (string) wp_remote_retrieve_body( $resp );
-			$parsed   = json_decode( $body_raw, true );
+			$code        = (int) $open['code'];
+			$parsed      = $open['data'];
 			$last_status = $code;
 
-			if ( $code >= 200 && $code < 300 ) {
+			// Verified, fresh, correctly-signed 2xx envelope.
+			if ( $open['ok'] ) {
 				return is_array( $parsed ) ? $parsed : [];
+			}
+
+			// 2xx but envelope verification failed → hard security failure.
+			// Never retry, never trust the body.
+			if ( $code >= 200 && $code < 300 ) {
+				Brikpanel_Ads_Logger::log( 'meta', $method . ' ' . $path . ' rejected: unsigned/forged proxy response (' . $open['error'] . ')', $code );
+				throw new Brikpanel_Ads_Meta_Exception(
+					__( 'The BrikPanel proxy returned an unverifiable response and was rejected.', 'brikpanel' ),
+					$code,
+					0
+				);
 			}
 
 			$msg       = '';

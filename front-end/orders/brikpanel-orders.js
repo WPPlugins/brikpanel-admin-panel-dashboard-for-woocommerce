@@ -1,3 +1,5 @@
+var _ordersI18n = (window.brikpanelOrdersOverview && window.brikpanelOrdersOverview.i18n) || {};
+
 function makeElement(tagName, attributes = {}, properties = {}, listeners = []) {
 	const $element = document.createElement(tagName);
 	Object.entries(attributes).forEach(([key, value]) => {
@@ -268,10 +270,10 @@ function brikpanelOrderSearch() {
 		const setSearchFilter = (val) => {
 			let searchMessage = '';
 			if (val === 'all') {
-				searchMessage = 'Search';
+				searchMessage = _ordersI18n.search || 'Search';
 			} else {
 				const prettySearchFilter = document.querySelector(`#order-search-filter option[value="${val}"]`).innerHTML;
-				searchMessage = `Searching by ${prettySearchFilter}`;
+				searchMessage = (_ordersI18n.searching_by || 'Searching by') + ' ' + prettySearchFilter;
 			}
 			document.querySelector('#orders-search-input-search-input').setAttribute('placeholder', searchMessage);
 		};
@@ -281,7 +283,7 @@ function brikpanelOrderSearch() {
 		});
 	} else {
 		// Search bar placeholder if there's no search filter dropdown
-		(document.querySelector('#post-search-input') ?? document.querySelector('#orders-search-input-search-input'))?.setAttribute('placeholder', 'Search');
+		(document.querySelector('#post-search-input') ?? document.querySelector('#orders-search-input-search-input'))?.setAttribute('placeholder', _ordersI18n.search || 'Search');
 	}
 
 	// Remove search submit button
@@ -298,7 +300,7 @@ function brikpanelOrderSearch() {
 		$searchContainer.insertAdjacentElement('afterbegin', $searchAndFilterIcons);
 
 		// Add tooltip to search button
-		let $tooltip = makeElement('div', { class: 'brikpanel-tooltip top' }, { innerHTML: 'Search and filter (F)' });
+		let $tooltip = makeElement('div', { class: 'brikpanel-tooltip top' }, { innerHTML: _ordersI18n.search_and_filter || 'Search and filter (F)' });
 		$searchContainer.append($tooltip);
 
 		// Adjust tooltip width
@@ -308,7 +310,7 @@ function brikpanelOrderSearch() {
 		$tooltip.style.width = `${halfWidth * 2}px`;
 
 		// Cancel search button
-		const $cancel = makeElement('div', { class: 'brikpanel-search-cancel' }, { innerHTML: 'Cancel' }, [{
+		const $cancel = makeElement('div', { class: 'brikpanel-search-cancel' }, { innerHTML: _ordersI18n.cancel || 'Cancel' }, [{
 			event: 'click',
 			handler: (event) => {
 				event.stopPropagation();
@@ -377,7 +379,7 @@ function brikpanelAdjustCustomDropdownPosition(key) {
 
 function brikpanelFilterCustomDropdown(key, prettyText, selectSelector, selectedOptionSelector) {
 	// Filter button
-	const $filterButton = makeElement('div', { class: `brikpanel-${key}-filter` }, { innerHTML: `Filter by ${prettyText}` }, [{
+	const $filterButton = makeElement('div', { class: `brikpanel-${key}-filter` }, { innerHTML: (_ordersI18n.filter_by || 'Filter by') + ' ' + prettyText }, [{
 		event: 'click',
 		handler: () => {
 			const $dropdown = document.querySelector(`.brikpanel-${key}-dropdown`);
@@ -491,7 +493,7 @@ function brikpanelFilterSelect2SubmitEvent(selectSelector) {
 }
 
 function brikpanelClearFilters(selectSelectors) {
-	const $clearFilters = makeElement('button', { class: 'brikpanel-clear-filter' }, { innerHTML: 'Clear filters' }, [{
+	const $clearFilters = makeElement('button', { class: 'brikpanel-clear-filter' }, { innerHTML: _ordersI18n.clear_filters || 'Clear filters' }, [{
 		event: 'click',
 		handler: () => {
 			selectSelectors.forEach(selector => {

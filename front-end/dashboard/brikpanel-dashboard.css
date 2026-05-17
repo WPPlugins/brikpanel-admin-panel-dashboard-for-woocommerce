@@ -162,6 +162,251 @@
     color: var(--bp-text-muted);
 }
 
+/* No-baseline period ("New"): distinct from a flat "--" but not styled as
+   growth, since there's nothing to compare against. */
+.brikpanel-dash-card-delta.is-new {
+    color: var(--bp-text-secondary);
+    font-weight: 600;
+}
+
+/* Data-quality caution on the Cost of Goods card — missing costs make the
+   Net profit optimistic, so flag it in the error tone (the only accent the
+   monochrome palette allows) without an arrow. */
+.brikpanel-dash-card-delta.warn {
+    color: var(--bp-error);
+    font-weight: 600;
+}
+
+/* Net profit shown while some sold items have no cost on file: a quiet,
+   monochrome "!" next to the label instead of a loud card border. It
+   reveals what to fix on hover/focus. */
+.brikpanel-dash-flag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    margin-left: 0.375rem;
+    border-radius: 50%;
+    border: 1px solid var(--bp-text-muted);
+    color: var(--bp-text-secondary);
+    cursor: help;
+    vertical-align: middle;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.brikpanel-dash-flag:hover,
+.brikpanel-dash-flag:focus-visible {
+    border-color: var(--bp-text);
+    color: var(--bp-text);
+    outline: none;
+}
+
+.brikpanel-dash-flag-mark {
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.brikpanel-dash-flag-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    width: max-content;
+    max-width: 220px;
+    padding: 0.5rem 0.625rem;
+    background: var(--bp-card);
+    color: var(--bp-text-secondary);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    border: 1px solid var(--bp-border);
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 20;
+}
+
+/* Small arrow above the tooltip pointing up at the "!" */
+.brikpanel-dash-flag-tip::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: var(--bp-border);
+}
+
+.brikpanel-dash-flag:hover .brikpanel-dash-flag-tip,
+.brikpanel-dash-flag:focus-visible .brikpanel-dash-flag-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* ===== Profit section ===== */
+.brikpanel-dash-profit {
+    margin-bottom: 1.25rem;
+}
+
+/* Higher specificity (.brikpanel-dash-profit .…) so this always wins over the
+   shared `.brikpanel-dash-cards` responsive rules regardless of source order.
+   align-items:start so expanding the Expenses breakdown grows only that card
+   downward — the other three stay compact and top-aligned. */
+.brikpanel-dash-profit .brikpanel-dash-cards-profit {
+    grid-template-columns: repeat(4, 1fr);
+    margin-bottom: 0;
+    align-items: start;
+}
+
+.brikpanel-dash-cards-profit .brikpanel-dash-card-delta-static {
+    color: var(--bp-text-muted);
+    font-weight: 500;
+}
+
+/* ---- Expenses breakdown: collapsible list inside the Expenses card ---- */
+.brikpanel-dash-card[data-metric="profit_expenses"] {
+    position: relative;
+}
+
+/* Icon-only affordance in the card's top-right corner. Absolutely
+   positioned so it adds NO flow height — all four cards stay identical
+   when collapsed; only expanding grows the Expenses card. */
+.brikpanel-dash-bd-toggle {
+    appearance: none;
+    -webkit-appearance: none;
+    background: none;
+    border: 0;
+    padding: 0.2rem;
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--bp-text-muted);
+    line-height: 0;
+    border-radius: 0.375rem;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.brikpanel-dash-bd-toggle:hover {
+    color: var(--bp-text);
+    background: var(--bp-bg);
+}
+
+.brikpanel-dash-bd-toggle:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--bp-text);
+}
+
+.brikpanel-dash-bd-toggle[hidden] {
+    display: none;
+}
+
+.brikpanel-dash-bd-chevron {
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.brikpanel-dash-card.is-bd-open .brikpanel-dash-bd-chevron {
+    transform: rotate(180deg);
+}
+
+/* Grid-rows 0fr → 1fr collapse (BrikPanel design-system technique) */
+.brikpanel-dash-bd-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    /* Cancel the parent card's flex `gap` while collapsed so the Expenses
+       card stays pixel-identical to the other three. */
+    margin-top: -0.25rem;
+    transition: grid-template-rows 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.brikpanel-dash-card.is-bd-open .brikpanel-dash-bd-collapse {
+    margin-top: 0;
+}
+
+.brikpanel-dash-card.is-bd-open .brikpanel-dash-bd-collapse {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.brikpanel-dash-bd-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+.brikpanel-dash-bd-list {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--bp-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+}
+
+.brikpanel-dash-bd-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.brikpanel-dash-bd-k {
+    color: var(--bp-text-secondary);
+    font-weight: 550;
+}
+
+.brikpanel-dash-bd-v {
+    color: var(--bp-text);
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.brikpanel-dash-bd-v .woocommerce-Price-amount {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.brikpanel-dash-bd-pct {
+    color: var(--bp-text-muted);
+    font-weight: 550;
+    margin-left: 0.25rem;
+}
+
+.brikpanel-dash-card[data-metric="profit_net"].is-profit .brikpanel-dash-card-value {
+    color: var(--bp-success);
+}
+
+.brikpanel-dash-card[data-metric="profit_net"].is-loss .brikpanel-dash-card-value {
+    color: var(--bp-error);
+}
+
+@media (max-width: 960px) {
+    .brikpanel-dash-profit .brikpanel-dash-cards-profit {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .brikpanel-dash-profit .brikpanel-dash-cards-profit {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ===== Panels / Rows ===== */
 .brikpanel-dash-row {
     display: grid;
