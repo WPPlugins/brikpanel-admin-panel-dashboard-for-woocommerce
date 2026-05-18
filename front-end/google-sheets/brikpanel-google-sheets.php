@@ -123,6 +123,11 @@ function brikpanel_gs_inject_beta_badge_in_settings() {
  */
 add_action( 'admin_head', 'brikpanel_gs_print_beta_badge_styles', 9999 );
 function brikpanel_gs_print_beta_badge_styles() {
+	// Excluded users (access control) get the stock admin with no BrikPanel
+	// menu, so the badge it styles never renders — skip the inline CSS too.
+	if ( function_exists( 'brikpanel_access_should_neutralize' ) && brikpanel_access_should_neutralize() ) {
+		return;
+	}
 	echo '<style id="brikpanel-beta-badge-css">'
 		. '.brikpanel-beta-badge{'
 			. 'display:inline-flex;align-items:center;'

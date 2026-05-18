@@ -23,6 +23,7 @@
         initCategorySearch();
         initEditor();
         initSeoPreview();
+        initSeoAnalysisBridge();
         initAutoSave();
         initInlineEdit();
         initTags();
@@ -1955,6 +1956,84 @@
                 $('#bpe-seo-preview-title').text(this.value || PE.i18n.product_title || 'Product title');
             }
         });
+    }
+
+    /* Live SEO analysis bridge.
+     *
+     * The active SEO plugin's metabox renders inside the BrikPanel SEO card,
+     * but its content analyser reads the *native* post-editor fields, which
+     * PHP scaffolds hidden into the page (.brikpanel-pe-seo-native-bridge:
+     * #title / #content / #excerpt / slug). This keeps that scaffold in sync
+     * with the BrikPanel fields on every edit and pokes each plugin to
+     * re-analyse, so the SEO/readability score updates in real time exactly
+     * like it does on the native WooCommerce product editor — for Yoast,
+     * Rank Math, AIO SEO and SEOPress alike, on simple and variable products. */
+    function initSeoAnalysisBridge() {
+        var $bridge = $('.brikpanel-pe-seo-native-bridge');
+        if (!$bridge.length) return; // no SEO plugin active — nothing to feed
+
+        var nTitle   = document.getElementById('title');
+        var nContent = document.getElementById('content');
+        var nExcerpt = document.getElementById('excerpt');
+
+        function fire(el) {
+            if (!el) return;
+            // Native + jQuery events so both addEventListener and jQuery
+            // .on() collectors (Yoast Woo binds jQuery('#excerpt')) react.
+            ['input', 'change', 'keyup'].forEach(function (type) {
+                el.dispatchEvent(new Event(type, { bubbles: true }));
+            });
+            try { $(el).trigger('input').trigger('change').trigger('keyup'); } catch (e) {}
+        }
+
+        function refreshAnalyzers() {
+            // Yoast SEO (+ WooCommerce)
+            try {
+                if (window.YoastSEO && YoastSEO.app && typeof YoastSEO.app.refresh === 'function') {
+                    YoastSEO.app.refresh();
+                }
+            } catch (e) {}
+            // Rank Math (classic assessor)
+            try {
+                if (window.rankMathEditor && typeof rankMathEditor.refresh === 'function') {
+                    rankMathEditor.refresh('content');
+                }
+            } catch (e) {}
+            // AIO SEO / SEOPress re-analyse from the #content/#title input
+            // events fired in pushToNative(), so no explicit API call needed.
+        }
+
+        function pushToNative() {
+            var title   = $('#bpe-name').val() || '';
+            var content = getEditorHtml('bpe-description') || '';
+            var excerpt = getEditorHtml('bpe-short-desc') || '';
+
+            if (nTitle && nTitle.value !== title) { nTitle.value = title; fire(nTitle); }
+            if (nContent && nContent.value !== content) { nContent.value = content; fire(nContent); }
+            if (nExcerpt && nExcerpt.value !== excerpt) { nExcerpt.value = excerpt; fire(nExcerpt); }
+
+            refreshAnalyzers();
+        }
+
+        var debounce = null;
+        function scheduleSync() {
+            clearTimeout(debounce);
+            debounce = setTimeout(pushToNative, 450);
+        }
+
+        // BrikPanel name + the two rich-text editors (contenteditable, their
+        // hidden HTML-source textareas, and paste/keystroke inside them).
+        $(document).on(
+            'input change keyup paste',
+            '#bpe-name, #bpe-short-desc, #bpe-short-desc-source, #bpe-description, #bpe-description-source',
+            scheduleSync
+        );
+
+        // Seed once the analyser is alive. Yoast emits YoastSEO:ready; for the
+        // others a short delayed first push covers their boot. Both paths are
+        // idempotent (pushToNative only fires events when a value changed).
+        $(window).on('YoastSEO:ready', pushToNative);
+        setTimeout(pushToNative, 1200);
     }
 
     /* Inline edit on product list page */

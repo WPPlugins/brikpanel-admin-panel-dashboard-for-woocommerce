@@ -246,6 +246,12 @@ function brikpanel_appearance_build_css() {
  * declarations.
  */
 function brikpanel_appearance_print_admin_styles() {
+	// Excluded users (see access control) get the stock admin — no BrikPanel
+	// font/accent theming. Never trips on login_head (is_admin() is false
+	// there, so should_neutralize() returns false).
+	if ( function_exists( 'brikpanel_access_should_neutralize' ) && brikpanel_access_should_neutralize() ) {
+		return;
+	}
 	$css = brikpanel_appearance_build_css();
 	if ( $css === '' ) {
 		return;
@@ -263,6 +269,9 @@ add_action( 'login_head', 'brikpanel_appearance_print_admin_styles', 9999 );
  * so the font is available on the modern login page too.
  */
 function brikpanel_appearance_enqueue_font() {
+	if ( function_exists( 'brikpanel_access_should_neutralize' ) && brikpanel_access_should_neutralize() ) {
+		return;
+	}
 	$key   = brikpanel_appearance_get_font_key();
 	$fonts = brikpanel_appearance_fonts();
 	if ( empty( $fonts[ $key ]['google'] ) ) {
@@ -285,6 +294,9 @@ add_action( 'login_enqueue_scripts', 'brikpanel_appearance_enqueue_font' );
  * font fetch. Only emitted when a Google font is selected.
  */
 function brikpanel_appearance_preconnect() {
+	if ( function_exists( 'brikpanel_access_should_neutralize' ) && brikpanel_access_should_neutralize() ) {
+		return;
+	}
 	$key   = brikpanel_appearance_get_font_key();
 	$fonts = brikpanel_appearance_fonts();
 	if ( empty( $fonts[ $key ]['google'] ) ) {
@@ -591,6 +603,9 @@ add_action( 'login_head', 'brikpanel_brand_logo_print_login_styles', 10000 );
  * render via `brikpanel_brand_logo_topbar_classes()` below.
  */
 function brikpanel_brand_logo_print_admin_styles() {
+	if ( function_exists( 'brikpanel_access_should_neutralize' ) && brikpanel_access_should_neutralize() ) {
+		return;
+	}
 	if ( brikpanel_brand_logo_get_url() === '' ) {
 		return;
 	}

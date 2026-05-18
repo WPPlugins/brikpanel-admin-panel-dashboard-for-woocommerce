@@ -1693,6 +1693,83 @@ class Brikpanel_Product_Editor {
         $GLOBALS['typenow']   = $saved['typenow'];
         $GLOBALS['pagenow']   = $saved['pagenow'];
 
+        // Yoast WooCommerce SEO compatibility shim.
+        //
+        // Yoast SEO: WooCommerce ships an analysis collector
+        // (yoastseo-woo-identifiers) that runs on every Yoast analysis pass
+        // and unconditionally calls:
+        //     document.querySelector("select#product-type").value
+        //     document.querySelector("input#_sku")           (null-guarded)
+        //     #yoast_identifier_*                             (null-guarded)
+        // Those nodes only exist on WooCommerce's *native* product editor.
+        // Inside the BrikPanel editor `select#product-type` is absent, so the
+        // collector throws "Cannot read properties of null (reading 'value')"
+        // on every keystroke, which aborts Yoast's analysis pipeline (the
+        // visible "Yoast SEO WooCommerce errors out" symptom, and the cascade
+        // behind the SyntaxError / `$(...).pointer` reports on some setups).
+        //
+        // Emit the exact hidden nodes the collector reads, mirrored from the
+        // real product, so Yoast WooCommerce analysis runs cleanly for BOTH
+        // simple and variable products instead of crashing. Done before the
+        // empty-boxes early return so the message-only path is covered too.
+        if ($active_seo['slug'] === 'yoast' && defined('WPSEO_WOO_VERSION')) {
+            $wc_compat_product = function_exists('wc_get_product') ? wc_get_product($post->ID) : null;
+            if ($wc_compat_product) {
+                $compat_type = (string) $wc_compat_product->get_type();
+                $compat_sku  = (string) $wc_compat_product->get_sku();
+                $type_keys   = function_exists('wc_get_product_types')
+                    ? array_keys((array) wc_get_product_types())
+                    : ['simple', 'variable', 'grouped', 'external'];
+                if (!in_array($compat_type, $type_keys, true) && $compat_type !== '') {
+                    $type_keys[] = $compat_type;
+                }
+                echo '<div class="brikpanel-pe-yoast-woo-compat" aria-hidden="true" style="display:none">';
+                echo '<select id="product-type">';
+                foreach ($type_keys as $tk) {
+                    echo '<option value="' . esc_attr($tk) . '"' . selected($compat_type, $tk, false) . '>'
+                        . esc_html($tk) . '</option>';
+                }
+                echo '</select>';
+                echo '<input type="hidden" id="_sku" value="' . esc_attr($compat_sku) . '">';
+                echo '</div>';
+                // Keep the shim's product type in sync if the admin flips the
+                // BrikPanel type selector, so Yoast re-analyses against the
+                // correct (simple vs variable) ruleset without a reload.
+                wp_print_inline_script_tag(
+                    '(function(){var s=document.getElementById("bpe-product-type"),'
+                    . 't=document.getElementById("product-type");if(!s||!t)return;'
+                    . 's.addEventListener("change",function(){t.value=s.value;'
+                    . 'try{if(window.YoastSEO&&YoastSEO.app&&YoastSEO.app.refresh)YoastSEO.app.refresh();}catch(e){}});})();'
+                );
+            }
+        }
+
+        // Live analysis bridge — native editor field scaffold.
+        //
+        // Every supported SEO plugin (Yoast, Rank Math, AIOSEO, SEOPress)
+        // collects the content it analyses from the *native* post editor DOM:
+        //     #title    — post title          (Yoast/RM/AIOSEO/SEOPress)
+        //     #content  — post body / TinyMCE  (word count, links, images, …)
+        //     #excerpt  — WooCommerce short description (Yoast Woo product desc)
+        //     #editable-post-name-full / #post_name — slug (keyphrase-in-slug)
+        // None of those exist in the BrikPanel editor, so the analysers run
+        // against empty input — that is why scores stay stuck on "write a
+        // short description / text contains 0 words" even after the user has
+        // filled the BrikPanel fields. Emit the scaffold here, seeded from the
+        // real product, and let the JS bridge mirror the BrikPanel fields into
+        // it live (see syncSeoNativeFields() in brikpanel-product-editor.js).
+        // The nodes carry no `name` attribute, so they never reach the save
+        // payload and cannot collide with BrikPanel's own form handling.
+        $bridge_slug = $post->post_name !== '' ? $post->post_name : sanitize_title($post->post_title);
+        echo '<div class="brikpanel-pe-seo-native-bridge" aria-hidden="true" '
+            . 'style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">';
+        echo '<input type="text" id="title" tabindex="-1" value="' . esc_attr($post->post_title) . '">';
+        echo '<textarea id="content" tabindex="-1">' . esc_textarea($post->post_content) . '</textarea>';
+        echo '<textarea id="excerpt" tabindex="-1">' . esc_textarea($post->post_excerpt) . '</textarea>';
+        echo '<input type="text" id="post_name" tabindex="-1" value="' . esc_attr($bridge_slug) . '">';
+        echo '<span id="editable-post-name-full">' . esc_html($bridge_slug) . '</span>';
+        echo '</div>';
+
         if ($boxes_html === '') {
             // The plugin is active but refused to register its metabox —
             // usually because the post type is disabled in its settings.

@@ -1021,6 +1021,18 @@ function brikpanel_enqueue_woo_assets($hook) {
         wp_enqueue_media();
         wp_enqueue_script('jquery-ui-sortable');
 
+        // wp-pointer is auto-loaded on the native post.php editor but not on
+        // this custom admin page. Third-party scripts pulled in by the
+        // post.php enqueue re-fire above (WooCommerce admin pointers/tours,
+        // core feature pointers, SEO plugin notifications) call
+        // jQuery(...).pointer(...) and assume it exists. Without it the page
+        // throws "$(...).pointer is not a function", which aborts the rest of
+        // that inline script and cascades into the SEO plugin's own errors.
+        // Enqueueing the core handle (script + style) restores the native
+        // environment those scripts expect.
+        wp_enqueue_script('wp-pointer');
+        wp_enqueue_style('wp-pointer');
+
         // Product taxonomy metaboxes picked by the admin use WP core's
         // `post_tags_meta_box` (non-hierarchical) or `post_categories_meta_box`
         // (hierarchical) as their render callback. That markup is inert on
@@ -1106,7 +1118,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.9',
+            BRIKPANEL_VERSION . '.10',
             true
         );
 

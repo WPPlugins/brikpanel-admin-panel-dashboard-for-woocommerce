@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 6.9
-Stable tag: 3.0.2
+Stable tag: 3.0.3
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -383,6 +383,9 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.0.3 (2026-05-18) =
+* New: **Access control** — a new WooCommerce → Settings → BrikPanel → "Access control" section lets you keep the BrikPanel interface for some users while leaving others on the stock WordPress / WooCommerce admin. Disable for **administrators** with one toggle (the common agency setup: clients who are shop managers get BrikPanel, the agency's own administrator account stays vanilla), and/or for any **roles** or hand-picked **individual users**. Disabled users get the native admin menu, dashboard, product/order/coupon screens and zero BrikPanel styling; everyone else is unaffected. Enforced in two layers — every interface toggle is short-circuited to "off" so each module renders the native screen, and all always-on BrikPanel assets, the extra order-list columns and the font/accent/brand-logo theming are swept — so the result is pixel-for-pixel the default experience. BrikPanel analytics, tracking and background jobs keep running for the store regardless. The BrikPanel settings tab is always reachable (with the real toggle states) even for an excluded administrator, so you can never lock yourself out
 
 = 3.0.2 (2026-05-16) =
 * Security: **Signed proxy responses** — every reply from the brksoft.com proxy (Google Ads, Meta Ads and Google Sheets OAuth) is now HMAC-SHA256 signed with a freshness timestamp. The plugin verifies the signature on every successful response and refuses to act on any unsigned, tampered, replayed or stale body instead of trusting it — closing cache-poisoning / transport-tampering / log-only attack paths

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 3.0.2
+ * Version: 3.0.3
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '3.0.2');
+define('BRIKPANEL_VERSION', '3.0.3');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -392,6 +392,15 @@ require_once BRIKPANEL_PATH . 'front-end/welcome/brikpanel-welcome.php';
 // =============================================================================
 require_once BRIKPANEL_PATH . 'includes/brikpanel-helpers.php';
 require_once BRIKPANEL_PATH . 'includes/brikpanel-profit.php';
+
+// =============================================================================
+// ACCESS CONTROL — per-user / per-role interface gate
+//
+// Loaded before `init` so its `pre_option_*` neutralization filters are in
+// place by the time brikpanel_init_admin() / brikpanel_init_other() read the
+// interface toggles to decide which modules to load.
+// =============================================================================
+require_once BRIKPANEL_PATH . 'includes/brikpanel-access-control.php';
 
 // =============================================================================
 // THIRD-PARTY COMPATIBILITY: ASE (Admin and Site Enhancements) bridge
