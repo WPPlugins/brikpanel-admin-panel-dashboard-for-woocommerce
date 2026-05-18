@@ -134,22 +134,138 @@
 	}
 
 	// ---------------------------------------------------------------------
-	// Spreadsheet picker
+	// Spreadsheet picker (Google Picker, drive.file scope)
+	//
+	// Under the non-sensitive drive.file scope the only way to let BrikPanel
+	// reach an *existing* sheet is for the user to hand it over through the
+	// Google Picker — which grants per-file access to just that file. We then
+	// store the picked ID exactly like a freshly created sheet.
 	// ---------------------------------------------------------------------
-	var validateBtn = document.getElementById('bp-gs-validate');
-	if (validateBtn) {
-		validateBtn.addEventListener('click', function () {
-			var input = document.getElementById('bp-gs-sheet-url');
-			if (!input || !input.value.trim()) { return; }
-			validateBtn.disabled = true;
-			toast('info', i18n.validating);
-			ajax('brikpanel_gs_validate_spreadsheet', { input: input.value.trim() })
-				.then(function (data) {
-					toast('success', i18n.validated + ' — ' + (data.spreadsheet_title || data.spreadsheet_id));
-					setTimeout(function () { window.location.reload(); }, 700);
+	var gapiLoadingPromise = null;
+
+	function loadGapiPicker() {
+		if (window.google && window.google.picker) {
+			return Promise.resolve();
+		}
+		if (gapiLoadingPromise) {
+			return gapiLoadingPromise;
+		}
+		gapiLoadingPromise = new Promise(function (resolve, reject) {
+			var s = document.createElement('script');
+			s.src = 'https://apis.google.com/js/api.js';
+			s.async = true;
+			s.defer = true;
+			s.onload = function () {
+				if (!window.gapi) { reject(new Error('gapi unavailable')); return; }
+				window.gapi.load('picker', {
+					callback: function () { resolve(); },
+					onerror: function () { reject(new Error('picker load failed')); }
+				});
+			};
+			s.onerror = function () { reject(new Error('api.js load failed')); };
+			document.head.appendChild(s);
+		});
+		return gapiLoadingPromise;
+	}
+
+	// The live Picker instance. Google's embedded Picker does NOT reliably
+	// auto-close on selection, and it does not block a second open — so without
+	// an explicit reference + dispose() the overlays stack and every click
+	// "does nothing" because an old, dead iframe sits on top.
+	var pickerInstance = null;
+
+	function disposePicker() {
+		if (pickerInstance) {
+			try { pickerInstance.setVisible(false); } catch (e) {}
+			try { pickerInstance.dispose(); } catch (e) {}
+			pickerInstance = null;
+		}
+	}
+
+	function adoptSpreadsheet(id) {
+		// Sticky so it stays visible even though the heavy validate round-trip
+		// runs right after the Picker tears its iframe down.
+		toast('info', i18n.validating, { sticky: true });
+		ajax('brikpanel_gs_validate_spreadsheet', { input: id })
+			.then(function (data) {
+				dismissToast();
+				toast('success', i18n.validated + ' — ' + (data.spreadsheet_title || data.spreadsheet_id));
+				setTimeout(function () { window.location.reload(); }, 800);
+			})
+			.catch(function (e) {
+				dismissToast();
+				toast('error', e.message || i18n.generic_error, { duration: 7000 });
+			});
+	}
+
+	function openPicker(boot) {
+		var google = window.google;
+
+		// Never stack: kill any previous Picker before building a new one.
+		disposePicker();
+
+		var view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS)
+			.setIncludeFolders(false)
+			.setSelectFolderEnabled(false)
+			.setMode(google.picker.DocsViewMode.LIST);
+
+		var builder = new google.picker.PickerBuilder()
+			.setOAuthToken(boot.token)
+			.setDeveloperKey(boot.api_key)
+			.addView(view)
+			.setTitle('BrikPanel')
+			// REQUIRED in WP admin: without an explicit origin the Picker UI
+			// loads but its selection postMessage never reaches us (the parent
+			// origin can't be validated), so "Select" appears to do nothing.
+			.setOrigin(window.location.protocol + '//' + window.location.host)
+			.setCallback(function (data) {
+				var act = data[google.picker.Response.ACTION];
+				if (act === google.picker.Action.PICKED) {
+					var docs = data[google.picker.Response.DOCUMENTS] || [];
+					var doc = docs[0];
+					var id = doc && doc[google.picker.Document.ID];
+					// Tear the Picker down FIRST so the user gets immediate
+					// visible feedback instead of a frozen-looking overlay.
+					disposePicker();
+					if (id) {
+						adoptSpreadsheet(id);
+					}
+				} else if (act === google.picker.Action.CANCEL) {
+					disposePicker();
+					dismissToast();
+				}
+			});
+
+		// setAppId is required for drive.file so the picked file is granted to
+		// our Cloud project; guard in case an older Picker build lacks it.
+		if (boot.app_id && typeof builder.setAppId === 'function') {
+			builder = builder.setAppId(boot.app_id);
+		}
+		pickerInstance = builder.build();
+		pickerInstance.setVisible(true);
+	}
+
+	var pickBtn = document.getElementById('bp-gs-pick');
+	if (pickBtn) {
+		pickBtn.addEventListener('click', function () {
+			if (BrikpanelGS.pickerAvailable === false) {
+				toast('error', i18n.picker_unavailable);
+				return;
+			}
+			pickBtn.disabled = true;
+			toast('info', i18n.picker_loading, { sticky: true });
+			ajax('brikpanel_gs_picker_bootstrap')
+				.then(function (boot) {
+					return loadGapiPicker().then(function () {
+						dismissToast();
+						openPicker(boot);
+					});
 				})
-				.catch(function (e) { toast('error', e.message); })
-				.then(function () { validateBtn.disabled = false; });
+				.catch(function (e) {
+					dismissToast();
+					toast('error', e.message || i18n.picker_failed);
+				})
+				.then(function () { pickBtn.disabled = false; });
 		});
 	}
 	var createBtn = document.getElementById('bp-gs-create');

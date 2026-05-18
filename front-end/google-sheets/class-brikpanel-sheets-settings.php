@@ -19,12 +19,93 @@ class Brikpanel_Sheets_Settings {
 	const PAGE_SLUG    = 'brikpanel-google-sheets';
 	const NONCE_ACTION = 'brikpanel_gs_nonce';
 
+	/** Transient caching the proxy-served Picker bootstrap config. */
+	const PICKER_CFG_TRANSIENT = 'brikpanel_gs_picker_cfg';
+	const PICKER_CFG_TTL       = 12 * HOUR_IN_SECONDS;
+
+	/**
+	 * Resolve the Google Picker bootstrap config (numeric GCP project number +
+	 * browser API key) used to let the merchant hand over an existing
+	 * spreadsheet under the non-sensitive drive.file scope.
+	 *
+	 * Resolution order (first non-empty wins):
+	 *   1. `brikpanel_gs_picker_config` filter — host/dev override.
+	 *   2. BRIKPANEL_GS_PICKER_PROJECT_NUMBER / BRIKPANEL_GS_PICKER_API_KEY
+	 *      constants (wp-config.php) — staging.
+	 *   3. Signed `/picker/config` proxy endpoint (brksoft.com), cached 12h so
+	 *      the values stay rotatable server-side without a plugin release.
+	 *
+	 * Returns [] when not configured yet — callers must degrade gracefully
+	 * (hide "pick existing", keep "create new").
+	 *
+	 * @param bool $force_refresh Skip the transient cache.
+	 * @return array{app_id:string, api_key:string}|array{}
+	 */
+	public static function picker_config( $force_refresh = false ) {
+		$override = apply_filters( 'brikpanel_gs_picker_config', null );
+		if ( is_array( $override ) && ! empty( $override['app_id'] ) && ! empty( $override['api_key'] ) ) {
+			return [
+				'app_id'  => (string) $override['app_id'],
+				'api_key' => (string) $override['api_key'],
+			];
+		}
+
+		if ( defined( 'BRIKPANEL_GS_PICKER_PROJECT_NUMBER' ) && defined( 'BRIKPANEL_GS_PICKER_API_KEY' )
+			&& BRIKPANEL_GS_PICKER_PROJECT_NUMBER !== '' && BRIKPANEL_GS_PICKER_API_KEY !== '' ) {
+			return [
+				'app_id'  => (string) BRIKPANEL_GS_PICKER_PROJECT_NUMBER,
+				'api_key' => (string) BRIKPANEL_GS_PICKER_API_KEY,
+			];
+		}
+
+		if ( ! $force_refresh ) {
+			$cached = get_transient( self::PICKER_CFG_TRANSIENT );
+			if ( is_array( $cached ) ) {
+				return ! empty( $cached['app_id'] ) && ! empty( $cached['api_key'] ) ? $cached : [];
+			}
+		}
+
+		// POST, not GET: managed hosts (e.g. Hostinger "hcdn") intermittently
+		// serve a JS-challenge 403 to server-side GETs against /wp-json. Every
+		// signed proxy endpoint is POST and is never challenged. Retried once
+		// so a cold-cache page load doesn't lose the Picker on a transient blip.
+		$cfg = [];
+		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+			$resp = wp_remote_post( BRIKPANEL_GS_PROXY_BASE . '/picker/config', [
+				'timeout'   => 12,
+				'sslverify' => true,
+				'headers'   => [ 'Content-Type' => 'application/json', 'Accept' => 'application/json' ],
+				'body'      => '{}',
+			] );
+			$open = Brikpanel_Sheets_Proxy::open( $resp, 'picker/config' );
+			if ( ! $open['wp_error'] && $open['ok'] && is_array( $open['data'] )
+				&& ! empty( $open['data']['app_id'] ) && ! empty( $open['data']['api_key'] ) ) {
+				$cfg = [
+					'app_id'  => (string) $open['data']['app_id'],
+					'api_key' => (string) $open['data']['api_key'],
+				];
+				break;
+			}
+		}
+
+		// Cache positives for the full TTL; cache "not configured yet" briefly so
+		// a misconfigured proxy doesn't get hammered on every page load but the
+		// merchant still sees Picker appear soon after the operator fixes it.
+		set_transient(
+			self::PICKER_CFG_TRANSIENT,
+			$cfg,
+			$cfg ? self::PICKER_CFG_TTL : 5 * MINUTE_IN_SECONDS
+		);
+		return $cfg;
+	}
+
 	public function __construct() {
 		add_action( 'admin_menu',            [ $this, 'register_page' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 
 		// AJAX endpoints (oauth_start / oauth_disconnect live in the OAuth class).
 		add_action( 'wp_ajax_brikpanel_gs_status',              [ $this, 'ajax_status' ] );
+		add_action( 'wp_ajax_brikpanel_gs_picker_bootstrap',     [ $this, 'ajax_picker_bootstrap' ] );
 		add_action( 'wp_ajax_brikpanel_gs_validate_spreadsheet', [ $this, 'ajax_validate_spreadsheet' ] );
 		add_action( 'wp_ajax_brikpanel_gs_create_spreadsheet',   [ $this, 'ajax_create_spreadsheet' ] );
 		add_action( 'wp_ajax_brikpanel_gs_save_settings',        [ $this, 'ajax_save_settings' ] );
@@ -112,25 +193,35 @@ class Brikpanel_Sheets_Settings {
 		if ( $hook !== 'toplevel_page_' . self::PAGE_SLUG ) {
 			return;
 		}
+		// Version off the file mtime (fallback to plugin version) so a shipped
+		// asset fix is never masked by a stale browser/CDN cache on the same
+		// plugin version.
+		$css_path = BRIKPANEL_GS_DIR . 'assets/brikpanel-google-sheets.css';
+		$js_path  = BRIKPANEL_GS_DIR . 'assets/brikpanel-google-sheets.js';
+		$css_ver  = is_readable( $css_path ) ? (string) filemtime( $css_path ) : BRIKPANEL_VERSION;
+		$js_ver   = is_readable( $js_path )  ? (string) filemtime( $js_path )  : BRIKPANEL_VERSION;
+
 		wp_enqueue_style(
 			'brikpanel-gs',
 			BRIKPANEL_GS_URL . 'assets/brikpanel-google-sheets.css',
 			[],
-			BRIKPANEL_VERSION
+			$css_ver
 		);
 		wp_enqueue_script(
 			'brikpanel-gs',
 			BRIKPANEL_GS_URL . 'assets/brikpanel-google-sheets.js',
 			[],
-			BRIKPANEL_VERSION,
+			$js_ver,
 			true
 		);
+		$picker_cfg = self::picker_config();
 		wp_localize_script(
 			'brikpanel-gs',
 			'BrikpanelGS',
 			[
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( self::NONCE_ACTION ),
+				'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
+				'nonce'           => wp_create_nonce( self::NONCE_ACTION ),
+				'pickerAvailable' => ! empty( $picker_cfg['app_id'] ) && ! empty( $picker_cfg['api_key'] ),
 				'i18n'    => [
 					'connecting'         => __( 'Connecting to Google…', 'brikpanel' ),
 					'disconnect_confirm' => __( 'Disconnect from Google Sheets?', 'brikpanel' ),
@@ -141,6 +232,9 @@ class Brikpanel_Sheets_Settings {
 					'creating'           => __( 'Creating spreadsheet…', 'brikpanel' ),
 					'validating'         => __( 'Validating…', 'brikpanel' ),
 					'validated'          => __( 'Spreadsheet is reachable.', 'brikpanel' ),
+					'picker_loading'     => __( 'Opening Google Picker…', 'brikpanel' ),
+					'picker_failed'      => __( 'Could not open the Google Picker. Please try again.', 'brikpanel' ),
+					'picker_unavailable' => __( 'Picking an existing spreadsheet is not available yet. Create a new one below.', 'brikpanel' ),
 					'generic_error'      => __( 'Something went wrong. Please try again.', 'brikpanel' ),
 					'no_access'          => __( 'BrikPanel does not have access yet. Open the spreadsheet, share it with %s, then click Validate.', 'brikpanel' ),
 					'log_empty'          => __( 'No errors logged.', 'brikpanel' ),
@@ -186,9 +280,55 @@ class Brikpanel_Sheets_Settings {
 	}
 
 	// =========================================================================
-	// AJAX — validate spreadsheet URL/ID
+	// AJAX — Google Picker bootstrap (short-lived token + non-secret config)
 	// =========================================================================
 
+	/**
+	 * Hand the admin browser everything the Google Picker needs:
+	 *   - a live OAuth access token (refreshed transparently if near expiry),
+	 *   - the numeric GCP project number (setAppId),
+	 *   - the browser API key (setDeveloperKey).
+	 *
+	 * Admin-only (manage_woocommerce) + nonce-checked. The token is the same
+	 * drive.file-scoped token already used server-side; exposing it to this
+	 * admin-only page for the duration of a file pick is acceptable and is the
+	 * Google-recommended pattern for drive.file + Picker.
+	 */
+	public function ajax_picker_bootstrap() {
+		$this->check_auth();
+		if ( ! Brikpanel_Sheets_Tokens::is_connected() ) {
+			wp_send_json_error( [ 'message' => __( 'Connect Google Sheets first.', 'brikpanel' ) ], 400 );
+		}
+		$cfg = self::picker_config();
+		if ( empty( $cfg['app_id'] ) || empty( $cfg['api_key'] ) ) {
+			wp_send_json_error( [
+				'message'    => __( 'Picking an existing spreadsheet is not available yet. Create a new BrikPanel spreadsheet instead.', 'brikpanel' ),
+				'configured' => false,
+			], 503 );
+		}
+		$token = Brikpanel_Sheets_Tokens::get_access_token();
+		if ( $token === null ) {
+			wp_send_json_error( [ 'message' => __( 'Google session expired. Re-authorize and try again.', 'brikpanel' ) ], 401 );
+		}
+		wp_send_json_success( [
+			'token'   => $token,
+			'app_id'  => (string) $cfg['app_id'],
+			'api_key' => (string) $cfg['api_key'],
+		] );
+	}
+
+	// =========================================================================
+	// AJAX — adopt a picked / created spreadsheet
+	// =========================================================================
+
+	/**
+	 * Confirm and store the target spreadsheet. Under the non-sensitive
+	 * drive.file scope the only reachable spreadsheets are ones the app created
+	 * or the user just handed over via the Google Picker — so $input is
+	 * normally a bare ID coming straight from the Picker callback. A pasted URL
+	 * is still parsed for backward compatibility, but will only validate if
+	 * that file was previously granted to the app.
+	 */
 	public function ajax_validate_spreadsheet() {
 		$this->check_auth();
 		$input = isset( $_POST['input'] ) ? sanitize_text_field( wp_unslash( $_POST['input'] ) ) : '';
@@ -205,7 +345,7 @@ class Brikpanel_Sheets_Settings {
 			$meta   = $client->get_spreadsheet( $id );
 		} catch ( Brikpanel_Sheets_Exception $e ) {
 			if ( $e->http_code === 403 ) {
-				wp_send_json_error( [ 'message' => __( 'BrikPanel does not have access to this spreadsheet yet.', 'brikpanel' ) ], 403 );
+				wp_send_json_error( [ 'message' => __( 'BrikPanel can only use spreadsheets you create here or hand over with the “Choose existing spreadsheet” picker. Use the picker to grant access to this file.', 'brikpanel' ) ], 403 );
 			}
 			if ( $e->http_code === 404 ) {
 				wp_send_json_error( [ 'message' => __( 'Spreadsheet not found. Check the URL.', 'brikpanel' ) ], 404 );

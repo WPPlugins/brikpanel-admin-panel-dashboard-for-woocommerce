@@ -65,11 +65,10 @@ $order_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_stat
 					<div class="bp-gs-card-body">
 						<h2><?php esc_html_e( 'Connect your Google account', 'brikpanel' ); ?></h2>
 						<p class="bp-gs-card-sub">
-							<?php esc_html_e( 'BrikPanel will request access only to Google Sheets and files it creates or you explicitly pick. We never read the rest of your Google Drive.', 'brikpanel' ); ?>
+							<?php esc_html_e( 'BrikPanel uses a single, narrow Google permission — no app verification screen, no scary “unverified app” warning. It can only touch a spreadsheet it creates for you or one you explicitly hand over. The rest of your Google Drive stays invisible to BrikPanel.', 'brikpanel' ); ?>
 						</p>
 						<ul class="bp-gs-scope-list">
-							<li><?php esc_html_e( 'Sheets — read & write spreadsheet values', 'brikpanel' ); ?></li>
-							<li><?php esc_html_e( 'Drive (files only) — create or open a file you pick', 'brikpanel' ); ?></li>
+							<li><?php esc_html_e( 'Drive (per-file) — create a new spreadsheet, or open only the one you pick', 'brikpanel' ); ?></li>
 							<li><?php esc_html_e( 'Email — to display which Google account is connected', 'brikpanel' ); ?></li>
 						</ul>
 						<div class="bp-gs-actions">
@@ -130,23 +129,24 @@ $order_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_stat
 							</div>
 						<?php endif; ?>
 
-						<div class="bp-gs-field-group">
-							<label class="bp-gs-label" for="bp-gs-sheet-url">
-								<?php esc_html_e( 'Paste a Google Sheets URL', 'brikpanel' ); ?>
-							</label>
-							<div class="bp-gs-input-row">
-								<input type="text"
-									id="bp-gs-sheet-url"
-									class="bp-gs-input"
-									placeholder="https://docs.google.com/spreadsheets/d/…"
-									value="<?php echo esc_attr( $config['spreadsheet_url'] ); ?>">
-								<button type="button" class="bp-gs-btn bp-gs-btn-primary" id="bp-gs-validate">
-									<?php esc_html_e( 'Validate', 'brikpanel' ); ?>
-								</button>
+						<?php $bp_gs_picker_cfg = Brikpanel_Sheets_Settings::picker_config(); ?>
+						<?php if ( ! empty( $bp_gs_picker_cfg['app_id'] ) && ! empty( $bp_gs_picker_cfg['api_key'] ) ) : ?>
+							<div class="bp-gs-field-group">
+								<label class="bp-gs-label">
+									<?php esc_html_e( 'Use an existing spreadsheet', 'brikpanel' ); ?>
+								</label>
+								<p class="bp-gs-help">
+									<?php esc_html_e( 'Pick one of your Google spreadsheets. You only ever grant BrikPanel access to the single file you choose.', 'brikpanel' ); ?>
+								</p>
+								<div class="bp-gs-input-row">
+									<button type="button" class="bp-gs-btn bp-gs-btn-primary" id="bp-gs-pick">
+										<?php esc_html_e( 'Choose existing spreadsheet', 'brikpanel' ); ?>
+									</button>
+								</div>
 							</div>
-						</div>
 
-						<div class="bp-gs-divider"><span><?php esc_html_e( 'or', 'brikpanel' ); ?></span></div>
+							<div class="bp-gs-divider"><span><?php esc_html_e( 'or', 'brikpanel' ); ?></span></div>
+						<?php endif; ?>
 
 						<div class="bp-gs-field-group">
 							<label class="bp-gs-label" for="bp-gs-sheet-create-title">

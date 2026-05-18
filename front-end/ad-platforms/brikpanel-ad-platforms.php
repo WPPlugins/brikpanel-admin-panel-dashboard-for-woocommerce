@@ -99,6 +99,70 @@ function brikpanel_ads_google_locked() {
 }
 
 /**
+ * Whether the Meta Ads connection is locked (greyed out, not clickable).
+ *
+ * Meta Ads is LIVE by default — its App Review is cleared, so the Connect
+ * button works and the full normal flow (account picker, Sync now,
+ * Disconnect) is available. The lock plumbing is kept only as an operator
+ * escape hatch: if Meta ever needs to be taken down (e.g. app suspended,
+ * scope review pending again) it can be re-locked from a single place
+ * without a code change.
+ *
+ * Re-lock by either:
+ *   - define( 'BRIKPANEL_ADS_META_LOCKED', true ) in wp-config.php, or
+ *   - update_option( 'brikpanel_ads_meta_unlocked', 'no' )
+ *
+ * The constant wins if defined, so the operator can hard-lock or hard-unlock
+ * everywhere from one place — same contract as Google above, only the
+ * default is inverted (Meta open, Google still gated on its Dev Token).
+ */
+function brikpanel_ads_meta_locked() {
+	if ( defined( 'BRIKPANEL_ADS_META_LOCKED' ) ) {
+		return (bool) BRIKPANEL_ADS_META_LOCKED;
+	}
+	return get_option( 'brikpanel_ads_meta_unlocked', 'yes' ) !== 'yes';
+}
+
+/**
+ * Whether the Meta Ads card wears the "Coming soon" skin while still being
+ * fully functional underneath.
+ *
+ * Product decision: the card should read as "Coming soon / Pending Meta
+ * approval" so the public listing stays clean and we don't field "it doesn't
+ * work" reports — but the Connect button is live, the OAuth handshake runs,
+ * and once connected the normal account picker / Sync now / Disconnect body
+ * renders so the integration genuinely works for whoever connects it.
+ *
+ * This is purely cosmetic and independent of brikpanel_ads_meta_locked():
+ * a hard lock (constant / option) still wins and disables the button.
+ *
+ * Drop the disguise (show the plain Connected/Not-connected card) by either:
+ *   - define( 'BRIKPANEL_ADS_META_DISGUISE', false ) in wp-config.php, or
+ *   - update_option( 'brikpanel_ads_meta_disguise', 'no' )
+ */
+function brikpanel_ads_meta_disguised() {
+	if ( defined( 'BRIKPANEL_ADS_META_DISGUISE' ) ) {
+		return (bool) BRIKPANEL_ADS_META_DISGUISE;
+	}
+	return get_option( 'brikpanel_ads_meta_disguise', 'yes' ) === 'yes';
+}
+
+/**
+ * Lock state for an arbitrary platform slug. Single dispatcher used by the
+ * settings page and the OAuth guard so the rule lives in exactly one place.
+ * Unknown platforms are treated as unlocked (no spurious blocking).
+ */
+function brikpanel_ads_platform_locked( $platform ) {
+	if ( $platform === Brikpanel_Ads_Tokens::PLATFORM_GOOGLE ) {
+		return brikpanel_ads_google_locked();
+	}
+	if ( $platform === Brikpanel_Ads_Tokens::PLATFORM_META ) {
+		return brikpanel_ads_meta_locked();
+	}
+	return false;
+}
+
+/**
  * Inject the Ad Platforms master toggle into the BrikPanel WC settings tab.
  * Placed just before the Google Sheets section so the two integration toggles
  * sit side by side.

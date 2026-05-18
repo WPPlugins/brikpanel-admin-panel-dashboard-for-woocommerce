@@ -28,7 +28,7 @@
  * change who the panel is disabled for.
  *
  * @package BrikPanel
- * @since   3.0.3
+ * @since   3.0.4
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d19'
+        BRIKPANEL_VERSION . '.d22'
     );
 
     // Dashboard scripts
@@ -137,7 +137,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION . '.d19',
+        BRIKPANEL_VERSION . '.d22',
         true
     );
 
@@ -192,6 +192,8 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
     wp_localize_script('brikpanel_dashboard_scripts', 'brikpanelDashboard', [
         'ajax_url' => admin_url('admin-ajax.php'),
         'nonce'    => wp_create_nonce('brikpanel_dashboard_nonce'),
+        'export_url'   => admin_url('admin-post.php'),
+        'export_nonce' => wp_create_nonce('brikpanel_dashboard_export'),
         'currency' => function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$',
         'i18n'     => [
             'revenue'       => __('Revenue', 'brikpanel'),
@@ -271,6 +273,10 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'profit_revenue_note'   => __('Same as Total Sales', 'brikpanel'),
             'profit_of_revenue'     => __('of revenue', 'brikpanel'),
             'delta_new'             => __('New', 'brikpanel'),
+            'export_button'         => __('Export Excel', 'brikpanel'),
+            'export_preparing'      => __('Preparing…', 'brikpanel'),
+            'export_select_dates'   => __('Pick a custom date range first.', 'brikpanel'),
+            'period_loading'        => __('Loading…', 'brikpanel'),
         ],
     ]);
 }
@@ -638,7 +644,16 @@ function brikpanel_enqueue_woo_assets($hook) {
         && in_array(sanitize_key($_GET['taxonomy']), ['product_cat', 'product_tag'], true);
     $is_attributes_page = $hook === 'product_page_product_attributes';
 
-    if ($is_product_taxonomy || $is_attributes_page) {
+    // Any product taxonomy term screen (Categories, Tags, Brands, attribute
+    // terms, and other registered product taxonomies) should receive the
+    // BrikPanel admin styling so every taxonomy screen stays visually
+    // consistent. The styling is purely cosmetic; the category nesting JS
+    // below stays limited to $is_product_taxonomy on purpose.
+    $is_styled_taxonomy = in_array($hook, ['edit-tags.php', 'term.php'], true)
+        && isset($_GET['taxonomy'])
+        && in_array(sanitize_key($_GET['taxonomy']), get_object_taxonomies('product'), true);
+
+    if ($is_styled_taxonomy || $is_attributes_page) {
         wp_enqueue_style(
             'brikpanel_taxonomy_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-taxonomy.css',
@@ -1111,14 +1126,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.6'
+            BRIKPANEL_VERSION . '.8'
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.10',
+            BRIKPANEL_VERSION . '.11',
             true
         );
 
@@ -1267,6 +1282,20 @@ function brikpanel_admin_body_class( $classes ) {
 
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) === 'no' ) {
         $classes .= ' brikpanel-classic-nav';
+    }
+
+    // Single shared hook for every styled product taxonomy term screen
+    // (Categories, Tags, Brands, attribute terms, ...) plus the WooCommerce
+    // Attributes page. The brikpanel-taxonomy.css selectors key off this
+    // class so all of these screens look identical.
+    $is_styled_tax_screen = (
+        in_array( $screen->base, array( 'edit-tags', 'term' ), true )
+        && ! empty( $screen->taxonomy )
+        && in_array( $screen->taxonomy, get_object_taxonomies( 'product' ), true )
+    ) || $screen->id === 'product_page_product_attributes';
+
+    if ( $is_styled_tax_screen ) {
+        $classes .= ' brikpanel-tax';
     }
 
     return $classes;

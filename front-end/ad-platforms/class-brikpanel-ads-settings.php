@@ -80,10 +80,21 @@ class Brikpanel_Ads_Settings {
 			'message' => isset( $_GET['brikpanel_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['brikpanel_msg'] ) ) : '',
 		];
 
-		// Google Ads stays locked until its Developer Token is approved.
+		// Google Ads stays locked until its Developer Token is approved;
+		// Meta Ads stays locked until App Review + Advanced Access lands.
 		$google_locked = function_exists( 'brikpanel_ads_google_locked' )
 			? brikpanel_ads_google_locked()
 			: true;
+		$meta_locked = function_exists( 'brikpanel_ads_meta_locked' )
+			? brikpanel_ads_meta_locked()
+			: true;
+
+		// Meta wears the "Coming soon" skin but stays fully functional
+		// underneath (button works, OAuth + account binding live). Ignored
+		// when Meta is hard-locked above.
+		$meta_disguised = ! $meta_locked
+			&& function_exists( 'brikpanel_ads_meta_disguised' )
+			&& brikpanel_ads_meta_disguised();
 
 		include BRIKPANEL_ADS_DIR . 'views/page.php';
 	}

@@ -1064,6 +1064,8 @@
             if ($vgtin.length) v.global_unique_id = $vgtin.val();
             var $vtax = $row.find('.var-tax-class');
             if ($vtax.length) v.tax_class = $vtax.val();
+            var $vship = $row.find('.var-shipping-class');
+            if ($vship.length) v.shipping_class = $vship.val();
             var $cogs = $row.find('.var-cogs');
             if ($cogs.length) v.cogs_value = parsePrice($cogs.val(), sep);
             var $vendor = $row.find('.var-vendor');
@@ -1110,6 +1112,7 @@
                 sku: ex ? ex.sku : sp.filter(Boolean).join('-').toUpperCase(),
                 global_unique_id: ex ? (ex.global_unique_id || '') : '',
                 tax_class: ex ? (ex.tax_class !== undefined && ex.tax_class !== null ? ex.tax_class : 'parent') : 'parent',
+                shipping_class: ex ? (ex.shipping_class !== undefined && ex.shipping_class !== null ? ex.shipping_class : '') : '',
                 images: ex && ex.images ? ex.images : [],
                 cogs_value: ex ? (ex.cogs_value || '') : '',
                 vendor_id:  ex ? (ex.vendor_id || 0) : 0,
@@ -1157,6 +1160,8 @@
         var hasGtin   = !!productData.gtin_enabled;
         var hasTax    = !!productData.tax_enabled;
         var taxClassOpts = productData.tax_class_options || {};
+        var hasShipping  = !!productData.shipping_class_enabled;
+        var shippingClassOpts = productData.shipping_class_options || {};
         var hasVendor = !!productData.vendor_field_enabled;
         var hasBackorderNotify = !!productData.backorder_notify;
         var vendorOpts = Array.isArray(productData.vendor_options) ? productData.vendor_options : [];
@@ -1167,7 +1172,7 @@
         }
         var extras = productData.variation_extras || {};
         // colspan for the extras row — main row has 9 base cols + optional gtin + optional tax class + optional cogs + optional vendor + expander + delete
-        var baseCols = 9 + (hasGtin ? 1 : 0) + (hasTax ? 1 : 0) + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // +1 expander toggle, +1 delete cell
+        var baseCols = 9 + (hasGtin ? 1 : 0) + (hasTax ? 1 : 0) + (hasShipping ? 1 : 0) + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // +1 expander toggle, +1 delete cell
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
@@ -1184,6 +1189,15 @@
                     taxOptsHtml += '<option value="' + esc(slug) + '"' + (slug === vtc ? ' selected' : '') + '>' + esc(taxClassOpts[slug]) + '</option>';
                 });
                 taxTd = '<td><select class="var-tax-class brikpanel-pe-select">' + taxOptsHtml + '</select></td>';
+            }
+            var shipTd = '';
+            if (hasShipping) {
+                var vsc = (v.shipping_class === undefined || v.shipping_class === null) ? '' : ('' + v.shipping_class);
+                var shipOptsHtml = '';
+                Object.keys(shippingClassOpts).forEach(function (slug) {
+                    shipOptsHtml += '<option value="' + esc(slug) + '"' + (slug === vsc ? ' selected' : '') + '>' + esc(shippingClassOpts[slug]) + '</option>';
+                });
+                shipTd = '<td><select class="var-shipping-class brikpanel-pe-select">' + shipOptsHtml + '</select></td>';
             }
             // Vendor select per variation. The "(parent)" option keeps cells
             // visually clean when most variations share the parent vendor.
@@ -1242,6 +1256,7 @@
                 '<td><input type="text" class="var-sku" value="' + esc(v.sku) + '"></td>' +
                 (hasGtin ? '<td><input type="text" class="var-gtin" value="' + esc(v.global_unique_id || '') + '" inputmode="numeric" autocomplete="off"></td>' : '') +
                 taxTd +
+                shipTd +
                 '<td>' + imgCellHtml + '</td>' +
                 '<td class="var-delete-cell"><button type="button" class="var-delete-btn" data-idx="' + idx + '" aria-label="' + esc(PE.i18n.delete_variation || 'Delete variation') + '" title="' + esc(PE.i18n.delete_variation || 'Delete variation') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg></button></td>' +
                 '</tr>');
@@ -1418,6 +1433,9 @@
         if ($('#bpe-tax-card').length) {
             data.tax_status = $('#bpe-tax-status').val();
             data.tax_class  = $('#bpe-tax-class').val();
+        }
+        if ($('#bpe-shipping-class-card').length) {
+            data.shipping_class = $('#bpe-shipping-class').val();
         }
         if ($('#bpe-sold-individually-card').length) {
             data.sold_individually = $('#bpe-sold-individually').is(':checked') ? 1 : 0;
@@ -1700,6 +1718,8 @@
                 if ($varGtin.length) varObj.global_unique_id = $varGtin.val();
                 var $varTax = $mainRow.find('.var-tax-class');
                 if ($varTax.length) varObj.tax_class = $varTax.val();
+                var $varShip = $mainRow.find('.var-shipping-class');
+                if ($varShip.length) varObj.shipping_class = $varShip.val();
                 // Per-variation backorder mode — only relevant while status
                 // is "On backorder" and the sub-option is enabled.
                 if (varStockStatus === 'onbackorder') {

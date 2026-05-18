@@ -77,6 +77,13 @@ class Brikpanel_Ads_OAuth {
 			wp_send_json_error( [ 'message' => __( 'Unknown platform.', 'brikpanel' ) ], 400 );
 		}
 
+		// Hard server-side gate: a locked platform (pending Google / Meta
+		// approval) must never be able to start OAuth, even if the disabled
+		// button is bypassed with a hand-crafted request.
+		if ( function_exists( 'brikpanel_ads_platform_locked' ) && brikpanel_ads_platform_locked( $platform ) ) {
+			wp_send_json_error( [ 'message' => __( 'This connection is not available yet — it is pending platform approval.', 'brikpanel' ) ], 403 );
+		}
+
 		$state     = bin2hex( random_bytes( 16 ) );
 		$verifier  = self::base64url( random_bytes( 32 ) );
 		$challenge = self::base64url( hash( 'sha256', $verifier, true ) );
@@ -203,6 +210,12 @@ class Brikpanel_Ads_OAuth {
 		$platform = (string) $stash['platform'];
 		if ( ! in_array( $platform, [ Brikpanel_Ads_Tokens::PLATFORM_GOOGLE, Brikpanel_Ads_Tokens::PLATFORM_META ], true ) ) {
 			$this->finish_with_notice( 'error', __( 'Unknown platform in OAuth state.', 'brikpanel' ) );
+		}
+
+		// Refuse to redeem / persist tokens for a platform that got locked
+		// (e.g. unlock was reverted mid-flow). Mirrors the ajax_start gate.
+		if ( function_exists( 'brikpanel_ads_platform_locked' ) && brikpanel_ads_platform_locked( $platform ) ) {
+			$this->finish_with_notice( 'error', __( 'This connection is not available yet — it is pending platform approval.', 'brikpanel' ) );
 		}
 
 		// User identity binding — refuse to apply tokens for a different WP user.

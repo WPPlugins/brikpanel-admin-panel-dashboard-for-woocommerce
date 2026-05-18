@@ -20,16 +20,32 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Render a single platform card. Used twice — for Google and Meta — to avoid
  * 200 lines of nearly identical markup.
  */
-$render_platform_card = function ( $platform, $title, $tagline, $desc, $last_sync, $backfill, $locked = false ) {
+$render_platform_card = function ( $platform, $title, $tagline, $desc, $last_sync, $backfill, $locked = false, $disguise = false ) {
 	$is_connected = (bool) $desc['connected'];
 	$primary      = (string) $desc['primary_account'];
 	$last_ts      = (int) ( $last_sync['ts'] ?? 0 );
 	$last_ok      = (bool) ( $last_sync['ok'] ?? false );
 
-	// Locked card (Google Ads until its Developer Token is approved). We
-	// render a self-contained "coming soon" body and bail before the normal
-	// connect / connected branches so a half-working state can't leak through.
-	if ( $locked ) {
+	// "Coming soon" skin. Two reasons we render it:
+	//   • $locked     — hard gate (Google until its Dev Token is approved).
+	//                    Button is disabled; nothing works yet.
+	//   • $disguise    — Meta: cosmetic skin only. Button is LIVE and the
+	//                    OAuth handshake runs. We only wear the skin while
+	//                    not connected; once connected we fall through to the
+	//                    normal body so the account picker / Sync / Disconnect
+	//                    are available and the integration genuinely works.
+	if ( $locked || ( $disguise && ! $is_connected ) ) {
+		$is_google   = ( $platform === Brikpanel_Ads_Tokens::PLATFORM_GOOGLE );
+		$button_live = ! $locked; // disguised → clickable; hard-locked → disabled.
+		if ( $is_google ) {
+			$pending_title = __( 'Pending Google approval', 'brikpanel' );
+			$pending_copy  = __( 'Google Ads needs to approve our API access before this connection can go live. It will be enabled automatically once approved — no action is needed from you.', 'brikpanel' );
+			$connect_label = __( 'Connect Google Ads', 'brikpanel' );
+		} else {
+			$pending_title = __( 'Pending Meta approval', 'brikpanel' );
+			$pending_copy  = __( 'Meta needs to review our app before this connection can go live. It will be enabled automatically once approved — no action is needed from you.', 'brikpanel' );
+			$connect_label = __( 'Connect Meta Ads', 'brikpanel' );
+		}
 		?>
 		<div class="bp-ads-card bp-ads-card-locked" data-platform="<?php echo esc_attr( $platform ); ?>" data-connected="0">
 			<div class="bp-ads-card-header">
@@ -46,16 +62,22 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 				<div class="bp-ads-locked-note">
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
 					<div>
-						<strong><?php esc_html_e( 'Pending Google approval', 'brikpanel' ); ?></strong>
+						<strong><?php echo esc_html( $pending_title ); ?></strong>
 						<p class="bp-ads-card-sub">
-							<?php esc_html_e( 'Google Ads needs to approve our API access before this connection can go live. It will be enabled automatically once approved, no action needed from you. Meta Ads is available now. Stay tuned, it will be added here soon! :)', 'brikpanel' ); ?>
+							<?php echo esc_html( $pending_copy ); ?>
 						</p>
 					</div>
 				</div>
 				<div class="bp-ads-actions">
-					<button type="button" class="bp-ads-btn bp-ads-btn-primary" disabled aria-disabled="true">
-						<?php esc_html_e( 'Connect Google Ads', 'brikpanel' ); ?>
-					</button>
+					<?php if ( $button_live ) : ?>
+						<button type="button" class="bp-ads-btn bp-ads-btn-primary" data-action="connect">
+							<?php echo esc_html( $connect_label ); ?>
+						</button>
+					<?php else : ?>
+						<button type="button" class="bp-ads-btn bp-ads-btn-primary" disabled aria-disabled="true">
+							<?php echo esc_html( $connect_label ); ?>
+						</button>
+					<?php endif; ?>
 				</div>
 			</div>
 		</div>
@@ -255,7 +277,9 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 				__( 'Pulls daily total spend, impressions and clicks from one Meta ad account (Facebook + Instagram).', 'brikpanel' ),
 				$meta_desc,
 				$meta_last_sync,
-				$meta_backfill
+				$meta_backfill,
+				! empty( $meta_locked ),
+				! empty( $meta_disguised )
 			);
 			?>
 		</div>

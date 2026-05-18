@@ -54,6 +54,7 @@
         initLocTabs();
         initDeviceTabs();
         initCopySummary();
+        initExportButton();
         initRowLinks();
         initProfitBreakdownToggle();
         fetchDashboardData();
@@ -159,6 +160,9 @@
 
             if (!res.success) return;
             var d = res.data;
+
+            // Date-range subtitle — always states which dates / how long.
+            renderPeriod(d.period);
 
             // Broadcast the payload so dashboard add-ons (Ad Platforms, etc.)
             // can fill their own cards without each having to make a separate
@@ -1967,6 +1971,71 @@
                     }
                 }
             }
+        });
+    }
+
+    // =========================================================================
+    // PERIOD SUBTITLE (which dates / how long)
+    // =========================================================================
+
+    function renderPeriod(period) {
+        var box = document.getElementById('brikpanel-dash-period');
+        if (!box) return;
+        var textEl = box.querySelector('.brikpanel-dash-period-text');
+        if (!textEl) return;
+        if (period && period.text) {
+            textEl.textContent = period.text;
+        } else {
+            textEl.textContent = (i18n.period_loading || 'Loading…');
+        }
+    }
+
+    // =========================================================================
+    // EXPORT EXCEL (current date-range report)
+    // =========================================================================
+
+    function initExportButton() {
+        var btn = document.getElementById('brikpanel-export-xlsx');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            if (!CFG.export_url || !CFG.export_nonce) return;
+
+            // Custom range needs both dates resolved before we can export.
+            if (currentRange === 'custom' && (!customStartDate || !customEndDate)) {
+                window.alert(i18n.export_select_dates || 'Pick a custom date range first.');
+                return;
+            }
+
+            var labelEl = btn.querySelector('.brikpanel-dash-export-label');
+            var original = labelEl ? labelEl.textContent : '';
+            if (labelEl) labelEl.textContent = (i18n.export_preparing || 'Preparing…');
+            btn.disabled = true;
+
+            var params = new URLSearchParams();
+            params.set('action', 'brikpanel_dashboard_export');
+            params.set('brikpanel_export_nonce', CFG.export_nonce);
+            params.set('range', currentRange);
+            if (currentRange === 'custom') {
+                params.set('start_date', customStartDate);
+                params.set('end_date', customEndDate);
+            }
+
+            // Canonical single-request download: a transient <a download>.
+            // The server replies with Content-Disposition: attachment, so the
+            // browser streams the file without navigating away — the dashboard
+            // stays put and the (expensive) export query runs exactly once.
+            var a = document.createElement('a');
+            a.href = CFG.export_url + '?' + params.toString();
+            a.download = '';
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            setTimeout(function () {
+                if (labelEl) labelEl.textContent = original || (i18n.export_button || 'Export Excel');
+                btn.disabled = false;
+            }, 2500);
         });
     }
 

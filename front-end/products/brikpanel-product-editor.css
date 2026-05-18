@@ -155,7 +155,12 @@
 .brikpanel-pe-editor{min-height:120px;padding:.75rem;font-size:.875rem;line-height:1.6;border:1px solid var(--pe-input-border);border-radius:0 0 var(--pe-radius-sm) var(--pe-radius-sm);outline:none;transition:border-color .15s ease,box-shadow .15s ease;overflow-y:auto;color:var(--pe-text)}
 .brikpanel-pe-editor:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
 .brikpanel-pe-editor:empty:before{content:attr(data-placeholder);color:var(--pe-text-muted);pointer-events:none}
-.brikpanel-pe-editor ul{padding-left:1.5rem;margin:.5rem 0}
+.brikpanel-pe-editor ul,.brikpanel-pe-editor ol{padding-left:1.5rem;margin:.5rem 0}
+.brikpanel-pe-editor ul{list-style:disc outside}
+.brikpanel-pe-editor ol{list-style:decimal outside}
+.brikpanel-pe-editor ul ul{list-style:circle outside}
+.brikpanel-pe-editor ul ul ul{list-style:square outside}
+.brikpanel-pe-editor li{display:list-item;list-style:inherit;margin:.25rem 0}
 .brikpanel-pe-editor p{margin:0 0 .5rem}
 .brikpanel-pe-editor-source{display:block;width:100%;min-height:160px;padding:.75rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8125rem;line-height:1.5;color:var(--pe-text);background:#fafafa;border:1px solid var(--pe-input-border);border-radius:0 0 var(--pe-radius-sm) var(--pe-radius-sm);outline:none;resize:vertical;box-sizing:border-box;white-space:pre-wrap;transition:border-color .15s ease,box-shadow .15s ease}
 .brikpanel-pe-editor-source:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
@@ -253,6 +258,20 @@
 /* Inline labels for checkboxes/radios */
 .brikpanel-pe-metabox-content label input[type="checkbox"],.brikpanel-pe-metabox-content label input[type="radio"],.brikpanel-pe-wc-fields-content label input[type="checkbox"],.brikpanel-pe-wc-fields-content label input[type="radio"]{width:auto!important;height:auto!important;margin:0 .375rem 0 0!important;padding:0!important;border:revert!important;border-radius:revert!important}
 .brikpanel-pe-metabox-content label:has(input[type="checkbox"]),.brikpanel-pe-metabox-content label:has(input[type="radio"]),.brikpanel-pe-wc-fields-content label:has(input[type="checkbox"]),.brikpanel-pe-wc-fields-content label:has(input[type="radio"]){display:inline-flex!important;align-items:center!important;font-weight:400!important;cursor:pointer}
+
+/* Visible, on-brand checkbox for metabox / WC-data content (e.g. the WP
+   core Brands / taxonomy checklists). The rule above resets these to
+   `border:revert;width:auto;height:auto`, which on top of wp-admin's
+   `appearance:none` collapses the box to a 0px, border-less element —
+   the merchant cannot see what to click. Re-style it as a square
+   checkbox that matches the BrikPanel radio. Selectors carry `label` so
+   they tie the reset rule's specificity and win by source order; the
+   label-less variants cover checkboxes rendered outside a <label>. */
+.brikpanel-pe-metabox-content input[type="checkbox"],.brikpanel-pe-metabox-content label input[type="checkbox"],.brikpanel-pe-wc-fields-content input[type="checkbox"],.brikpanel-pe-wc-fields-content label input[type="checkbox"]{appearance:none!important;-webkit-appearance:none!important;width:16px!important;min-width:16px!important;height:16px!important;min-height:16px!important;flex:0 0 16px!important;margin:0 .4rem 0 0!important;padding:0!important;border:1px solid var(--pe-input-border)!important;border-radius:4px!important;background:#fff!important;box-shadow:none!important;cursor:pointer;position:relative;box-sizing:border-box!important;vertical-align:middle;transition:border-color .15s ease,background .15s ease}
+.brikpanel-pe-metabox-content input[type="checkbox"]:hover,.brikpanel-pe-metabox-content label input[type="checkbox"]:hover,.brikpanel-pe-wc-fields-content input[type="checkbox"]:hover,.brikpanel-pe-wc-fields-content label input[type="checkbox"]:hover{border-color:var(--pe-text-secondary)!important}
+.brikpanel-pe-metabox-content input[type="checkbox"]:checked,.brikpanel-pe-metabox-content label input[type="checkbox"]:checked,.brikpanel-pe-wc-fields-content input[type="checkbox"]:checked,.brikpanel-pe-wc-fields-content label input[type="checkbox"]:checked{background:var(--pe-primary)!important;border-color:var(--pe-primary)!important}
+.brikpanel-pe-metabox-content input[type="checkbox"]:checked::after,.brikpanel-pe-metabox-content label input[type="checkbox"]:checked::after,.brikpanel-pe-wc-fields-content input[type="checkbox"]:checked::after,.brikpanel-pe-wc-fields-content label input[type="checkbox"]:checked::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);box-sizing:border-box}
+.brikpanel-pe-metabox-content input[type="checkbox"]:focus,.brikpanel-pe-metabox-content label input[type="checkbox"]:focus,.brikpanel-pe-wc-fields-content input[type="checkbox"]:focus,.brikpanel-pe-wc-fields-content label input[type="checkbox"]:focus{outline:none;border-color:var(--pe-primary)!important;box-shadow:0 0 0 1px var(--pe-primary)!important}
 
 /* Headings inside metaboxes */
 .brikpanel-pe-metabox-content h1,.brikpanel-pe-metabox-content h2,.brikpanel-pe-metabox-content h3,.brikpanel-pe-metabox-content h4,.brikpanel-pe-wc-fields-content h1,.brikpanel-pe-wc-fields-content h2,.brikpanel-pe-wc-fields-content h3,.brikpanel-pe-wc-fields-content h4{font-size:.875rem!important;font-weight:600!important;color:var(--pe-text)!important;margin:0 0 .5rem!important;padding:0!important;border:none!important;background:none!important}

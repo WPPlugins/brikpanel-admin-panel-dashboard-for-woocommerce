@@ -1877,3 +1877,76 @@
         justify-content: center;
     }
 }
+
+/* =========================================================================
+   EXPORT CSV BUTTON  (secondary style — mirrors the design system)
+   ========================================================================= */
+.brikpanel-dash-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 550;
+    line-height: 1;
+    color: var(--bp-text, #303030);
+    background: var(--bp-card, #fff);
+    border: 0;
+    border-radius: 0.5rem;
+    box-shadow: inset 0 0 0 1px var(--bp-border, #e3e3e3), 0 1px 0 rgba(0,0,0,0.05);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.05s ease;
+    white-space: nowrap;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.brikpanel-dash-export:hover:not(:disabled) {
+    background: #f7f7f7;
+}
+
+.brikpanel-dash-export:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.brikpanel-dash-export:focus-visible {
+    outline: 2px solid var(--bp-primary, #303030);
+    outline-offset: 1px;
+}
+
+.brikpanel-dash-export:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.brikpanel-dash-export-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--bp-text-secondary, #616161);
+}
+
+/* =========================================================================
+   PERIOD SUBTITLE  (which dates / how long the report covers)
+   ========================================================================= */
+.brikpanel-dash-period {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    margin: -0.5rem 0 1.25rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--bp-text-secondary, #616161);
+}
+
+.brikpanel-dash-period-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--bp-text-muted, #8a8a8a);
+}
+
+@media (max-width: 600px) {
+    .brikpanel-dash-export {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}

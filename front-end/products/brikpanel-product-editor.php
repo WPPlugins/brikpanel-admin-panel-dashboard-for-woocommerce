@@ -238,6 +238,22 @@ class Brikpanel_Product_Editor {
             $tax_class_options[sanitize_title($tc_name)] = $tc_name;
         }
         $tax_class_options_variation = ['parent' => __('Same as parent', 'brikpanel')] + $tax_class_options;
+
+        // Shipping classes: '' is "No shipping class" for simple/parent
+        // products. Variations relabel '' as "Same as parent" because a
+        // variation with no shipping class inherits the parent's (WC core
+        // behaviour). Built once, reused by the Shipping class card + the
+        // per-variation column.
+        $shipping_class_options = ['' => __('No shipping class', 'brikpanel')];
+        $shipping_class_terms   = get_terms(['taxonomy' => 'product_shipping_class', 'hide_empty' => false]);
+        if (!is_wp_error($shipping_class_terms)) {
+            foreach ($shipping_class_terms as $sc_term) {
+                $shipping_class_options[$sc_term->slug] = $sc_term->name;
+            }
+        }
+        $shipping_class_options_variation = ['' => __('Same as parent', 'brikpanel')]
+            + array_diff_key($shipping_class_options, ['' => true]);
+
         $categories  = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false]);
         if (is_wp_error($categories)) {
             $categories = [];
@@ -359,6 +375,8 @@ class Brikpanel_Product_Editor {
             'gtin_enabled'      => in_array('gtin', $visible, true),
             'tax_enabled'       => in_array('tax', $visible, true),
             'tax_class_options' => $tax_class_options_variation,
+            'shipping_class_enabled' => in_array('shipping_class', $visible, true),
+            'shipping_class_options' => $shipping_class_options_variation,
             'upsells'           => $data['upsells'],
             'cross_sells'       => $data['cross_sells'],
             'variation_extras'  => $variation_extras,
@@ -705,6 +723,7 @@ class Brikpanel_Product_Editor {
                                                 <th><?php esc_html_e('SKU', 'brikpanel'); ?></th>
                                                 <?php if (in_array('gtin', $visible, true)) : ?><th><?php esc_html_e('GTIN', 'brikpanel'); ?></th><?php endif; ?>
                                                 <?php if (in_array('tax', $visible, true)) : ?><th><?php esc_html_e('Tax class', 'brikpanel'); ?></th><?php endif; ?>
+                                                <?php if (in_array('shipping_class', $visible, true)) : ?><th><?php esc_html_e('Shipping class', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('Image', 'brikpanel'); ?></th>
                                                 <th class="var-delete-col" aria-hidden="true"></th>
                                             </tr>
@@ -1150,6 +1169,21 @@ class Brikpanel_Product_Editor {
                     </div>
                 </div>
                 <?php $section_html['dimensions'] = ob_get_clean(); endif; ?>
+
+                <?php if (in_array('shipping_class', $visible, true)) : ob_start(); ?>
+                <!-- Shipping class — opt-in via settings. -->
+                <div class="brikpanel-pe-card" id="bpe-shipping-class-card">
+                    <div class="brikpanel-pe-field">
+                        <label for="bpe-shipping-class"><?php esc_html_e('Shipping class', 'brikpanel'); ?></label>
+                        <select id="bpe-shipping-class" class="brikpanel-pe-select">
+                            <?php foreach ($shipping_class_options as $sc_slug => $sc_label) : ?>
+                                <option value="<?php echo esc_attr($sc_slug); ?>" <?php selected($data['shipping_class'], $sc_slug); ?>><?php echo esc_html($sc_label); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <p class="brikpanel-pe-help-text"><?php esc_html_e('Shipping classes let certain shipping methods group similar products together. Variable products: each variation can override this from the variations table.', 'brikpanel'); ?></p>
+                </div>
+                <?php $section_html['shipping_class'] = ob_get_clean(); endif; ?>
 
                 <?php if (in_array('seo', $visible, true)) : ob_start();
                     // When a supported SEO plugin is active, surface its full
@@ -2200,6 +2234,7 @@ class Brikpanel_Product_Editor {
             // Opt-in WC-core sections (off by default; toggled from settings).
             'tax_status'        => 'taxable',
             'tax_class'         => '',
+            'shipping_class'    => '',
             'sold_individually' => false,
             'upsells'           => [],
             'cross_sells'       => [],
@@ -2340,6 +2375,9 @@ class Brikpanel_Product_Editor {
                     'sku'            => $variation->get_sku() ?? '',
                     'global_unique_id' => $variation->get_global_unique_id() ?? '',
                     'tax_class'      => (string) $variation->get_tax_class('edit'),
+                    // 'edit' context returns the variation's own slug ('' when
+                    // it inherits the parent — surfaced as "Same as parent").
+                    'shipping_class' => (string) $variation->get_shipping_class('edit'),
                     'images'         => $var_images,
                     'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? get_post_meta($variation->get_id(), '_brikpanel_cogs', true)) : get_post_meta($variation->get_id(), '_brikpanel_cogs', true),
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
@@ -2543,6 +2581,7 @@ class Brikpanel_Product_Editor {
             'is_featured'       => $product->is_featured(),
             'tax_status'        => $product->get_tax_status() ?: 'taxable',
             'tax_class'         => (string) $product->get_tax_class('edit'),
+            'shipping_class'    => (string) $product->get_shipping_class('edit'),
             'sold_individually' => $product->is_sold_individually(),
             'upsells'           => $linked_pairs($product->get_upsell_ids()),
             'cross_sells'       => $linked_pairs($product->get_cross_sell_ids()),
@@ -2843,6 +2882,13 @@ class Brikpanel_Product_Editor {
         }
         if (array_key_exists('tax_class', $_POST)) {
             $product->set_tax_class(sanitize_text_field(wp_unslash($_POST['tax_class'])));
+        }
+        if (array_key_exists('shipping_class', $_POST)) {
+            // WC has no set_shipping_class() setter — only set_shipping_class_id().
+            // Resolve the submitted slug to its term id; empty slug → 0 (none).
+            $sc_slug = sanitize_title(wp_unslash($_POST['shipping_class']));
+            $sc_term = $sc_slug !== '' ? get_term_by('slug', $sc_slug, 'product_shipping_class') : false;
+            $product->set_shipping_class_id($sc_term ? (int) $sc_term->term_id : 0);
         }
         if (array_key_exists('sold_individually', $_POST)) {
             $product->set_sold_individually(!empty($_POST['sold_individually']) && $_POST['sold_individually'] !== '0');
@@ -3764,6 +3810,15 @@ class Brikpanel_Product_Editor {
             // The literal `parent` means "inherit the parent's tax class".
             if (array_key_exists('tax_class', $var_data)) {
                 $variation->set_tax_class(sanitize_text_field($var_data['tax_class']));
+            }
+
+            // Per-variation shipping class. Opt-in: only write when submitted.
+            // Empty slug → id 0, which makes the variation inherit the parent
+            // ("Same as parent" in the UI) — WC core behaviour.
+            if (array_key_exists('shipping_class', $var_data)) {
+                $vsc_slug = sanitize_title($var_data['shipping_class']);
+                $vsc_term = $vsc_slug !== '' ? get_term_by('slug', $vsc_slug, 'product_shipping_class') : false;
+                $variation->set_shipping_class_id($vsc_term ? (int) $vsc_term->term_id : 0);
             }
 
             // COGS per variation — always save to _brikpanel_cogs, also WC native if available.

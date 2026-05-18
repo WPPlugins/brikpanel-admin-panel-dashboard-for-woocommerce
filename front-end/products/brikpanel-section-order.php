@@ -50,6 +50,7 @@ function brikpanel_pe_section_options() {
         'digital'     => __('Digital product (downloadable)', 'brikpanel'),
         'weight'      => __('Shipping weight', 'brikpanel'),
         'dimensions'  => __('Shipping dimensions', 'brikpanel'),
+        'shipping_class' => __('Shipping class', 'brikpanel'),
         'seo'         => __('SEO settings', 'brikpanel'),
         'attributes'  => __('Product attributes (specs)', 'brikpanel'),
     ];
@@ -64,7 +65,7 @@ function brikpanel_pe_section_options() {
  * @return string[]
  */
 function brikpanel_pe_section_default_hidden() {
-    return ['gtin', 'tax', 'sold_individually', 'linked', 'advanced'];
+    return ['gtin', 'tax', 'shipping_class', 'sold_individually', 'linked', 'advanced'];
 }
 
 /**

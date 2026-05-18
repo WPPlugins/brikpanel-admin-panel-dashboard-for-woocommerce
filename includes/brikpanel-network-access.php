@@ -586,9 +586,14 @@ add_action( 'woocommerce_update_options_brikpanel', function () {
  * wp_die() ever runs — so the blocked user sees a broken-looking screen.
  *
  * Intercepting on admin_init (priority 0, before WC renders anything or
- * processes a settings POST) sidesteps that entirely: the user is bounced to
- * the standard WC General settings tab with a single, branded notice. The
- * wp_die() guards stay as defense-in-depth for any non-HTTP code path.
+ * processes a settings POST) sidesteps that entirely. The bounce is silent
+ * by design: on a locked subsite BrikPanel settings should simply not exist
+ * for that user — the tab is already absent from the nav, so a typed/booked
+ * URL lands cleanly on WC General with no error chrome, exactly as if the
+ * tab were never registered. (An earlier revision surfaced a WC error
+ * message here; it read as "something broke" and was dropped on customer
+ * feedback — hiding it is the more professional behaviour.) The wp_die()
+ * guards stay as defense-in-depth for any non-HTTP code path.
  *
  * Covers both gates (USE + settings-lock) so the same clean experience
  * applies however the user lost access, and works for GET and the save POST
@@ -611,32 +616,11 @@ add_action( 'admin_init', function () {
     }
 
     wp_safe_redirect( add_query_arg(
-        [ 'page' => 'wc-settings', 'tab' => 'general', 'brikpanel_locked' => 1 ],
+        [ 'page' => 'wc-settings', 'tab' => 'general' ],
         admin_url( 'admin.php' )
     ) );
     exit;
 }, 0 );
-
-/**
- * Explain the bounce on the destination screen. Generic admin_notices output
- * is swallowed on WooCommerce's settings screen (it only surfaces messages
- * registered through its own API), so we register through WC_Admin_Settings
- * — the static message store persists for the request and WC renders it via
- * show_messages() when the settings page outputs. Guarded so it is a no-op
- * if WC ever renames the helper.
- */
-add_action( 'admin_init', function () {
-    if ( ! is_admin() || empty( $_GET['brikpanel_locked'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing flag.
-        return;
-    }
-    $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-    if ( $page !== 'wc-settings' ) {
-        return;
-    }
-    if ( is_callable( [ 'WC_Admin_Settings', 'add_error' ] ) ) {
-        WC_Admin_Settings::add_error( __( 'BrikPanel settings are managed by the network administrator on this site.', 'brikpanel' ) );
-    }
-}, 1 );
 
 /**
  * Strip every BrikPanel-owned menu item from the admin sidebar when the

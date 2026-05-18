@@ -32,12 +32,22 @@ class Brikpanel_Sheets_OAuth {
 	/**
 	 * Scopes requested at consent.
 	 *
-	 * - spreadsheets: read/write Sheets values + metadata.
-	 * - drive.file:   create files + access ones the user explicitly picks
-	 *                 (NOT full Drive — required for "Create new" + URL paste).
+	 * NON-SENSITIVE ONLY — by design. drive.file is a non-sensitive scope, so
+	 * the OAuth consent screen needs no Google verification and users never see
+	 * the "Google hasn't verified this app" warning.
+	 *
+	 * - drive.file:   per-file access — the app can ONLY touch spreadsheets it
+	 *                 created itself or that the user explicitly hands over via
+	 *                 the Google Picker. This is sufficient for every Sheets API
+	 *                 call the plugin makes (create / append / update / clear /
+	 *                 get / batchUpdate) on those files.
 	 * - openid email: surface the connected email on the settings UI.
+	 *
+	 * Deliberately NOT requested: .../auth/spreadsheets (sensitive — would force
+	 * Google verification and show the unverified-app warning). Picking an
+	 * existing sheet is handled by the Google Picker instead.
 	 */
-	const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file openid email';
+	const SCOPES = 'https://www.googleapis.com/auth/drive.file openid email';
 
 	public function __construct() {
 		add_action( 'wp_ajax_brikpanel_gs_oauth_start',      [ $this, 'ajax_start' ] );
