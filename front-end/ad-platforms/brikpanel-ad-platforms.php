@@ -79,23 +79,43 @@ function brikpanel_ads_module_is_enabled() {
 /**
  * Whether the Google Ads connection is locked (greyed out, not clickable).
  *
- * Google Ads needs a Developer Token that goes through Google's manual
- * approval (days–weeks). Until that lands, the Connect button must be
- * visibly disabled rather than letting users hit a "Proxy not configured"
- * wall. Meta is unaffected.
+ * Google Ads is LIVE by default — the Developer Token is approved and the
+ * proxy returns a valid accounts.google.com authorize URL, so the Connect
+ * button works and the full normal flow (account picker, MCC, Sync now,
+ * Disconnect) is available. The lock plumbing is kept only as an operator
+ * escape hatch: if Google ever needs to be taken down (token suspended,
+ * API access revoked) it can be re-locked from a single place without a
+ * code change. Same contract as Meta below.
  *
- * Unlock when approved by either:
- *   - define( 'BRIKPANEL_ADS_GOOGLE_LOCKED', false ) in wp-config.php, or
- *   - update_option( 'brikpanel_ads_google_unlocked', 'yes' )
+ * Re-lock by either:
+ *   - define( 'BRIKPANEL_ADS_GOOGLE_LOCKED', true ) in wp-config.php, or
+ *   - update_option( 'brikpanel_ads_google_unlocked', 'no' )
  *
- * The constant wins if defined, so the operator can hard-unlock everywhere
- * from a single place at release time.
+ * The constant wins if defined, so the operator can hard-lock or hard-unlock
+ * everywhere from a single place.
  */
 function brikpanel_ads_google_locked() {
 	if ( defined( 'BRIKPANEL_ADS_GOOGLE_LOCKED' ) ) {
 		return (bool) BRIKPANEL_ADS_GOOGLE_LOCKED;
 	}
-	return get_option( 'brikpanel_ads_google_unlocked', 'no' ) !== 'yes';
+	return get_option( 'brikpanel_ads_google_unlocked', 'yes' ) !== 'yes';
+}
+
+/**
+ * Whether the Google Ads card wears the "Coming soon" skin while still being
+ * fully functional underneath. Exact mirror of brikpanel_ads_meta_disguised()
+ * — see that docblock for the rationale. Independent of the hard lock above:
+ * a hard lock still wins and disables the button.
+ *
+ * Drop the disguise (show the plain Connected/Not-connected card) by either:
+ *   - define( 'BRIKPANEL_ADS_GOOGLE_DISGUISE', false ) in wp-config.php, or
+ *   - update_option( 'brikpanel_ads_google_disguise', 'no' )
+ */
+function brikpanel_ads_google_disguised() {
+	if ( defined( 'BRIKPANEL_ADS_GOOGLE_DISGUISE' ) ) {
+		return (bool) BRIKPANEL_ADS_GOOGLE_DISGUISE;
+	}
+	return get_option( 'brikpanel_ads_google_disguise', 'yes' ) === 'yes';
 }
 
 /**
@@ -113,8 +133,8 @@ function brikpanel_ads_google_locked() {
  *   - update_option( 'brikpanel_ads_meta_unlocked', 'no' )
  *
  * The constant wins if defined, so the operator can hard-lock or hard-unlock
- * everywhere from one place — same contract as Google above, only the
- * default is inverted (Meta open, Google still gated on its Dev Token).
+ * everywhere from one place — identical contract to Google above (both
+ * platforms ship open by default).
  */
 function brikpanel_ads_meta_locked() {
 	if ( defined( 'BRIKPANEL_ADS_META_LOCKED' ) ) {

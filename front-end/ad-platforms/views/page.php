@@ -269,7 +269,8 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 				$google_desc,
 				$google_last_sync,
 				$google_backfill,
-				! empty( $google_locked )
+				! empty( $google_locked ),
+				! empty( $google_disguised )
 			);
 			$render_platform_card(
 				Brikpanel_Ads_Tokens::PLATFORM_META,

@@ -714,41 +714,361 @@
         });
     }
 
+    /* Tags the rich-text editor + paste sanitizer are allowed to keep. Block
+       and inline maps are intentionally lean: a small, predictable subset that
+       every toolbar control can still tweak afterwards (the user's complaint
+       was that pasted website markup could only be fixed via the code view). */
+    var EDITOR_BLOCK_TAGS  = { P:1, H2:1, H3:1, H4:1, H5:1, H6:1, UL:1, OL:1, LI:1, BLOCKQUOTE:1 };
+    var EDITOR_INLINE_MAP  = { STRONG:'strong', B:'strong', EM:'em', I:'em', U:'u', A:'a', CODE:'code' };
+    var EDITOR_DROP_TAGS   = { SCRIPT:1, STYLE:1, NOSCRIPT:1, IMG:1, IFRAME:1, VIDEO:1, AUDIO:1, OBJECT:1, EMBED:1, SVG:1, FORM:1, INPUT:1, BUTTON:1, META:1, LINK:1, HEAD:1 };
+
+    function editorSafeUrl(u) {
+        u = (u == null ? '' : ('' + u)).trim();
+        if (u === '') return '';
+        if (/^(https?:|mailto:|tel:)/i.test(u)) return u;
+        if (/^(\/|#|\?)/.test(u)) return u;            // root-relative / anchor
+        if (/^[\w.-]+(\.[\w.-]+)+(\/.*)?$/.test(u)) return 'https://' + u; // bare domain
+        if (/^[^:/?#\s]+(\/.*)?$/.test(u)) return u;   // relative path
+        return '';
+    }
+    function editorEscAttr(s) { return ('' + s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    /* Convert arbitrary pasted HTML into the lean allowed subset. Unknown
+       wrappers (span, font, div, msword cruft…) are unwrapped, all inline
+       styles/classes dropped, links re-validated. Returns clean HTML string. */
+    function sanitizeEditorHtml(html) {
+        var doc;
+        try { doc = new DOMParser().parseFromString(html, 'text/html'); } catch (e) { return null; }
+        if (!doc || !doc.body) return null;
+
+        function walk(node) {
+            var out = '';
+            var kids = node.childNodes;
+            for (var i = 0; i < kids.length; i++) {
+                var child = kids[i];
+                if (child.nodeType === 3) { out += esc(child.nodeValue); continue; }
+                if (child.nodeType !== 1) continue;
+                var tag = child.tagName;
+                if (tag === 'BR') { out += '<br>'; continue; }
+                if (EDITOR_DROP_TAGS[tag]) continue;
+                var inner = walk(child);
+                if (tag === 'H1') tag = 'H2';
+                if (EDITOR_BLOCK_TAGS[tag]) {
+                    var lt = tag.toLowerCase();
+                    if (tag === 'LI') { out += '<li>' + inner + '</li>'; }
+                    else if (inner.replace(/<br>/g, '').trim() !== '' || tag === 'UL' || tag === 'OL') { out += '<' + lt + '>' + inner + '</' + lt + '>'; }
+                } else if (EDITOR_INLINE_MAP[tag]) {
+                    var m = EDITOR_INLINE_MAP[tag];
+                    if (m === 'a') {
+                        var href = editorSafeUrl(child.getAttribute('href'));
+                        out += href ? '<a href="' + editorEscAttr(href) + '" rel="noopener">' + inner + '</a>' : inner;
+                    } else if (inner !== '') {
+                        out += '<' + m + '>' + inner + '</' + m + '>';
+                    }
+                } else if (tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE' || tag === 'TD' || tag === 'TH') {
+                    out += inner.replace(/<br>/g, '').trim() !== '' ? '<p>' + inner + '</p>' : '';
+                } else {
+                    out += inner; // span/font/etc — unwrap, keep content
+                }
+            }
+            return out;
+        }
+        return walk(doc.body)
+            .replace(/<p>(\s|<br>)*<\/p>/gi, '')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+    }
+
+    /* Remember the live selection inside an editor so the heading <select>
+       (which steals focus when opened) can restore it before formatting. */
+    function rememberEditorRange($field) {
+        var sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        var ed = $field.find('.brikpanel-pe-editor')[0];
+        if (ed && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+            $field.data('bpRange', sel.getRangeAt(0).cloneRange());
+        }
+    }
+    function restoreEditorRange($field) {
+        var r = $field.data('bpRange');
+        var ed = $field.find('.brikpanel-pe-editor')[0];
+        if (!ed) return;
+        ed.focus();
+        if (r) { var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    }
+
+    /* Reflect caret context on the toolbar: active inline buttons + the
+       block-format label/active item shown by the custom heading dropdown. */
+    function refreshEditorToolbar($field) {
+        var ed = $field.find('.brikpanel-pe-editor')[0];
+        if (!ed) return;
+        function st(c) { try { return document.queryCommandState(c); } catch (e) { return false; } }
+        $field.find('[data-cmd="bold"]').toggleClass('is-active', st('bold'));
+        $field.find('[data-cmd="italic"]').toggleClass('is-active', st('italic'));
+        $field.find('[data-cmd="insertUnorderedList"]').toggleClass('is-active', st('insertUnorderedList'));
+        $field.find('[data-cmd="insertOrderedList"]').toggleClass('is-active', st('insertOrderedList'));
+        var sel = window.getSelection();
+        var block = 'p';
+        if (sel && sel.rangeCount) {
+            var n = sel.getRangeAt(0).commonAncestorContainer;
+            while (n && n !== ed) {
+                if (n.nodeType === 1) {
+                    var t = n.tagName.toLowerCase();
+                    if (t === 'h2' || t === 'h3' || t === 'h4') { block = t; break; }
+                    if (t === 'p' || t === 'div' || t === 'li' || /^h[1-6]$/.test(t)) { block = (t === 'h1') ? 'h2' : (/^h[56]$/.test(t) ? 'p' : (t === 'div' || t === 'li' ? 'p' : t)); break; }
+                }
+                n = n.parentNode;
+            }
+        }
+        if (['p', 'h2', 'h3', 'h4'].indexOf(block) === -1) block = 'p';
+        var $items = $field.find('.brikpanel-pe-fmt-item');
+        $items.removeClass('is-active');
+        var $active = $items.filter('[data-format="' + block + '"]').addClass('is-active');
+        if ($active.length) {
+            $field.find('.brikpanel-pe-fmt-label').text($active.text());
+        }
+    }
+
+    function runEditorCommand($field, cmd, value) {
+        var $editor = $field.find('.brikpanel-pe-editor');
+        var $source = $field.find('.brikpanel-pe-editor-source');
+        if (!$source.prop('hidden')) return; // visual mode only
+        $editor.focus();
+        if (cmd === 'formatBlock') {
+            document.execCommand('formatBlock', false, '<' + value + '>');
+        } else {
+            document.execCommand(cmd, false, null);
+        }
+        if (cmd === 'insertOrderedList' || cmd === 'insertUnorderedList') {
+            // execCommand can leave the new list wrapped in a <p> (invalid:
+            // a <p> may not contain block elements). Unwrap those.
+            $editor.find('p > ul:only-child, p > ol:only-child').each(function () {
+                $(this).unwrap();
+            });
+        }
+        state.dirty = true;
+        refreshEditorToolbar($field);
+    }
+
+    function closeFmtMenus() {
+        $('.brikpanel-pe-fmt.is-open').removeClass('is-open')
+            .find('.brikpanel-pe-fmt-trigger').attr('aria-expanded', 'false');
+    }
+
+    /* ---- Link dialog (URL + "open in new tab") ------------------------- */
+    var linkDlgState = { $field: null, anchor: null };
+
+    function buildLinkDialog() {
+        if (document.getElementById('bpe-link-dialog')) return;
+        var i = PE.i18n || {};
+        var html =
+            '<div id="bpe-link-dialog" class="brikpanel-pe-linkdlg" hidden>' +
+              '<div class="brikpanel-pe-linkdlg-backdrop"></div>' +
+              '<div class="brikpanel-pe-linkdlg-box" role="dialog" aria-modal="true" aria-label="' + esc(i.link_title || 'Insert link') + '">' +
+                '<div class="brikpanel-pe-linkdlg-title">' + esc(i.link_title || 'Insert link') + '</div>' +
+                '<label class="brikpanel-pe-linkdlg-lbl" for="bpe-link-url">' + esc(i.link_url || 'URL') + '</label>' +
+                '<input type="text" id="bpe-link-url" class="brikpanel-pe-linkdlg-url" placeholder="https://example.com" autocomplete="off" spellcheck="false">' +
+                '<label class="brikpanel-pe-linkdlg-check"><input type="checkbox" id="bpe-link-newtab"><span>' + esc(i.link_new_tab || 'Open in a new tab') + '</span></label>' +
+                '<div class="brikpanel-pe-linkdlg-actions">' +
+                  '<button type="button" class="brikpanel-pe-btn secondary brikpanel-pe-linkdlg-cancel">' + esc(i.link_cancel || 'Cancel') + '</button>' +
+                  '<button type="button" class="brikpanel-pe-btn primary brikpanel-pe-linkdlg-ok">' + esc(i.link_insert || 'Insert link') + '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        $('body').append(html);
+
+        var $dlg = $('#bpe-link-dialog');
+        function closeDlg() {
+            $dlg.attr('hidden', true);
+            linkDlgState.$field = null;
+            linkDlgState.anchor = null;
+        }
+        $dlg.find('.brikpanel-pe-linkdlg-cancel, .brikpanel-pe-linkdlg-backdrop').on('click', closeDlg);
+        $dlg.on('keydown', function (e) {
+            if (e.key === 'Escape') closeDlg();
+            if (e.key === 'Enter' && e.target.id === 'bpe-link-url') { e.preventDefault(); $dlg.find('.brikpanel-pe-linkdlg-ok').click(); }
+        });
+        $dlg.find('.brikpanel-pe-linkdlg-ok').on('click', function () {
+            var $field = linkDlgState.$field;
+            if (!$field) { closeDlg(); return; }
+            var url = editorSafeUrl($('#bpe-link-url').val());
+            if (!url) { $('#bpe-link-url').focus(); return; }
+            var newTab = $('#bpe-link-newtab').is(':checked');
+            var anchor = linkDlgState.anchor;
+            closeDlg();
+            restoreEditorRange($field);
+            var ed = $field.find('.brikpanel-pe-editor')[0];
+
+            function decorate(a) {
+                if (!a) return;
+                a.setAttribute('href', url);
+                if (newTab) {
+                    a.setAttribute('target', '_blank');
+                    a.setAttribute('rel', 'noopener noreferrer');
+                } else {
+                    a.removeAttribute('target');
+                    a.removeAttribute('rel');
+                }
+            }
+
+            if (anchor && ed && ed.contains(anchor)) {
+                // Editing an existing link (incl. just toggling new-tab).
+                decorate(anchor);
+            } else {
+                var sel = window.getSelection();
+                if (sel && sel.toString().length) {
+                    document.execCommand('createLink', false, url);
+                    // Tag every anchor the command produced in the selection.
+                    var node = sel.anchorNode;
+                    var a = node && (node.nodeType === 1 ? node : node.parentNode);
+                    a = a && a.closest ? a.closest('a[href]') : null;
+                    if (a) { decorate(a); }
+                    else { $(ed).find('a[href="' + url.replace(/"/g, '\\"') + '"]').each(function () { decorate(this); }); }
+                } else {
+                    var rel = newTab ? ' target="_blank" rel="noopener noreferrer"' : '';
+                    document.execCommand('insertHTML', false, '<a href="' + editorEscAttr(url) + '"' + rel + '>' + esc(url) + '</a>');
+                }
+            }
+            state.dirty = true;
+            refreshEditorToolbar($field);
+        });
+    }
+
+    function openLinkDialog($field) {
+        buildLinkDialog();
+        // Save the live selection before the dialog input steals focus.
+        rememberEditorRange($field);
+        var ed = $field.find('.brikpanel-pe-editor')[0];
+        var sel = window.getSelection();
+        var anchor = null;
+        if (ed && sel && sel.rangeCount) {
+            var n = sel.getRangeAt(0).commonAncestorContainer;
+            n = (n && n.nodeType === 1) ? n : (n ? n.parentNode : null);
+            if (n && n.closest) {
+                var a = n.closest('a[href]');
+                if (a && ed.contains(a)) anchor = a;
+            }
+        }
+        linkDlgState.$field = $field;
+        linkDlgState.anchor = anchor;
+        $('#bpe-link-url').val(anchor ? anchor.getAttribute('href') : '');
+        $('#bpe-link-newtab').prop('checked', anchor ? (anchor.getAttribute('target') === '_blank') : false);
+        $('#bpe-link-dialog').removeAttr('hidden');
+        setTimeout(function () { $('#bpe-link-url').focus().select(); }, 0);
+    }
+
     function initEditor() {
-        $('.brikpanel-pe-editor-toolbar button').on('click', function (e) {
+        buildLinkDialog();
+
+        // Keep the caret inside the editable when a toolbar control is pressed
+        // (mousedown would otherwise blur the selection first). This is what
+        // makes every command — including the heading menu — reliable.
+        $('.brikpanel-pe-editor-toolbar').on('mousedown', 'button', function (e) { e.preventDefault(); });
+
+        $('.brikpanel-pe-editor-toolbar').on('click', 'button', function (e) {
             e.preventDefault();
-            var cmd = $(this).data('cmd');
-            var $field = $(this).closest('[data-editor-field]');
+            var $btn = $(this);
+            var cmd = $btn.data('cmd');
+            var $field = $btn.closest('[data-editor-field]');
             var $editor = $field.find('.brikpanel-pe-editor');
             var $source = $field.find('.brikpanel-pe-editor-source');
 
+            // Custom heading dropdown — trigger toggles, items apply.
+            if ($btn.hasClass('brikpanel-pe-fmt-trigger')) {
+                var $fmt = $btn.closest('.brikpanel-pe-fmt');
+                var willOpen = !$fmt.hasClass('is-open');
+                closeFmtMenus();
+                $fmt.toggleClass('is-open', willOpen);
+                $btn.attr('aria-expanded', willOpen ? 'true' : 'false');
+                return;
+            }
+            if ($btn.hasClass('brikpanel-pe-fmt-item')) {
+                closeFmtMenus();
+                if ($source.prop('hidden')) {
+                    runEditorCommand($field, 'formatBlock', $btn.data('format'));
+                }
+                return;
+            }
+
             if (cmd === 'html') {
                 var isSource = !$source.prop('hidden');
+                var $controls = $field.find('.brikpanel-pe-editor-toolbar button').not('.brikpanel-pe-fmt-item');
                 if (isSource) {
                     // Switch back to visual
                     $editor.html($source.val());
                     $source.prop('hidden', true);
                     $editor.prop('hidden', false);
-                    $(this).removeClass('is-active');
-                    $field.find('.brikpanel-pe-editor-toolbar button').not(this).prop('disabled', false);
+                    $btn.removeClass('is-active');
+                    $controls.not(this).prop('disabled', false);
                     $editor.focus();
+                    refreshEditorToolbar($field);
                 } else {
                     // Switch to HTML source
                     $source.val($editor.html());
                     $editor.prop('hidden', true);
                     $source.prop('hidden', false);
-                    $(this).addClass('is-active');
-                    $field.find('.brikpanel-pe-editor-toolbar button').not(this).prop('disabled', true);
+                    $btn.addClass('is-active');
+                    $controls.not(this).prop('disabled', true);
+                    closeFmtMenus();
                     $source.focus();
                 }
                 state.dirty = true;
                 return;
             }
 
-            // Regular formatting commands operate on visual editor only.
-            if (!$source.prop('hidden')) return;
-            document.execCommand(cmd, false, null);
-            $editor.focus();
+            if (cmd === 'createLink') {
+                if ($source.prop('hidden')) openLinkDialog($field);
+                return;
+            }
+
+            runEditorCommand($field, cmd);
+        });
+
+        // Close the heading menu on outside click / Escape.
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('.brikpanel-pe-fmt').length) closeFmtMenus();
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape') closeFmtMenus();
+        });
+
+        // Sanitize pasted website content down to the editable subset so it
+        // stays tweakable from the toolbar instead of only the code view.
+        $('.brikpanel-pe-editor').on('paste', function (e) {
+            var cd = e.originalEvent && e.originalEvent.clipboardData;
+            if (!cd) return; // very old browser — let default happen
+            var html = cd.getData('text/html');
+            if (!html) return; // plain-text paste — browser default is fine
+            e.preventDefault();
+            var clean = sanitizeEditorHtml(html);
+            if (clean == null) { clean = esc(cd.getData('text/plain') || ''); }
+            var ed = this;
+            var wasEmpty = ed.textContent.trim() === '' && !/<(img|hr|ul|ol|table)/i.test(ed.innerHTML);
+            document.execCommand('insertHTML', false, clean);
+            // Pasting into an empty editable leaves stray empty <p></p>
+            // wrappers around the inserted content (an insertHTML quirk).
+            // Tidy them and drop the caret at the end so typing continues
+            // naturally.
+            if (wasEmpty) {
+                ed.innerHTML = ed.innerHTML
+                    .replace(/^(?:<p>(?:\s|<br\s*\/?>|&nbsp;)*<\/p>)+/i, '')
+                    .replace(/(?:<p>(?:\s|<br\s*\/?>|&nbsp;)*<\/p>)+$/i, '');
+                var rng = document.createRange();
+                rng.selectNodeContents(ed);
+                rng.collapse(false);
+                var sel2 = window.getSelection();
+                sel2.removeAllRanges();
+                sel2.addRange(rng);
+            }
+            state.dirty = true;
+            refreshEditorToolbar($(this).closest('[data-editor-field]'));
+        });
+
+        // Keep toolbar state in sync with the caret.
+        $('.brikpanel-pe-editor').on('keyup mouseup focus', function () {
+            var $field = $(this).closest('[data-editor-field]');
+            rememberEditorRange($field);
+            refreshEditorToolbar($field);
         });
 
         // Keep textarea value live so autosave/submit always reads fresh HTML.

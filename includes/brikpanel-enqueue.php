@@ -1126,14 +1126,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.8'
+            BRIKPANEL_VERSION . '.14'
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.11',
+            BRIKPANEL_VERSION . '.13',
             true
         );
 
@@ -1151,6 +1151,11 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'fill_price'     => __('Please fill in the price field', 'brikpanel'),
                 'saving'         => __('Saving...', 'brikpanel'),
                 'error'          => __('An error occurred. Please try again.', 'brikpanel'),
+                'link_title'     => __('Insert link', 'brikpanel'),
+                'link_url'       => __('URL', 'brikpanel'),
+                'link_new_tab'   => __('Open in a new tab', 'brikpanel'),
+                'link_insert'    => __('Insert link', 'brikpanel'),
+                'link_cancel'    => __('Cancel', 'brikpanel'),
                 'featured'       => __('Featured', 'brikpanel'),
                 'add_images'     => __('Add images', 'brikpanel'),
                 'select'         => __('Select', 'brikpanel'),

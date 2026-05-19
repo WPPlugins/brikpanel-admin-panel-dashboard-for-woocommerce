@@ -230,6 +230,61 @@ class Brikpanel_Product_Editor {
         $visible     = $this->get_visible_sections();
         $dim_unit    = get_option('woocommerce_dimension_unit', 'cm');
 
+        // Rich-text toolbar — built once and reused by the Short description
+        // and Product description editors (JS scopes commands to the closest
+        // [data-editor-field] so no per-field ids are needed). Buttons map to
+        // document.execCommand. The block-format control is a custom dropdown
+        // (not a native <select>): a native select steals the contenteditable
+        // selection when its popup opens, which made headings unreliable.
+        // These are real <button>s inside the toolbar, so the global
+        // mousedown-preventDefault keeps the caret/selection intact — the
+        // exact mechanism that makes Bold/Italic reliable.
+        ob_start(); ?>
+        <div class="brikpanel-pe-editor-toolbar">
+            <div class="brikpanel-pe-fmt">
+                <button type="button" class="brikpanel-pe-fmt-trigger" data-cmd="formatMenu" aria-haspopup="true" aria-expanded="false" title="<?php esc_attr_e('Text style', 'brikpanel'); ?>">
+                    <span class="brikpanel-pe-fmt-label"><?php esc_html_e('Paragraph', 'brikpanel'); ?></span>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="brikpanel-pe-fmt-menu" role="menu">
+                    <?php
+                    // The per-item visual weight/size hint lives in CSS (keyed
+                    // off data-format) so the rendered label stays plain text —
+                    // the JS reads .text() to mirror it onto the trigger.
+                    $pe_fmt_check = '<svg class="brikpanel-pe-fmt-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+                    ?>
+                    <button type="button" class="brikpanel-pe-fmt-item is-active" data-format="p" role="menuitem"><span class="brikpanel-pe-fmt-name"><?php esc_html_e('Paragraph', 'brikpanel'); ?></span><?php echo $pe_fmt_check; ?></button>
+                    <button type="button" class="brikpanel-pe-fmt-item" data-format="h2" role="menuitem"><span class="brikpanel-pe-fmt-name"><?php esc_html_e('Heading 2', 'brikpanel'); ?></span><?php echo $pe_fmt_check; ?></button>
+                    <button type="button" class="brikpanel-pe-fmt-item" data-format="h3" role="menuitem"><span class="brikpanel-pe-fmt-name"><?php esc_html_e('Heading 3', 'brikpanel'); ?></span><?php echo $pe_fmt_check; ?></button>
+                    <button type="button" class="brikpanel-pe-fmt-item" data-format="h4" role="menuitem"><span class="brikpanel-pe-fmt-name"><?php esc_html_e('Heading 4', 'brikpanel'); ?></span><?php echo $pe_fmt_check; ?></button>
+                </div>
+            </div>
+            <span class="brikpanel-pe-editor-divider" aria-hidden="true"></span>
+            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
+            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
+            <span class="brikpanel-pe-editor-divider" aria-hidden="true"></span>
+            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
+            </button>
+            <button type="button" data-cmd="insertOrderedList" title="<?php esc_attr_e('Numbered list', 'brikpanel'); ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
+            </button>
+            <span class="brikpanel-pe-editor-divider" aria-hidden="true"></span>
+            <button type="button" data-cmd="createLink" title="<?php esc_attr_e('Insert link', 'brikpanel'); ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </button>
+            <button type="button" data-cmd="unlink" title="<?php esc_attr_e('Remove link', 'brikpanel'); ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><line x1="8" y1="2" x2="8" y2="5"/><line x1="2" y1="8" x2="5" y2="8"/><line x1="16" y1="19" x2="16" y2="22"/><line x1="19" y1="16" x2="22" y2="16"/></svg>
+            </button>
+            <button type="button" data-cmd="removeFormat" title="<?php esc_attr_e('Clear formatting', 'brikpanel'); ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><line x1="15" y1="15" x2="20" y2="20"/><line x1="20" y1="15" x2="15" y2="20"/></svg>
+            </button>
+            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </button>
+        </div>
+        <?php $pe_editor_toolbar = ob_get_clean();
+
         // Tax classes: '' is always WooCommerce's "Standard" rate. Variations
         // additionally expose "Same as parent" (stored as the literal
         // `parent`). Built once and reused by the Tax card + variation column.
@@ -1070,16 +1125,7 @@ class Brikpanel_Product_Editor {
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-field" data-editor-field="short-desc">
                         <label><?php esc_html_e('Short description', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pe-editor-toolbar">
-                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
-                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
-                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
-                            </button>
-                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            </button>
-                        </div>
+                        <?php echo $pe_editor_toolbar; ?>
                         <div class="brikpanel-pe-editor" id="bpe-short-desc" contenteditable="true" data-placeholder="<?php esc_attr_e('Brief product summary...', 'brikpanel'); ?>"><?php echo wp_kses_post($data['short_description']); ?></div>
                         <textarea class="brikpanel-pe-editor-source" id="bpe-short-desc-source" spellcheck="false" hidden><?php echo esc_textarea($data['short_description']); ?></textarea>
                     </div>
@@ -1091,16 +1137,7 @@ class Brikpanel_Product_Editor {
                 <div class="brikpanel-pe-card">
                     <div class="brikpanel-pe-field" data-editor-field="description">
                         <label><?php esc_html_e('Product description', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pe-editor-toolbar">
-                            <button type="button" data-cmd="bold" title="<?php esc_attr_e('Bold', 'brikpanel'); ?>"><strong>B</strong></button>
-                            <button type="button" data-cmd="italic" title="<?php esc_attr_e('Italic', 'brikpanel'); ?>"><em>I</em></button>
-                            <button type="button" data-cmd="insertUnorderedList" title="<?php esc_attr_e('Bullet list', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="2" cy="4" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="2" cy="12" r="1.5"/><rect x="5" y="3" width="10" height="2" rx="1"/><rect x="5" y="7" width="10" height="2" rx="1"/><rect x="5" y="11" width="10" height="2" rx="1"/></svg>
-                            </button>
-                            <button type="button" data-cmd="html" class="brikpanel-pe-html-toggle" title="<?php esc_attr_e('HTML source', 'brikpanel'); ?>">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                            </button>
-                        </div>
+                        <?php echo $pe_editor_toolbar; ?>
                         <div class="brikpanel-pe-editor" id="bpe-description" contenteditable="true"><?php echo wp_kses_post($data['description']); ?></div>
                         <textarea class="brikpanel-pe-editor-source" id="bpe-description-source" spellcheck="false" hidden><?php echo esc_textarea($data['description']); ?></textarea>
                     </div>
@@ -2366,6 +2403,23 @@ class Brikpanel_Product_Editor {
                     }
                 }
 
+                // Variation shipping class. WC_Product_Variation::get_shipping_class()
+                // falls back to the PARENT's slug even in 'edit' context when the
+                // variation inherits (own id 0), so it cannot tell "inherits parent"
+                // apart from "explicitly set to the same class the parent happens to
+                // use". Read the variation's OWN id instead: 0 → '' ("Same as
+                // parent"), otherwise resolve that id to its slug. Without this an
+                // inheriting variation shows the parent's class and gets silently
+                // pinned to it on the next save, breaking follow-the-parent.
+                $var_ship_own_id = (int) $variation->get_shipping_class_id('edit');
+                $var_ship_class  = '';
+                if ($var_ship_own_id > 0) {
+                    $var_ship_term = get_term($var_ship_own_id, 'product_shipping_class');
+                    if ($var_ship_term && !is_wp_error($var_ship_term)) {
+                        $var_ship_class = $var_ship_term->slug;
+                    }
+                }
+
                 $variations_data[] = [
                     'id'             => $variation->get_id(),
                     'attributes'     => $var_attrs,
@@ -2375,9 +2429,7 @@ class Brikpanel_Product_Editor {
                     'sku'            => $variation->get_sku() ?? '',
                     'global_unique_id' => $variation->get_global_unique_id() ?? '',
                     'tax_class'      => (string) $variation->get_tax_class('edit'),
-                    // 'edit' context returns the variation's own slug ('' when
-                    // it inherits the parent — surfaced as "Same as parent").
-                    'shipping_class' => (string) $variation->get_shipping_class('edit'),
+                    'shipping_class' => $var_ship_class,
                     'images'         => $var_images,
                     'cogs_value'     => method_exists($variation, 'get_cogs_value') ? ($variation->get_cogs_value() ?? get_post_meta($variation->get_id(), '_brikpanel_cogs', true)) : get_post_meta($variation->get_id(), '_brikpanel_cogs', true),
                     'stock_status'   => $variation->get_stock_status() ?: 'instock',
