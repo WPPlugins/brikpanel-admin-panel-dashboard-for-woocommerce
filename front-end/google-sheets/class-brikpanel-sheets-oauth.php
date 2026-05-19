@@ -211,11 +211,37 @@ class Brikpanel_Sheets_OAuth {
 			$this->finish_with_notice( 'error', __( 'OAuth redemption failed. Please try connecting again.', 'brikpanel' ) );
 		}
 
+		// Granular-consent guard. Google lets the user complete OAuth while
+		// UNCHECKING the Drive permission, returning a perfectly valid token
+		// whose granted scope is only "openid email". Saving that would show a
+		// green "Connected" and then 403 on the Picker and every sync. Refuse
+		// it here with an actionable message instead of a misleading success.
+		//
+		// The granted scope is resolved authoritatively: the proxy's echoed
+		// scope when present, else Google's own tokeninfo endpoint — so the
+		// gate never hard-depends on the proxy. Only an empty result (network
+		// failure with no hint) fails open, to avoid locking everyone out on a
+		// transient blip.
+		$granted_scope = Brikpanel_Sheets_Tokens::resolve_granted_scope(
+			(string) $body['access_token'],
+			(string) ( $body['scope'] ?? '' )
+		);
+		if ( $granted_scope !== '' && ! Brikpanel_Sheets_Tokens::scope_has_drive( $granted_scope ) ) {
+			Brikpanel_Sheets_Tokens::clear();
+			Brikpanel_Sheets_Logger::log( 'oauth', 'Consent completed WITHOUT drive.file — granted scope: ' . $granted_scope );
+			$this->finish_with_notice(
+				'error',
+				__( 'Almost there: Google did not grant access to your spreadsheets. On the Google permission screen, please keep the "See, edit, create and delete only the specific Google Drive files you use with this app" box checked, then connect again.', 'brikpanel' )
+			);
+		}
+
 		$ok = Brikpanel_Sheets_Tokens::save( [
 			'access_token'    => (string) $body['access_token'],
 			'refresh_token'   => (string) ( $body['refresh_token'] ?? '' ),
 			'expires_in'      => (int) ( $body['expires_in'] ?? 3600 ),
-			'scope'           => (string) ( $body['scope'] ?? '' ),
+			// Persist the authoritative scope (falls back to the proxy hint)
+			// so the Picker/create guards downstream stay reliable.
+			'scope'           => $granted_scope !== '' ? $granted_scope : (string) ( $body['scope'] ?? '' ),
 			'token_type'      => (string) ( $body['token_type'] ?? 'Bearer' ),
 			'connected_email' => (string) ( $body['email'] ?? '' ),
 		] );

@@ -299,6 +299,16 @@ class Brikpanel_Sheets_Settings {
 		if ( ! Brikpanel_Sheets_Tokens::is_connected() ) {
 			wp_send_json_error( [ 'message' => __( 'Connect Google Sheets first.', 'brikpanel' ) ], 400 );
 		}
+		// A connection made while the Drive permission was left unchecked on
+		// Google's consent screen yields a valid token with NO Drive access —
+		// handing it to the Picker shows a raw Google "403" overlay. Catch it
+		// up front (this also blocks "create new", which equally needs it).
+		if ( ! Brikpanel_Sheets_Tokens::has_drive_scope() ) {
+			wp_send_json_error( [
+				'message'      => __( 'Google Drive access was not granted for this connection. Please disconnect and reconnect, keeping the Google Drive permission checked on the consent screen.', 'brikpanel' ),
+				'needs_reauth' => true,
+			], 403 );
+		}
 		$cfg = self::picker_config();
 		if ( empty( $cfg['app_id'] ) || empty( $cfg['api_key'] ) ) {
 			wp_send_json_error( [
@@ -376,6 +386,14 @@ class Brikpanel_Sheets_Settings {
 		$this->check_auth();
 		if ( ! Brikpanel_Sheets_Tokens::is_connected() ) {
 			wp_send_json_error( [ 'message' => __( 'Connect Google Sheets first.', 'brikpanel' ) ], 400 );
+		}
+		// Creating a sheet needs drive.file just like the Picker — fail with a
+		// fix-it message instead of a bare Google 403 if it was never granted.
+		if ( ! Brikpanel_Sheets_Tokens::has_drive_scope() ) {
+			wp_send_json_error( [
+				'message'      => __( 'Google Drive access was not granted for this connection. Please disconnect and reconnect, keeping the Google Drive permission checked on the consent screen.', 'brikpanel' ),
+				'needs_reauth' => true,
+			], 403 );
 		}
 		$title = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 		if ( $title === '' ) {

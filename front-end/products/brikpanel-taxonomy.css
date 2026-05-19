@@ -30,19 +30,42 @@ body.brikpanel-tax #wpbody-content {
 }
 
 /* ---------- Hide defaults ---------- */
-body.brikpanel-tax #screen-meta-links,
-body.brikpanel-tax #screen-meta,
-body.brikpanel-tax .screen-meta-links,
-body.brikpanel-tax #screen-meta-links,
-body.brikpanel-tax #screen-meta,
-body.brikpanel-tax .screen-meta-links,
-body.brikpanel-tax #screen-meta-links,
-body.brikpanel-tax #screen-meta,
-body.brikpanel-tax .screen-meta-links,
-body.brikpanel-tax #wpfooter,
-body.brikpanel-tax #wpfooter,
 body.brikpanel-tax #wpfooter {
     display: none !important;
+}
+
+/* ---------- Screen Options / Help tabs ---------- */
+/* Keep WP's Screen Options + Help available, restyled to fit the
+   centered modern layout. Sits at the top-right of the 1200px column. */
+body.brikpanel-tax #screen-meta-links {
+    max-width: 1200px;
+    margin: 0 auto !important;
+    padding: 0 1rem;
+    box-sizing: border-box;
+}
+
+body.brikpanel-tax #screen-meta {
+    max-width: 1200px;
+    margin: 0 auto !important;
+    border-color: var(--bpl-border) !important;
+    border-radius: 0 0 0.75rem 0.75rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+body.brikpanel-tax .screen-meta-toggle .button {
+    border: 1px solid var(--bpl-border) !important;
+    border-top: none !important;
+    color: var(--bpl-text-secondary) !important;
+    background: var(--bpl-card) !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    font-size: 0.8125rem;
+    font-weight: 550;
+}
+
+body.brikpanel-tax .screen-meta-toggle .button:hover,
+body.brikpanel-tax .screen-meta-toggle .button[aria-expanded="true"] {
+    background: var(--bpl-hover-bg) !important;
+    color: var(--bpl-text) !important;
 }
 
 /* Hide WP inline notice */
@@ -420,12 +443,33 @@ body.brikpanel-tax .wp-list-table .column-thumb {
 }
 
 body.brikpanel-tax .wp-list-table .column-thumb img,
-body.brikpanel-tax .wp-list-table .column-thumb img {
+body.brikpanel-tax .wp-list-table .column-thumb .bpl-tax-thumb {
     width: 28px;
     height: 28px;
     border-radius: 0.25rem;
     object-fit: cover;
     border: 1px solid var(--bpl-border);
+    display: block;
+}
+
+/* Neutral placeholder shown when a term has no usable image. Replaces
+   WooCommerce's broken/missing global placeholder so empty rows stay
+   clean and on-brand instead of showing a torn-image icon. */
+body.brikpanel-tax .wp-list-table .column-thumb .bpl-tax-noimg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 0.25rem;
+    border: 1px solid var(--bpl-border);
+    background: var(--bpl-bg);
+    color: var(--bpl-text-muted);
+}
+
+body.brikpanel-tax .wp-list-table .column-thumb .bpl-tax-noimg svg {
+    width: 16px;
+    height: 16px;
     display: block;
 }
 

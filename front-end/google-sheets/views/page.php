@@ -82,6 +82,12 @@ $order_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_stat
 				<div class="bp-gs-card">
 					<div class="bp-gs-card-body">
 						<h2><?php esc_html_e( 'Connection', 'brikpanel' ); ?></h2>
+						<?php if ( ! Brikpanel_Sheets_Tokens::has_drive_scope() ) : ?>
+							<div class="bp-gs-callout" role="alert">
+								<strong><?php esc_html_e( 'Google Drive access is missing.', 'brikpanel' ); ?></strong>
+								<?php esc_html_e( 'Your account is connected, but the Google Drive permission was not granted, so creating or choosing a spreadsheet will fail. Click Disconnect, then connect again and keep the Google Drive checkbox ticked on the permission screen.', 'brikpanel' ); ?>
+							</div>
+						<?php endif; ?>
 						<dl class="bp-gs-dl">
 							<dt><?php esc_html_e( 'Connected as', 'brikpanel' ); ?></dt>
 							<dd><?php echo esc_html( $conn['email'] ?: __( '(email not shared)', 'brikpanel' ) ); ?></dd>

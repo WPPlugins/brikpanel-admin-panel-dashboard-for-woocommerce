@@ -452,11 +452,17 @@ function brikpanel_enqueue_global_assets() {
         return;
     }
 
+    // filemtime-based version so any edit to the palette assets busts the
+    // browser cache immediately, even between releases (BRIKPANEL_VERSION
+    // alone would keep stale JS/CSS for returning users).
+    $search_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/search/brikpanel-search.js' ) ?: BRIKPANEL_VERSION;
+    $search_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/search/brikpanel-search.css' ) ?: BRIKPANEL_VERSION;
+
     wp_enqueue_script(
         'brikpanel_search_scripts',
         BRIKPANEL_URL . 'front-end/search/brikpanel-search.js',
         [],
-        BRIKPANEL_VERSION,
+        $search_js_ver,
         true
     );
     wp_localize_script('brikpanel_search_scripts', 'brikpanelSearchAjax', [
@@ -478,7 +484,7 @@ function brikpanel_enqueue_global_assets() {
         'brikpanel_search_styles',
         BRIKPANEL_URL . 'front-end/search/brikpanel-search.css',
         [],
-        BRIKPANEL_VERSION
+        $search_css_ver
     );
 
 }
@@ -658,7 +664,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_taxonomy_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-taxonomy.css',
             [],
-            BRIKPANEL_VERSION . '.6'
+            BRIKPANEL_VERSION . '.8'
         );
     }
 

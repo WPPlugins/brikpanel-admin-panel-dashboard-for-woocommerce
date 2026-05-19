@@ -8561,3 +8561,7 @@ msgstr ""
 #: includes/cron/customer-analytics-jobs.php:492
 msgid "Builds the monthly cohort × period retention matrix."
 msgstr ""
+
+#: front-end/products/brikpanel-category-enhancements.php:128
+msgid "No image"
+msgstr ""

@@ -35,6 +35,15 @@ class Brikpanel_Sheets_Tokens {
 	const KDF_INFO = 'brikpanel-gs-v1';
 
 	/**
+	 * The one scope the whole integration depends on. Google presents this as
+	 * an *optional* checkbox on the granular consent screen, so a user can
+	 * complete OAuth (valid token, known email) while declining it. Every
+	 * Sheets/Drive/Picker call then 403s. We must verify it was actually
+	 * granted rather than trust that "connected" implies "usable".
+	 */
+	const REQUIRED_SCOPE = 'auth/drive.file';
+
+	/**
 	 * In-process plaintext cache. Cleared on demand. Never logged.
 	 *
 	 * Shape: [
@@ -87,6 +96,99 @@ class Brikpanel_Sheets_Tokens {
 			'expires_at'   => (int) ( $tokens['expires_at'] ?? 0 ),
 			'connected_at' => (int) ( $tokens['connected_at'] ?? 0 ),
 		];
+	}
+
+	/**
+	 * Whether a granted-scope string actually carries the drive.file scope.
+	 *
+	 * Google returns granted scopes space-delimited and as full URLs (e.g.
+	 * "openid https://www.googleapis.com/auth/userinfo.email
+	 * https://www.googleapis.com/auth/drive.file"), so a substring test on the
+	 * stable tail "auth/drive.file" is the robust check. Tolerates the
+	 * (rarely seen) broader auth/drive scope as a superset.
+	 *
+	 * @param string $scope
+	 * @return bool
+	 */
+	public static function scope_has_drive( $scope ) {
+		$scope = (string) $scope;
+		if ( $scope === '' ) {
+			return false;
+		}
+		foreach ( preg_split( '/\s+/', trim( $scope ) ) as $s ) {
+			if ( $s === self::REQUIRED_SCOPE
+				|| substr( $s, -strlen( self::REQUIRED_SCOPE ) ) === self::REQUIRED_SCOPE
+				|| substr( $s, -10 ) === 'auth/drive' ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Resolve the authoritative granted-scope string for an access token.
+	 *
+	 * The redeem/refresh proxy response *should* echo Google's `scope`, but we
+	 * must not hard-depend on a third party for a security gate: if the hint is
+	 * empty we ask Google directly via the public tokeninfo endpoint (no
+	 * secret, no proxy). Returns '' only when truly indeterminate (network
+	 * failure with no hint) so callers can choose to fail open rather than
+	 * lock every user out.
+	 *
+	 * @param string $access_token
+	 * @param string $hint Scope string already returned by the proxy, if any.
+	 * @return string Space-delimited scope list, or '' if undeterminable.
+	 */
+	public static function resolve_granted_scope( $access_token, $hint = '' ) {
+		$hint = trim( (string) $hint );
+		if ( $hint !== '' ) {
+			return $hint;
+		}
+		if ( (string) $access_token === '' ) {
+			return '';
+		}
+		$resp = wp_remote_get(
+			'https://oauth2.googleapis.com/tokeninfo?access_token=' . rawurlencode( (string) $access_token ),
+			[ 'timeout' => 10, 'sslverify' => true, 'headers' => [ 'Accept' => 'application/json' ] ]
+		);
+		if ( is_wp_error( $resp ) || (int) wp_remote_retrieve_response_code( $resp ) !== 200 ) {
+			return '';
+		}
+		$data = json_decode( (string) wp_remote_retrieve_body( $resp ), true );
+		return is_array( $data ) ? (string) ( $data['scope'] ?? '' ) : '';
+	}
+
+	/**
+	 * Whether the *currently stored* connection was actually granted the
+	 * drive.file scope. False only when we can positively determine the scope
+	 * is missing it (the declined-on-consent case). Self-heals connections
+	 * stored before this check existed (empty scope) by asking Google once and
+	 * persisting the answer, and fails OPEN on a truly indeterminate result so
+	 * a network blip never blocks an account that did grant access.
+	 *
+	 * @return bool
+	 */
+	public static function has_drive_scope() {
+		$tokens = self::load();
+		if ( ! $tokens || empty( $tokens['access_token'] ) ) {
+			return false;
+		}
+		$scope = trim( (string) ( $tokens['scope'] ?? '' ) );
+		if ( $scope === '' ) {
+			// Legacy / proxy-omitted scope: resolve authoritatively, then
+			// persist so every later check is a cheap string test.
+			$scope = self::resolve_granted_scope( (string) $tokens['access_token'], '' );
+			if ( $scope === '' ) {
+				return true; // indeterminate — fail open.
+			}
+			$tokens['scope'] = $scope;
+			$encrypted = self::encrypt( wp_json_encode( $tokens ) );
+			if ( $encrypted !== false ) {
+				update_option( self::OPTION, $encrypted, false );
+				self::$cache = $tokens;
+			}
+		}
+		return self::scope_has_drive( $scope );
 	}
 
 	/**

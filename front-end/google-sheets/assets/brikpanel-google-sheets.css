@@ -150,6 +150,17 @@
 	font-size: 0.75rem;
 	line-height: 1.5;
 }
+.bp-gs-callout {
+	margin: 0 0 1rem;
+	padding: 0.625rem 0.75rem;
+	border-radius: 0.5rem;
+	font-size: 0.8125rem;
+	line-height: 1.5;
+	background: #fce4e4;
+	color: #c62828;
+	border: 1px solid #f1b0b0;
+}
+.bp-gs-callout strong { font-weight: 600; }
 
 /* ----- LABEL / FIELDS ----- */
 .bp-gs-label {
