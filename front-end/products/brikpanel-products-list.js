@@ -923,6 +923,27 @@
         });
     }
 
+    // Cost-of-goods cell. The server sends a pre-formatted price HTML string
+    // (so the currency symbol/format matches wc_price() everywhere else) plus
+    // a `partial` flag for variable products where some variations lack a
+    // cost — flagged with a small "!" so it doesn't pretend the range is
+    // complete. When the column is off for the current user the payload is
+    // null and the cell renders an em-dash so it stays a valid <td> if a
+    // different admin had the column on in the same page.
+    function renderCogsCell(cogs) {
+        if (!cogs) {
+            return '<span class="brikpanel-pl-text-muted">&mdash;</span>';
+        }
+        var inner = cogs.html || '<span class="brikpanel-pl-text-muted">&mdash;</span>';
+        if (cogs.partial && cogs.missing > 0) {
+            var tpl   = PL.i18n.cogs_partial || '%d variations have no cost';
+            var label = tpl.replace('%d', cogs.missing);
+            inner += ' <span class="brikpanel-pl-cogs-flag" tabindex="0" role="note" aria-label="'
+                + escAttr(label) + '" title="' + escAttr(label) + '">!</span>';
+        }
+        return inner;
+    }
+
     function renderProductRow(p) {
         var checked = state.selected.indexOf(p.id) > -1 ? ' checked' : '';
         var statusClass, statusLabel;
@@ -1084,6 +1105,7 @@
             '<td class="brikpanel-pl-cell-sku brikpanel-pl-col brikpanel-pl-col-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
             '<td class="brikpanel-pl-cell-guid brikpanel-pl-col brikpanel-pl-col-global_unique_id">' + gidInner + '</td>' +
             '<td class="brikpanel-pl-cell-price brikpanel-pl-col brikpanel-pl-col-price">' + priceEditable + '</td>' +
+            '<td class="brikpanel-pl-cell-cogs brikpanel-pl-col brikpanel-pl-col-cogs">' + renderCogsCell(p.cogs) + '</td>' +
             '<td class="brikpanel-pl-cell-stock brikpanel-pl-col brikpanel-pl-col-stock" data-id="' + p.id + '">' + stockCellHtml + '</td>' +
             '<td class="brikpanel-pl-cell-cat brikpanel-pl-col brikpanel-pl-col-category">' + catText + '</td>' +
             '<td class="brikpanel-pl-cell-status brikpanel-pl-col brikpanel-pl-col-status"><span class="brikpanel-pl-status-badge ' + statusClass + '" title="' + escAttr(PL.i18n.click_to_toggle) + '">' + escHtml(statusLabel) + '</span></td>' +
@@ -1553,17 +1575,26 @@
         // Reset term search fields so filters don't carry over between edits
         $('#bpl-qe-cat-search, #bpl-qe-tag-search, .bpl-qe-tax-search').val('').trigger('input');
 
-        // Variable vs Simple product handling
+        // Variable vs Simple product handling. Simple-only fields are tagged
+        // with `.brikpanel-pl-qe-simple-only` so they can be reordered freely
+        // alongside the always-visible fields and still toggle as a group
+        // when the user opens a variable product.
         if (product.type === 'variable') {
-            $('#bpl-qe-simple-fields').hide();
+            $('.brikpanel-pl-qe-simple-only').hide();
             $('#bpl-qe-variations').show();
             loadDrawerVariations(product.id);
         } else {
-            $('#bpl-qe-simple-fields').show();
+            $('.brikpanel-pl-qe-simple-only').show();
             $('#bpl-qe-variations').hide().empty();
             $('#bpl-qe-price').val(product.regular_price || '');
             $('#bpl-qe-sale-price').val(product.sale_price || '');
             $('#bpl-qe-stock').val(product.stock !== null ? product.stock : '');
+            // COGS — only writes when the field is rendered (slug visible).
+            // Avoid `|| ''` here: a legit zero cost arrives as either the
+            // string "0" or the JS number 0 depending on whether WC's native
+            // COGS returns a float — both are falsy under `||` and would
+            // silently blank the input, making "0" look unsaved on reopen.
+            $('#bpl-qe-cogs').val((product.cogs_value === '' || product.cogs_value == null) ? '' : String(product.cogs_value));
             var st = product.stock_status || 'instock';
             $('#bpl-qe-stock-status').val(st);
             var $grp = $('#bpl-qe-stock-status-toggle');
@@ -1607,31 +1638,53 @@
 
         $btn.prop('disabled', true).text(PL.i18n.saving);
 
-        // Save main product fields (name, sku, status, categories, tags)
-        var selectedCats = $('#bpl-qe-cat-list .bpl-qe-cat-cb:checked').map(function () {
-            return parseInt(this.value, 10);
-        }).get();
-        var selectedTags = $('#bpl-qe-tag-list .bpl-qe-tag-cb:checked').map(function () {
-            return parseInt(this.value, 10);
-        }).get();
-
+        // Save main product fields. Each block runs only when its drawer
+        // field is actually rendered — fields hidden via the QE field-order
+        // panel are absent from the DOM and must not be sent (an empty CSV
+        // would wipe category/tag assignments; an unchecked toggle would
+        // clear is_virtual / is_downloadable; etc.).
         var mainData = {
             action: 'brikpanel_quick_edit_product',
             security: PL.nonce,
-            product_id: id,
-            name: $('#bpl-qe-name').val(),
-            sku: $('#bpl-qe-sku').val(),
-            status: $('#bpl-qe-status').val(),
+            product_id: id
+        };
+
+        var $nameField = $('#bpl-qe-name');
+        if ($nameField.length) {
+            mainData.name = $nameField.val();
+        }
+        var $skuField = $('#bpl-qe-sku');
+        if ($skuField.length) {
+            mainData.sku = $skuField.val();
+        }
+        var $statusField = $('#bpl-qe-status');
+        if ($statusField.length) {
+            mainData.status = $statusField.val();
+        }
+
+        var $catList = $('#bpl-qe-cat-list');
+        if ($catList.length) {
+            var selectedCats = $catList.find('.bpl-qe-cat-cb:checked').map(function () {
+                return parseInt(this.value, 10);
+            }).get();
             // CSV strings (rather than array[]=) so an empty selection still
             // round-trips to the server and clears the taxonomy.
-            category_ids_csv: selectedCats.join(','),
-            tag_ids_csv: selectedTags.join(',')
-        };
+            mainData.category_ids_csv = selectedCats.join(',');
+        }
+
+        var $tagList = $('#bpl-qe-tag-list');
+        if ($tagList.length) {
+            var selectedTags = $tagList.find('.bpl-qe-tag-cb:checked').map(function () {
+                return parseInt(this.value, 10);
+            }).get();
+            mainData.tag_ids_csv = selectedTags.join(',');
+        }
 
         // Custom taxonomies (Brands etc.). Encoded as custom_tax_ids[<slug>]=
         // so empty selections still arrive at the server and the assignment
-        // is cleared. jQuery's traditional param serialization is required
-        // for this PHP-friendly bracket syntax to survive intact.
+        // is cleared. When the custom_taxonomies field is hidden no lists
+        // are present in the DOM, so this loop is a no-op and nothing is
+        // sent — preserving the existing assignments untouched.
         $('.bpl-qe-tax-list').each(function () {
             var $list = $(this);
             var tax = $list.data('taxonomy');
@@ -1643,20 +1696,31 @@
         });
 
         if (!isVariable) {
-            mainData.regular_price = $('#bpl-qe-price').val();
-            mainData.sale_price = $('#bpl-qe-sale-price').val();
-            mainData.stock = $('#bpl-qe-stock').val();
-            mainData.stock_status = $('#bpl-qe-stock-status').val();
+            if ($('#bpl-qe-price').length) {
+                mainData.regular_price = $('#bpl-qe-price').val();
+                mainData.sale_price = $('#bpl-qe-sale-price').val();
+            }
+            if ($('#bpl-qe-stock').length) {
+                mainData.stock = $('#bpl-qe-stock').val();
+            }
+            if ($('#bpl-qe-stock-status').length) {
+                mainData.stock_status = $('#bpl-qe-stock-status').val();
+            }
+            if ($('#bpl-qe-cogs').length) {
+                mainData.cogs_value = $('#bpl-qe-cogs').val();
+            }
 
             // Virtual / Digital / downloadable. Only sent for non-variable
             // products (the drawer hides the toggle group for variable types
             // and routes them through the full editor where per-variation
             // propagation runs).
-            mainData.is_virtual      = $('#bpl-qe-virtual-toggle').is(':checked') ? 1 : 0;
-            mainData.is_downloadable = $('#bpl-qe-digital-toggle').is(':checked') ? 1 : 0;
-            mainData.downloads = mainData.is_downloadable
-                ? JSON.stringify(state.qeDownloads)
-                : '[]';
+            if ($('#bpl-qe-digital-toggle').length) {
+                mainData.is_virtual      = $('#bpl-qe-virtual-toggle').is(':checked') ? 1 : 0;
+                mainData.is_downloadable = $('#bpl-qe-digital-toggle').is(':checked') ? 1 : 0;
+                mainData.downloads = mainData.is_downloadable
+                    ? JSON.stringify(state.qeDownloads)
+                    : '[]';
+            }
         }
 
         // Save main product
@@ -2442,7 +2506,7 @@
         $container.show();
 
         // Hide simple product fields
-        $('#bpl-qe-simple-fields').hide();
+        $('.brikpanel-pl-qe-simple-only').hide();
 
         $.ajax({
             url: PL.ajax_url,
@@ -2460,6 +2524,7 @@
 
     function renderDrawerVariations($container, variations, productId) {
         var html = '<div class="brikpanel-pl-qe-var-list">';
+        var cogsVisible = !!PL.qe_cogs_visible;
         for (var i = 0; i < variations.length; i++) {
             var v = variations[i];
             var stockVal = v.stock !== null ? v.stock : '';
@@ -2469,6 +2534,14 @@
             html += '<div class="brikpanel-pl-qe-var-fields">';
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.price_label || 'Price') + '</label><input type="text" class="brikpanel-pl-qe-var-input" data-field="regular_price" value="' + escAttr(v.regular_price || '') + '"></div>';
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.sale_label || 'Sale') + '</label><input type="text" class="brikpanel-pl-qe-var-input" data-field="sale_price" value="' + escAttr(v.sale_price || '') + '"></div>';
+            if (cogsVisible) {
+                // Same falsy guard as the simple-product field: a saved "0"
+                // cost arrives as either string "0" or number 0 (WC native
+                // get_cogs_value() returns a float for non-null costs).
+                // `|| ''` would treat both as empty and erase the value.
+                var vCogs = (v.cogs_value === '' || v.cogs_value == null) ? '' : String(v.cogs_value);
+                html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.cogs_label || 'Cost') + '</label><input type="text" class="brikpanel-pl-qe-var-input" data-field="cogs_value" value="' + escAttr(vCogs) + '" inputmode="decimal"></div>';
+            }
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.stock_label || 'Stock') + '</label><input type="number" class="brikpanel-pl-qe-var-input" data-field="stock" value="' + escAttr(stockVal) + '" min="0"></div>';
             html += '</div>';
             html += '<div class="brikpanel-pl-qe-field"><label>' + escHtml(PL.i18n.stock_status_label || 'Availability') + '</label>';

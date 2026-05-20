@@ -95,6 +95,9 @@
                 }
 
                 customRange.style.display = 'none';
+                if (datepickerInstance) {
+                    datepickerInstance.close();
+                }
                 currentRange = range;
                 fetchDashboardData();
             });
@@ -321,10 +324,14 @@
 
         // Cost of Goods: share of revenue. Two failure modes are called out
         // because both silently overstate Net profit: (a) no product has a
-        // cost at all, (b) some sold products have no cost on file.
+        // cost at all, (b) some sold products have no cost on file. When the
+        // server returned the per-product list of offenders, the warning gets
+        // a hover "!" that names them — so the merchant can jump straight to
+        // the products that matter instead of guessing.
         var cogsDelta = document.getElementById('delta-profit-cogs');
         if (cogsDelta) {
             var cogsWarn = false;
+            var cogsList = null;
             if (!p.has_cogs) {
                 cogsDelta.textContent = i18n.profit_cogs_hint || 'Set “Cost of goods” on products';
                 cogsWarn = true;
@@ -332,11 +339,15 @@
                 var tpl = i18n.profit_cogs_partial || 'cost missing on %d items — profit overstated';
                 cogsDelta.textContent = tpl.replace('%d', p.cogs_missing_lines);
                 cogsWarn = true;
+                if (Array.isArray(p.cogs_missing_products) && p.cogs_missing_products.length) {
+                    cogsList = p.cogs_missing_products;
+                }
             } else {
                 cogsDelta.textContent = p.cogs_pct + '% ' + ofRev;
             }
             cogsDelta.className = 'brikpanel-dash-card-delta brikpanel-dash-card-delta-static'
                 + (cogsWarn ? ' warn' : '');
+            setMissingCogsListFlag(cogsDelta, cogsList);
         }
 
         // Expenses: share of revenue under the card; the composition itself
@@ -397,6 +408,74 @@
         }
         flag.setAttribute('aria-label', msg);
         flag.querySelector('.brikpanel-dash-flag-tip').textContent = msg;
+    }
+
+    // Append a "!" next to the COGS warning whose tooltip lists the offending
+    // product names + their lost-cost revenue. Idempotent: any prior flag on
+    // the same host is replaced before re-rendering, so range toggles cannot
+    // double up the icon. Product names use textContent (untrusted user
+    // input); the per-row amount is the server's already-formatted wc_price()
+    // HTML so the currency symbol/decimal style matches the rest of the UI.
+    function setMissingCogsListFlag(host, products) {
+        if (!host) return;
+        var existing = host.querySelector('.brikpanel-dash-flag');
+        if (existing) existing.parentNode.removeChild(existing);
+        if (!Array.isArray(products) || !products.length) return;
+
+        var flag = document.createElement('span');
+        flag.className = 'brikpanel-dash-flag brikpanel-dash-flag-list';
+        flag.setAttribute('tabindex', '0');
+        flag.setAttribute('role', 'note');
+
+        var mark = document.createElement('span');
+        mark.className = 'brikpanel-dash-flag-mark';
+        mark.setAttribute('aria-hidden', 'true');
+        mark.textContent = '!';
+
+        var tip = document.createElement('span');
+        tip.className = 'brikpanel-dash-flag-tip brikpanel-dash-flag-tip-list';
+
+        var title = document.createElement('strong');
+        title.className = 'brikpanel-dash-flag-tip-title';
+        title.textContent = i18n.profit_cogs_missing_title || 'Products without a cost';
+        tip.appendChild(title);
+
+        var list = document.createElement('ul');
+        list.className = 'brikpanel-dash-flag-tip-items';
+        var unlinkedLbl = i18n.profit_cogs_missing_unlinked || 'no longer in catalog';
+        products.forEach(function (it) {
+            var li = document.createElement('li');
+            li.className = 'brikpanel-dash-flag-tip-item';
+
+            var name = document.createElement('span');
+            name.className = 'brikpanel-dash-flag-tip-item-name';
+            name.textContent = it.name;
+            if (it.unlinked) {
+                // Quiet sibling note so the merchant knows this row has no
+                // editable product behind it — they can't fix it from the
+                // dashboard the way they would for a linked product.
+                var tag = document.createElement('em');
+                tag.className = 'brikpanel-dash-flag-tip-item-unlinked';
+                tag.textContent = ' (' + unlinkedLbl + ')';
+                name.appendChild(tag);
+            }
+            li.appendChild(name);
+
+            var meta = document.createElement('span');
+            meta.className = 'brikpanel-dash-flag-tip-item-meta';
+            meta.innerHTML = it.missing_revenue_html;
+            li.appendChild(meta);
+
+            list.appendChild(li);
+        });
+        tip.appendChild(list);
+
+        var ariaTpl = i18n.profit_cogs_missing_aria || '%d products are missing a cost';
+        flag.setAttribute('aria-label', ariaTpl.replace('%d', products.length));
+
+        flag.appendChild(mark);
+        flag.appendChild(tip);
+        host.appendChild(flag);
     }
 
     // Fill the (collapsed-by-default) breakdown list inside the Expenses

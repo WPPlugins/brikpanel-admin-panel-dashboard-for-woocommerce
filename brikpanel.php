@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 3.0.6
+ * Version: 3.0.7
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '3.0.6');
+define('BRIKPANEL_VERSION', '3.0.7');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -216,6 +216,7 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
     require_once BRIKPANEL_PATH . 'front-end/import-export/brikpanel-import-export.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-section-order.php';
+    require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-qe-order.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-product-editor.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-products-list.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-category-enhancements.php';

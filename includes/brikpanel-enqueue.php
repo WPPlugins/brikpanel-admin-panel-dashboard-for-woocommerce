@@ -129,7 +129,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d22'
+        BRIKPANEL_VERSION . '.d26'
     );
 
     // Dashboard scripts
@@ -137,7 +137,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION . '.d22',
+        BRIKPANEL_VERSION . '.d25',
         true
     );
 
@@ -269,6 +269,9 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'profit_loss'           => __('Loss', 'brikpanel'),
             'profit_cogs_hint'      => __('Set “Cost of goods” on products', 'brikpanel'),
             'profit_cogs_partial'   => __('cost missing on %d items — profit overstated', 'brikpanel'),
+            'profit_cogs_missing_title' => __('Products without a cost', 'brikpanel'),
+            'profit_cogs_missing_aria'  => __('%d products are missing a cost', 'brikpanel'),
+            'profit_cogs_missing_unlinked' => __('no longer in catalog', 'brikpanel'),
             'profit_estimate_tip'   => __('%d sold items have no cost set. Add their “Cost of goods” so Net profit is accurate.', 'brikpanel'),
             'profit_revenue_note'   => __('Same as Total Sales', 'brikpanel'),
             'profit_of_revenue'     => __('of revenue', 'brikpanel'),
@@ -702,14 +705,14 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.10'
+            BRIKPANEL_VERSION . '.11'
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery', 'jquery-ui-sortable'],
-            BRIKPANEL_VERSION . '.11',
+            BRIKPANEL_VERSION . '.12',
             true
         );
 
@@ -723,7 +726,8 @@ function brikpanel_enqueue_woo_assets($hook) {
             'currency'      => get_woocommerce_currency_symbol(),
             'per_page'      => (int) $per_page,
             'open_in_new_tab'    => get_option('brikpanel_open_edit_in_new_tab', 'yes') !== 'no',
-            'show_featured_star' => get_option('brikpanel_show_featured_star', 'no') === 'yes',
+            'show_featured_star' => function_exists('brikpanel_qe_is_field_visible') && brikpanel_qe_is_field_visible('featured'),
+            'qe_cogs_visible'    => function_exists('brikpanel_qe_is_field_visible') && brikpanel_qe_is_field_visible('cogs'),
             'i18n'     => [
                 'no_products'         => __('No products found.', 'brikpanel'),
                 'error'               => __('An error occurred. Please try again.', 'brikpanel'),
@@ -772,6 +776,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'price_label'         => __('Price', 'brikpanel'),
                 'sale_label'          => __('Sale', 'brikpanel'),
                 'stock_label'         => __('Stock', 'brikpanel'),
+                'cogs_label'          => __('Cost', 'brikpanel'),
                 'stock_status_label'  => __('Availability', 'brikpanel'),
                 'in_stock'            => __('In stock', 'brikpanel'),
                 'out_of_stock'        => __('Out of stock', 'brikpanel'),
@@ -803,6 +808,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'export_no_selection' => __('No products selected for export.', 'brikpanel'),
                 'more_categories'     => __('%d more categories', 'brikpanel'),
                 'plugin_columns'      => __('Plugin columns', 'brikpanel'),
+                'cogs_partial'        => __('%d variations have no cost on file', 'brikpanel'),
                 // Digital product (downloadable) — quick edit drawer
                 'select_file'         => __('Select downloadable file', 'brikpanel'),
                 'select'              => __('Select', 'brikpanel'),
@@ -1139,7 +1145,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.13',
+            BRIKPANEL_VERSION . '.14',
             true
         );
 

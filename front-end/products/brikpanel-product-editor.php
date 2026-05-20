@@ -321,11 +321,13 @@ class Brikpanel_Product_Editor {
         $is_edit     = !empty($product) && !$is_auto_draft;
         $page_title  = $is_edit ? __('Edit product', 'brikpanel') : __('Add product', 'brikpanel');
 
-        // COGS: always available in BrikPanel regardless of WC feature flag.
-        // WC 9.5+ native COGS is used when available; otherwise falls back to
-        // the BrikPanel-native _brikpanel_cogs meta key so profit tracking
-        // works on any WooCommerce version.
-        $cogs_enabled    = true;
+        // COGS: gated on the "Cost of goods" entry in the section visibility
+        // picker. WC 9.5+ native COGS is still consumed under the hood when
+        // available; otherwise the save handler falls back to the
+        // BrikPanel-native _brikpanel_cogs meta key so profit tracking works
+        // on any WooCommerce version. Hiding the section here also strips the
+        // per-variation COGS column.
+        $cogs_enabled    = in_array('cogs', $visible, true);
         $cogs_wc_native  = get_option('woocommerce_feature_cost_of_goods_sold_enabled') === 'yes';
 
         // Product type selector — shows a dropdown of all registered product
@@ -398,11 +400,13 @@ class Brikpanel_Product_Editor {
         $bp_current_vendor  = $bp_vendor_field_on && $product_id ? (int) get_post_meta($product_id, '_brikpanel_vendor_id', true) : 0;
         $bp_current_v_sku   = $bp_vendor_field_on && $product_id ? (string) get_post_meta($product_id, '_brikpanel_vendor_sku', true) : '';
 
-        // Featured-product star — opt-in via settings. The star sits in the
-        // editor header (next to the status dropdown). When enabled the
-        // products list page also renders a clickable star at the start of
-        // each row.
-        $featured_star_on = get_option('brikpanel_show_featured_star', 'no') === 'yes';
+        // Featured-product star — opt-in via the Quick Edit field panel. The
+        // star sits in the editor header (next to the status dropdown). When
+        // enabled the products list page also renders a clickable star at the
+        // start of each row and the quick-edit drawer header.
+        $featured_star_on = function_exists('brikpanel_qe_is_field_visible')
+            ? brikpanel_qe_is_field_visible('featured')
+            : false;
 
         // Backorder "Notify customer" sub-option — opt-in via settings.
         // When on, selecting "On backorder" reveals a radio group letting
@@ -655,7 +659,6 @@ class Brikpanel_Product_Editor {
                 // admin's chosen layout takes effect without us reshuffling
                 // any of the per-section markup below.
                 $section_html = [];
-                $cogs_card    = '';
                 ?>
 
                 <?php if (in_array('images', $visible, true)) : ob_start(); ?>
@@ -883,7 +886,7 @@ class Brikpanel_Product_Editor {
                         ?>
                     </p>
                 </div>
-                <?php $cogs_card = ob_get_clean(); endif; ?>
+                <?php $section_html['cogs'] = ob_get_clean(); endif; ?>
 
                 <?php if (in_array('inventory', $visible, true)) : ob_start(); ?>
                 <!-- Inventory (hidden when the product has variations — each
@@ -1336,20 +1339,18 @@ class Brikpanel_Product_Editor {
 
                 <?php
                 // Emit each captured section in the admin-configured order.
-                // Three fixed anchors are injected mid-flight:
-                //   - The Cost of goods card sticks to "right after pricing".
+                // Two fixed anchors are still injected mid-flight:
                 //   - The "Additional product data" card with $wc_extras_position
-                //     'middle' renders right after pricing too — matching the
+                //     'middle' renders right after pricing — matching the
                 //     historical "between pricing and inventory" placement.
                 //   - The developer middle-slot boxes render right after seo.
+                // The Cost of goods card is now a regular section (slug `cogs`)
+                // and obeys the picker's order/visibility like any other.
                 foreach ($visible as $rendered_slug) {
                     if (isset($section_html[$rendered_slug]) && $section_html[$rendered_slug] !== '') {
                         echo $section_html[$rendered_slug];
                     }
                     if ($rendered_slug === 'pricing') {
-                        if ($cogs_card !== '') {
-                            echo $cogs_card;
-                        }
                         if ($wc_extras_position === 'middle') {
                             echo $wc_extras_card;
                         }
@@ -1357,12 +1358,6 @@ class Brikpanel_Product_Editor {
                     if ($rendered_slug === 'seo' && function_exists('brikpanel_render_editor_boxes')) {
                         brikpanel_render_editor_boxes('middle', (int) $product_id, $product);
                     }
-                }
-                // If COGS was captured but pricing is hidden, render COGS just
-                // once before the trailing third-party block so the card never
-                // disappears entirely on a pricing-hidden layout.
-                if ($cogs_card !== '' && !in_array('pricing', $visible, true)) {
-                    echo $cogs_card;
                 }
                 // If wc_extras 'middle' was selected but pricing is hidden,
                 // fall back to rendering it at the end of the ordered list so
@@ -3022,17 +3017,24 @@ class Brikpanel_Product_Editor {
             $product->set_downloads([]);
         }
 
-        // COGS — always saved to _brikpanel_cogs for BrikPanel reports.
-        // Also writes to WC native COGS (9.5+) when available.
-        $cogs_raw = sanitize_text_field( $_POST['cogs_value'] ?? '' );
-        $cogs_decimal = $cogs_raw !== '' ? wc_format_decimal( $cogs_raw ) : '';
-        if ( $cogs_decimal !== '' ) {
-            update_post_meta( $product->get_id(), '_brikpanel_cogs', $cogs_decimal );
-        } else {
-            delete_post_meta( $product->get_id(), '_brikpanel_cogs' );
-        }
-        if ( method_exists( $product, 'set_cogs_value' ) ) {
-            $product->set_cogs_value( $cogs_decimal !== '' ? $cogs_decimal : null );
+        // COGS — saved to _brikpanel_cogs for BrikPanel reports (and mirrored
+        // to WC 9.5+ native COGS when available). Only touched when the COGS
+        // section is currently visible; the JS omits the field when hidden,
+        // so absence here means "the editor never rendered this control" and
+        // we must leave any existing cost on file alone. Otherwise turning
+        // the section off would silently wipe every product's cost on its
+        // next save.
+        if ( array_key_exists( 'cogs_value', $_POST ) ) {
+            $cogs_raw     = sanitize_text_field( $_POST['cogs_value'] );
+            $cogs_decimal = $cogs_raw !== '' ? wc_format_decimal( $cogs_raw ) : '';
+            if ( $cogs_decimal !== '' ) {
+                update_post_meta( $product->get_id(), '_brikpanel_cogs', $cogs_decimal );
+            } else {
+                delete_post_meta( $product->get_id(), '_brikpanel_cogs' );
+            }
+            if ( method_exists( $product, 'set_cogs_value' ) ) {
+                $product->set_cogs_value( $cogs_decimal !== '' ? $cogs_decimal : null );
+            }
         }
 
         // Vendor — only persisted when the editor field is enabled. Otherwise
@@ -3873,16 +3875,21 @@ class Brikpanel_Product_Editor {
                 $variation->set_shipping_class_id($vsc_term ? (int) $vsc_term->term_id : 0);
             }
 
-            // COGS per variation — always save to _brikpanel_cogs, also WC native if available.
-            $var_cogs_raw     = isset( $var_data['cogs_value'] ) ? sanitize_text_field( $var_data['cogs_value'] ) : '';
-            $var_cogs_decimal = $var_cogs_raw !== '' ? wc_format_decimal( $var_cogs_raw ) : '';
-            if ( $var_cogs_decimal !== '' ) {
-                update_post_meta( $variation->get_id(), '_brikpanel_cogs', $var_cogs_decimal );
-            } else {
-                delete_post_meta( $variation->get_id(), '_brikpanel_cogs' );
-            }
-            if ( method_exists( $variation, 'set_cogs_value' ) ) {
-                $variation->set_cogs_value( $var_cogs_decimal !== '' ? $var_cogs_decimal : null );
+            // COGS per variation — only touched when the COGS column rendered
+            // for this save (JS omits the key entirely when the section is
+            // hidden in settings). Otherwise toggling the section off would
+            // silently wipe every variation's cost on the parent's next save.
+            if ( array_key_exists( 'cogs_value', $var_data ) ) {
+                $var_cogs_raw     = sanitize_text_field( $var_data['cogs_value'] );
+                $var_cogs_decimal = $var_cogs_raw !== '' ? wc_format_decimal( $var_cogs_raw ) : '';
+                if ( $var_cogs_decimal !== '' ) {
+                    update_post_meta( $variation->get_id(), '_brikpanel_cogs', $var_cogs_decimal );
+                } else {
+                    delete_post_meta( $variation->get_id(), '_brikpanel_cogs' );
+                }
+                if ( method_exists( $variation, 'set_cogs_value' ) ) {
+                    $variation->set_cogs_value( $var_cogs_decimal !== '' ? $var_cogs_decimal : null );
+                }
             }
 
             // Per-variation vendor override. 0 (or unset) means "inherit

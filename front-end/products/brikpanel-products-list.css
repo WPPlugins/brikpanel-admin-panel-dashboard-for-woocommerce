@@ -539,6 +539,37 @@
     white-space: nowrap;
 }
 
+/* ---------- Cost of goods cell ---------- */
+.brikpanel-pl-cell-cogs {
+    white-space: nowrap;
+    color: var(--text-secondary, #616161);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.brikpanel-pl-cogs-flag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    margin-left: 0.25rem;
+    border-radius: 50%;
+    border: 1px solid #d72c0d;
+    background: #fef3f2;
+    color: #d72c0d;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: help;
+    vertical-align: middle;
+}
+
+.brikpanel-pl-cogs-flag:focus-visible {
+    outline: 2px solid #303030;
+    outline-offset: 1px;
+}
+
 .brikpanel-pl-price-display ins {
     text-decoration: none;
 }
@@ -1289,6 +1320,8 @@
     .brikpanel-pl-cell-cat,
     .brikpanel-pl-th-price,
     .brikpanel-pl-cell-price,
+    .brikpanel-pl-th-cogs,
+    .brikpanel-pl-cell-cogs,
     .brikpanel-pl-th-stock,
     .brikpanel-pl-cell-stock,
     .brikpanel-pl-th-status,
@@ -2374,6 +2407,7 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-table[data-hide-sku] .brikpanel-pl-col-sku,
 .brikpanel-pl-table[data-hide-global_unique_id] .brikpanel-pl-col-global_unique_id,
 .brikpanel-pl-table[data-hide-price] .brikpanel-pl-col-price,
+.brikpanel-pl-table[data-hide-cogs] .brikpanel-pl-col-cogs,
 .brikpanel-pl-table[data-hide-stock] .brikpanel-pl-col-stock,
 .brikpanel-pl-table[data-hide-category] .brikpanel-pl-col-category,
 .brikpanel-pl-table[data-hide-status] .brikpanel-pl-col-status {

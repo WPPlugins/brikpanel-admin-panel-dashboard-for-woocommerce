@@ -1819,7 +1819,14 @@
                 data.backorders = $backRadio.val() === 'notify' ? 'notify' : 'yes';
             }
         }
-        data.cogs_value = parsePrice($('#bpe-cogs').val() || '', sep);
+        // Only forward COGS when the section is rendered. Sending an empty
+        // value back when the card is hidden would tell the save handler to
+        // clear the meta and wipe the cost on every product the merchant
+        // touches after disabling the section in settings.
+        var $cogsInput = $('#bpe-cogs');
+        if ($cogsInput.length) {
+            data.cogs_value = parsePrice($cogsInput.val() || '', sep);
+        }
 
         // Parent product vendor (only when the editor field is rendered).
         // The select has name="bp_vendor_id" so it would also be picked up

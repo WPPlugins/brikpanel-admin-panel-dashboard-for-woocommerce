@@ -37,6 +37,7 @@ function brikpanel_pe_section_options() {
         'images'      => __('Product images', 'brikpanel'),
         'variations'  => __('Variations (sizes/colors)', 'brikpanel'),
         'pricing'     => __('Pricing', 'brikpanel'),
+        'cogs'        => __('Cost of goods (COGS)', 'brikpanel'),
         'inventory'   => __('Inventory (stock & SKU)', 'brikpanel'),
         'gtin'        => __('GTIN / barcode (UPC, EAN, ISBN)', 'brikpanel'),
         'tax'         => __('Tax (status & class)', 'brikpanel'),
@@ -479,3 +480,63 @@ add_action('woocommerce_update_options_brikpanel', function () {
     }
     update_option('brikpanel_pe_visible_sections', $visible, false);
 }, 11);
+
+// =============================================================================
+// ONE-TIME MIGRATION: backfill new section slugs into existing installs
+// =============================================================================
+
+/**
+ * Some sections (currently: `cogs`) were always rendered before they became
+ * user-toggleable. Existing installs already have a saved visible/order pair
+ * that pre-dates the toggle, so a fresh upgrade would either hide the section
+ * outright (visibility array missing the slug) or render it at the wrong
+ * position (order array missing the slug → appended to the end by the
+ * resolver). Both are silent breakage.
+ *
+ * We backfill once per slug, keyed on a per-slug option flag so future
+ * additions can reuse the same pattern without re-running old backfills.
+ * Each entry declares the slug + the anchor slug it should appear after when
+ * the saved order does not contain it yet.
+ */
+add_action('admin_init', function () {
+    if (!current_user_can('manage_woocommerce')) {
+        return;
+    }
+    $backfills = [
+        'cogs' => 'pricing',
+    ];
+    $known = array_keys(brikpanel_pe_section_options());
+    foreach ($backfills as $slug => $anchor) {
+        $flag = 'brikpanel_pe_section_backfilled_' . $slug;
+        if (get_option($flag) === 'yes') {
+            continue;
+        }
+        if (!in_array($slug, $known, true)) {
+            continue;
+        }
+        // Visibility: only mutate when the option already exists (existing
+        // install). Brand-new installs fall through to the default-visible
+        // resolver and don't need a backfill.
+        $visible = get_option('brikpanel_pe_visible_sections');
+        if (is_array($visible) && !in_array($slug, $visible, true)) {
+            $visible[] = $slug;
+            update_option('brikpanel_pe_visible_sections', array_values($visible), false);
+        }
+        // Order: insert right after the anchor so the card stays where
+        // existing users expect to find it. JSON-encoded list of slugs.
+        $order_raw = get_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, '');
+        if (is_string($order_raw) && $order_raw !== '') {
+            $decoded = json_decode($order_raw, true);
+            if (is_array($decoded) && !in_array($slug, $decoded, true)) {
+                $idx = array_search($anchor, $decoded, true);
+                if ($idx !== false) {
+                    array_splice($decoded, $idx + 1, 0, $slug);
+                } else {
+                    $decoded[] = $slug;
+                }
+                update_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, wp_json_encode(array_values($decoded)), false);
+            }
+        }
+        update_option($flag, 'yes', false);
+    }
+});

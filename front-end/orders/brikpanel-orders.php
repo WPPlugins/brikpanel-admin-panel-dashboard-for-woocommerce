@@ -447,11 +447,10 @@ function brikpanel_settings_fields() {
             'default' => 'yes',
         ],
         [
-            'name'    => __('Custom taxonomies in Quick Edit', 'brikpanel'),
-            'id'      => 'brikpanel_qe_custom_taxonomies',
-            'type'    => 'checkbox',
-            'desc'    => __('Show custom product taxonomies (such as Brands or any other taxonomies added by third-party plugins) inside the Quick Edit drawer. Product attribute taxonomies are excluded.', 'brikpanel'),
-            'default' => 'no',
+            'name'    => __('Quick Edit drawer fields', 'brikpanel'),
+            'id'      => 'brikpanel_qe_field_order',
+            'type'    => 'brikpanel_qe_field_order',
+            'desc'    => __('Pick which fields appear in the Quick Edit drawer and the order they render in. Toggle a field to show or hide it; use the arrows to reorder. "Simple only" fields are skipped automatically when editing variable products. The featured-product star toggle also controls the matching icons in the products list and the product editor header.', 'brikpanel'),
         ],
         [
             'name'    => __('Open product in new tab', 'brikpanel'),
@@ -485,13 +484,6 @@ function brikpanel_settings_fields() {
                 'max'  => '200',
                 'step' => '1',
             ],
-        ],
-        [
-            'name'    => __('Featured product star', 'brikpanel'),
-            'id'      => 'brikpanel_show_featured_star',
-            'type'    => 'checkbox',
-            'desc'    => __('Show a clickable star icon next to each product — in the product editor header, in the products list, and in the quick edit drawer — to mark it as a WooCommerce featured product.', 'brikpanel'),
-            'default' => 'no',
         ],
         [
             'name'    => __('Backorder notification option', 'brikpanel'),

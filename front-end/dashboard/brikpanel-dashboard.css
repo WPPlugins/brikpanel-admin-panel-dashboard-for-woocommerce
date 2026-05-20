@@ -50,6 +50,10 @@
     flex-wrap: wrap;
 }
 
+.brikpanel-dash-range-wrap {
+    position: relative;
+}
+
 .brikpanel-dash-presets {
     display: flex;
     gap: 0;
@@ -86,6 +90,13 @@
     color: #fff;
 }
 
+.brikpanel-dash-custom-range {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    z-index: 100;
+}
+
 .brikpanel-dash-custom-range input {
     padding: 0.4375rem 0.75rem;
     font-size: 0.8125rem;
@@ -94,6 +105,7 @@
     color: var(--bp-text);
     background: var(--bp-card);
     min-width: 220px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .brikpanel-dash-custom-range input:focus {
@@ -250,6 +262,77 @@
     opacity: 1;
     visibility: visible;
     transform: translateX(-50%) translateY(0);
+}
+
+/* "Cost missing on N items" tooltip — same anchor as the simple one but
+   wider, with a heading + scrollable list of product names so the merchant
+   can see exactly which products to fix without leaving the dashboard.
+   Width covers typical product names (incl. variant suffixes and the
+   "no longer in catalog" tag) without forcing the merchant to read an
+   ellipsis. Caps at viewport-32 so it never overflows on narrow screens. */
+.brikpanel-dash-flag-tip-list {
+    width: 340px;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 0.625rem 0.75rem;
+}
+
+.brikpanel-dash-flag-tip-title {
+    display: block;
+    margin-bottom: 0.375rem;
+    color: var(--bp-text);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.brikpanel-dash-flag-tip-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.brikpanel-dash-flag-tip-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+    border-top: 1px solid var(--bp-border);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--bp-text-secondary);
+}
+
+.brikpanel-dash-flag-tip-items > .brikpanel-dash-flag-tip-item:first-child {
+    border-top: 0;
+}
+
+.brikpanel-dash-flag-tip-item-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--bp-text);
+    font-weight: 500;
+}
+
+.brikpanel-dash-flag-tip-item-meta {
+    flex-shrink: 0;
+    color: var(--bp-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.brikpanel-dash-flag-tip-item-meta .woocommerce-Price-amount,
+.brikpanel-dash-flag-tip-item-meta bdi {
+    color: inherit;
+    font-size: inherit;
+}
+
+.brikpanel-dash-flag-tip-item-unlinked {
+    color: var(--bp-text-muted);
+    font-style: normal;
+    font-weight: 400;
+    font-size: 0.6875rem;
 }
 
 /* ===== Profit section ===== */

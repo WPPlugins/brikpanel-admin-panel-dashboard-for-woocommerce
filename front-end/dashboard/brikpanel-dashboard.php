@@ -379,15 +379,17 @@ class Brikpanel_Dashboard {
                         </span>
                         <span class="brikpanel-dash-export-label"><?php esc_html_e( 'Export Excel', 'brikpanel' ); ?></span>
                     </button>
-                    <div class="brikpanel-dash-presets">
-                        <button class="brikpanel-dash-preset active" data-range="today"><?php esc_html_e( 'Today', 'brikpanel' ); ?></button>
-                        <button class="brikpanel-dash-preset" data-range="yesterday"><?php esc_html_e( 'Yesterday', 'brikpanel' ); ?></button>
-                        <button class="brikpanel-dash-preset" data-range="7days"><?php esc_html_e( 'Last 7 Days', 'brikpanel' ); ?></button>
-                        <button class="brikpanel-dash-preset" data-range="30days"><?php esc_html_e( 'Last 30 Days', 'brikpanel' ); ?></button>
-                        <button class="brikpanel-dash-preset" data-range="custom"><?php esc_html_e( 'Custom', 'brikpanel' ); ?></button>
-                    </div>
-                    <div class="brikpanel-dash-custom-range" style="display:none;">
-                        <input type="text" id="brikpanel-dash-datepicker" placeholder="<?php esc_attr_e( 'Select dates', 'brikpanel' ); ?>" readonly>
+                    <div class="brikpanel-dash-range-wrap">
+                        <div class="brikpanel-dash-presets">
+                            <button class="brikpanel-dash-preset active" data-range="today"><?php esc_html_e( 'Today', 'brikpanel' ); ?></button>
+                            <button class="brikpanel-dash-preset" data-range="yesterday"><?php esc_html_e( 'Yesterday', 'brikpanel' ); ?></button>
+                            <button class="brikpanel-dash-preset" data-range="7days"><?php esc_html_e( 'Last 7 Days', 'brikpanel' ); ?></button>
+                            <button class="brikpanel-dash-preset" data-range="30days"><?php esc_html_e( 'Last 30 Days', 'brikpanel' ); ?></button>
+                            <button class="brikpanel-dash-preset" data-range="custom"><?php esc_html_e( 'Custom', 'brikpanel' ); ?></button>
+                        </div>
+                        <div class="brikpanel-dash-custom-range" style="display:none;">
+                            <input type="text" id="brikpanel-dash-datepicker" placeholder="<?php esc_attr_e( 'Select dates', 'brikpanel' ); ?>" readonly>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1150,6 +1152,7 @@ class Brikpanel_Dashboard {
             'cogs_incomplete'    => $s['cogs_incomplete'],
             'cogs_missing_lines' => $s['cogs_missing_lines'],
             'cogs_coverage_pct'  => $s['cogs_coverage_pct'],
+            'cogs_missing_products' => $s['cogs_missing_products'] ?? [],
             'expenses'      => wc_price( $s['expenses_total_raw'] ),
             'expenses_raw'  => $s['expenses_total_raw'],
             'expenses_pct'  => $s['expenses_pct'],

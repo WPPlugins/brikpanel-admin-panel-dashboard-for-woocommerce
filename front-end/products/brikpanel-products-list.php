@@ -68,6 +68,7 @@ class Brikpanel_Products_List {
             'sku'      => ['label' => __('SKU', 'brikpanel'),      'default' => true],
             'global_unique_id' => ['label' => __('GTIN', 'brikpanel'), 'default' => false],
             'price'    => ['label' => __('Price', 'brikpanel'),    'default' => true],
+            'cogs'     => ['label' => __('Cost', 'brikpanel'),     'default' => false],
             'stock'    => ['label' => __('Stock', 'brikpanel'),    'default' => true],
             'category' => ['label' => __('Category', 'brikpanel'), 'default' => true],
             'status'   => ['label' => __('Status', 'brikpanel'),   'default' => true],
@@ -236,6 +237,99 @@ class Brikpanel_Products_List {
     }
 
     /**
+     * Build the per-row Cost of goods cell payload. Mirrors the cost
+     * resolution used by the dashboard profit math so the column never
+     * disagrees with Net profit's view of the same product:
+     *   - simple → its own `_brikpanel_cogs` meta
+     *   - variable → range across variations that have a cost. Variations
+     *     with no cost on file inherit the parent's value (WC native COGS
+     *     behaviour); when neither side has a cost the row is blank.
+     *
+     * Returns a `partial` flag when some variations are missing a cost so
+     * the JS can render a quiet inline warning marker without us hard-coding
+     * markup down here.
+     *
+     * @param WC_Product $product
+     * @return array{value:string,html:string,partial:bool,missing:int,total:int}
+     */
+    private static function compute_cogs_display($product) {
+        global $wpdb;
+        $muted = '<span class="brikpanel-pl-text-muted">&mdash;</span>';
+        $blank = [
+            'value'   => '',
+            'html'    => $muted,
+            'partial' => false,
+            'missing' => 0,
+            'total'   => 0,
+        ];
+
+        if ($product->is_type('variable')) {
+            $children = $product->get_children();
+            $total    = count($children);
+            if ($total === 0) {
+                return $blank;
+            }
+            $placeholders = implode(',', array_fill(0, $total, '%d'));
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT post_id, meta_value FROM {$wpdb->postmeta}
+                     WHERE meta_key = '_brikpanel_cogs' AND post_id IN ($placeholders)",
+                    ...$children
+                )
+            );
+            // phpcs:enable
+            $by_id = [];
+            foreach ((array) $rows as $r) {
+                $by_id[(int) $r->post_id] = (string) $r->meta_value;
+            }
+            // "Set" means the meta row exists. Explicit 0 (free sample, comp
+            // item, digital good with no per-unit cost) is a deliberate
+            // answer from the merchant, not an absence — count it as set.
+            $parent_meta = (string) get_post_meta($product->get_id(), '_brikpanel_cogs', true);
+            $parent_val  = $parent_meta !== '' ? (float) $parent_meta : null;
+
+            $values  = [];
+            $missing = 0;
+            foreach ($children as $cid) {
+                $raw = $by_id[(int) $cid] ?? '';
+                if ($raw !== '') {
+                    $values[] = (float) $raw;
+                } elseif ($parent_val !== null) {
+                    $values[] = $parent_val;
+                } else {
+                    $missing++;
+                }
+            }
+            if (empty($values)) {
+                return $blank;
+            }
+            $min  = min($values);
+            $max  = max($values);
+            $html = ($min === $max) ? wc_price($min) : (wc_price($min) . ' &ndash; ' . wc_price($max));
+            return [
+                'value'   => (string) $min,
+                'html'    => $html,
+                'partial' => $missing > 0,
+                'missing' => $missing,
+                'total'   => $total,
+            ];
+        }
+
+        $raw = (string) get_post_meta($product->get_id(), '_brikpanel_cogs', true);
+        if ($raw === '') {
+            return $blank;
+        }
+        return [
+            'value'   => $raw,
+            'html'    => wc_price($raw),
+            'partial' => false,
+            'missing' => 0,
+            'total'   => 1,
+        ];
+    }
+
+    /**
      * Builds the Global Unique ID (GTIN/UPC/EAN/ISBN) cell payload.
      *
      * Simple products and variable products that carry the value on the
@@ -312,7 +406,7 @@ class Brikpanel_Products_List {
      * @return array Map of taxonomy_slug => WP_Taxonomy object.
      */
     public static function get_quick_edit_custom_taxonomies() {
-        if (get_option('brikpanel_qe_custom_taxonomies', 'no') !== 'yes') {
+        if (!function_exists('brikpanel_qe_is_field_visible') || !brikpanel_qe_is_field_visible('custom_taxonomies')) {
             return [];
         }
         $attribute_taxonomies = function_exists('wc_get_attribute_taxonomy_names')
@@ -403,6 +497,223 @@ class Brikpanel_Products_List {
             echo '</li>';
         }
         echo '</ul>';
+    }
+
+    /**
+     * Renders a single quick-edit drawer field by slug.
+     *
+     * Each field block is self-contained and tagged with `data-qe-slug` so
+     * the visibility config can render them in any order. Simple-only fields
+     * carry `brikpanel-pl-qe-simple-only` so the drawer can hide them when
+     * opening a variable product without rebuilding the DOM.
+     *
+     * @param string $slug    One of the slugs in brikpanel_qe_field_options().
+     * @param array  $context Pre-resolved data shared across fields:
+     *                       currency, tags, categories, custom_taxonomies,
+     *                       custom_taxonomy_terms.
+     */
+    private function render_qe_field($slug, array $context) {
+        $simple_only_set = function_exists('brikpanel_qe_simple_only_fields')
+            ? array_flip(brikpanel_qe_simple_only_fields())
+            : [];
+        $simple_class = isset($simple_only_set[$slug]) ? ' brikpanel-pl-qe-simple-only' : '';
+
+        switch ($slug) {
+            case 'name':
+                ?>
+                <div class="brikpanel-pl-qe-field<?php echo esc_attr($simple_class); ?>" data-qe-slug="name">
+                    <label for="bpl-qe-name"><?php esc_html_e('Product name', 'brikpanel'); ?></label>
+                    <input type="text" id="bpl-qe-name">
+                </div>
+                <?php
+                break;
+
+            case 'pricing':
+                $currency = isset($context['currency']) ? $context['currency'] : '';
+                ?>
+                <div class="brikpanel-pl-qe-row<?php echo esc_attr($simple_class); ?>" data-qe-slug="pricing">
+                    <div class="brikpanel-pl-qe-field">
+                        <label for="bpl-qe-price"><?php esc_html_e('Price', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pl-input-group">
+                            <span class="brikpanel-pl-input-prefix"><?php echo esc_html($currency); ?></span>
+                            <input type="text" id="bpl-qe-price">
+                        </div>
+                    </div>
+                    <div class="brikpanel-pl-qe-field">
+                        <label for="bpl-qe-sale-price"><?php esc_html_e('Sale price', 'brikpanel'); ?></label>
+                        <div class="brikpanel-pl-input-group">
+                            <span class="brikpanel-pl-input-prefix"><?php echo esc_html($currency); ?></span>
+                            <input type="text" id="bpl-qe-sale-price">
+                        </div>
+                    </div>
+                </div>
+                <?php
+                break;
+
+            case 'cogs':
+                $currency = isset($context['currency']) ? $context['currency'] : '';
+                ?>
+                <div class="brikpanel-pl-qe-field<?php echo esc_attr($simple_class); ?>" data-qe-slug="cogs">
+                    <label for="bpl-qe-cogs"><?php esc_html_e('Cost of goods', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pl-input-group">
+                        <span class="brikpanel-pl-input-prefix"><?php echo esc_html($currency); ?></span>
+                        <input type="text" id="bpl-qe-cogs" inputmode="decimal" autocomplete="off">
+                    </div>
+                </div>
+                <?php
+                break;
+
+            case 'inventory':
+                ?>
+                <div class="brikpanel-pl-qe-row brikpanel-pl-qe-row-2<?php echo esc_attr($simple_class); ?>" data-qe-slug="inventory">
+                    <div class="brikpanel-pl-qe-field">
+                        <label for="bpl-qe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
+                        <input type="number" id="bpl-qe-stock" min="0">
+                    </div>
+                    <div class="brikpanel-pl-qe-field">
+                        <label for="bpl-qe-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></label>
+                        <input type="text" id="bpl-qe-sku">
+                    </div>
+                </div>
+                <?php
+                break;
+
+            case 'stock_status':
+                ?>
+                <div class="brikpanel-pl-qe-field<?php echo esc_attr($simple_class); ?>" data-qe-slug="stock_status">
+                    <label><?php esc_html_e('Availability', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pl-toggle-group" role="radiogroup" id="bpl-qe-stock-status-toggle">
+                        <button type="button" class="brikpanel-pl-toggle-opt is-active" data-value="instock" role="radio" aria-checked="true">
+                            <span class="brikpanel-pl-toggle-dot instock"></span><?php esc_html_e('In stock', 'brikpanel'); ?>
+                        </button>
+                        <button type="button" class="brikpanel-pl-toggle-opt" data-value="outofstock" role="radio" aria-checked="false">
+                            <span class="brikpanel-pl-toggle-dot outofstock"></span><?php esc_html_e('Out of stock', 'brikpanel'); ?>
+                        </button>
+                        <button type="button" class="brikpanel-pl-toggle-opt" data-value="onbackorder" role="radio" aria-checked="false">
+                            <span class="brikpanel-pl-toggle-dot onbackorder"></span><?php esc_html_e('On backorder', 'brikpanel'); ?>
+                        </button>
+                    </div>
+                    <input type="hidden" id="bpl-qe-stock-status" value="instock">
+                </div>
+                <?php
+                break;
+
+            case 'digital':
+                ?>
+                <div class="brikpanel-pl-qe-field brikpanel-pl-qe-digital<?php echo esc_attr($simple_class); ?>" data-qe-slug="digital">
+                    <div class="brikpanel-pl-toggle-row">
+                        <span class="brikpanel-pl-toggle-label">
+                            <?php esc_html_e('Virtual (no shipping)', 'brikpanel'); ?>
+                            <small class="brikpanel-pl-toggle-help"><?php esc_html_e('Service or intangible product — no physical shipping.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pl-switch">
+                            <input type="checkbox" id="bpl-qe-virtual-toggle">
+                            <span class="brikpanel-pl-switch-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pl-toggle-row">
+                        <span class="brikpanel-pl-toggle-label">
+                            <?php esc_html_e('Digital (downloadable)', 'brikpanel'); ?>
+                            <small class="brikpanel-pl-toggle-help"><?php esc_html_e('Customers receive download links after purchase.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pl-switch">
+                            <input type="checkbox" id="bpl-qe-digital-toggle">
+                            <span class="brikpanel-pl-switch-slider"></span>
+                        </label>
+                    </div>
+                    <div class="brikpanel-pl-collapse" id="bpl-qe-digital-section">
+                        <div>
+                            <div class="brikpanel-pl-downloads" id="bpl-qe-downloads-list"></div>
+                            <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-qe-add-download">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <?php
+                break;
+
+            case 'status':
+                ?>
+                <div class="brikpanel-pl-qe-field" data-qe-slug="status">
+                    <label for="bpl-qe-status"><?php esc_html_e('Status', 'brikpanel'); ?></label>
+                    <select id="bpl-qe-status" class="brikpanel-pl-select">
+                        <option value="publish"><?php esc_html_e('Published', 'brikpanel'); ?></option>
+                        <option value="draft"><?php esc_html_e('Draft', 'brikpanel'); ?></option>
+                        <option value="private"><?php esc_html_e('Private', 'brikpanel'); ?></option>
+                    </select>
+                </div>
+                <?php
+                break;
+
+            case 'categories':
+                $categories = isset($context['categories']) ? $context['categories'] : [];
+                ?>
+                <div class="brikpanel-pl-qe-field" data-qe-slug="categories">
+                    <label><?php esc_html_e('Categories', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pl-qe-term-wrap">
+                        <input type="text" class="brikpanel-pl-qe-term-search" id="bpl-qe-cat-search" placeholder="<?php esc_attr_e('Search categories...', 'brikpanel'); ?>">
+                        <div class="brikpanel-pl-qe-term-list" id="bpl-qe-cat-list">
+                            <?php $this->render_qe_category_checklist($categories); ?>
+                        </div>
+                    </div>
+                </div>
+                <?php
+                break;
+
+            case 'tags':
+                $tags = isset($context['tags']) ? $context['tags'] : [];
+                ?>
+                <div class="brikpanel-pl-qe-field" data-qe-slug="tags">
+                    <label><?php esc_html_e('Tags', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pl-qe-term-wrap">
+                        <input type="text" class="brikpanel-pl-qe-term-search" id="bpl-qe-tag-search" placeholder="<?php esc_attr_e('Search tags...', 'brikpanel'); ?>">
+                        <div class="brikpanel-pl-qe-term-list brikpanel-pl-qe-term-list-flat" id="bpl-qe-tag-list">
+                            <?php if (empty($tags)) : ?>
+                                <p class="brikpanel-pl-qe-term-empty"><?php esc_html_e('No tags found.', 'brikpanel'); ?></p>
+                            <?php else : ?>
+                                <?php foreach ($tags as $tag) : ?>
+                                    <label class="brikpanel-pl-qe-term-item" data-name="<?php echo esc_attr(mb_strtolower($tag->name)); ?>">
+                                        <input type="checkbox" class="bpl-qe-tag-cb" value="<?php echo esc_attr($tag->term_id); ?>"> <?php echo esc_html($tag->name); ?>
+                                    </label>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+                <?php
+                break;
+
+            case 'custom_taxonomies':
+                $custom_taxonomies     = isset($context['custom_taxonomies']) ? $context['custom_taxonomies'] : [];
+                $custom_taxonomy_terms = isset($context['custom_taxonomy_terms']) ? $context['custom_taxonomy_terms'] : [];
+                foreach ($custom_taxonomies as $tax_slug => $tax_object) :
+                    $is_hierarchical = !empty($tax_object->hierarchical);
+                    $label_text      = isset($tax_object->labels->name) ? $tax_object->labels->name : $tax_slug;
+                    /* translators: %s: taxonomy label */
+                    $placeholder     = sprintf(__('Search %s...', 'brikpanel'), $label_text);
+                    $list_classes    = 'brikpanel-pl-qe-term-list bpl-qe-tax-list' . ($is_hierarchical ? '' : ' brikpanel-pl-qe-term-list-flat');
+                    ?>
+                    <div class="brikpanel-pl-qe-field" data-qe-slug="custom_taxonomies" data-qe-taxonomy="<?php echo esc_attr($tax_slug); ?>">
+                        <label><?php echo esc_html($label_text); ?></label>
+                        <div class="brikpanel-pl-qe-term-wrap">
+                            <input type="text" class="brikpanel-pl-qe-term-search bpl-qe-tax-search" data-taxonomy="<?php echo esc_attr($tax_slug); ?>" placeholder="<?php echo esc_attr($placeholder); ?>">
+                            <div class="<?php echo esc_attr($list_classes); ?>" data-taxonomy="<?php echo esc_attr($tax_slug); ?>" id="bpl-qe-tax-list-<?php echo esc_attr($tax_slug); ?>">
+                                <?php $this->render_qe_taxonomy_checklist(isset($custom_taxonomy_terms[$tax_slug]) ? $custom_taxonomy_terms[$tax_slug] : [], $is_hierarchical); ?>
+                            </div>
+                        </div>
+                    </div>
+                    <?php
+                endforeach;
+                break;
+
+            case 'featured':
+                // Rendered in the drawer header (not the body). No-op here so
+                // the renderer loop can still iterate over the canonical
+                // visible list without a special-case branch.
+                break;
+        }
     }
 
     // =========================================================================
@@ -644,6 +955,7 @@ class Brikpanel_Products_List {
                                 <th class="brikpanel-pl-th-sku brikpanel-pl-col brikpanel-pl-col-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-guid brikpanel-pl-col brikpanel-pl-col-global_unique_id"><?php esc_html_e('GTIN', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-price brikpanel-pl-col brikpanel-pl-col-price"><?php esc_html_e('Price', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-cogs brikpanel-pl-col brikpanel-pl-col-cogs"><?php esc_html_e('Cost', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-stock brikpanel-pl-col brikpanel-pl-col-stock"><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-cat brikpanel-pl-col brikpanel-pl-col-category"><?php esc_html_e('Category', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-status brikpanel-pl-col brikpanel-pl-col-status"><?php esc_html_e('Status', 'brikpanel'); ?></th>
@@ -652,7 +964,7 @@ class Brikpanel_Products_List {
                         </thead>
                         <tbody id="bpl-table-body">
                             <tr class="brikpanel-pl-loading-row">
-                                <td colspan="11">
+                                <td colspan="12">
                                     <div class="brikpanel-pl-spinner"></div>
                                 </td>
                             </tr>
@@ -665,7 +977,13 @@ class Brikpanel_Products_List {
             </div>
 
             <!-- Quick Edit Drawer -->
-            <?php $featured_star_on = get_option('brikpanel_show_featured_star', 'no') === 'yes'; ?>
+            <?php
+            $qe_visible_fields = function_exists('brikpanel_qe_get_visible_fields_ordered')
+                ? brikpanel_qe_get_visible_fields_ordered()
+                : ['name', 'pricing', 'inventory', 'stock_status', 'digital', 'status', 'categories', 'tags'];
+            $qe_visible_set    = array_flip($qe_visible_fields);
+            $featured_star_on  = isset($qe_visible_set['featured']);
+            ?>
             <div class="brikpanel-pl-drawer-overlay" id="bpl-drawer-overlay"></div>
             <div class="brikpanel-pl-drawer" id="bpl-drawer">
                 <div class="brikpanel-pl-drawer-header">
@@ -686,138 +1004,34 @@ class Brikpanel_Products_List {
                 </div>
                 <div class="brikpanel-pl-drawer-body">
                     <input type="hidden" id="bpl-qe-id">
-                    <div class="brikpanel-pl-qe-field">
-                        <label for="bpl-qe-name"><?php esc_html_e('Product name', 'brikpanel'); ?></label>
-                        <input type="text" id="bpl-qe-name">
-                    </div>
-                    <!-- Simple product fields -->
-                    <div id="bpl-qe-simple-fields">
-                        <div class="brikpanel-pl-qe-row">
-                            <div class="brikpanel-pl-qe-field">
-                                <label for="bpl-qe-price"><?php esc_html_e('Price', 'brikpanel'); ?></label>
-                                <div class="brikpanel-pl-input-group">
-                                    <span class="brikpanel-pl-input-prefix"><?php echo esc_html($currency); ?></span>
-                                    <input type="text" id="bpl-qe-price">
-                                </div>
-                            </div>
-                            <div class="brikpanel-pl-qe-field">
-                                <label for="bpl-qe-sale-price"><?php esc_html_e('Sale price', 'brikpanel'); ?></label>
-                                <div class="brikpanel-pl-input-group">
-                                    <span class="brikpanel-pl-input-prefix"><?php echo esc_html($currency); ?></span>
-                                    <input type="text" id="bpl-qe-sale-price">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="brikpanel-pl-qe-row brikpanel-pl-qe-row-2">
-                            <div class="brikpanel-pl-qe-field">
-                                <label for="bpl-qe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
-                                <input type="number" id="bpl-qe-stock" min="0">
-                            </div>
-                            <div class="brikpanel-pl-qe-field">
-                                <label for="bpl-qe-sku"><?php esc_html_e('SKU', 'brikpanel'); ?></label>
-                                <input type="text" id="bpl-qe-sku">
-                            </div>
-                        </div>
-                        <div class="brikpanel-pl-qe-field">
-                            <label><?php esc_html_e('Availability', 'brikpanel'); ?></label>
-                            <div class="brikpanel-pl-toggle-group" role="radiogroup" id="bpl-qe-stock-status-toggle">
-                                <button type="button" class="brikpanel-pl-toggle-opt is-active" data-value="instock" role="radio" aria-checked="true">
-                                    <span class="brikpanel-pl-toggle-dot instock"></span><?php esc_html_e('In stock', 'brikpanel'); ?>
-                                </button>
-                                <button type="button" class="brikpanel-pl-toggle-opt" data-value="outofstock" role="radio" aria-checked="false">
-                                    <span class="brikpanel-pl-toggle-dot outofstock"></span><?php esc_html_e('Out of stock', 'brikpanel'); ?>
-                                </button>
-                                <button type="button" class="brikpanel-pl-toggle-opt" data-value="onbackorder" role="radio" aria-checked="false">
-                                    <span class="brikpanel-pl-toggle-dot onbackorder"></span><?php esc_html_e('On backorder', 'brikpanel'); ?>
-                                </button>
-                            </div>
-                            <input type="hidden" id="bpl-qe-stock-status" value="instock">
-                        </div>
-                        <div class="brikpanel-pl-qe-field brikpanel-pl-qe-digital">
-                            <div class="brikpanel-pl-toggle-row">
-                                <span class="brikpanel-pl-toggle-label">
-                                    <?php esc_html_e('Virtual (no shipping)', 'brikpanel'); ?>
-                                    <small class="brikpanel-pl-toggle-help"><?php esc_html_e('Service or intangible product — no physical shipping.', 'brikpanel'); ?></small>
-                                </span>
-                                <label class="brikpanel-pl-switch">
-                                    <input type="checkbox" id="bpl-qe-virtual-toggle">
-                                    <span class="brikpanel-pl-switch-slider"></span>
-                                </label>
-                            </div>
-                            <div class="brikpanel-pl-toggle-row">
-                                <span class="brikpanel-pl-toggle-label">
-                                    <?php esc_html_e('Digital (downloadable)', 'brikpanel'); ?>
-                                    <small class="brikpanel-pl-toggle-help"><?php esc_html_e('Customers receive download links after purchase.', 'brikpanel'); ?></small>
-                                </span>
-                                <label class="brikpanel-pl-switch">
-                                    <input type="checkbox" id="bpl-qe-digital-toggle">
-                                    <span class="brikpanel-pl-switch-slider"></span>
-                                </label>
-                            </div>
-                            <div class="brikpanel-pl-collapse" id="bpl-qe-digital-section">
-                                <div>
-                                    <div class="brikpanel-pl-downloads" id="bpl-qe-downloads-list"></div>
-                                    <button type="button" class="brikpanel-pl-btn secondary small" id="bpl-qe-add-download">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                        <?php esc_html_e('Add downloadable file', 'brikpanel'); ?>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- Variations (loaded via AJAX for variable products) -->
-                    <div id="bpl-qe-variations" style="display:none;"></div>
-                    <div class="brikpanel-pl-qe-field">
-                        <label for="bpl-qe-status"><?php esc_html_e('Status', 'brikpanel'); ?></label>
-                        <select id="bpl-qe-status" class="brikpanel-pl-select">
-                            <option value="publish"><?php esc_html_e('Published', 'brikpanel'); ?></option>
-                            <option value="draft"><?php esc_html_e('Draft', 'brikpanel'); ?></option>
-                            <option value="private"><?php esc_html_e('Private', 'brikpanel'); ?></option>
-                        </select>
-                    </div>
-                    <div class="brikpanel-pl-qe-field">
-                        <label><?php esc_html_e('Categories', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pl-qe-term-wrap">
-                            <input type="text" class="brikpanel-pl-qe-term-search" id="bpl-qe-cat-search" placeholder="<?php esc_attr_e('Search categories...', 'brikpanel'); ?>">
-                            <div class="brikpanel-pl-qe-term-list" id="bpl-qe-cat-list">
-                                <?php $this->render_qe_category_checklist($categories); ?>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="brikpanel-pl-qe-field">
-                        <label><?php esc_html_e('Tags', 'brikpanel'); ?></label>
-                        <div class="brikpanel-pl-qe-term-wrap">
-                            <input type="text" class="brikpanel-pl-qe-term-search" id="bpl-qe-tag-search" placeholder="<?php esc_attr_e('Search tags...', 'brikpanel'); ?>">
-                            <div class="brikpanel-pl-qe-term-list brikpanel-pl-qe-term-list-flat" id="bpl-qe-tag-list">
-                                <?php if (empty($tags)) : ?>
-                                    <p class="brikpanel-pl-qe-term-empty"><?php esc_html_e('No tags found.', 'brikpanel'); ?></p>
-                                <?php else : ?>
-                                    <?php foreach ($tags as $tag) : ?>
-                                        <label class="brikpanel-pl-qe-term-item" data-name="<?php echo esc_attr(mb_strtolower($tag->name)); ?>">
-                                            <input type="checkbox" class="bpl-qe-tag-cb" value="<?php echo esc_attr($tag->term_id); ?>"> <?php echo esc_html($tag->name); ?>
-                                        </label>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    </div>
-                    <?php foreach ($custom_taxonomies as $tax_slug => $tax_object) :
-                        $is_hierarchical = !empty($tax_object->hierarchical);
-                        $label_text      = isset($tax_object->labels->name) ? $tax_object->labels->name : $tax_slug;
-                        /* translators: %s: taxonomy label */
-                        $placeholder     = sprintf(__('Search %s...', 'brikpanel'), $label_text);
-                        $list_classes    = 'brikpanel-pl-qe-term-list bpl-qe-tax-list' . ($is_hierarchical ? '' : ' brikpanel-pl-qe-term-list-flat');
-                        ?>
-                        <div class="brikpanel-pl-qe-field">
-                            <label><?php echo esc_html($label_text); ?></label>
-                            <div class="brikpanel-pl-qe-term-wrap">
-                                <input type="text" class="brikpanel-pl-qe-term-search bpl-qe-tax-search" data-taxonomy="<?php echo esc_attr($tax_slug); ?>" placeholder="<?php echo esc_attr($placeholder); ?>">
-                                <div class="<?php echo esc_attr($list_classes); ?>" data-taxonomy="<?php echo esc_attr($tax_slug); ?>" id="bpl-qe-tax-list-<?php echo esc_attr($tax_slug); ?>">
-                                    <?php $this->render_qe_taxonomy_checklist($custom_taxonomy_terms[$tax_slug], $is_hierarchical); ?>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
+                    <?php
+                    // Variations editor is mutually exclusive with the
+                    // simple-only fields. Emit it inline at the position the
+                    // first simple-only slug occupies so a variable product
+                    // sees the variation list right where pricing/stock/etc.
+                    // would have been. Falls back to the end if no simple-
+                    // only slugs are currently visible.
+                    $qe_simple_only_set = function_exists('brikpanel_qe_simple_only_fields')
+                        ? array_flip(brikpanel_qe_simple_only_fields())
+                        : [];
+                    $variations_emitted = false;
+                    foreach ($qe_visible_fields as $qe_slug) {
+                        if (!$variations_emitted && isset($qe_simple_only_set[$qe_slug])) {
+                            echo '<div id="bpl-qe-variations" style="display:none;"></div>';
+                            $variations_emitted = true;
+                        }
+                        $this->render_qe_field($qe_slug, [
+                            'currency'              => $currency,
+                            'tags'                  => $tags,
+                            'categories'            => $categories,
+                            'custom_taxonomies'     => $custom_taxonomies,
+                            'custom_taxonomy_terms' => $custom_taxonomy_terms,
+                        ]);
+                    }
+                    if (!$variations_emitted) {
+                        echo '<div id="bpl-qe-variations" style="display:none;"></div>';
+                    }
+                    ?>
                 </div>
                 <div class="brikpanel-pl-drawer-footer">
                     <button type="button" class="brikpanel-pl-btn secondary" id="bpl-qe-cancel"><?php esc_html_e('Cancel', 'brikpanel'); ?></button>
@@ -1326,6 +1540,11 @@ class Brikpanel_Products_List {
                 ? Brikpanel_ASE_Bridge::get_row_actions($post)
                 : [];
 
+            // Always resolve the cell — the cost is one extra postmeta read
+            // for simple products and one short IN query for variables. Keeps
+            // toggling the column on instantly populated without a refetch.
+            $cogs_payload = self::compute_cogs_display($product);
+
             $products[] = [
                 'id'             => $post->ID,
                 'name'           => $product->get_name() ?? '',
@@ -1334,6 +1553,8 @@ class Brikpanel_Products_List {
                 'regular_price'  => $product->get_regular_price(),
                 'sale_price'     => $product->get_sale_price(),
                 'price_html'     => $product->get_price_html(),
+                'cogs'           => $cogs_payload,
+                'cogs_value'     => (string) get_post_meta($post->ID, '_brikpanel_cogs', true),
                 'stock'          => $stock_qty,
                 'stock_status'   => $product->get_stock_status(),
                 'manage_stock'   => $stock_info['manage_stock'],
@@ -1650,6 +1871,25 @@ class Brikpanel_Products_List {
             }
         }
 
+        // COGS — saved to _brikpanel_cogs for BrikPanel reports (and mirrored
+        // to WC 9.5+ native COGS when available). Only touched when the drawer
+        // explicitly sent the field; the JS omits the key when the COGS row is
+        // hidden, so absence here means "the drawer never rendered this
+        // control" and we must leave any existing cost on file alone. Mirrors
+        // the simplified product editor's save logic.
+        if (array_key_exists('cogs_value', $_POST)) {
+            $cogs_raw     = sanitize_text_field($_POST['cogs_value']);
+            $cogs_decimal = $cogs_raw !== '' ? wc_format_decimal($cogs_raw) : '';
+            if ($cogs_decimal !== '') {
+                update_post_meta($product->get_id(), '_brikpanel_cogs', $cogs_decimal);
+            } else {
+                delete_post_meta($product->get_id(), '_brikpanel_cogs');
+            }
+            if (method_exists($product, 'set_cogs_value')) {
+                $product->set_cogs_value($cogs_decimal !== '' ? $cogs_decimal : null);
+            }
+        }
+
         $product->save();
 
         // If the caller explicitly requested a stock_status, enforce it after
@@ -1745,6 +1985,8 @@ class Brikpanel_Products_List {
                 'regular_price'   => $product->get_regular_price(),
                 'sale_price'      => $product->get_sale_price(),
                 'price_html'      => $product->get_price_html(),
+                'cogs'            => self::compute_cogs_display($product),
+                'cogs_value'      => (string) get_post_meta($product_id, '_brikpanel_cogs', true),
                 'stock'           => $stock_info_qe['qty'],
                 'stock_status'    => $product->get_stock_status(),
                 'manage_stock'    => $stock_info_qe['manage_stock'],
@@ -2725,6 +2967,14 @@ class Brikpanel_Products_List {
                 'manage_stock'  => $v->get_manage_stock(),
                 'sale_from'     => $v->get_date_on_sale_from() ? $v->get_date_on_sale_from()->date('Y-m-d') : '',
                 'sale_to'       => $v->get_date_on_sale_to()   ? $v->get_date_on_sale_to()->date('Y-m-d')   : '',
+                // Always emit as a JSON string. WC's get_cogs_value() returns
+                // a float (e.g. 0.0 for a saved zero cost); without the cast
+                // the JSON ends up `cogs_value: 0` and the drawer's input
+                // populator collapses falsy numbers to empty, which made a
+                // saved "0" cost look unsaved on reopen.
+                'cogs_value'    => (string) (method_exists($v, 'get_cogs_value')
+                    ? ($v->get_cogs_value() ?? get_post_meta($v->get_id(), '_brikpanel_cogs', true))
+                    : get_post_meta($v->get_id(), '_brikpanel_cogs', true)),
             ];
         }
 
@@ -2781,6 +3031,24 @@ class Brikpanel_Products_List {
             if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)) {
                 $v->set_stock_status($requested_status);
                 $v->set_backorders($requested_status === 'onbackorder' ? 'yes' : 'no');
+            }
+        }
+
+        // Per-variation COGS — mirrors the simple-product handler. Saved to
+        // _brikpanel_cogs for BrikPanel reports and to WC native COGS when
+        // available. Only touched when the drawer sent the field; absence
+        // here means the COGS column was hidden in the drawer and we must
+        // not wipe the existing cost.
+        if (array_key_exists('cogs_value', $_POST)) {
+            $cogs_raw     = sanitize_text_field($_POST['cogs_value']);
+            $cogs_decimal = $cogs_raw !== '' ? wc_format_decimal($cogs_raw) : '';
+            if ($cogs_decimal !== '') {
+                update_post_meta($var_id, '_brikpanel_cogs', $cogs_decimal);
+            } else {
+                delete_post_meta($var_id, '_brikpanel_cogs');
+            }
+            if (method_exists($v, 'set_cogs_value')) {
+                $v->set_cogs_value($cogs_decimal !== '' ? $cogs_decimal : null);
             }
         }
 
