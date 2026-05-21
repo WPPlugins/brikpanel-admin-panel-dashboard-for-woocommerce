@@ -344,9 +344,15 @@ class Brikpanel_BrikControl {
      * Render a dismissable banner at the top of the BrikPanel dashboard if —
      * and only if — there is at least one critical health check the current
      * user has not already dismissed within the last 7 days.
+     *
+     * Administrators only: shop_manager (and other roles granted
+     * manage_woocommerce) can reach the dashboard, but the banner phrasing
+     * is alarming and shop staff usually cannot action the underlying fix
+     * (plugin installs, server config, etc.), so we restrict it to users
+     * who hold manage_options.
      */
     public function render_dashboard_banner() {
-        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+        if ( ! current_user_can( 'manage_options' ) ) {
             return;
         }
         $bundle   = Brikpanel_BrikControl_Storage::get_results();

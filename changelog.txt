@@ -2,7 +2,7 @@
 
 This file contains the full release history of BrikPanel. The latest releases are kept in readme.txt; older versions are archived here.
 
-= 3.0.7 (2026-05-19) =
+= 3.0.8 (2026-05-19) =
 * New: **Site-wide Cmd/Ctrl + K command palette**. The palette no longer scans only orders; it now searches four sources in one place: **Orders** (customer name, email, phone, order ID, or a product SKU inside the order), **Products** (simple and variable, by name or SKU, variations included), **Customers** (registered users by name, email, or username), and **Navigation** (jump to any admin page, including screens added by third-party plugins). Every source has its own on/off toggle under a new WooCommerce → Settings → BrikPanel → "Search" section, so the palette can stay orders-only or open up to a full admin-wide search, and a `brikpanel_search_sources` filter lets developers add, remove, or reorder sources. The admin menu is indexed per user on real page loads (admin-ajax never builds the menu, so it is read back from a per-user transient during the search request), every source is independently capability-checked, and the placeholder stays "Search orders" while orders is the only active source so existing users see no change. Resolves the report that Cmd/Ctrl + K only found orders and could not reach the rest of the site or third-party plugin pages
 
 = 3.0.5 (2026-05-19) =
