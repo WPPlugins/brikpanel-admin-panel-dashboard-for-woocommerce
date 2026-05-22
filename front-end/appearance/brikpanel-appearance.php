@@ -230,7 +230,18 @@ function brikpanel_appearance_build_css() {
 		// Force the font on every BrikPanel-namespaced element. Children
 		// inherit naturally; !important wins over the per-component
 		// hardcoded font-family declarations.
-		$css .= '[class*="brikpanel-"],[class*="brikpanel-"] *,'
+		//
+		// `:not(body):not(html)` is critical: the topbar feature tags both
+		// <body> and <html> with `brikpanel-has-topbar` so its CSS can offset
+		// layout. Without the exclusion the broad `[class*="brikpanel-"] *`
+		// reaches every descendant of <body> on every admin page that renders
+		// the topbar, including foreign plugin screens (e.g. WP BNav's icon
+		// picker rendered tofu boxes because Font Awesome's `font-family` got
+		// overridden). Real BrikPanel wrappers like `.brikpanel-dashboard` and
+		// `.brikpanel-topbar-*` still match and receive the font; only the
+		// body/html sentinels are excluded.
+		$css .= '[class*="brikpanel-"]:not(body):not(html),'
+			. '[class*="brikpanel-"]:not(body):not(html) *,'
 			. '.brikpanel-pe,.brikpanel-pe *,'
 			. '.bp-login,.bp-login *'
 			. '{font-family:' . $stack . ' !important;}';

@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.0.8
+Stable tag: 3.0.9
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -384,7 +384,10 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 3.0.8 (2026-05-19) =
+= 3.0.9 (2026-05-22) =
+* Fix: **Foreign-plugin icons rendered as empty squares when a non-default Interface font was selected** — the Appearance feature applied the chosen typeface with `[class*="brikpanel-"] *`, and the topbar feature tags both `<body>` and `<html>` with `brikpanel-has-topbar` so its layout offsets can apply. Together those two facts made the broad selector match every descendant of `<body>` on every admin page that rendered the topbar, including third-party plugin screens. Icon-font glyphs (Font Awesome, Material Icons, etc.) lost their `font-family` to the Interface font and rendered as tofu boxes. The selector now excludes `body` and `html` so real BrikPanel wrappers like `.brikpanel-dashboard` and `.brikpanel-topbar-*` still receive the font while foreign plugin UIs are no longer touched. Reported on a WP Mobile Bottom Menu (WP BNav) icon picker; the same root cause affected any third-party admin screen using icon fonts. No change at the default "System default" font setting
+
+= 3.0.9 (2026-05-19) =
 * New: **Site-wide Cmd/Ctrl + K command palette**. The palette no longer scans only orders; it now searches four sources in one place: **Orders** (customer name, email, phone, order ID, or a product SKU inside the order), **Products** (simple and variable, by name or SKU, variations included), **Customers** (registered users by name, email, or username), and **Navigation** (jump to any admin page, including screens added by third-party plugins). Every source has its own on/off toggle under a new WooCommerce → Settings → BrikPanel → "Search" section, so the palette can stay orders-only or open up to a full admin-wide search, and a `brikpanel_search_sources` filter lets developers add, remove, or reorder sources. The admin menu is indexed per user on real page loads (admin-ajax never builds the menu, so it is read back from a per-user transient during the search request), every source is independently capability-checked, and the placeholder stays "Search orders" while orders is the only active source so existing users see no change. Resolves the report that Cmd/Ctrl + K only found orders and could not reach the rest of the site or third-party plugin pages
 
 = 3.0.5 (2026-05-19) =
