@@ -64,7 +64,7 @@
 						if (iconOverride) {
 							entry.icon_override = iconOverride;
 						}
-						const submenuItems = li.querySelectorAll(':scope .brikpanel-navc-submenu-item');
+						const submenuItems = li.querySelectorAll(':scope .brikpanel-navc-submenu-item'); // i18n-ignore: CSS selector
 						if (submenuItems.length) {
 							const subs = [];
 							submenuItems.forEach(function (subLi) {

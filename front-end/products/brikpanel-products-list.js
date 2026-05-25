@@ -1953,7 +1953,7 @@
     }
 
     function toggleStatus(id) {
-        var $badge = $('#bpl-table-body tr[data-id="' + id + '"] .brikpanel-pl-status-badge');
+        var $badge = $('#bpl-table-body tr[data-id="' + id + '"] .brikpanel-pl-status-badge'); // i18n-ignore: selector fragment
         $badge.addClass('brikpanel-pl-status-saving');
 
         $.ajax({
@@ -2401,7 +2401,7 @@
         var title = field === 'stock' ? PL.i18n.stock_by_variation : PL.i18n.price_by_variation;
         var html = '<div class="brikpanel-pl-var-popup-header">' +
             '<span class="brikpanel-pl-var-popup-title">' + escHtml(title) + '</span>' +
-            '<button class="brikpanel-pl-var-popup-close" aria-label="Close">&times;</button></div>';
+            '<button class="brikpanel-pl-var-popup-close" aria-label="' + escHtml(PL.i18n.popup_close || 'Close') + '">&times;</button></div>';
 
         html += '<div class="brikpanel-pl-var-popup-body">';
         for (var i = 0; i < variations.length; i++) {

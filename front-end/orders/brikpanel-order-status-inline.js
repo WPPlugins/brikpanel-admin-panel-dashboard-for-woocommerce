@@ -75,7 +75,7 @@
 	document.addEventListener('click', function (e) {
 		if (e.target.closest('.brikpanel-status-bar')) return;
 
-		var $status = e.target.closest('td.column-order_status .order-status');
+		var $status = e.target.closest('td.column-order_status .order-status'); // i18n-ignore: CSS selector
 		if ($status) {
 			e.preventDefault();
 			e.stopPropagation();

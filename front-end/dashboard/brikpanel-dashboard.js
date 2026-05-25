@@ -1512,7 +1512,7 @@
 
         var img = document.createElement('img');
         img.src = dataURL;
-        img.alt = 'Order Locations Globe';
+        img.alt = i18n.globe_alt || 'Order Locations Globe';
         img.className = 'brikpanel-globe-static';
         img.style.cssText = 'width:100%;height:100%;';
 
@@ -2218,7 +2218,7 @@
                 ta.select();
                 var ok = document.execCommand('copy');
                 document.body.removeChild(ta);
-                ok ? resolve() : reject(new Error('execCommand failed'));
+                ok ? resolve() : reject(new Error('execCommand failed')); // i18n-ignore: internal Error thrown into devtools/promise chain, not user-facing
             } catch (e) { reject(e); }
         });
     }

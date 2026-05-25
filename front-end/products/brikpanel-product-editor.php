@@ -1384,6 +1384,16 @@ class Brikpanel_Product_Editor {
                 if (in_array('seo', $visible, true) && !empty($active_seo)) {
                     $selected_metaboxes = array_values(array_diff($selected_metaboxes, $active_seo['metabox_ids']));
                 }
+                // Fold in ACF field group metaboxes whose Location Rules
+                // resolve to this product. Mirrors the native editor's
+                // behavior so admins don't have to also add them to the
+                // multiselect manually.
+                if (function_exists('brikpanel_resolve_auto_acf_metabox_ids')) {
+                    $auto_acf_ids = brikpanel_resolve_auto_acf_metabox_ids((int) $product_id, 'product');
+                    if (!empty($auto_acf_ids)) {
+                        $selected_metaboxes = array_values(array_unique(array_merge($selected_metaboxes, $auto_acf_ids)));
+                    }
+                }
                 if (!empty($selected_metaboxes)) {
                     $this->render_third_party_metaboxes((int) $product_id, $selected_metaboxes);
                 }

@@ -442,6 +442,8 @@ class Brikpanel_Stock_Orders {
 				no_results:      <?php echo wp_json_encode( __( 'No products found.', 'brikpanel' ) ); ?>,
 				remove:          <?php echo wp_json_encode( __( 'Remove', 'brikpanel' ) ); ?>,
 				prefilled:       <?php echo wp_json_encode( __( 'Defaults applied from vendor profile.', 'brikpanel' ) ); ?>,
+				empty_items:     <?php echo wp_json_encode( __( 'No items yet — search above to add a product.', 'brikpanel' ) ); ?>,
+				variation_label: <?php echo wp_json_encode( _x( 'Variation #', 'prefix before a variation id, e.g. "Variation #12"', 'brikpanel' ) ); ?>,
 			}
 		};
 		</script>

@@ -156,13 +156,13 @@
 			s.async = true;
 			s.defer = true;
 			s.onload = function () {
-				if (!window.gapi) { reject(new Error('gapi unavailable')); return; }
+				if (!window.gapi) { reject(new Error(i18n.picker_failed || 'gapi unavailable')); return; }
 				window.gapi.load('picker', {
 					callback: function () { resolve(); },
-					onerror: function () { reject(new Error('picker load failed')); }
+					onerror: function () { reject(new Error(i18n.picker_failed || 'picker load failed')); }
 				});
 			};
-			s.onerror = function () { reject(new Error('api.js load failed')); };
+			s.onerror = function () { reject(new Error(i18n.picker_failed || 'api.js load failed')); };
 			document.head.appendChild(s);
 		});
 		return gapiLoadingPromise;
@@ -297,6 +297,8 @@
 					saveForm(form, flow, btn);
 				} else if (action === 'sync-now') {
 					syncNow(flow, btn);
+				} else if (action === 'pull-now') {
+					pullNow(flow, btn);
 				} else if (action === 'reset-sync') {
 					resetSync(btn, form);
 				}
@@ -305,12 +307,20 @@
 	});
 
 	function resetSync(btn, form) {
-		var msg = (i18n.reset_confirm || 'This will WIPE the current target tab in Google Sheets and then re-push every order from scratch. Any rows you added manually to that tab will be lost. Continue?');
-		if (!window.confirm(msg)) { return; }
+		// Pick the right confirm message based on which flow's reset button was
+		// clicked — orders reset wording mentions order history, products reset
+		// mentions every product. Both share the same destructive footprint
+		// (wipe tab + re-push) but the user-facing copy should not lie.
+		var resetFlow = btn.getAttribute('data-reset-flow') || form.getAttribute('data-flow') || 'orders';
+		var defaultMsg = i18n.reset_confirm;
+		if (resetFlow === 'products' && i18n.reset_products_confirm) {
+			defaultMsg = i18n.reset_products_confirm;
+		}
+		if (!window.confirm(defaultMsg)) { return; }
 		btn.disabled = true;
 		var orig = btn.textContent;
-		btn.innerHTML = '<span class="bp-gs-spinner" aria-hidden="true"></span> ' + escapeHtml(i18n.resetting || 'Resetting…');
-		ajax('brikpanel_gs_reset_sync')
+		btn.innerHTML = '<span class="bp-gs-spinner" aria-hidden="true"></span> ' + escapeHtml(i18n.resetting);
+		ajax('brikpanel_gs_reset_sync', { flow: resetFlow })
 			.then(function (data) {
 				toast('success', (data && data.message) || i18n.saved, { duration: 6000 });
 				// Auto-trigger Sync now so the user does not have to click again.
@@ -322,6 +332,30 @@
 			})
 			.catch(function (e) { toast('error', e.message || i18n.generic_error); })
 			.then(function () { btn.disabled = false; btn.textContent = orig; });
+	}
+
+	function pullNow(flow, btn) {
+		btn.disabled = true;
+		var originalText = btn.textContent;
+		btn.innerHTML = '<span class="bp-gs-spinner" aria-hidden="true"></span> ' + escapeHtml(i18n.pulling);
+		toast('info', i18n.pulling, { sticky: true });
+		ajax('brikpanel_gs_pull_now', { flow: flow })
+			.then(function (data) {
+				dismissToast();
+				var msg = (data && data.message) ? data.message : i18n.saved;
+				if (data && typeof data.duration_seconds === 'number') {
+					msg += ' (' + data.duration_seconds + 's)';
+				}
+				toast('success', msg, { duration: 6000 });
+			})
+			.catch(function (e) {
+				dismissToast();
+				toast('error', e.message || i18n.generic_error, { duration: 6000 });
+			})
+			.then(function () {
+				btn.disabled = false;
+				btn.textContent = originalText;
+			});
 	}
 
 	function saveForm(form, flow, btn) {

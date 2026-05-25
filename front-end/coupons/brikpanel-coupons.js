@@ -531,7 +531,7 @@
         if (c.usage_limit) {
             usageHtml += ' / ' + c.usage_limit;
         } else {
-            usageHtml += ' / &infin;';
+            usageHtml += ' / &infin;'; // i18n-ignore: HTML entity for infinity symbol, language-neutral typographic separator
         }
 
         // Revenue
@@ -869,7 +869,7 @@
     // =========================================================================
 
     function toggleStatus(id) {
-        var $badge = $('#bpc-table-body tr[data-id="' + id + '"] .brikpanel-cp-status-badge');
+        var $badge = $('#bpc-table-body tr[data-id="' + id + '"] .brikpanel-cp-status-badge'); // i18n-ignore: selector fragment
         $badge.addClass('brikpanel-cp-status-saving');
 
         $.ajax({

@@ -150,6 +150,34 @@ class Brikpanel_Sheets_Client {
 	}
 
 	/**
+	 * Read values from a range. Used by the reverse-direction pull (Sheets →
+	 * Woo) to compare on-sheet values against current Woo state and apply the
+	 * delta. `majorDimension=ROWS` (default) returns one inner array per row.
+	 *
+	 * Empty trailing cells are omitted by the API; callers must tolerate
+	 * variable-length inner arrays.
+	 *
+	 * @param string $spreadsheet_id
+	 * @param string $range A1 notation, e.g. "Orders!A2:Z" (open-ended) or "Orders!A2:F500".
+	 * @param string $value_render_option FORMATTED_VALUE (default) returns
+	 *               strings as the user sees them; UNFORMATTED_VALUE returns
+	 *               typed scalars (int/float/bool); FORMULA returns "=..." for
+	 *               formula cells. We use FORMATTED_VALUE so order_status reads
+	 *               as e.g. "processing" (matches WC's status keys) and stock
+	 *               reads as a parseable number string.
+	 * @return array<int, array<int, scalar>> Rows; each row is an indexed array of cell values.
+	 */
+	public function values_get( $spreadsheet_id, $range, $value_render_option = 'FORMATTED_VALUE' ) {
+		$path = '/spreadsheets/' . rawurlencode( $spreadsheet_id )
+			. '/values/' . rawurlencode( $range )
+			. '?valueRenderOption=' . rawurlencode( $value_render_option )
+			. '&majorDimension=ROWS';
+		$resp = $this->request( 'GET', self::SHEETS_BASE . $path );
+		$rows = isset( $resp['values'] ) && is_array( $resp['values'] ) ? $resp['values'] : [];
+		return $rows;
+	}
+
+	/**
 	 * Clear values in a range (formatting preserved).
 	 *
 	 * @param string $spreadsheet_id
@@ -239,15 +267,26 @@ class Brikpanel_Sheets_Client {
 
 	/**
 	 * Ensure a tab named $tab_name exists; create it if it does not. Also
-	 * writes the header row and freezes it on first creation.
+	 * writes the header row and freezes it on first creation, and applies any
+	 * data-validation dropdowns the caller wants on specific columns.
+	 *
+	 * Validation rules are only applied on the same "needs header" condition
+	 * as the header itself — first creation, or an existing empty A1 — so
+	 * every realtime push does NOT incur an extra batchUpdate API call. To
+	 * refresh dropdowns after the WC catalogue changes (e.g. a new custom
+	 * order status), the user runs "Reset & re-push" which clears A1 and
+	 * triggers this same path.
 	 *
 	 * @param string   $spreadsheet_id
 	 * @param string   $tab_name
 	 * @param string[] $headers Optional. If provided AND the tab is created
 	 *                          fresh, these are written into row 1 and frozen.
+	 * @param array    $validations Optional list of column dropdowns to apply
+	 *                              alongside the header write. Each entry:
+	 *                              [ column_index:int, values:string[], strict?:bool ]
 	 * @return int The sheetId of the existing-or-just-created tab.
 	 */
-	public function ensure_tab( $spreadsheet_id, $tab_name, array $headers = [] ) {
+	public function ensure_tab( $spreadsheet_id, $tab_name, array $headers = [], array $validations = [] ) {
 		$sheets = $this->list_sheets( $spreadsheet_id );
 		$existing_sheet_id = null;
 		foreach ( $sheets as $id => $name ) {
@@ -313,9 +352,81 @@ class Brikpanel_Sheets_Client {
 						],
 					],
 				] );
+
+				// Apply column dropdowns on the same first-write path.
+				if ( ! empty( $validations ) ) {
+					try {
+						$this->apply_data_validation( $spreadsheet_id, $existing_sheet_id, $validations );
+					} catch ( Brikpanel_Sheets_Exception $e ) {
+						// Validation failure is not fatal — the tab + headers
+						// already landed, so the sync flow can still write
+						// rows. Log and continue so a stale dropdown rule
+						// (e.g. a removed custom status) does not block sync.
+						Brikpanel_Sheets_Logger::log( 'client', 'apply_data_validation failed for tab ' . $tab_name . ': ' . $e->getMessage(), $e->http_code );
+					}
+				}
 			}
 		}
 		return (int) $existing_sheet_id;
+	}
+
+	/**
+	 * Apply ONE_OF_LIST data validation to one or more columns of a sheet.
+	 * Creates the "click for dropdown" arrow inside cells and (when strict)
+	 * rejects any value not in the list.
+	 *
+	 * Range starts at row 2 (0-indexed startRowIndex=1) so the header row is
+	 * never affected; no endRowIndex means the rule extends down indefinitely
+	 * as new rows are appended.
+	 *
+	 * @param string $spreadsheet_id
+	 * @param int    $sheet_id      Numeric sheetId (NOT tab name).
+	 * @param array  $validations   Each entry: [ column_index:int (0-based),
+	 *                              values:string[], strict?:bool (default true) ]
+	 * @return array Decoded batchUpdate response.
+	 */
+	public function apply_data_validation( $spreadsheet_id, $sheet_id, array $validations ) {
+		$requests = [];
+		foreach ( $validations as $v ) {
+			$col_idx = (int) ( $v['column_index'] ?? -1 );
+			$values  = isset( $v['values'] ) ? (array) $v['values'] : [];
+			if ( $col_idx < 0 || empty( $values ) ) {
+				continue;
+			}
+			$strict = ! array_key_exists( 'strict', $v ) || (bool) $v['strict'];
+			$list = [];
+			foreach ( $values as $val ) {
+				if ( $val === '' || $val === null ) {
+					continue;
+				}
+				$list[] = [ 'userEnteredValue' => (string) $val ];
+			}
+			if ( empty( $list ) ) {
+				continue;
+			}
+			$requests[] = [
+				'setDataValidation' => [
+					'range' => [
+						'sheetId'          => (int) $sheet_id,
+						'startRowIndex'    => 1,
+						'startColumnIndex' => $col_idx,
+						'endColumnIndex'   => $col_idx + 1,
+					],
+					'rule' => [
+						'condition' => [
+							'type'   => 'ONE_OF_LIST',
+							'values' => $list,
+						],
+						'showCustomUi' => true,
+						'strict'       => $strict,
+					],
+				],
+			];
+		}
+		if ( empty( $requests ) ) {
+			return [];
+		}
+		return $this->batch_update( $spreadsheet_id, $requests );
 	}
 
 	// =========================================================================

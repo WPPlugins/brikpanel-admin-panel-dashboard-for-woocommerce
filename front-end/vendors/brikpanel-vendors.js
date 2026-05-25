@@ -214,7 +214,7 @@
 
             var detailUrl = cfg.detail_url + v.id;
             var shippingHint = v.default_shipping_fee_fmt
-                ? '<div class="brikpanel-ven-vendor-meta">' + escapeHtml(cfg.i18n.days_short ? 'Default shipping: ' : '') + escapeHtml(v.default_shipping_fee_fmt) + '</div>'
+                ? '<div class="brikpanel-ven-vendor-meta">' + escapeHtml(cfg.i18n.days_short ? (cfg.i18n.default_shipping || 'Default shipping:') + ' ' : '') + escapeHtml(v.default_shipping_fee_fmt) + '</div>'
                 : '';
 
             return '' +
@@ -438,7 +438,7 @@
 
             // Open value (sub-line under open_pos count)
             if (stats.open_value > 0) {
-                setStatSub('open_value', escapeHtml(stats.open_value_fmt || fmtMoney(stats.open_value)) + ' ' + escapeHtml('open value'));
+                setStatSub('open_value', escapeHtml(stats.open_value_fmt || fmtMoney(stats.open_value)) + ' ' + escapeHtml(cfg.i18n.open_value || 'open value'));
             } else {
                 setStatSub('open_value', '');
             }
@@ -466,7 +466,7 @@
             } else {
                 if (vendor.default_lead_time_days > 0) {
                     setStatHtml('avg_lead_time', '<span class="brikpanel-ven-muted">' + vendor.default_lead_time_days + escapeHtml(cfg.i18n.days_short) + '</span>');
-                    setStatSub('default_lead_time', '<span class="brikpanel-ven-muted">' + escapeHtml('default — no received POs yet') + '</span>');
+                    setStatSub('default_lead_time', '<span class="brikpanel-ven-muted">' + escapeHtml(cfg.i18n.default_no_pos || 'default — no received POs yet') + '</span>');
                 } else {
                     setStatHtml('avg_lead_time', '—');
                     setStatSub('default_lead_time', '');

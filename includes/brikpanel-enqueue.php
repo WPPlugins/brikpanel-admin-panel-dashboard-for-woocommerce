@@ -280,6 +280,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
             'export_preparing'      => __('Preparing…', 'brikpanel'),
             'export_select_dates'   => __('Pick a custom date range first.', 'brikpanel'),
             'period_loading'        => __('Loading…', 'brikpanel'),
+            'globe_alt'             => __('Order Locations Globe', 'brikpanel'),
         ],
     ]);
 }
@@ -431,6 +432,9 @@ function brikpanel_enqueue_customer_analytics_assets($hook) {
             'cohort_size'       => __('Size', 'brikpanel'),
             'cohort_empty'      => __('Not enough order history to build cohorts yet.', 'brikpanel'),
             'avg_retention'     => __('Avg retention', 'brikpanel'),
+            'rfm_recency'       => __('Recency', 'brikpanel'),
+            'rfm_frequency'     => __('Frequency', 'brikpanel'),
+            'rfm_monetary'      => __('Monetary', 'brikpanel'),
         ],
     ]);
 }
@@ -632,6 +636,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                     'cancel'            => __( 'Cancel', 'brikpanel' ),
                     'filter_by'         => __( 'Filter by', 'brikpanel' ),
                     'clear_filters'     => __( 'Clear filters', 'brikpanel' ),
+                    'filter_order_tag'  => __( 'order tag', 'brikpanel' ),
                 ],
             ] );
         }
@@ -824,6 +829,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'sort_save_failed'    => __('Could not save order. Please try again.', 'brikpanel'),
                 'sort_drag_handle'    => __('Drag to reorder', 'brikpanel'),
                 'sort_active_label'   => __('Custom order', 'brikpanel'),
+                'popup_close'         => __('Close', 'brikpanel'),
             ],
         ]);
     }
@@ -853,6 +859,20 @@ function brikpanel_enqueue_woo_assets($hook) {
                 $selected_metaboxes,
                 (array) $auto_seo['metabox_ids']
             )));
+        }
+        // ACF — auto-include field group metaboxes whose Location Rules
+        // resolve to the current product so ACF "just works" without
+        // forcing the admin to enable each group via the metabox picker.
+        // Merging here also triggers the asset-enqueue path below.
+        if (function_exists('brikpanel_resolve_auto_acf_metabox_ids')) {
+            $auto_acf_product_id = isset($_GET['product_id']) ? absint($_GET['product_id']) : 0;
+            $auto_acf_ids = brikpanel_resolve_auto_acf_metabox_ids($auto_acf_product_id, 'product');
+            if (!empty($auto_acf_ids)) {
+                $selected_metaboxes = array_values(array_unique(array_merge(
+                    $selected_metaboxes,
+                    $auto_acf_ids
+                )));
+            }
         }
         if (!empty($selected_metaboxes)) {
             // Spoof screen + post globals as if we were on /wp-admin/post.php
@@ -1138,7 +1158,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.14'
+            BRIKPANEL_VERSION . '.20'
         );
 
         wp_enqueue_script(
@@ -1213,6 +1233,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'color'            => __('Color', 'brikpanel'),
                 'delete_variation' => __('Delete variation', 'brikpanel'),
                 'confirm_delete_variation' => __('Delete this variation? This change is applied when you save the product.', 'brikpanel'),
+                'chip_remove'      => __('Remove', 'brikpanel'),
+                'more_fields'      => __('More fields', 'brikpanel'),
             ],
         ]);
     }

@@ -212,7 +212,7 @@
         // ─── render lines ────────────────────────────────────────────────
         function renderLines() {
             if (!items.length) {
-                dom.tbody.innerHTML = '<tr class="brikpanel-so-items-empty"><td colspan="6">' + escapeHtml('No items yet — search above to add a product.') + '</td></tr>';
+                dom.tbody.innerHTML = '<tr class="brikpanel-so-items-empty"><td colspan="6">' + escapeHtml((cfg.i18n && cfg.i18n.empty_items) || 'No items yet — search above to add a product.') + '</td></tr>';
                 recalcTotals();
                 return;
             }
@@ -221,7 +221,8 @@
                 var it = items[i];
                 var meta = [];
                 if (it.sku) meta.push('SKU: ' + escapeHtml(it.sku));
-                if (it.variation_id) meta.push('Variation #' + it.variation_id);
+                // i18n-ignore: variation_label is _x()-wrapped in class-brikpanel-stock-orders.php:446; scanner can't trace the &&-guarded key chain.
+                if (it.variation_id) meta.push(((cfg.i18n && cfg.i18n.variation_label) || 'Variation #') + it.variation_id);
                 html +=
                 '<tr data-idx="' + i + '">' +
                     '<td>' +

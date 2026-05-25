@@ -146,6 +146,9 @@ class Brikpanel_Ads_Settings {
 					'connected_label'    => __( 'Connected', 'brikpanel' ),
 					'not_connected_label'=> __( 'Not connected', 'brikpanel' ),
 					'pick_account_first' => __( 'Pick a primary account first.', 'brikpanel' ),
+					'manager_suffix'     => __( 'Manager', 'brikpanel' ),
+					/* translators: %1$d = chunks completed, %2$d = total chunks (each chunk is 90 days). */
+					'backfill_progress'  => __( 'Loading history… %1$d of %2$d 90-day chunks done', 'brikpanel' ),
 				],
 			]
 		);

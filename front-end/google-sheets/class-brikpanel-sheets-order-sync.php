@@ -35,11 +35,17 @@ class Brikpanel_Sheets_Order_Sync {
 	const HOOK_REALTIME_FLUSH = 'brikpanel_gs_order_realtime_flush';
 	const HOOK_BULK_FLUSH     = 'brikpanel_gs_order_bulk_export';
 	const HOOK_UPDATE_ROWS    = 'brikpanel_gs_order_update_rows';
+	const HOOK_PULL           = 'brikpanel_gs_order_pull';
 
 	const META_SYNCED_AT      = '_brikpanel_gs_synced_at';
 	const META_ROW_MAP        = '_brikpanel_gs_row_map'; // map: line_item_id => sheet row number
 	const META_SPREADSHEET    = '_brikpanel_gs_spreadsheet_id';
 	const META_TAB            = '_brikpanel_gs_tab';
+	// Status we last pushed to Sheets — used by the reverse pull to detect
+	// whether a divergence between the sheet and Woo originated in the sheet
+	// (sheet != last_pushed) or is just a stale row awaiting our update_rows
+	// catch-up (sheet == last_pushed but != woo).
+	const META_LAST_PUSHED_STATUS = '_brikpanel_gs_last_pushed_status';
 
 	const OPT_ENABLED         = 'brikpanel_gs_orders_enabled';
 	const OPT_REALTIME        = 'brikpanel_gs_orders_realtime';
@@ -49,7 +55,16 @@ class Brikpanel_Sheets_Order_Sync {
 	const OPT_BULK_STATUSES   = 'brikpanel_gs_orders_bulk_statuses';
 	const OPT_LAST_SYNC       = 'brikpanel_gs_orders_last_sync';
 
+	// Two-way pull (Sheets → Woo). Only status is writable. See class docblock
+	// in class-brikpanel-sheets-products-sync.php for why we limit writable
+	// fields to one per entity instead of opening price/customer/etc.
+	const OPT_PULL_ENABLED    = 'brikpanel_gs_orders_pull_enabled';
+	const OPT_PULL_INTERVAL   = 'brikpanel_gs_orders_pull_interval'; // 2|5|15 (minutes)
+	const OPT_LAST_PULL       = 'brikpanel_gs_orders_last_pull';
+
 	const BATCH_SIZE          = 250;
+	const PULL_LOCK           = 'brikpanel_gs_orders_pull_lock';
+	const PULL_LOCK_TTL       = 300;
 
 	public function __construct() {
 		// WC hooks — only attach when sync is enabled + connected.
@@ -102,6 +117,25 @@ class Brikpanel_Sheets_Order_Sync {
 		return array_values( array_unique( array_map( 'sanitize_key', $opt ) ) );
 	}
 
+	public static function pull_enabled() {
+		return get_option( self::OPT_PULL_ENABLED, 'no' ) === 'yes';
+	}
+
+	/**
+	 * Pull cadence in seconds. Same offered values as products: 2 / 5 / 15
+	 * minutes. Clamped so a stray option write can't schedule a sub-minute or
+	 * multi-hour cadence the user never picked.
+	 */
+	public static function pull_interval_seconds() {
+		$raw = (string) get_option( self::OPT_PULL_INTERVAL, '5' );
+		switch ( $raw ) {
+			case '2':  return 2 * MINUTE_IN_SECONDS;
+			case '15': return 15 * MINUTE_IN_SECONDS;
+			case '5':
+			default:   return 5 * MINUTE_IN_SECONDS;
+		}
+	}
+
 	// =========================================================================
 	// Hook attachment
 	// =========================================================================
@@ -139,6 +173,11 @@ class Brikpanel_Sheets_Order_Sync {
 			[ $this, 'handle_update_rows' ],
 			[ 'label' => __( 'Sheets — update changed-status order rows', 'brikpanel' ) ]
 		);
+		Brikpanel_Cron::register_handler(
+			self::HOOK_PULL,
+			[ $this, 'handle_pull' ],
+			[ 'label' => __( 'Sheets — pull order status changes from Google Sheets', 'brikpanel' ) ]
+		);
 
 		// Schedule recurring bulk export if user picked an interval.
 		$interval = self::bulk_interval_seconds();
@@ -146,6 +185,13 @@ class Brikpanel_Sheets_Order_Sync {
 			Brikpanel_Cron::schedule_recurring( self::HOOK_BULK_FLUSH, $interval, [] );
 		} else {
 			Brikpanel_Cron::cancel( self::HOOK_BULK_FLUSH );
+		}
+
+		// Schedule pull only when flow + pull half are both enabled.
+		if ( self::is_enabled() && self::pull_enabled() ) {
+			Brikpanel_Cron::schedule_recurring( self::HOOK_PULL, self::pull_interval_seconds(), [] );
+		} else {
+			Brikpanel_Cron::cancel( self::HOOK_PULL );
 		}
 	}
 
@@ -283,7 +329,206 @@ class Brikpanel_Sheets_Order_Sync {
 					throw $e; // surface to AS so retry kicks in
 				}
 			}
+			// Record what we just pushed so the reverse pull can distinguish
+			// "sheet edit happened" from "sheet still shows stale value waiting
+			// for us to update_rows". Update timestamp too so the conflict
+			// guard knows the sheet is now in sync with this Woo state.
+			$order->update_meta_data( self::META_LAST_PUSHED_STATUS, (string) $order->get_status() );
+			$order->update_meta_data( self::META_SYNCED_AT, current_time( 'mysql', true ) );
+			$order->save();
 		}
+	}
+
+	// =========================================================================
+	// Reverse direction: PULL (Sheets → Woo) — status writeback only
+	// =========================================================================
+
+	/**
+	 * Poll the Orders tab, look for status cells that the merchant edited in
+	 * Sheets, and apply each change to Woo via $order->update_status().
+	 *
+	 * Conflict rule (last-write-wins):
+	 *   - If Woo's _date_modified is newer than our last push for that order,
+	 *     Woo wins. Re-push the row so the sheet catches up and ignore the
+	 *     pending Sheets edit (it was clobbered by a Woo-side change).
+	 *   - Otherwise, if the sheet's status differs from BOTH our snapshot AND
+	 *     the current Woo status, apply the Sheets value.
+	 *
+	 * Only the `order_status` column is read back — every other column on the
+	 * Orders tab is display-only. Edits to those cells are silently
+	 * overwritten on the next push pass.
+	 *
+	 * @param array $args (unused)
+	 * @return array{checked:int, applied:int, conflicts:int}
+	 */
+	public function handle_pull( $args = [] ) {
+		$empty = [ 'checked' => 0, 'applied' => 0, 'conflicts' => 0 ];
+		if ( ! self::is_enabled() || ! self::pull_enabled() ) {
+			return $empty;
+		}
+		if ( ! Brikpanel_Sheets_Tokens::is_connected() ) {
+			return $empty;
+		}
+		$config = self::resolve_active_target();
+		if ( ! $config ) {
+			return $empty;
+		}
+
+		// Reuse a transient lock to keep two pull jobs from colliding (manual
+		// + scheduled, or two AS workers picking up the same recurring action
+		// after a worker restart).
+		if ( get_transient( self::PULL_LOCK ) ) {
+			return $empty;
+		}
+		set_transient( self::PULL_LOCK, time(), self::PULL_LOCK_TTL );
+
+		try {
+			return $this->pull_locked( $config, $empty );
+		} finally {
+			delete_transient( self::PULL_LOCK );
+		}
+	}
+
+	private function pull_locked( array $config, array $empty ) {
+		$columns = Brikpanel_Sheets_Mapping::get_columns( 'orders' );
+		$col_map = Brikpanel_Sheets_Mapping::column_index_map( $columns );
+
+		if ( ! isset( $col_map['order_id'] ) || ! isset( $col_map['order_status'] ) ) {
+			// Without these two columns the pull has nothing to key on.
+			// Quietly skip — the user may have deliberately removed
+			// order_status from their mapping (though order_id is mandatory).
+			return $empty;
+		}
+		$pid_col    = (int) $col_map['order_id'];
+		$status_col = (int) $col_map['order_status'];
+
+		$client = new Brikpanel_Sheets_Client();
+		$range  = Brikpanel_Sheets_Client::a1_quote_tab( $config['tab'] )
+			. '!A2:' . self::col_letter( count( $columns ) );
+
+		try {
+			$rows = $client->values_get( $config['spreadsheet_id'], $range, 'FORMATTED_VALUE' );
+		} catch ( Brikpanel_Sheets_Exception $e ) {
+			Brikpanel_Sheets_Logger::log( 'orders', 'pull values_get failed: ' . $e->getMessage(), $e->http_code );
+			throw $e;
+		}
+
+		$checked    = 0;
+		$applied    = 0;
+		$conflicts  = 0;
+		$seen_order = [];
+
+		$valid_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : [];
+		// wc_get_order_statuses returns keys with "wc-" prefix and labels as
+		// values. We need a quick lookup that accepts both "processing" and
+		// "wc-processing", and that maps a translated label back to the key
+		// (merchants may have edited the sheet in a localised admin).
+		$status_lookup = [];
+		foreach ( $valid_statuses as $wc_key => $label ) {
+			$bare = preg_replace( '/^wc-/', '', (string) $wc_key );
+			$status_lookup[ strtolower( $bare ) ]       = $bare;
+			$status_lookup[ strtolower( (string) $wc_key ) ] = $bare;
+			$status_lookup[ strtolower( (string) $label ) ]  = $bare;
+		}
+
+		foreach ( $rows as $row ) {
+			$order_id = isset( $row[ $pid_col ] ) ? (int) $row[ $pid_col ] : 0;
+			if ( $order_id <= 0 ) { continue; }
+			// One order = many rows (one per line item); only act on the
+			// first occurrence — the status column repeats across the rest
+			// and processing them again would just no-op or double-apply on
+			// a freshly-changed status. First-row-wins matches what the
+			// merchant sees when they scroll down the sheet.
+			if ( isset( $seen_order[ $order_id ] ) ) { continue; }
+			$seen_order[ $order_id ] = true;
+
+			$sheet_status_raw = isset( $row[ $status_col ] ) ? (string) $row[ $status_col ] : '';
+			$sheet_status     = trim( $sheet_status_raw );
+			if ( $sheet_status === '' ) { continue; }
+
+			// Normalise: accept "Processing", "wc-processing", "processing".
+			$key = strtolower( $sheet_status );
+			if ( isset( $status_lookup[ $key ] ) ) {
+				$sheet_status = $status_lookup[ $key ];
+			} else {
+				// Unknown status — log once and skip (avoid spamming the log
+				// on every poll for the same bad value, the user will see
+				// the row in the sheet still showing their bad text).
+				Brikpanel_Sheets_Logger::log( 'orders', 'Pull skipped order ' . $order_id . ': unknown status "' . $sheet_status_raw . '"' );
+				continue;
+			}
+
+			$order = wc_get_order( $order_id );
+			if ( ! $order ) { continue; }
+
+			$checked++;
+
+			$current_status = (string) $order->get_status();
+			if ( $current_status === $sheet_status ) {
+				continue; // already in sync
+			}
+
+			$last_pushed = (string) $order->get_meta( self::META_LAST_PUSHED_STATUS );
+			if ( $last_pushed === '' ) {
+				// Order was pushed before this version of the plugin (no
+				// snapshot). Fall back to "treat any divergence as a Sheets
+				// edit IF the sheet value isn't equal to the current Woo
+				// value" — already handled by the != check above. Continue.
+			} elseif ( $sheet_status === $last_pushed ) {
+				// Sheet still shows what we last pushed; this is a Woo-side
+				// change that update_rows hasn't caught up to. Don't apply.
+				continue;
+			}
+
+			// Conflict guard: did Woo modify after our last push?
+			// META_SYNCED_AT is stored as current_time('mysql', true) which is
+			// already UTC; using get_gmt_from_date() would re-convert and shift
+			// by the site's timezone offset, giving false "Woo modified hours
+			// after push" conflicts on every poll. Parse as UTC directly.
+			$last_push_mysql = (string) $order->get_meta( self::META_SYNCED_AT );
+			$last_push_ts    = $last_push_mysql !== '' ? (int) strtotime( $last_push_mysql . ' UTC' ) : 0;
+			$woo_modified    = $order->get_date_modified();
+			$woo_modified_ts = $woo_modified ? (int) $woo_modified->getTimestamp() : 0;
+
+			// Allow a small grace window — our own META_SYNCED_AT update and
+			// the order's _date_modified can land in different seconds during
+			// a flush, giving false-positive conflicts on freshly-pushed
+			// orders. 10s is enough to absorb that without letting real
+			// concurrent edits slip past.
+			if ( $last_push_ts > 0 && $woo_modified_ts > ( $last_push_ts + 10 ) ) {
+				$conflicts++;
+				Brikpanel_Sheets_Logger::log( 'orders', 'Pull conflict for order ' . $order_id . ' — Woo modified after last push; re-pushing row.' );
+				// Re-push this row so the sheet catches up to Woo.
+				Brikpanel_Cron::enqueue_async( self::HOOK_UPDATE_ROWS, [ 'order_ids' => [ $order_id ] ] );
+				continue;
+			}
+
+			// Apply. update_status() fires woocommerce_order_status_changed
+			// which (a) triggers WC native side-effects (stock decrement,
+			// email, etc.) and (b) calls our on_status_changed handler →
+			// which queues HOOK_UPDATE_ROWS → which would race with the pull
+			// trying to update the same row. To break that loop, set
+			// META_LAST_PUSHED_STATUS to the NEW value first; the update_rows
+			// pass that fires immediately after will see "already pushed
+			// this status" and no-op on the sheet (but still update meta to
+			// keep timestamps fresh).
+			$order->update_meta_data( self::META_LAST_PUSHED_STATUS, $sheet_status );
+			$order->update_meta_data( self::META_SYNCED_AT, current_time( 'mysql', true ) );
+			$order->save_meta_data();
+
+			$note = __( 'Status changed via Google Sheets sync.', 'brikpanel' );
+			$order->update_status( $sheet_status, $note );
+			$applied++;
+		}
+
+		update_option( self::OPT_LAST_PULL, [
+			'ts'        => time(),
+			'checked'   => $checked,
+			'applied'   => $applied,
+			'conflicts' => $conflicts,
+		], false );
+
+		return [ 'checked' => $checked, 'applied' => $applied, 'conflicts' => $conflicts ];
 	}
 
 	// =========================================================================
@@ -351,10 +596,13 @@ class Brikpanel_Sheets_Order_Sync {
 		$columns = Brikpanel_Sheets_Mapping::get_columns( 'orders' );
 		$client  = new Brikpanel_Sheets_Client();
 
-		// Ensure target tab exists, write header on first creation.
+		// Ensure target tab exists, write header on first creation, attach a
+		// dropdown to the order_status column so merchants can pick a valid
+		// status from a list (and Sheets rejects free-text typos).
 		try {
-			$headers = Brikpanel_Sheets_Mapping::headers_for( 'orders', $columns );
-			$client->ensure_tab( $config['spreadsheet_id'], $config['tab'], $headers );
+			$headers     = Brikpanel_Sheets_Mapping::headers_for( 'orders', $columns );
+			$validations = self::build_dropdown_validations( $columns );
+			$client->ensure_tab( $config['spreadsheet_id'], $config['tab'], $headers, $validations );
 		} catch ( Brikpanel_Sheets_Exception $e ) {
 			Brikpanel_Sheets_Logger::log( 'orders', 'ensure_tab failed: ' . $e->getMessage(), $e->http_code );
 			throw $e;
@@ -409,6 +657,25 @@ class Brikpanel_Sheets_Order_Sync {
 			throw $e;
 		}
 
+		// values:append with INSERT_ROWS strips data-validation rules from
+		// the freshly inserted rows. Reapply our order_status dropdown so
+		// every appended row has it available. Best-effort: log and continue
+		// on failure since the row data has already landed successfully.
+		$validations_for_reapply = self::build_dropdown_validations( $columns );
+		if ( ! empty( $validations_for_reapply ) ) {
+			try {
+				$sheet_id_for_reapply = null;
+				foreach ( $client->list_sheets( $config['spreadsheet_id'] ) as $sid => $name ) {
+					if ( strcasecmp( $name, $config['tab'] ) === 0 ) { $sheet_id_for_reapply = (int) $sid; break; }
+				}
+				if ( $sheet_id_for_reapply !== null ) {
+					$client->apply_data_validation( $config['spreadsheet_id'], $sheet_id_for_reapply, $validations_for_reapply );
+				}
+			} catch ( \Throwable $e ) {
+				Brikpanel_Sheets_Logger::log( 'orders', 'Validation reapply failed: ' . $e->getMessage() );
+			}
+		}
+
 		// Parse updates.updatedRange — "Tab!A12:F19" — to get the starting row
 		// number; assume the rows were inserted in our submitted order.
 		$start_row = $this->extract_start_row( $resp );
@@ -430,6 +697,7 @@ class Brikpanel_Sheets_Order_Sync {
 			$order->update_meta_data( self::META_ROW_MAP, $row_map );
 			$order->update_meta_data( self::META_SPREADSHEET, $config['spreadsheet_id'] );
 			$order->update_meta_data( self::META_TAB, $config['tab'] );
+			$order->update_meta_data( self::META_LAST_PUSHED_STATUS, (string) $order->get_status() );
 			$order->save();
 		}
 
@@ -612,6 +880,39 @@ class Brikpanel_Sheets_Order_Sync {
 	 */
 	public static function trigger_manual_sync() {
 		Brikpanel_Cron::enqueue_async( self::HOOK_BULK_FLUSH, [], [ 'unique' => true ] );
+	}
+
+	/**
+	 * Build the validation rules passed to ensure_tab so the order_status
+	 * column gets a dropdown of all WooCommerce-known statuses (default WC
+	 * statuses + anything custom plugins added via wc_register_order_status).
+	 *
+	 * Returns [] when order_status is not in the user's mapping, so the
+	 * mapping UI can still hide the column without us trying to validate a
+	 * column that does not exist.
+	 *
+	 * @param string[] $columns Active column selection in display order.
+	 * @return array Validation entries for Brikpanel_Sheets_Client::ensure_tab.
+	 */
+	public static function build_dropdown_validations( array $columns ) {
+		$col_map = Brikpanel_Sheets_Mapping::column_index_map( $columns );
+		if ( ! isset( $col_map['order_status'] ) || ! function_exists( 'wc_get_order_statuses' ) ) {
+			return [];
+		}
+		$keys = [];
+		foreach ( wc_get_order_statuses() as $wc_key => $_label ) {
+			// wc_get_order_statuses keys are prefixed "wc-"; WC's get_status()
+			// returns the bare key, and that is what we write to the sheet on
+			// push and read back on pull. The dropdown should match.
+			$keys[] = preg_replace( '/^wc-/', '', (string) $wc_key );
+		}
+		return [
+			[
+				'column_index' => (int) $col_map['order_status'],
+				'values'       => $keys,
+				'strict'       => true,
+			],
+		];
 	}
 
 	// =========================================================================

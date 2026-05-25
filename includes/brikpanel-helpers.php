@@ -293,6 +293,63 @@ function brikpanel_bootstrap_acf_post_metaboxes( $post, $post_type = 'product' )
 }
 
 /**
+ * Resolve the ACF field group metabox IDs whose Location Rules match the
+ * given product (or the generic `product` post type when no product id is
+ * available, e.g. on the Add New screen). ACF field groups encode their
+ * own target context via Location Rules, so once an admin has configured
+ * a group for products their intent is unambiguous — the user shouldn't
+ * also have to add it manually to the BrikPanel metabox multiselect.
+ * This helper returns the matching IDs so the editor + enqueue paths can
+ * fold them into the rendered + asset list automatically.
+ *
+ * ACF's own metabox id pattern is `acf-{group_key}` (see
+ * ACF_Form_Post::add_meta_boxes()). The helper returns the same pattern
+ * so callers can merge it directly into $selected_metaboxes.
+ *
+ * Site owners can disable auto-inclusion via the
+ * `brikpanel_pe_acf_auto` option (set to 'no') or via the
+ * `brikpanel_pe_auto_include_acf` filter (return false).
+ *
+ * @param int    $product_id The product id, or 0 for new products.
+ * @param string $post_type  The post type whose ACF groups should resolve. Default 'product'.
+ * @return string[] Array of metabox IDs (e.g. ['acf-group_my_specs']) or empty array.
+ */
+function brikpanel_resolve_auto_acf_metabox_ids( $product_id = 0, $post_type = 'product' ) {
+    if ( ! function_exists( 'acf_get_field_groups' ) ) {
+        return array();
+    }
+    if ( 'yes' !== get_option( 'brikpanel_pe_acf_auto', 'yes' ) ) {
+        return array();
+    }
+    if ( ! apply_filters( 'brikpanel_pe_auto_include_acf', true, (int) $product_id, $post_type ) ) {
+        return array();
+    }
+
+    try {
+        $args = array( 'post_type' => $post_type );
+        if ( $product_id ) {
+            $args['post_id'] = (int) $product_id;
+        }
+        $groups = acf_get_field_groups( $args );
+    } catch ( \Throwable $e ) {
+        return array();
+    }
+
+    if ( empty( $groups ) || ! is_array( $groups ) ) {
+        return array();
+    }
+
+    $ids = array();
+    foreach ( $groups as $group ) {
+        if ( empty( $group['key'] ) ) {
+            continue;
+        }
+        $ids[] = 'acf-' . $group['key'];
+    }
+    return $ids;
+}
+
+/**
  * Enqueue ACF's input + uploader assets on a page that is not the native
  * post edit screen. ACF's `admin_enqueue_scripts` callback runs at
  * priority 20; BrikPanel's product-editor enqueue runs at priority 99,

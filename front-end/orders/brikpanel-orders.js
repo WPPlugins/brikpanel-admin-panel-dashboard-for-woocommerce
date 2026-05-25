@@ -23,7 +23,7 @@ function brikpanelOrderTableFilters() {
 	brikpanelFilterCustomDropdown('date', 'date', '#filter-by-date', '[selected="selected"]:not([value="0"])');
 
 	// Order Tags by 99w
-	brikpanelFilterCustomDropdown('order-tags-99w', 'order tag', 'select[name="wcot_order_tags_filter"]', '[selected=""]:not([value=""])');
+	brikpanelFilterCustomDropdown('order-tags-99w', (_ordersI18n.filter_order_tag || 'order tag'), 'select[name="wcot_order_tags_filter"]', '[selected=""]:not([value=""])');
 
 	// Customer filter
 	brikpanelFilterSelect2SubmitEvent('.wc-customer-search');

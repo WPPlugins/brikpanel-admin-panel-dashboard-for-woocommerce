@@ -290,7 +290,9 @@
 
 /* Base reset — force BrikPanel font + color on ALL content */
 .brikpanel-pe-metabox-content,.brikpanel-pe-wc-fields-content{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif!important;font-size:.875rem;line-height:1.5;color:var(--pe-text)}
-.brikpanel-pe-metabox-content *,.brikpanel-pe-wc-fields-content *{font-family:inherit!important;box-sizing:border-box}
+.brikpanel-pe-metabox-content *,.brikpanel-pe-wc-fields-content *{box-sizing:border-box}
+.brikpanel-pe-metabox-content *:not(.dashicons):not([class*="dashicons-"]):not(.mce-ico):not([class*="mce-i-"]):not(.acf-accordion-icon):not(.acf-icon-picker-list-icon),.brikpanel-pe-wc-fields-content *:not(.dashicons):not([class*="dashicons-"]):not(.mce-ico):not([class*="mce-i-"]):not(.acf-accordion-icon):not(.acf-icon-picker-list-icon){font-family:inherit!important}
+.brikpanel-pe-metabox-content .dashicons,.brikpanel-pe-metabox-content [class*="dashicons-"],.brikpanel-pe-metabox-content .acf-accordion-icon,.brikpanel-pe-metabox-content .acf-icon-picker-list-icon,.brikpanel-pe-wc-fields-content .dashicons,.brikpanel-pe-wc-fields-content [class*="dashicons-"],.brikpanel-pe-wc-fields-content .acf-accordion-icon,.brikpanel-pe-wc-fields-content .acf-icon-picker-list-icon{font-family:dashicons!important}
 
 /* ALL text inputs, textareas, selects — full override with !important */
 .brikpanel-pe-metabox-content input[type="text"],.brikpanel-pe-metabox-content input[type="number"],.brikpanel-pe-metabox-content input[type="url"],.brikpanel-pe-metabox-content input[type="email"],.brikpanel-pe-metabox-content input[type="search"],.brikpanel-pe-metabox-content input[type="tel"],.brikpanel-pe-metabox-content textarea,.brikpanel-pe-metabox-content select,
@@ -301,6 +303,9 @@
 
 /* ALL labels */
 .brikpanel-pe-metabox-content label,.brikpanel-pe-wc-fields-content label{display:block!important;float:none!important;width:auto!important;font-size:.8125rem!important;font-weight:600!important;color:var(--pe-text)!important;margin:0 0 .375rem!important;padding:0!important;line-height:1.5!important}
+/* Restore plugin-owned hidden labels (ACF icon picker accessibility labels,
+   etc.) — our blanket label rule above otherwise unhides them. */
+.brikpanel-pe-metabox-content .acf-icon-picker-list-icon label,.brikpanel-pe-wc-fields-content .acf-icon-picker-list-icon label,.brikpanel-pe-metabox-content .screen-reader-text,.brikpanel-pe-wc-fields-content .screen-reader-text{display:none!important;clip:rect(1px,1px,1px,1px);position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important}
 /* Inline labels for checkboxes/radios */
 .brikpanel-pe-metabox-content label input[type="checkbox"],.brikpanel-pe-metabox-content label input[type="radio"],.brikpanel-pe-wc-fields-content label input[type="checkbox"],.brikpanel-pe-wc-fields-content label input[type="radio"]{width:auto!important;height:auto!important;margin:0 .375rem 0 0!important;padding:0!important;border:revert!important;border-radius:revert!important}
 .brikpanel-pe-metabox-content label:has(input[type="checkbox"]),.brikpanel-pe-metabox-content label:has(input[type="radio"]),.brikpanel-pe-wc-fields-content label:has(input[type="checkbox"]),.brikpanel-pe-wc-fields-content label:has(input[type="radio"]){display:inline-flex!important;align-items:center!important;font-weight:400!important;cursor:pointer}
@@ -334,9 +339,15 @@
 .brikpanel-pe-wc-fields-content .form-field input.short,.brikpanel-pe-wc-fields-content .form-field input.long{width:100%!important}
 .brikpanel-pe-wc-fields-content .woocommerce_options_panel{padding:0!important}
 
-/* Buttons inside metaboxes */
-.brikpanel-pe-metabox-content button,.brikpanel-pe-metabox-content .button,.brikpanel-pe-metabox-content input[type="button"],.brikpanel-pe-metabox-content input[type="submit"],.brikpanel-pe-wc-fields-content button,.brikpanel-pe-wc-fields-content .button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:.375rem!important;padding:.5rem 1rem!important;font-size:.8125rem!important;font-weight:550!important;border:none!important;border-radius:var(--pe-radius-sm)!important;cursor:pointer!important;background:var(--pe-card)!important;color:var(--pe-text)!important;box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05)!important;transition:background .15s ease!important;height:auto!important;line-height:1.3!important}
-.brikpanel-pe-metabox-content button:hover,.brikpanel-pe-metabox-content .button:hover,.brikpanel-pe-wc-fields-content button:hover,.brikpanel-pe-wc-fields-content .button:hover{background:#f7f7f7!important}
+/* Buttons inside metaboxes. Excludes:
+   - .wp-color-result (wpColorPicker writes the selected hex into the
+     element's inline background-color)
+   - .acf-icon-picker-list-icon (icon-grid items render the chosen icon as
+     the cell's background-image)
+   - .tabs button / .nav-tab (third-party panel tabs use their own active
+     state; our flat-button look erases the active highlight). */
+.brikpanel-pe-metabox-content button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab),.brikpanel-pe-metabox-content .button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab),.brikpanel-pe-metabox-content input[type="button"],.brikpanel-pe-metabox-content input[type="submit"],.brikpanel-pe-wc-fields-content button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab),.brikpanel-pe-wc-fields-content .button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab){display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:.375rem!important;padding:.5rem 1rem!important;font-size:.8125rem!important;font-weight:550!important;border:none!important;border-radius:var(--pe-radius-sm)!important;cursor:pointer!important;background:var(--pe-card)!important;color:var(--pe-text)!important;box-shadow:inset 0 0 0 1px var(--pe-border),0 1px 0 rgba(0,0,0,.05)!important;transition:background .15s ease!important;height:auto!important;line-height:1.3!important}
+.brikpanel-pe-metabox-content button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab):hover,.brikpanel-pe-metabox-content .button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab):hover,.brikpanel-pe-wc-fields-content button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab):hover,.brikpanel-pe-wc-fields-content .button:not(.wp-color-result):not(.acf-icon-picker-list-icon):not(.nav-tab):hover{background:#f7f7f7!important}
 
 /* Tab-like navigation (WPCode etc.) */
 .brikpanel-pe-metabox-content ul[class*="tabs"],.brikpanel-pe-metabox-content .wpcode-admin-tabs{display:flex!important;flex-wrap:wrap!important;gap:2px!important;list-style:none!important;margin:0 0 .75rem!important;padding:.25rem!important;background:#f7f7f7!important;border-radius:var(--pe-radius-sm)!important;border:1px solid var(--pe-border)!important}
@@ -538,6 +549,65 @@
 .brikpanel-pe-wc-fields-content .select2-container--default .select2-selection--single .select2-selection__arrow{height:100%!important;top:0!important;right:.25rem!important}
 .brikpanel-pe-metabox-content .select2-container--default .select2-selection--multiple,
 .brikpanel-pe-wc-fields-content .select2-container--default .select2-selection--multiple{min-height:40px!important;border:1px solid var(--pe-input-border)!important;border-radius:var(--pe-radius-sm)!important;padding:.25rem .375rem!important}
+
+/* ---- ACF field-type polish ---- */
+/* Range: slider + companion number input in one row (ACF's intended layout
+   our blanket `input[type=number] { width:100% }` rule otherwise breaks). */
+.brikpanel-pe-metabox-content .acf-range-wrap,.brikpanel-pe-wc-fields-content .acf-range-wrap{display:flex!important;align-items:center;gap:.75rem}
+.brikpanel-pe-metabox-content .acf-range-wrap input[type="range"],.brikpanel-pe-wc-fields-content .acf-range-wrap input[type="range"]{flex:1 1 auto;width:auto!important;max-width:none!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important}
+.brikpanel-pe-metabox-content .acf-range-wrap input[type="number"],.brikpanel-pe-wc-fields-content .acf-range-wrap input[type="number"]{flex:0 0 5.5rem;width:5.5rem!important;max-width:5.5rem!important;text-align:center}
+/* True/False switch — full styling lives in the dedicated section above
+   (".acf-switch — rebuild as the BrikPanel toggle"), no overrides needed
+   here. */
+/* Button group — flat segmented control */
+.brikpanel-pe-metabox-content .acf-button-group,.brikpanel-pe-wc-fields-content .acf-button-group{display:inline-flex!important;border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);overflow:hidden;background:#fff}
+.brikpanel-pe-metabox-content .acf-button-group label,.brikpanel-pe-wc-fields-content .acf-button-group label{display:inline-flex!important;align-items:center;padding:.5rem .9rem!important;margin:0!important;font-weight:550!important;font-size:.8125rem!important;color:var(--pe-text)!important;background:#fff;cursor:pointer;border-right:1px solid var(--pe-border);border-radius:0!important;transition:background .12s ease}
+.brikpanel-pe-metabox-content .acf-button-group label:last-child,.brikpanel-pe-wc-fields-content .acf-button-group label:last-child{border-right:0}
+.brikpanel-pe-metabox-content .acf-button-group label:hover,.brikpanel-pe-wc-fields-content .acf-button-group label:hover{background:#f7f7f7}
+.brikpanel-pe-metabox-content .acf-button-group label.selected,.brikpanel-pe-wc-fields-content .acf-button-group label.selected{background:var(--pe-primary);color:#fff!important}
+.brikpanel-pe-metabox-content .acf-button-group input,.brikpanel-pe-wc-fields-content .acf-button-group input{position:absolute;opacity:0;pointer-events:none}
+/* Image / File / Link fields: ACF renders a callout-style wrapper — keep it
+   visible against BrikPanel's white card by adding the brand border + radius. */
+.brikpanel-pe-metabox-content .acf-image-uploader,.brikpanel-pe-metabox-content .acf-file-uploader,.brikpanel-pe-wc-fields-content .acf-image-uploader,.brikpanel-pe-wc-fields-content .acf-file-uploader{border:1px dashed var(--pe-border);border-radius:var(--pe-radius-sm);padding:.5rem .75rem;background:#fafafa}
+.brikpanel-pe-metabox-content .acf-image-uploader.has-value,.brikpanel-pe-metabox-content .acf-file-uploader.has-value,.brikpanel-pe-wc-fields-content .acf-image-uploader.has-value,.brikpanel-pe-wc-fields-content .acf-file-uploader.has-value{border-style:solid;background:#fff}
+/* WYSIWYG: keep TinyMCE chrome inside BrikPanel's input border */
+.brikpanel-pe-metabox-content .acf-editor-wrap,.brikpanel-pe-wc-fields-content .acf-editor-wrap{border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);overflow:hidden;background:#fff}
+.brikpanel-pe-metabox-content .acf-editor-wrap .wp-editor-container,.brikpanel-pe-wc-fields-content .acf-editor-wrap .wp-editor-container{border:none!important}
+.brikpanel-pe-metabox-content .wp-editor-tabs,.brikpanel-pe-wc-fields-content .wp-editor-tabs{padding:0 .5rem;display:flex;gap:.25rem;align-items:flex-end;background:transparent}
+.brikpanel-pe-metabox-content .wp-editor-tabs .wp-switch-editor,.brikpanel-pe-wc-fields-content .wp-editor-tabs .wp-switch-editor{font-size:.75rem!important;font-weight:550!important;padding:.375rem .75rem!important;border:1px solid var(--pe-border)!important;border-bottom:none!important;background:#fff!important;color:var(--pe-text-secondary)!important;border-radius:var(--pe-radius-sm) var(--pe-radius-sm) 0 0!important;margin:0 .125rem 0 0!important;cursor:pointer}
+/* Color picker — pull the chip + button into one row */
+.brikpanel-pe-metabox-content .acf-color-picker,.brikpanel-pe-wc-fields-content .acf-color-picker{display:flex;align-items:center;gap:.5rem}
+.brikpanel-pe-metabox-content .acf-color-picker .wp-picker-container,.brikpanel-pe-wc-fields-content .acf-color-picker .wp-picker-container{display:inline-flex;align-items:center;gap:.5rem}
+/* wp-color-result chip: wpColorPicker writes the selected color into the
+   element's inline background-color, so we must NOT override `background`
+   here. We restyle borders / padding only. */
+.brikpanel-pe-metabox-content .acf-color-picker .wp-color-result,.brikpanel-pe-wc-fields-content .acf-color-picker .wp-color-result{margin:0!important;padding:.4rem .8rem .4rem 2.25rem!important;border:1px solid var(--pe-input-border)!important;border-radius:var(--pe-radius-sm)!important;color:#fff!important;height:auto!important;line-height:1.2!important;box-shadow:none!important;min-height:38px;text-shadow:0 1px 1px rgba(0,0,0,.2)}
+.brikpanel-pe-metabox-content .acf-color-picker .wp-color-result:after,.brikpanel-pe-wc-fields-content .acf-color-picker .wp-color-result:after{background:transparent!important;border-color:rgba(255,255,255,.5)!important}
+.brikpanel-pe-metabox-content .acf-color-picker .wp-color-result-text,.brikpanel-pe-wc-fields-content .acf-color-picker .wp-color-result-text{background:transparent!important;color:inherit!important;border:none!important;padding:0!important;line-height:1.2!important;text-shadow:inherit}
+/* Date / Time picker — show a calendar/clock affordance inside the input. */
+.brikpanel-pe-metabox-content .acf-input-wrap.acf-date-picker input,.brikpanel-pe-metabox-content .acf-input-wrap.acf-date-time-picker input,.brikpanel-pe-metabox-content .acf-input-wrap.acf-time-picker input,.brikpanel-pe-wc-fields-content .acf-input-wrap.acf-date-picker input,.brikpanel-pe-wc-fields-content .acf-input-wrap.acf-date-time-picker input,.brikpanel-pe-wc-fields-content .acf-input-wrap.acf-time-picker input{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23616161' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>")!important;background-repeat:no-repeat!important;background-position:right .75rem center!important;background-size:16px 16px!important;padding-right:2.25rem!important;cursor:pointer}
+.brikpanel-pe-metabox-content .acf-input-wrap.acf-time-picker input,.brikpanel-pe-wc-fields-content .acf-input-wrap.acf-time-picker input{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23616161' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>")!important}
+/* ACF Tabs — pill bar, match BrikPanel chips */
+.brikpanel-pe-metabox-content .acf-tab-wrap,.brikpanel-pe-wc-fields-content .acf-tab-wrap{background:#fafafa;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);padding:.25rem;margin:0 0 .75rem}
+.brikpanel-pe-metabox-content .acf-tab-wrap .acf-tab-group,.brikpanel-pe-wc-fields-content .acf-tab-wrap .acf-tab-group{display:flex;gap:.25rem;margin:0;padding:0;list-style:none;border:none}
+.brikpanel-pe-metabox-content .acf-tab-wrap .acf-tab-button,.brikpanel-pe-wc-fields-content .acf-tab-wrap .acf-tab-button{display:inline-flex;align-items:center;padding:.4rem .8rem;border-radius:.375rem;font-weight:550;font-size:.8125rem;color:var(--pe-text-secondary);background:transparent;text-decoration:none;border:1px solid transparent;line-height:1.2;cursor:pointer;transition:background .12s ease,color .12s ease}
+.brikpanel-pe-metabox-content .acf-tab-wrap li.active .acf-tab-button,.brikpanel-pe-wc-fields-content .acf-tab-wrap li.active .acf-tab-button{background:#fff;color:var(--pe-text);border-color:var(--pe-border);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.brikpanel-pe-metabox-content .acf-tab-wrap li:not(.active) .acf-tab-button:hover,.brikpanel-pe-wc-fields-content .acf-tab-wrap li:not(.active) .acf-tab-button:hover{background:rgba(0,0,0,.04);color:var(--pe-text)}
+/* Accordion: clickable row with caret */
+.brikpanel-pe-metabox-content .acf-field-accordion>.acf-label label,.brikpanel-pe-wc-fields-content .acf-field-accordion>.acf-label label{display:flex!important;align-items:center;justify-content:space-between;width:100%!important;cursor:pointer;padding:.625rem .75rem!important;margin:0!important;background:#fafafa;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);font-size:.8125rem!important;font-weight:600!important}
+.brikpanel-pe-metabox-content .acf-field-accordion>.acf-label .acf-accordion-icon,.brikpanel-pe-wc-fields-content .acf-field-accordion>.acf-label .acf-accordion-icon{margin-left:auto}
+/* Group field: lift sub-fields with a subtle inner border */
+.brikpanel-pe-metabox-content .acf-field-group>.acf-input,.brikpanel-pe-wc-fields-content .acf-field-group>.acf-input{border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);padding:.75rem;background:#fafafa}
+.brikpanel-pe-metabox-content .acf-field-group .acf-fields>.acf-field,.brikpanel-pe-wc-fields-content .acf-field-group .acf-fields>.acf-field{background:#fff;padding:.625rem .75rem!important;border-radius:var(--pe-radius-sm);border:1px solid var(--pe-border);margin:0 0 .5rem!important}
+/* Message field — friendly alert tile */
+.brikpanel-pe-metabox-content .acf-field-message .acf-input,.brikpanel-pe-wc-fields-content .acf-field-message .acf-input{background:#f7f7f7;border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);padding:.625rem .75rem;color:var(--pe-text-secondary);font-size:.8125rem}
+/* Relationship field — frame the dual lists */
+.brikpanel-pe-metabox-content .acf-relationship,.brikpanel-pe-wc-fields-content .acf-relationship{border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);overflow:hidden}
+.brikpanel-pe-metabox-content .acf-relationship .filters,.brikpanel-pe-wc-fields-content .acf-relationship .filters{background:#fafafa;border-bottom:1px solid var(--pe-border);padding:.5rem!important;gap:.5rem;display:flex}
+.brikpanel-pe-metabox-content .acf-relationship .filters .filter,.brikpanel-pe-wc-fields-content .acf-relationship .filters .filter{flex:1}
+/* Repeater/flexible-content (Pro) baseline — keep table aesthetic */
+.brikpanel-pe-metabox-content .acf-repeater,.brikpanel-pe-metabox-content .acf-flexible-content,.brikpanel-pe-wc-fields-content .acf-repeater,.brikpanel-pe-wc-fields-content .acf-flexible-content{border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);overflow:hidden;background:#fff}
+.brikpanel-pe-metabox-content .acf-repeater .acf-table>thead>tr>th,.brikpanel-pe-wc-fields-content .acf-repeater .acf-table>thead>tr>th{background:#f7f7f7;border-bottom:1px solid var(--pe-border);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.02em;color:var(--pe-text-secondary)}
 
 /* Variation table stock status select */
 .brikpanel-pe-var-table .var-stock-status{width:100%;min-width:90px;padding:.375rem .5rem;font-size:.8125rem;border:1px solid var(--pe-border);border-radius:4px;outline:none;cursor:pointer;background:var(--pe-card);transition:border-color .15s ease,box-shadow .15s ease;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .5rem center}

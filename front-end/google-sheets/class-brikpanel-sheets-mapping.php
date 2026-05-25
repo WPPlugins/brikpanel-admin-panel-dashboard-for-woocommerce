@@ -23,6 +23,7 @@ class Brikpanel_Sheets_Mapping {
 
 	const OPT_ORDERS    = 'brikpanel_gs_columns_orders';
 	const OPT_CUSTOMERS = 'brikpanel_gs_columns_customers';
+	const OPT_PRODUCTS  = 'brikpanel_gs_columns_products';
 
 	/**
 	 * Catalogue of available columns + their human label, keyed by flow.
@@ -84,6 +85,27 @@ class Brikpanel_Sheets_Mapping {
 				'line_subtotal'        => [ 'label' => __( 'Line subtotal',        'brikpanel' ), 'group' => 'item' ],
 				'line_tax'             => [ 'label' => __( 'Line tax',             'brikpanel' ), 'group' => 'item' ],
 				'line_total'           => [ 'label' => __( 'Line total',           'brikpanel' ), 'default' => true, 'group' => 'item' ],
+			],
+
+			'products' => [
+				// Identification (mandatory: product ID is the join key for the
+				// reverse-direction stock writeback).
+				'product_id'    => [ 'label' => __( 'Product ID',     'brikpanel' ), 'mandatory' => true, 'default' => true ],
+				'parent_id'     => [ 'label' => __( 'Parent ID',      'brikpanel' ), 'default' => true ],
+				'type'          => [ 'label' => __( 'Type',           'brikpanel' ), 'default' => true ],
+				'sku'           => [ 'label' => __( 'SKU',            'brikpanel' ), 'default' => true ],
+				'name'          => [ 'label' => __( 'Name',           'brikpanel' ), 'default' => true ],
+				'variation_attributes' => [ 'label' => __( 'Variation attributes', 'brikpanel' ), 'default' => true ],
+				'price'         => [ 'label' => __( 'Price',          'brikpanel' ), 'default' => true ],
+				'regular_price' => [ 'label' => __( 'Regular price',  'brikpanel' ), 'default' => true ],
+				'sale_price'    => [ 'label' => __( 'Sale price',     'brikpanel' ), 'default' => true ],
+				// Stock is the only writable column on the reverse direction.
+				// Header is marked with a trailing arrow in headers_for() so the
+				// merchant sees at a glance which column edits flow back to Woo.
+				'stock'         => [ 'label' => __( 'Stock',          'brikpanel' ), 'default' => true, 'writable' => true ],
+				'stock_status'  => [ 'label' => __( 'Stock status',   'brikpanel' ), 'default' => true, 'writable' => true ],
+				'status'        => [ 'label' => __( 'Status',         'brikpanel' ), 'default' => true ],
+				'permalink'     => [ 'label' => __( 'Permalink',      'brikpanel' ) ],
 			],
 
 			'customers' => [
@@ -236,7 +258,38 @@ class Brikpanel_Sheets_Mapping {
 		switch ( $flow ) {
 			case 'orders':    return self::OPT_ORDERS;
 			case 'customers': return self::OPT_CUSTOMERS;
+			case 'products':  return self::OPT_PRODUCTS;
 		}
 		return '';
+	}
+
+	/**
+	 * Indexed list of column-key → 0-based column position for the given
+	 * column selection. Used by the reverse-direction pull to find a specific
+	 * cell (e.g. "stock") inside an arbitrary user-customised column order.
+	 *
+	 * @param string[] $columns
+	 * @return array<string, int>
+	 */
+	public static function column_index_map( array $columns ) {
+		$out = [];
+		foreach ( $columns as $i => $key ) {
+			$out[ (string) $key ] = (int) $i;
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a given column key is editable from Sheets (i.e. an edit to it
+	 * is read back during the pull pass). Used by the row hash / writable
+	 * filter; all other columns are display-only.
+	 *
+	 * @param string $flow
+	 * @param string $column_key
+	 * @return bool
+	 */
+	public static function is_writable( $flow, $column_key ) {
+		$cat = self::available_columns_for( $flow );
+		return ! empty( $cat[ $column_key ]['writable'] );
 	}
 }

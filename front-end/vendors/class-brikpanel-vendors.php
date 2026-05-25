@@ -301,6 +301,7 @@ class Brikpanel_Vendors {
 				edit:             <?php echo wp_json_encode( __( 'Edit', 'brikpanel' ) ); ?>,
 				delete:           <?php echo wp_json_encode( __( 'Delete', 'brikpanel' ) ); ?>,
 				ship:             <?php echo wp_json_encode( __( 'Shipping', 'brikpanel' ) ); ?>,
+				default_shipping: <?php echo wp_json_encode( __( 'Default shipping:', 'brikpanel' ) ); ?>,
 			}
 		};
 		</script>
@@ -569,6 +570,8 @@ class Brikpanel_Vendors {
 				faster:          <?php echo wp_json_encode( __( 'faster', 'brikpanel' ) ); ?>,
 				no_pos:          <?php echo wp_json_encode( __( 'No stock orders yet for this vendor.', 'brikpanel' ) ); ?>,
 				no_products:     <?php echo wp_json_encode( __( 'No products are sourced from this vendor yet.', 'brikpanel' ) ); ?>,
+				default_no_pos:  <?php echo wp_json_encode( __( 'default — no received POs yet', 'brikpanel' ) ); ?>,
+				open_value:      <?php echo wp_json_encode( _x( 'open value', 'sub-label under "open purchase orders" stat — total monetary value of open POs', 'brikpanel' ) ); ?>,
 			}
 		};
 		</script>

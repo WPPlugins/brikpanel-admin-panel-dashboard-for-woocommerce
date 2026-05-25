@@ -186,7 +186,7 @@
 						opt.value = acc.id;
 						opt.textContent = (acc.name || acc.id) +
 							(acc.currency ? ' (' + acc.currency + ')' : '') +
-							(acc.is_manager ? ' — Manager' : '');
+							(acc.is_manager ? ' — ' + BP.i18n.manager_suffix : '');
 					} else {
 						opt.value = acc.id || ('act_' + (acc.account_id || ''));
 						opt.textContent = (acc.name || acc.id) +
@@ -351,7 +351,9 @@
 						var pct = Math.min(100, Math.round((completed / Math.max(1, total)) * 100));
 						$back.querySelector('.bp-ads-backfill-fill').style.width = pct + '%';
 						$back.querySelector('.bp-ads-backfill-label').textContent =
-							'Loading history… ' + completed + ' of ' + total + ' 90-day chunks done';
+							(BP.i18n.backfill_progress || 'Loading history… %1$d of %2$d 90-day chunks done')
+								.replace('%1$d', completed)
+								.replace('%2$d', total);
 					} else if ($back) {
 						$back.remove();
 					}

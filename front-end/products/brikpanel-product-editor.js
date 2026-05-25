@@ -55,7 +55,7 @@
                     $chips.append(
                         '<span class="brikpanel-pe-linked-chip" data-i="' + i + '">' +
                             esc(item.text) +
-                            '<button type="button" class="brikpanel-pe-linked-remove" aria-label="Remove">&times;</button>' +
+                            '<button type="button" class="brikpanel-pe-linked-remove" aria-label="' + esc(PE.i18n && PE.i18n.chip_remove ? PE.i18n.chip_remove : 'Remove') + '">&times;</button>' +
                         '</span>'
                     );
                 });
@@ -283,6 +283,7 @@
             var nowOn = !$btn.hasClass('is-on');
             $btn.toggleClass('is-on', nowOn);
             $btn.attr('aria-pressed', nowOn ? 'true' : 'false');
+            // i18n-ignore: data-label-on/off are __()-wrapped in PHP at brikpanel-product-editor.php:512-513; the English fallback only runs if the attribute is missing.
             var label = nowOn
                 ? ($btn.data('label-on')  || 'Featured')
                 : ($btn.data('label-off') || 'Mark as featured');

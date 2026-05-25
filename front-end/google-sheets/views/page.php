@@ -51,6 +51,7 @@ $order_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_stat
 		<div class="bp-gs-tabs" role="tablist">
 			<button type="button" class="bp-gs-tab is-active" data-tab="connection" role="tab"><?php esc_html_e( 'Connection', 'brikpanel' ); ?></button>
 			<button type="button" class="bp-gs-tab"           data-tab="orders"     role="tab"><?php esc_html_e( 'Orders',     'brikpanel' ); ?></button>
+			<button type="button" class="bp-gs-tab"           data-tab="products"   role="tab"><?php esc_html_e( 'Products',   'brikpanel' ); ?></button>
 			<button type="button" class="bp-gs-tab"           data-tab="reports"    role="tab"><?php esc_html_e( 'Reports',    'brikpanel' ); ?></button>
 			<button type="button" class="bp-gs-tab"           data-tab="customers"  role="tab"><?php esc_html_e( 'Customers',  'brikpanel' ); ?></button>
 		</div>
@@ -244,10 +245,38 @@ $order_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_stat
 							</div>
 						<?php endif; ?>
 
+						<div class="bp-gs-section-divider"></div>
+
+						<div class="bp-gs-field bp-gs-field-toggle">
+							<span class="bp-gs-label"><?php esc_html_e( 'Two-way sync: apply status changes from Sheets', 'brikpanel' ); ?></span>
+							<label class="bp-gs-toggle">
+								<input type="checkbox" name="pull_enabled" <?php checked( $config['orders_pull_enabled'], 'yes' ); ?>>
+								<span class="bp-gs-toggle-slider"></span>
+							</label>
+						</div>
+						<p class="bp-gs-help"><?php esc_html_e( 'When on, BrikPanel polls the Orders tab and writes any order_status edits back to WooCommerce. Only the Order status column is read back; other edits are display-only and get overwritten on the next push.', 'brikpanel' ); ?></p>
+
+						<div class="bp-gs-field">
+							<span class="bp-gs-label"><?php esc_html_e( 'Poll interval', 'brikpanel' ); ?></span>
+							<div class="bp-gs-radio-row">
+								<?php foreach ( [
+									'2'  => __( 'Every 2 minutes', 'brikpanel' ),
+									'5'  => __( 'Every 5 minutes', 'brikpanel' ),
+									'15' => __( 'Every 15 minutes', 'brikpanel' ),
+								] as $val => $label ) : ?>
+									<label class="bp-gs-radio">
+										<input type="radio" name="pull_interval" value="<?php echo esc_attr( $val ); ?>" <?php checked( $config['orders_pull_interval'], $val ); ?>>
+										<span><?php echo esc_html( $label ); ?></span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</div>
+
 						<div class="bp-gs-actions">
 							<button type="button" class="bp-gs-btn bp-gs-btn-primary" data-action="save"><?php esc_html_e( 'Save', 'brikpanel' ); ?></button>
 							<button type="button" class="bp-gs-btn bp-gs-btn-secondary" data-action="sync-now"><?php esc_html_e( 'Sync now', 'brikpanel' ); ?></button>
-							<button type="button" class="bp-gs-btn bp-gs-btn-link" data-action="reset-sync" title="<?php esc_attr_e( "Wipe the target tab in Google Sheets and re-push the full order history from scratch. Any manual edits in that tab will be lost.", 'brikpanel' ); ?>"><?php esc_html_e( 'Reset & re-push everything', 'brikpanel' ); ?></button>
+							<button type="button" class="bp-gs-btn bp-gs-btn-secondary" data-action="pull-now" title="<?php esc_attr_e( 'Read the Orders tab right now and apply any status changes back to WooCommerce.', 'brikpanel' ); ?>"><?php esc_html_e( 'Pull now', 'brikpanel' ); ?></button>
+							<button type="button" class="bp-gs-btn bp-gs-btn-link" data-action="reset-sync" data-reset-flow="orders" title="<?php esc_attr_e( "Wipe the target tab in Google Sheets and re-push the full order history from scratch. Any manual edits in that tab will be lost.", 'brikpanel' ); ?>"><?php esc_html_e( 'Reset & re-push everything', 'brikpanel' ); ?></button>
 						</div>
 					</form>
 				</div>
@@ -265,6 +294,82 @@ $order_statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_stat
 
 			<?php
 			Brikpanel_Sheets_Settings::render_activity_card( 'orders', $config['orders_last_sync'] );
+			?>
+		</div>
+
+		<!-- ============================================================== -->
+		<!-- PRODUCTS TAB                                                     -->
+		<!-- ============================================================== -->
+		<div class="bp-gs-tabpanel" data-panel="products">
+
+			<div class="bp-gs-card">
+				<div class="bp-gs-card-body">
+					<h2><?php esc_html_e( 'Product sync', 'brikpanel' ); ?></h2>
+					<p class="bp-gs-card-sub"><?php esc_html_e( 'Push WooCommerce products and variations to a tab so you can review stock at a glance. Variations get their own row. Edits to the Stock column flow back to WooCommerce.', 'brikpanel' ); ?></p>
+
+					<form class="bp-gs-form" data-flow="products">
+						<div class="bp-gs-field bp-gs-field-toggle">
+							<span class="bp-gs-label"><?php esc_html_e( 'Enable product sync', 'brikpanel' ); ?></span>
+							<label class="bp-gs-toggle">
+								<input type="checkbox" name="enabled" <?php checked( $config['products_enabled'], 'yes' ); ?>>
+								<span class="bp-gs-toggle-slider"></span>
+							</label>
+						</div>
+
+						<div class="bp-gs-field">
+							<label class="bp-gs-label" for="bp-gs-products-tab"><?php esc_html_e( 'Target tab name', 'brikpanel' ); ?></label>
+							<input type="text" id="bp-gs-products-tab" name="tab" class="bp-gs-input" value="<?php echo esc_attr( $config['products_tab'] ); ?>">
+						</div>
+
+						<div class="bp-gs-section-divider"></div>
+
+						<div class="bp-gs-field bp-gs-field-toggle">
+							<span class="bp-gs-label"><?php esc_html_e( 'Two-way sync: apply stock edits from Sheets', 'brikpanel' ); ?></span>
+							<label class="bp-gs-toggle">
+								<input type="checkbox" name="pull_enabled" <?php checked( $config['products_pull_enabled'], 'yes' ); ?>>
+								<span class="bp-gs-toggle-slider"></span>
+							</label>
+						</div>
+						<p class="bp-gs-help"><?php esc_html_e( 'When on, BrikPanel polls the Products tab and writes any Stock cell edits back to WooCommerce. Only the Stock column is read back; other edits (price, name, etc.) are display-only and get overwritten on the next push.', 'brikpanel' ); ?></p>
+
+						<div class="bp-gs-field">
+							<span class="bp-gs-label"><?php esc_html_e( 'Poll interval', 'brikpanel' ); ?></span>
+							<div class="bp-gs-radio-row">
+								<?php foreach ( [
+									'2'  => __( 'Every 2 minutes', 'brikpanel' ),
+									'5'  => __( 'Every 5 minutes', 'brikpanel' ),
+									'15' => __( 'Every 15 minutes', 'brikpanel' ),
+								] as $val => $label ) : ?>
+									<label class="bp-gs-radio">
+										<input type="radio" name="pull_interval" value="<?php echo esc_attr( $val ); ?>" <?php checked( $config['products_pull_interval'], $val ); ?>>
+										<span><?php echo esc_html( $label ); ?></span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</div>
+
+						<div class="bp-gs-actions">
+							<button type="button" class="bp-gs-btn bp-gs-btn-primary" data-action="save"><?php esc_html_e( 'Save', 'brikpanel' ); ?></button>
+							<button type="button" class="bp-gs-btn bp-gs-btn-secondary" data-action="sync-now"><?php esc_html_e( 'Sync now', 'brikpanel' ); ?></button>
+							<button type="button" class="bp-gs-btn bp-gs-btn-secondary" data-action="pull-now" title="<?php esc_attr_e( 'Read the Products tab right now and apply any Stock changes back to WooCommerce.', 'brikpanel' ); ?>"><?php esc_html_e( 'Pull now', 'brikpanel' ); ?></button>
+							<button type="button" class="bp-gs-btn bp-gs-btn-link" data-action="reset-sync" data-reset-flow="products" title="<?php esc_attr_e( 'Wipe the Products tab in Google Sheets and re-push every product from scratch. Any manual edits in that tab will be lost.', 'brikpanel' ); ?>"><?php esc_html_e( 'Reset & re-push everything', 'brikpanel' ); ?></button>
+						</div>
+					</form>
+				</div>
+			</div>
+
+			<div class="bp-gs-card">
+				<div class="bp-gs-card-body">
+					<h2><?php esc_html_e( 'Columns to export', 'brikpanel' ); ?></h2>
+					<p class="bp-gs-card-sub"><?php esc_html_e( 'Product ID is mandatory so rows can be de-duplicated. Stock is the only column that flows back to WooCommerce.', 'brikpanel' ); ?></p>
+					<?php
+					Brikpanel_Sheets_Settings::render_column_mapper( 'products', $config['columns_products'], $config['columns_products_catalogue'] );
+					?>
+				</div>
+			</div>
+
+			<?php
+			Brikpanel_Sheets_Settings::render_activity_card( 'products', $config['products_last_push'] );
 			?>
 		</div>
 

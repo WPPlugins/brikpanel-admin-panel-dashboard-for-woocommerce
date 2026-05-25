@@ -111,6 +111,7 @@ class Brikpanel_Sheets_Settings {
 		add_action( 'wp_ajax_brikpanel_gs_save_settings',        [ $this, 'ajax_save_settings' ] );
 		add_action( 'wp_ajax_brikpanel_gs_save_columns',         [ $this, 'ajax_save_columns' ] );
 		add_action( 'wp_ajax_brikpanel_gs_sync_now',             [ $this, 'ajax_sync_now' ] );
+		add_action( 'wp_ajax_brikpanel_gs_pull_now',             [ $this, 'ajax_pull_now' ] );
 		add_action( 'wp_ajax_brikpanel_gs_view_log',             [ $this, 'ajax_view_log' ] );
 		add_action( 'wp_ajax_brikpanel_gs_clear_log',            [ $this, 'ajax_clear_log' ] );
 		add_action( 'wp_ajax_brikpanel_gs_reset_sync',           [ $this, 'ajax_reset_sync' ] );
@@ -162,6 +163,16 @@ class Brikpanel_Sheets_Settings {
 			'orders_bulk_since' => (string) get_option( Brikpanel_Sheets_Order_Sync::OPT_BULK_SINCE, gmdate( 'Y-m-d', strtotime( '-90 days' ) ) ),
 			'orders_bulk_statuses' => Brikpanel_Sheets_Order_Sync::bulk_statuses(),
 			'orders_last_sync' => (array) get_option( Brikpanel_Sheets_Order_Sync::OPT_LAST_SYNC, [] ),
+			'orders_pull_enabled'  => get_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_ENABLED, 'no' ),
+			'orders_pull_interval' => (string) get_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_INTERVAL, '5' ),
+			'orders_last_pull'     => (array) get_option( Brikpanel_Sheets_Order_Sync::OPT_LAST_PULL, [] ),
+
+			'products_enabled'      => get_option( Brikpanel_Sheets_Products_Sync::OPT_ENABLED, 'no' ),
+			'products_tab'          => Brikpanel_Sheets_Products_Sync::tab_name(),
+			'products_pull_enabled' => get_option( Brikpanel_Sheets_Products_Sync::OPT_PULL_ENABLED, 'no' ),
+			'products_pull_interval'=> (string) get_option( Brikpanel_Sheets_Products_Sync::OPT_PULL_INTERVAL, '5' ),
+			'products_last_push'    => (array) get_option( Brikpanel_Sheets_Products_Sync::OPT_LAST_PUSH, [] ),
+			'products_last_pull'    => (array) get_option( Brikpanel_Sheets_Products_Sync::OPT_LAST_PULL, [] ),
 
 			'reports_enabled'  => get_option( Brikpanel_Sheets_Reports_Sync::OPT_ENABLED, 'no' ),
 			'reports_interval' => (string) get_option( Brikpanel_Sheets_Reports_Sync::OPT_INTERVAL, 'every_6h' ),
@@ -173,8 +184,10 @@ class Brikpanel_Sheets_Settings {
 
 			'columns_orders'    => Brikpanel_Sheets_Mapping::get_columns( 'orders' ),
 			'columns_customers' => Brikpanel_Sheets_Mapping::get_columns( 'customers' ),
+			'columns_products'  => Brikpanel_Sheets_Mapping::get_columns( 'products' ),
 			'columns_orders_catalogue'    => Brikpanel_Sheets_Mapping::available_columns_for( 'orders' ),
 			'columns_customers_catalogue' => Brikpanel_Sheets_Mapping::available_columns_for( 'customers' ),
+			'columns_products_catalogue'  => Brikpanel_Sheets_Mapping::available_columns_for( 'products' ),
 		];
 
 		$flash = [
@@ -244,6 +257,8 @@ class Brikpanel_Sheets_Settings {
 					'not_connected_label'=> __( 'Not connected', 'brikpanel' ),
 					/* translators: %d minutes until auto-refresh */
 					'expires_template'   => __( 'in %d min (auto-refreshed)', 'brikpanel' ),
+					'pulling'            => __( 'Pulling changes from Sheets…', 'brikpanel' ),
+					'reset_products_confirm' => __( "This will WIPE the current Products tab in Google Sheets and then re-push every product from scratch. Any rows you added manually to that tab will be lost. Continue?", 'brikpanel' ),
 				],
 			]
 		);
@@ -405,6 +420,7 @@ class Brikpanel_Sheets_Settings {
 			// Seed with the standard tabs the sync flows will use.
 			$resp = $client->create_spreadsheet( $title, [
 				Brikpanel_Sheets_Order_Sync::tab_name(),
+				Brikpanel_Sheets_Products_Sync::tab_name(),
 				Brikpanel_Sheets_Customers_Sync::tab_name(),
 				Brikpanel_Sheets_Reports_Sync::TAB_SUMMARY,
 				Brikpanel_Sheets_Reports_Sync::TAB_KPIS,
@@ -472,6 +488,50 @@ class Brikpanel_Sheets_Settings {
 	 *
 	 * @return bool true on success, false on failure.
 	 */
+	/**
+	 * Products-tab equivalent of clear_orders_target_tab(). Wipes the target
+	 * Products tab and rewrites the header row so the next push starts from
+	 * a clean slate.
+	 *
+	 * @return bool
+	 */
+	public static function clear_products_target_tab() {
+		$id = (string) get_option( 'brikpanel_gs_spreadsheet_id', '' );
+		if ( $id === '' || ! Brikpanel_Sheets_Tokens::is_connected() ) {
+			return false;
+		}
+		$tab = Brikpanel_Sheets_Products_Sync::tab_name();
+		try {
+			$client      = new Brikpanel_Sheets_Client();
+			$columns     = Brikpanel_Sheets_Mapping::get_columns( 'products' );
+			$headers     = Brikpanel_Sheets_Mapping::headers_for( 'products', $columns );
+			$validations = Brikpanel_Sheets_Products_Sync::build_dropdown_validations( $columns );
+			$client->ensure_tab( $id, $tab, $headers, $validations );
+			$client->values_clear( $id, Brikpanel_Sheets_Client::a1_quote_tab( $tab ) );
+			$client->values_update(
+				$id,
+				Brikpanel_Sheets_Client::a1_quote_tab( $tab ) . '!A1',
+				[ $headers ],
+				'RAW'
+			);
+			// Re-apply dropdowns after the clear — values_clear strips them.
+			// Look up the sheetId fresh in case the tab was just created.
+			if ( ! empty( $validations ) ) {
+				$sheet_id = null;
+				foreach ( $client->list_sheets( $id ) as $sid => $name ) {
+					if ( strcasecmp( $name, $tab ) === 0 ) { $sheet_id = (int) $sid; break; }
+				}
+				if ( $sheet_id !== null ) {
+					$client->apply_data_validation( $id, $sheet_id, $validations );
+				}
+			}
+			return true;
+		} catch ( \Throwable $e ) {
+			Brikpanel_Sheets_Logger::log( 'products', 'Target tab clear failed during reset: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
 	public static function clear_orders_target_tab() {
 		$id = (string) get_option( 'brikpanel_gs_spreadsheet_id', '' );
 		if ( $id === '' ) {
@@ -482,10 +542,11 @@ class Brikpanel_Sheets_Settings {
 		}
 		$tab = Brikpanel_Sheets_Order_Sync::tab_name();
 		try {
-			$client  = new Brikpanel_Sheets_Client();
-			$columns = Brikpanel_Sheets_Mapping::get_columns( 'orders' );
-			$headers = Brikpanel_Sheets_Mapping::headers_for( 'orders', $columns );
-			$client->ensure_tab( $id, $tab, $headers );
+			$client      = new Brikpanel_Sheets_Client();
+			$columns     = Brikpanel_Sheets_Mapping::get_columns( 'orders' );
+			$headers     = Brikpanel_Sheets_Mapping::headers_for( 'orders', $columns );
+			$validations = Brikpanel_Sheets_Order_Sync::build_dropdown_validations( $columns );
+			$client->ensure_tab( $id, $tab, $headers, $validations );
 			$client->values_clear( $id, Brikpanel_Sheets_Client::a1_quote_tab( $tab ) );
 			$client->values_update(
 				$id,
@@ -493,6 +554,17 @@ class Brikpanel_Sheets_Settings {
 				[ $headers ],
 				'RAW'
 			);
+			// values_clear strips data-validation rules; reapply them so the
+			// merchant still sees the dropdown after the reset+re-push cycle.
+			if ( ! empty( $validations ) ) {
+				$sheet_id = null;
+				foreach ( $client->list_sheets( $id ) as $sid => $name ) {
+					if ( strcasecmp( $name, $tab ) === 0 ) { $sheet_id = (int) $sid; break; }
+				}
+				if ( $sheet_id !== null ) {
+					$client->apply_data_validation( $id, $sheet_id, $validations );
+				}
+			}
 			return true;
 		} catch ( \Throwable $e ) {
 			Brikpanel_Sheets_Logger::log( 'orders', 'Target tab clear failed during reset: ' . $e->getMessage() );
@@ -526,6 +598,7 @@ class Brikpanel_Sheets_Settings {
 			Brikpanel_Cron::cancel( Brikpanel_Sheets_Order_Sync::HOOK_REALTIME_FLUSH );
 			Brikpanel_Cron::cancel( Brikpanel_Sheets_Order_Sync::HOOK_BULK_FLUSH );
 			Brikpanel_Cron::cancel( Brikpanel_Sheets_Order_Sync::HOOK_UPDATE_ROWS );
+			Brikpanel_Cron::cancel( Brikpanel_Sheets_Order_Sync::HOOK_PULL );
 		}
 
 		$keys = [
@@ -533,6 +606,7 @@ class Brikpanel_Sheets_Settings {
 			Brikpanel_Sheets_Order_Sync::META_ROW_MAP,
 			Brikpanel_Sheets_Order_Sync::META_SPREADSHEET,
 			Brikpanel_Sheets_Order_Sync::META_TAB,
+			Brikpanel_Sheets_Order_Sync::META_LAST_PUSHED_STATUS,
 		];
 		$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
 
@@ -596,7 +670,26 @@ class Brikpanel_Sheets_Settings {
 				if ( ! empty( $statuses ) ) {
 					update_option( Brikpanel_Sheets_Order_Sync::OPT_BULK_STATUSES, $statuses, false );
 				}
+				update_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_ENABLED, $this->yes_no( $_POST['pull_enabled'] ?? '' ), false );
+				$pull_int = sanitize_key( $_POST['pull_interval'] ?? '5' );
+				if ( ! in_array( $pull_int, [ '2', '5', '15' ], true ) ) {
+					$pull_int = '5';
+				}
+				update_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_INTERVAL, $pull_int, false );
 				// Re-register handlers / recurring schedule on next cron tick.
+				do_action( 'brikpanel_cron_register' );
+				break;
+
+			case 'products':
+				update_option( Brikpanel_Sheets_Products_Sync::OPT_ENABLED, $this->yes_no( $_POST['enabled'] ?? '' ), false );
+				$tab = sanitize_text_field( wp_unslash( $_POST['tab'] ?? '' ) );
+				update_option( Brikpanel_Sheets_Products_Sync::OPT_TAB_NAME, $tab !== '' ? $tab : 'Products', false );
+				update_option( Brikpanel_Sheets_Products_Sync::OPT_PULL_ENABLED, $this->yes_no( $_POST['pull_enabled'] ?? '' ), false );
+				$pull_int = sanitize_key( $_POST['pull_interval'] ?? '5' );
+				if ( ! in_array( $pull_int, [ '2', '5', '15' ], true ) ) {
+					$pull_int = '5';
+				}
+				update_option( Brikpanel_Sheets_Products_Sync::OPT_PULL_INTERVAL, $pull_int, false );
 				do_action( 'brikpanel_cron_register' );
 				break;
 
@@ -636,7 +729,7 @@ class Brikpanel_Sheets_Settings {
 		$columns = isset( $_POST['columns'] ) ? (array) wp_unslash( $_POST['columns'] ) : [];
 		$columns = array_values( array_filter( array_map( 'sanitize_key', $columns ) ) );
 
-		if ( ! in_array( $flow, [ 'orders', 'customers' ], true ) ) {
+		if ( ! in_array( $flow, [ 'orders', 'customers', 'products' ], true ) ) {
 			wp_send_json_error( [ 'message' => __( 'Unknown flow.', 'brikpanel' ) ], 400 );
 		}
 		Brikpanel_Sheets_Mapping::set_columns( $flow, $columns );
@@ -659,6 +752,7 @@ class Brikpanel_Sheets_Settings {
 		}
 		$flow_enabled = [
 			'orders'    => Brikpanel_Sheets_Order_Sync::is_enabled(),
+			'products'  => Brikpanel_Sheets_Products_Sync::is_enabled(),
 			'reports'   => Brikpanel_Sheets_Reports_Sync::is_enabled(),
 			'customers' => Brikpanel_Sheets_Customers_Sync::is_enabled(),
 		];
@@ -717,6 +811,21 @@ class Brikpanel_Sheets_Settings {
 						$message .= ' ' . __( 'More running in background…', 'brikpanel' );
 					}
 					$last = (array) get_option( Brikpanel_Sheets_Order_Sync::OPT_LAST_SYNC, [] );
+					break;
+
+				case 'products':
+					$sync   = new Brikpanel_Sheets_Products_Sync();
+					$result = $sync->handle_push_bulk();
+					$message = sprintf(
+						/* translators: 1: appended count, 2: updated count */
+						__( 'Pushed %1$d new and updated %2$d existing product rows.', 'brikpanel' ),
+						(int) ( $result['appended'] ?? 0 ),
+						(int) ( $result['updated'] ?? 0 )
+					);
+					if ( ! empty( $result['more'] ) ) {
+						$message .= ' ' . __( 'More running in background…', 'brikpanel' );
+					}
+					$last = (array) get_option( Brikpanel_Sheets_Products_Sync::OPT_LAST_PUSH, [] );
 					break;
 
 				case 'reports':
@@ -779,6 +888,79 @@ class Brikpanel_Sheets_Settings {
 	// AJAX — error log
 	// =========================================================================
 
+	/**
+	 * Manual "Pull now" trigger for the reverse-direction (Sheets → Woo)
+	 * flows. Mirrors ajax_sync_now() but invokes the pull handler instead of
+	 * the push so the merchant can verify their sheet edits without waiting
+	 * for the next scheduled poll.
+	 */
+	public function ajax_pull_now() {
+		$this->check_auth();
+		$flow = isset( $_POST['flow'] ) ? sanitize_key( wp_unslash( $_POST['flow'] ) ) : '';
+
+		if ( ! Brikpanel_Sheets_Tokens::is_connected() ) {
+			wp_send_json_error( [ 'message' => __( 'Connect Google Sheets first.', 'brikpanel' ) ], 400 );
+		}
+		if ( (string) get_option( 'brikpanel_gs_spreadsheet_id', '' ) === '' ) {
+			wp_send_json_error( [ 'message' => __( 'Pick or create a target spreadsheet first.', 'brikpanel' ) ], 400 );
+		}
+
+		@set_time_limit( 90 );
+		$started = microtime( true );
+
+		try {
+			switch ( $flow ) {
+				case 'orders':
+					if ( ! Brikpanel_Sheets_Order_Sync::is_enabled() || ! Brikpanel_Sheets_Order_Sync::pull_enabled() ) {
+						wp_send_json_error( [ 'message' => __( 'Enable two-way sync for orders first, then click Save before clicking Pull now.', 'brikpanel' ) ], 400 );
+					}
+					$sync   = new Brikpanel_Sheets_Order_Sync();
+					$result = $sync->handle_pull();
+					$message = sprintf(
+						/* translators: 1: rows checked, 2: changes applied, 3: conflicts */
+						__( 'Checked %1$d order rows. Applied %2$d status changes from Sheets, %3$d conflicts skipped.', 'brikpanel' ),
+						(int) ( $result['checked'] ?? 0 ),
+						(int) ( $result['applied'] ?? 0 ),
+						(int) ( $result['conflicts'] ?? 0 )
+					);
+					break;
+
+				case 'products':
+					if ( ! Brikpanel_Sheets_Products_Sync::is_enabled() || ! Brikpanel_Sheets_Products_Sync::pull_enabled() ) {
+						wp_send_json_error( [ 'message' => __( 'Enable two-way sync for products first, then click Save before clicking Pull now.', 'brikpanel' ) ], 400 );
+					}
+					$sync   = new Brikpanel_Sheets_Products_Sync();
+					$result = $sync->handle_pull();
+					$message = sprintf(
+						/* translators: 1: rows checked, 2: stock changes applied, 3: conflicts */
+						__( 'Checked %1$d product rows. Applied %2$d stock changes from Sheets, %3$d conflicts skipped.', 'brikpanel' ),
+						(int) ( $result['checked'] ?? 0 ),
+						(int) ( $result['applied'] ?? 0 ),
+						(int) ( $result['conflicts'] ?? 0 )
+					);
+					break;
+
+				default:
+					wp_send_json_error( [ 'message' => __( 'Unknown flow.', 'brikpanel' ) ], 400 );
+			}
+		} catch ( Brikpanel_Sheets_Exception $e ) {
+			wp_send_json_error( [
+				'message'  => $e->getMessage(),
+				'http'     => $e->http_code,
+				'reason'   => $e->api_reason,
+			], 502 );
+		} catch ( \Throwable $e ) {
+			Brikpanel_Sheets_Logger::log( $flow, 'manual pull threw: ' . $e->getMessage() );
+			wp_send_json_error( [ 'message' => $e->getMessage() ], 500 );
+		}
+
+		wp_send_json_success( [
+			'message'          => $message,
+			'result'           => $result ?? [],
+			'duration_seconds' => round( microtime( true ) - $started, 2 ),
+		] );
+	}
+
 	public function ajax_view_log() {
 		$this->check_auth();
 		$flow = isset( $_POST['flow'] ) ? sanitize_key( wp_unslash( $_POST['flow'] ) ) : '';
@@ -826,8 +1008,17 @@ class Brikpanel_Sheets_Settings {
 	 */
 	public function ajax_reset_sync() {
 		$this->check_auth();
-		$tab_cleared = self::clear_orders_target_tab();
-		self::reset_sync_state();
+		$flow = isset( $_POST['flow'] ) ? sanitize_key( wp_unslash( $_POST['flow'] ) ) : 'orders';
+
+		if ( $flow === 'products' ) {
+			$tab_cleared = self::clear_products_target_tab();
+			Brikpanel_Sheets_Products_Sync::reset_sync_state();
+		} else {
+			// Default: orders (matches the original behaviour).
+			$tab_cleared = self::clear_orders_target_tab();
+			self::reset_sync_state();
+		}
+
 		wp_send_json_success( [
 			'message' => $tab_cleared
 				? __( 'Sync state cleared and target tab wiped. Click "Sync now" to repopulate it.', 'brikpanel' )

@@ -401,9 +401,9 @@
 				return '';
 			};
 			var pills = '<span class="bp-ca-rfm-pills">'
-				+ '<span class="bp-ca-rfm-pill' + pillClass( c.r_score ) + '" title="Recency">' + c.r_score + '</span>'
-				+ '<span class="bp-ca-rfm-pill' + pillClass( c.f_score ) + '" title="Frequency">' + c.f_score + '</span>'
-				+ '<span class="bp-ca-rfm-pill' + pillClass( c.m_score ) + '" title="Monetary">' + c.m_score + '</span>'
+				+ '<span class="bp-ca-rfm-pill' + pillClass( c.r_score ) + '" title="' + escapeHtml( i18n.rfm_recency || 'Recency' ) + '">' + c.r_score + '</span>'
+				+ '<span class="bp-ca-rfm-pill' + pillClass( c.f_score ) + '" title="' + escapeHtml( i18n.rfm_frequency || 'Frequency' ) + '">' + c.f_score + '</span>'
+				+ '<span class="bp-ca-rfm-pill' + pillClass( c.m_score ) + '" title="' + escapeHtml( i18n.rfm_monetary || 'Monetary' ) + '">' + c.m_score + '</span>'
 				+ '</span>';
 
 			var customerCell = '<div class="bp-ca-customer-cell">'
