@@ -91,6 +91,54 @@ add_action( 'updated_post_meta', 'brikpanel_bust_data_caches_on_cogs_meta', 10, 
 add_action( 'deleted_post_meta', 'brikpanel_bust_data_caches_on_cogs_meta', 10, 3 );
 
 /**
+ * Statuses that count as realised revenue for the three headline KPI cards
+ * (Total Sales, Orders, AOV). Defaults to processing + completed; merchants
+ * who take a lot of offline payments (cash, cheque, bank transfer) can add
+ * wc-on-hold via the brikpanel_kpi_statuses filter so those orders show up
+ * in the headline figures.
+ *
+ * The output is validated: must be a non-empty list of strings, each
+ * normalised to the wc- prefix WooCommerce uses internally. Invalid
+ * filter returns fall back to the default pair.
+ *
+ * @return string[]
+ */
+function brikpanel_kpi_revenue_statuses() {
+    $default = [ 'wc-processing', 'wc-completed' ];
+
+    /**
+     * Filter the order statuses included in the headline KPI cards
+     * (Total Sales, Orders, AOV).
+     *
+     * @param string[] $statuses Default ['wc-processing','wc-completed'].
+     */
+    $filtered = apply_filters( 'brikpanel_kpi_statuses', $default );
+
+    if ( ! is_array( $filtered ) || empty( $filtered ) ) {
+        return $default;
+    }
+
+    $normalised = [];
+    foreach ( $filtered as $status ) {
+        if ( ! is_string( $status ) ) {
+            continue;
+        }
+        $status = trim( $status );
+        if ( '' === $status ) {
+            continue;
+        }
+        if ( 0 !== strpos( $status, 'wc-' ) ) {
+            $status = 'wc-' . $status;
+        }
+        $normalised[] = $status;
+    }
+
+    $normalised = array_values( array_unique( $normalised ) );
+
+    return empty( $normalised ) ? $default : $normalised;
+}
+
+/**
  * Get all administrator user IDs (users with manage_options capability).
  * Cached in object cache for 5 minutes to avoid repeated DB queries.
  *

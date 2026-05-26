@@ -7,7 +7,7 @@
  * lives in the sibling classes — this file is wiring + view glue.
  *
  * @package BrikPanel
- * @since   3.1.0
+ * @since   3.1.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
