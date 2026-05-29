@@ -302,6 +302,94 @@ class Brikpanel_Ads_Store {
 		return $out;
 	}
 
+	/**
+	 * Month-by-month rollup for a single (platform, account) tuple. Powers the
+	 * "Imported spend data" panel on the settings page so the merchant can see
+	 * exactly what BrikPanel pulled. Newest month first.
+	 *
+	 * Grouped by currency as well so a (rare) mid-life account currency switch
+	 * stays visible instead of being silently summed.
+	 *
+	 * @param string $platform
+	 * @param string $account_id
+	 * @return array<int, array{month:string, currency:string, spend:float, impressions:int, clicks:int, days:int}>
+	 */
+	public static function monthly_breakdown( $platform, $account_id ) {
+		global $wpdb;
+		if ( ! self::is_valid_platform( $platform ) || $account_id === '' ) {
+			return [];
+		}
+		$table = self::table();
+		$rows  = $wpdb->get_results( $wpdb->prepare(
+			"SELECT DATE_FORMAT(date, '%%Y-%%m') AS month, spend_currency AS currency,
+				SUM(spend_amount) AS spend,
+				SUM(impressions) AS impressions,
+				SUM(clicks) AS clicks,
+				COUNT(*) AS days
+			FROM {$table}
+			WHERE platform = %s AND account_id = %s
+			GROUP BY month, spend_currency
+			ORDER BY month DESC",
+			$platform,
+			$account_id
+		), ARRAY_A );
+
+		$out = [];
+		foreach ( (array) $rows as $r ) {
+			$out[] = [
+				'month'       => (string) $r['month'],
+				'currency'    => (string) $r['currency'],
+				'spend'       => (float) $r['spend'],
+				'impressions' => (int) $r['impressions'],
+				'clicks'      => (int) $r['clicks'],
+				'days'        => (int) $r['days'],
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * All-time summary for a single (platform, account) tuple: date span, total
+	 * spend / impressions / clicks, day count, and the account currency. Returns
+	 * null when no rows exist yet (nothing pulled).
+	 *
+	 * @param string $platform
+	 * @param string $account_id
+	 * @return array{first_date:string, last_date:string, days:int, spend:float, impressions:int, clicks:int, currency:string}|null
+	 */
+	public static function account_summary( $platform, $account_id ) {
+		global $wpdb;
+		if ( ! self::is_valid_platform( $platform ) || $account_id === '' ) {
+			return null;
+		}
+		$table = self::table();
+		$r = $wpdb->get_row( $wpdb->prepare(
+			"SELECT MIN(date) AS first_date, MAX(date) AS last_date,
+				COUNT(*) AS days,
+				SUM(spend_amount) AS spend,
+				SUM(impressions) AS impressions,
+				SUM(clicks) AS clicks,
+				MAX(spend_currency) AS currency
+			FROM {$table}
+			WHERE platform = %s AND account_id = %s",
+			$platform,
+			$account_id
+		), ARRAY_A );
+
+		if ( ! is_array( $r ) || (int) $r['days'] === 0 ) {
+			return null;
+		}
+		return [
+			'first_date'  => (string) $r['first_date'],
+			'last_date'   => (string) $r['last_date'],
+			'days'        => (int) $r['days'],
+			'spend'       => (float) $r['spend'],
+			'impressions' => (int) $r['impressions'],
+			'clicks'      => (int) $r['clicks'],
+			'currency'    => (string) $r['currency'],
+		];
+	}
+
 	// =========================================================================
 	// Cache-busting
 	// =========================================================================

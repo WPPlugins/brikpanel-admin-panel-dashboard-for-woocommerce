@@ -118,6 +118,8 @@
 				return handleViewLog($btn);
 			case 'clear-log':
 				return handleClearLog($btn);
+			case 'refresh-insights':
+				return loadInsights($btn);
 		}
 	});
 
@@ -251,9 +253,11 @@
 				// Update last-sync line without a full page reload.
 				var $card = cardForButton($btn);
 				var $last = $card.querySelector('[data-role="last-sync"]');
-				if ($last) { $last.textContent = '0 ' + (BP.i18n.now || 'seconds') + ' ago'; }
+				if ($last) { $last.textContent = BP.i18n.just_now; }
 				// Trigger a status refresh so backfill bar can update too.
 				refreshStatus();
+				// New rows may have landed; refresh the imported-data panel.
+				loadInsights();
 			})
 			.catch(function (err) {
 				busy($btn, false);
@@ -324,6 +328,140 @@
 		});
 	}
 
+	// ---------- imported spend data (monthly breakdown) ----------
+	function fmtMoney(amount, currency) {
+		var n = Number(amount) || 0;
+		try {
+			return new Intl.NumberFormat(undefined, {
+				style: 'currency',
+				currency: currency || 'USD',
+				maximumFractionDigits: 2
+			}).format(n);
+		} catch (e) {
+			return (currency ? currency + ' ' : '') + n.toFixed(2);
+		}
+	}
+	function fmtNum(n) {
+		try { return new Intl.NumberFormat().format(Number(n) || 0); }
+		catch (e) { return String(Number(n) || 0); }
+	}
+	function fmtPct(n) {
+		return (Number(n) || 0).toFixed(2) + '%';
+	}
+	function fmtMonth(ym) {
+		var parts = String(ym).split('-');
+		if (parts.length !== 2) { return ym; }
+		var d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+		try {
+			return new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(d);
+		} catch (e) { return ym; }
+	}
+	function derive(spend, impr, clicks) {
+		return {
+			ctr: impr > 0 ? (clicks / impr * 100) : 0,
+			cpc: clicks > 0 ? (spend / clicks) : 0,
+			cpm: impr > 0 ? (spend / impr * 1000) : 0
+		};
+	}
+	function kpiCell(value, label) {
+		return '<div class="bp-ads-kpi">'
+			+ '<span class="bp-ads-kpi-v">' + escapeHtml(value) + '</span>'
+			+ '<span class="bp-ads-kpi-l">' + escapeHtml(label || '') + '</span>'
+			+ '</div>';
+	}
+
+	function renderPlatformInsight(platform, pd, i18n) {
+		var name = platform === 'google_ads'
+			? (BP.i18n.platform_google || '')
+			: (BP.i18n.platform_meta || '');
+		var cur = pd.currency || '';
+		var s = pd.summary;
+		var d = derive(s.spend, s.impressions, s.clicks);
+
+		var meta = (i18n.account || '').replace('%s', escapeHtml(pd.account_id))
+			+ ' · ' + escapeHtml(cur)
+			+ ' · ' + (i18n.span || '')
+				.replace('%1$s', escapeHtml(s.first_date))
+				.replace('%2$s', escapeHtml(s.last_date));
+
+		var kpis = [
+			kpiCell(fmtMoney(s.spend, cur), i18n.kpi_spend),
+			kpiCell(fmtNum(s.impressions), i18n.kpi_impr),
+			kpiCell(fmtNum(s.clicks), i18n.kpi_clicks),
+			kpiCell(fmtPct(d.ctr), i18n.kpi_ctr),
+			kpiCell(fmtMoney(d.cpc, cur), i18n.kpi_cpc),
+			kpiCell(fmtMoney(d.cpm, cur), i18n.kpi_cpm)
+		].join('');
+
+		var totalRow = '<tr class="bp-ads-table-total">'
+			+ '<td>' + escapeHtml(i18n.total_row || '') + '</td>'
+			+ '<td class="num">' + escapeHtml(fmtMoney(s.spend, cur)) + '</td>'
+			+ '<td class="num">' + escapeHtml(fmtNum(s.impressions)) + '</td>'
+			+ '<td class="num">' + escapeHtml(fmtNum(s.clicks)) + '</td>'
+			+ '<td class="num">' + escapeHtml(fmtPct(d.ctr)) + '</td>'
+			+ '<td class="num">' + escapeHtml(fmtMoney(d.cpc, cur)) + '</td>'
+			+ '</tr>';
+
+		var rows = pd.months.map(function (m) {
+			var md = derive(m.spend, m.impressions, m.clicks);
+			var rc = m.currency || cur;
+			return '<tr>'
+				+ '<td>' + escapeHtml(fmtMonth(m.month)) + '</td>'
+				+ '<td class="num">' + escapeHtml(fmtMoney(m.spend, rc)) + '</td>'
+				+ '<td class="num">' + escapeHtml(fmtNum(m.impressions)) + '</td>'
+				+ '<td class="num">' + escapeHtml(fmtNum(m.clicks)) + '</td>'
+				+ '<td class="num">' + escapeHtml(fmtPct(md.ctr)) + '</td>'
+				+ '<td class="num">' + escapeHtml(fmtMoney(md.cpc, rc)) + '</td>'
+				+ '</tr>';
+		}).join('');
+
+		return '<div class="bp-ads-insight">'
+			+ '<div class="bp-ads-insight-head">'
+			+   '<span class="bp-ads-insight-name">' + escapeHtml(name) + '</span>'
+			+   '<span class="bp-ads-insight-meta">' + meta + '</span>'
+			+ '</div>'
+			+ '<div class="bp-ads-kpi-strip">' + kpis + '</div>'
+			+ '<div class="bp-ads-table-wrap"><table class="bp-ads-table">'
+			+   '<thead><tr>'
+			+     '<th>' + escapeHtml(i18n.col_month || '') + '</th>'
+			+     '<th class="num">' + escapeHtml(i18n.col_spend || '') + '</th>'
+			+     '<th class="num">' + escapeHtml(i18n.col_impr || '') + '</th>'
+			+     '<th class="num">' + escapeHtml(i18n.col_clicks || '') + '</th>'
+			+     '<th class="num">' + escapeHtml(i18n.col_ctr || '') + '</th>'
+			+     '<th class="num">' + escapeHtml(i18n.col_cpc || '') + '</th>'
+			+   '</tr></thead>'
+			+   '<tbody>' + totalRow + rows + '</tbody>'
+			+ '</table></div>'
+			+ '</div>';
+	}
+
+	function loadInsights($btn) {
+		var $card = document.getElementById('bp-ads-insights');
+		var $body = document.getElementById('bp-ads-insights-body');
+		if (!$card || !$body) { return; }
+		var i18n = BP.i18n.insights || {};
+		if ($btn) { busy($btn, true); }
+		ajax('brikpanel_ads_spend_breakdown', {})
+			.then(function (data) {
+				var sections = [];
+				['google_ads', 'meta_ads'].forEach(function (p) {
+					var pd = data && data[p];
+					if (!pd || !pd.connected || !pd.summary || !pd.months || !pd.months.length) { return; }
+					sections.push(renderPlatformInsight(p, pd, i18n));
+				});
+				if (!sections.length) {
+					$card.hidden = true;
+				} else {
+					$body.innerHTML = sections.join('');
+					$card.hidden = false;
+				}
+				if ($btn) { busy($btn, false); }
+			})
+			.catch(function () {
+				if ($btn) { busy($btn, false); }
+			});
+	}
+
 	// ---------- background status polling (backfill progress) ----------
 	var pollTimer = null;
 	function refreshStatus() {
@@ -365,6 +503,8 @@
 	// Only poll when at least one card is connected (otherwise nothing to update).
 	var anyConnected = !!$root.querySelector('.bp-ads-card[data-connected="1"]');
 	if (anyConnected) {
+		// Populate the imported-data panel on first paint.
+		loadInsights();
 		pollTimer = setInterval(refreshStatus, 8000);
 		// Pause polling when the page is hidden to avoid pointless work.
 		document.addEventListener('visibilitychange', function () {

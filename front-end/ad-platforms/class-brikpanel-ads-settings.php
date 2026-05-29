@@ -29,6 +29,7 @@ class Brikpanel_Ads_Settings {
 		add_action( 'wp_ajax_brikpanel_ads_save_primary',        [ $this, 'ajax_save_primary' ] );
 		add_action( 'wp_ajax_brikpanel_ads_save_login_customer', [ $this, 'ajax_save_login_customer' ] );
 		add_action( 'wp_ajax_brikpanel_ads_sync_now',            [ $this, 'ajax_sync_now' ] );
+		add_action( 'wp_ajax_brikpanel_ads_spend_breakdown',     [ $this, 'ajax_spend_breakdown' ] );
 		add_action( 'wp_ajax_brikpanel_ads_view_log',            [ $this, 'ajax_view_log' ] );
 		add_action( 'wp_ajax_brikpanel_ads_clear_log',           [ $this, 'ajax_clear_log' ] );
 	}
@@ -149,6 +150,33 @@ class Brikpanel_Ads_Settings {
 					'manager_suffix'     => __( 'Manager', 'brikpanel' ),
 					/* translators: %1$d = chunks completed, %2$d = total chunks (each chunk is 90 days). */
 					'backfill_progress'  => __( 'Loading history… %1$d of %2$d 90-day chunks done', 'brikpanel' ),
+					'just_now'           => __( 'Just now', 'brikpanel' ),
+					'platform_google'    => __( 'Google Ads', 'brikpanel' ),
+					'platform_meta'      => __( 'Meta Ads', 'brikpanel' ),
+					'insights'           => [
+						'loading'      => __( 'Loading imported data…', 'brikpanel' ),
+						'empty'        => __( 'No spend data imported yet. It appears here once the first sync or backfill completes.', 'brikpanel' ),
+						'error'        => __( 'Could not load imported data.', 'brikpanel' ),
+						/* translators: %s = ad account ID */
+						'account'      => __( 'Account %s', 'brikpanel' ),
+						'span'         => __( '%1$s to %2$s', 'brikpanel' ),
+						/* translators: %s = number of days with data */
+						'days_with_data' => __( '%s days with spend', 'brikpanel' ),
+						'kpi_spend'    => __( 'Total spend', 'brikpanel' ),
+						'kpi_impr'     => __( 'Impressions', 'brikpanel' ),
+						'kpi_clicks'   => __( 'Clicks', 'brikpanel' ),
+						'kpi_ctr'      => __( 'Avg CTR', 'brikpanel' ),
+						'kpi_cpc'      => __( 'Avg CPC', 'brikpanel' ),
+						'kpi_cpm'      => __( 'Avg CPM', 'brikpanel' ),
+						'col_month'    => __( 'Month', 'brikpanel' ),
+						'col_spend'    => __( 'Spend', 'brikpanel' ),
+						'col_impr'     => __( 'Impressions', 'brikpanel' ),
+						'col_clicks'   => __( 'Clicks', 'brikpanel' ),
+						'col_ctr'      => __( 'CTR', 'brikpanel' ),
+						'col_cpc'      => __( 'CPC', 'brikpanel' ),
+						'col_days'     => __( 'Days', 'brikpanel' ),
+						'total_row'    => __( 'All time', 'brikpanel' ),
+					],
 				],
 			]
 		);
@@ -255,7 +283,7 @@ class Brikpanel_Ads_Settings {
 		// Trigger a backfill if this account has no rows yet.
 		if ( ! Brikpanel_Ads_Store::has_data( $platform, $account_id ) ) {
 			( new Brikpanel_Ads_Sync() )->schedule_backfill( $platform, $account_id );
-			$message = __( 'Account saved. Loading 3 years of history in the background — refresh the page in a few minutes to see it.', 'brikpanel' );
+			$message = __( 'Account saved. Loading 3 years of history in the background. Refresh the page in a few minutes to see it.', 'brikpanel' );
 		} else {
 			$message = __( 'Account saved.', 'brikpanel' );
 		}
@@ -305,6 +333,39 @@ class Brikpanel_Ads_Settings {
 			),
 			'result' => $result,
 		] );
+	}
+
+	// =========================================================================
+	// AJAX — imported spend data (monthly breakdown + summary per platform)
+	// =========================================================================
+
+	public function ajax_spend_breakdown() {
+		$this->check_auth();
+
+		$out = [];
+		foreach ( [ Brikpanel_Ads_Tokens::PLATFORM_GOOGLE, Brikpanel_Ads_Tokens::PLATFORM_META ] as $p ) {
+			$desc = Brikpanel_Ads_Tokens::describe( $p );
+			$account_id = (string) $desc['primary_account'];
+
+			if ( ! $desc['connected'] || $account_id === '' ) {
+				$out[ $p ] = [ 'connected' => false ];
+				continue;
+			}
+
+			$summary = Brikpanel_Ads_Store::account_summary( $p, $account_id );
+			$months  = Brikpanel_Ads_Store::monthly_breakdown( $p, $account_id );
+
+			$out[ $p ] = [
+				'connected'  => true,
+				'account_id' => $account_id,
+				'email'      => (string) $desc['email'],
+				'currency'   => $summary ? (string) $summary['currency'] : '',
+				'summary'    => $summary,   // null until the first row lands
+				'months'     => $months,
+			];
+		}
+
+		wp_send_json_success( $out );
 	}
 
 	// =========================================================================

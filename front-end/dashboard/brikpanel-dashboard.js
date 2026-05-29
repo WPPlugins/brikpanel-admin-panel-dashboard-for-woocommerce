@@ -347,7 +347,15 @@
             }
             cogsDelta.className = 'brikpanel-dash-card-delta brikpanel-dash-card-delta-static'
                 + (cogsWarn ? ' warn' : '');
-            setMissingCogsListFlag(cogsDelta, cogsList);
+            // Anchor the "!" to the card LABEL, not this delta line. The delta
+            // text ("cost missing on N items — profit overstated") already fills
+            // its line at common card widths, so an inline "!" there wraps onto
+            // its own row and grows only this card — breaking the four-card row
+            // alignment. The short "Cost of Goods" label always has room for it,
+            // mirroring the Net Profit card's estimate "!".
+            var cogsCard = cogsDelta.closest('.brikpanel-dash-card');
+            var cogsLabel = cogsCard ? cogsCard.querySelector('.brikpanel-dash-card-label') : null;
+            setMissingCogsListFlag(cogsLabel, cogsList);
         }
 
         // Expenses: share of revenue under the card; the composition itself
@@ -410,12 +418,14 @@
         flag.querySelector('.brikpanel-dash-flag-tip').textContent = msg;
     }
 
-    // Append a "!" next to the COGS warning whose tooltip lists the offending
-    // product names + their lost-cost revenue. Idempotent: any prior flag on
-    // the same host is replaced before re-rendering, so range toggles cannot
-    // double up the icon. Product names use textContent (untrusted user
-    // input); the per-row amount is the server's already-formatted wc_price()
-    // HTML so the currency symbol/decimal style matches the rest of the UI.
+    // Append a "!" next to the COGS card label whose tooltip lists the
+    // offending product names + their lost-cost revenue. `host` is the card
+    // label (kept short so the icon never wraps and grows the card).
+    // Idempotent: any prior flag on the same host is replaced before
+    // re-rendering, so range toggles cannot double up the icon. Product names
+    // use textContent (untrusted user input); the per-row amount is the
+    // server's already-formatted wc_price() HTML so the currency symbol/decimal
+    // style matches the rest of the UI.
     function setMissingCogsListFlag(host, products) {
         if (!host) return;
         var existing = host.querySelector('.brikpanel-dash-flag');

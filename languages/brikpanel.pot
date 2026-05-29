@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 3.0.9\n"
+"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 3.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/brikpanel\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-24T17:14:00+00:00\n"
+"POT-Creation-Date: 2026-05-29T05:54:25+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: brikpanel\n"
@@ -70,24 +70,24 @@ msgstr[1] ""
 msgid "Settings"
 msgstr ""
 
-#: front-end/ad-platforms/brikpanel-ad-platforms.php:198
+#: front-end/ad-platforms/brikpanel-ad-platforms.php:202
 msgid "Ad Platforms integration"
 msgstr ""
 
-#: front-end/ad-platforms/brikpanel-ad-platforms.php:201
-msgid "Pull daily ad spend from Google Ads and Meta Ads to calculate true ROAS and Net Profit on the dashboard. Currently in beta — turn it off below to hide the admin page and stop all background sync jobs. Your connections stay saved."
+#: front-end/ad-platforms/brikpanel-ad-platforms.php:205
+msgid "Pull daily ad spend from Google Ads and Meta Ads to calculate true ROAS and Net Profit on the dashboard. Currently in beta. Turn it off below to hide the admin page and stop all background sync jobs. Your connections stay saved."
 msgstr ""
 
-#: front-end/ad-platforms/brikpanel-ad-platforms.php:204
+#: front-end/ad-platforms/brikpanel-ad-platforms.php:208
 msgid "Enable Ad Platforms integration"
 msgstr ""
 
-#: front-end/ad-platforms/brikpanel-ad-platforms.php:207
+#: front-end/ad-platforms/brikpanel-ad-platforms.php:211
 msgid "When on, the Ad Platforms admin menu, daily sync, and dashboard ROAS / Net Profit cards are active. When off, the module is dormant: no menu item, no scheduled sync, no dashboard cards."
 msgstr ""
 
-#: front-end/ad-platforms/brikpanel-ad-platforms.php:250
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:49
+#: front-end/ad-platforms/brikpanel-ad-platforms.php:254
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:50
 #: front-end/ad-platforms/views/page.php:253
 #: front-end/dashboard/brikpanel-dashboard.php:371
 #: front-end/google-sheets/brikpanel-google-sheets.php:106
@@ -100,15 +100,23 @@ msgstr ""
 msgid "ROAS"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:203
+#: front-end/ad-platforms/class-brikpanel-ads-dashboard.php:281
+msgid "Revenue / Ad spend"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-dashboard.php:282
+msgid "Ad currency differs from store"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:216
 msgid "Google Ads connection was revoked for security. Please reconnect."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:213
+#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:226
 msgid "Not connected to Google Ads."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:264
+#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:277
 #: front-end/ad-platforms/class-brikpanel-ads-meta-client.php:258
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:135
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:249
@@ -117,7 +125,7 @@ msgstr ""
 msgid "The BrikPanel proxy returned an unverifiable response and was rejected."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:314
+#: front-end/ad-platforms/class-brikpanel-ads-google-client.php:329
 msgid "Request to Google Ads failed after retries."
 msgstr ""
 
@@ -135,7 +143,7 @@ msgstr ""
 
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:72
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:152
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:164
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:192
 #: front-end/brikcontrol/class-brikpanel-brikcontrol.php:488
 #: front-end/coupons/brikpanel-coupons.php:443
 #: front-end/coupons/brikpanel-coupons.php:650
@@ -187,14 +195,14 @@ msgstr ""
 
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:77
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:156
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:209
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:285
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:237
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:313
 msgid "Unknown platform."
 msgstr ""
 
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:84
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:218
-msgid "This connection is not available yet — it is pending platform approval."
+msgid "This connection is not available yet, it is pending platform approval."
 msgstr ""
 
 #: front-end/ad-platforms/class-brikpanel-ads-oauth.php:128
@@ -249,111 +257,211 @@ msgstr ""
 msgid "Meta Ads connected."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:46
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:53
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:63
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:47
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:54
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:64
 #: front-end/ad-platforms/views/page.php:252
 msgid "Ad Platforms"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:48
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:49
 #: front-end/ad-platforms/views/page.php:253
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:131
 #: front-end/google-sheets/views/page.php:31
 msgid "Beta feature"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:137
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:138
 msgid "Connecting…"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:138
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:139
 msgid "Disconnect this platform? Your synced spend data will be deleted."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:139
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:140
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:241
 msgid "Syncing…"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:140
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:141
 msgid "Sync queued. Refresh the page in a moment."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:141
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:142
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:243
 #: front-end/vendors/class-brikpanel-stock-orders.php:436
 msgid "Saved."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:142
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:143
 msgid "Loading accounts…"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:143
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:144
 msgid "No ad accounts found for this connection."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:144
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:145
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:251
 msgid "Something went wrong. Please try again."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:145
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:146
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:253
 msgid "No errors logged."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:146
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:147
 #: front-end/ad-platforms/views/page.php:98
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:256
 #: front-end/google-sheets/views/page.php:42
 msgid "Connected"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:147
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:148
 #: front-end/ad-platforms/views/page.php:99
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:257
 #: front-end/google-sheets/views/page.php:43
 msgid "Not connected"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:148
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:149
 #: front-end/ad-platforms/class-brikpanel-ads-sync.php:257
 msgid "Pick a primary account first."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:149
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:150
 msgid "Manager"
 msgstr ""
 
 #. translators: %1$d = chunks completed, %2$d = total chunks (each chunk is 90 days).
 #. translators: 1: completed, 2: total chunks (90 days each)
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:151
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:152
 #: front-end/ad-platforms/views/page.php:212
 #, php-format
 msgid "Loading history… %1$d of %2$d 90-day chunks done"
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:212
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:242
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:153
+msgid "Just now"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:154
+#: front-end/ad-platforms/views/page.php:267
+msgid "Google Ads"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:155
+#: front-end/ad-platforms/views/page.php:277
+msgid "Meta Ads"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:157
+msgid "Loading imported data…"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:158
+msgid "No spend data imported yet. It appears here once the first sync or backfill completes."
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:159
+msgid "Could not load imported data."
+msgstr ""
+
+#. translators: %s = ad account ID
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:161
+#, php-format
+msgid "Account %s"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:162
+#, php-format
+msgid "%1$s to %2$s"
+msgstr ""
+
+#. translators: %s = number of days with data
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:164
+#, php-format
+msgid "%s days with spend"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:165
+msgid "Total spend"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:166
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:173
+msgid "Impressions"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:167
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:174
+msgid "Clicks"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:168
+msgid "Avg CTR"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:169
+msgid "Avg CPC"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:170
+msgid "Avg CPM"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:171
+#: includes/brikpanel-store-summary.php:970
+#: includes/brikpanel-store-summary.php:2010
+#: includes/brikpanel-store-summary.php:2018
+#: includes/brikpanel-store-summary.php:2130
+#: includes/brikpanel-store-summary.php:2413
+msgid "Month"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:172
+msgid "Spend"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:175
+msgid "CTR"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:176
+msgid "CPC"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:177
+msgid "Days"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:178
+#: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:199
+#: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:259
+msgid "All time"
+msgstr ""
+
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:240
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:270
 msgid "Connect this platform first."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:239
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:267
 msgid "Pick an account before saving."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:258
-msgid "Account saved. Loading 3 years of history in the background — refresh the page in a few minutes to see it."
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:286
+msgid "Account saved. Loading 3 years of history in the background. Refresh the page in a few minutes to see it."
 msgstr ""
 
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:260
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:288
 msgid "Account saved."
 msgstr ""
 
 #. translators: 1: row count, 2: day count
-#: front-end/ad-platforms/class-brikpanel-ads-settings.php:302
+#: front-end/ad-platforms/class-brikpanel-ads-settings.php:330
 #, php-format
 msgid "Synced %1$d row(s) across %2$d day(s)."
 msgstr ""
@@ -383,7 +491,7 @@ msgid "Pending Google approval"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:42
-msgid "Google Ads needs to approve our API access before this connection can go live. It will be enabled automatically once approved — no action is needed from you."
+msgid "Google Ads needs to approve our API access before this connection can go live. It will be enabled automatically once approved. No action is needed from you."
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:43
@@ -396,7 +504,7 @@ msgid "Pending Meta approval"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:46
-msgid "Meta needs to review our app before this connection can go live. It will be enabled automatically once approved — no action is needed from you."
+msgid "Meta needs to review our app before this connection can go live. It will be enabled automatically once approved. No action is needed from you."
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:47
@@ -409,7 +517,7 @@ msgid "Coming soon"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:111
-msgid "BrikPanel will request read-only access to your Google Ads accounts. We only pull total daily spend, impressions and clicks — no campaign management."
+msgid "BrikPanel will request read-only access to your Google Ads accounts. We only pull total daily spend, impressions and clicks. No campaign management."
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:113
@@ -462,7 +570,7 @@ msgid "Save"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:163
-msgid "Manager (MCC) account ID — optional"
+msgid "Manager (MCC) account ID (optional)"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:166
@@ -479,7 +587,7 @@ msgid "ago"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:192
-msgid "(last attempt failed — check the error log)"
+msgid "(last attempt failed, check the error log)"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:226
@@ -504,16 +612,8 @@ msgstr ""
 msgid "Connect Google Ads and Meta Ads so BrikPanel can show real ROAS and Net Profit on the dashboard."
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:267
-msgid "Google Ads"
-msgstr ""
-
 #: front-end/ad-platforms/views/page.php:268
 msgid "Pulls daily total spend, impressions and clicks from one Google Ads account."
-msgstr ""
-
-#: front-end/ad-platforms/views/page.php:277
-msgid "Meta Ads"
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:278
@@ -521,38 +621,51 @@ msgid "Pulls daily total spend, impressions and clicks from one Meta ad account 
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:291
-msgid "How it works"
+msgid "Imported spend data"
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:296
-msgid "Connect each platform once. Tokens are encrypted on this server and never leave it."
+#: front-end/ad-platforms/views/page.php:293
+msgid "Everything BrikPanel has pulled so far, broken down by month. This is the raw data behind the dashboard ROAS and Net Profit figures."
 msgstr ""
 
 #: front-end/ad-platforms/views/page.php:297
+#: includes/cron/class-brikpanel-cron-page.php:80
+msgid "Refresh"
+msgstr ""
+
+#: front-end/ad-platforms/views/page.php:308
+msgid "How it works"
+msgstr ""
+
+#: front-end/ad-platforms/views/page.php:313
+msgid "Connect each platform once. Tokens are encrypted on this server and never leave it."
+msgstr ""
+
+#: front-end/ad-platforms/views/page.php:314
 msgid "On first connect, the last 3 years of daily spend are loaded in the background (90-day chunks every 30 seconds)."
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:298
+#: front-end/ad-platforms/views/page.php:315
 msgid "After that, the last 7 days are refreshed once per day to capture late corrections."
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:299
-msgid "Spend is stored in the ad account currency — the dashboard shows ad-currency totals next to your store revenue so you can compare them directly."
+#: front-end/ad-platforms/views/page.php:316
+msgid "Spend is stored in the ad account currency. The dashboard shows ad-currency totals next to your store revenue so you can compare them directly."
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:307
+#: front-end/ad-platforms/views/page.php:324
 msgid "Recent errors"
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:309
+#: front-end/ad-platforms/views/page.php:326
 msgid "Last 50 entries from the sync log. Token values are redacted before storage."
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:316
+#: front-end/ad-platforms/views/page.php:333
 msgid "View log"
 msgstr ""
 
-#: front-end/ad-platforms/views/page.php:319
+#: front-end/ad-platforms/views/page.php:336
 msgid "Clear log"
 msgstr ""
 
@@ -3448,11 +3561,6 @@ msgstr ""
 
 #: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:173
 msgid "Conversion rate %"
-msgstr ""
-
-#: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:199
-#: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:259
-msgid "All time"
 msgstr ""
 
 #: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:219
@@ -6992,43 +7100,61 @@ msgstr ""
 msgid "Slide %d"
 msgstr ""
 
+#: includes/brikpanel-access-control.php:289
+#: includes/brikpanel-network-access.php:534
+msgid "You do not have permission to view BrikPanel settings."
+msgstr ""
+
+#: includes/brikpanel-access-control.php:295
+#: includes/brikpanel-network-access.php:541
+msgid "You do not have permission to change BrikPanel settings."
+msgstr ""
+
 #. translators: 1: user display name, 2: user login.
-#: includes/brikpanel-access-control.php:367
+#: includes/brikpanel-access-control.php:490
 #, php-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
-#: includes/brikpanel-access-control.php:390
-#: includes/brikpanel-access-control.php:394
-#: includes/brikpanel-access-control.php:422
+#: includes/brikpanel-access-control.php:513
+#: includes/brikpanel-access-control.php:517
+#: includes/brikpanel-access-control.php:545
 msgid "Access control"
 msgstr ""
 
-#: includes/brikpanel-access-control.php:425
+#: includes/brikpanel-access-control.php:548
 msgid "Choose who sees the BrikPanel interface. Anyone disabled below gets the default WordPress / WooCommerce admin — native menu, dashboard, product and order screens, no BrikPanel styling — while everyone else keeps BrikPanel. Ideal for agencies that want clients (shop managers) on BrikPanel while their own administrator account stays untouched. This only changes the interface; BrikPanel analytics, tracking and background jobs keep running for the store. You can always reach this page to change it back, even while disabled for yourself."
 msgstr ""
 
-#: includes/brikpanel-access-control.php:428
+#: includes/brikpanel-access-control.php:551
+msgid "Restrict settings to administrators"
+msgstr ""
+
+#: includes/brikpanel-access-control.php:554
+msgid "Only administrators can open and change this BrikPanel settings page. Shop managers and other roles that can manage WooCommerce are kept out of this tab, even by direct link, while still keeping the BrikPanel interface itself. Turn this off to hand the settings page back to everyone who can manage WooCommerce. On by default."
+msgstr ""
+
+#: includes/brikpanel-access-control.php:558
 msgid "Disable for administrators"
 msgstr ""
 
-#: includes/brikpanel-access-control.php:431
+#: includes/brikpanel-access-control.php:561
 msgid "Administrators see the stock WordPress / WooCommerce admin. Shop managers and every other role keep the BrikPanel interface."
 msgstr ""
 
-#: includes/brikpanel-access-control.php:435
+#: includes/brikpanel-access-control.php:565
 msgid "Disable for roles"
 msgstr ""
 
-#: includes/brikpanel-access-control.php:439
+#: includes/brikpanel-access-control.php:569
 msgid "Users with any of the selected roles get the default admin instead of BrikPanel. Leave empty to apply no role rule."
 msgstr ""
 
-#: includes/brikpanel-access-control.php:445
+#: includes/brikpanel-access-control.php:575
 msgid "Disable for specific users"
 msgstr ""
 
-#: includes/brikpanel-access-control.php:449
+#: includes/brikpanel-access-control.php:579
 msgid "Hand-pick individual staff accounts that should always get the default admin, regardless of their role. Customers and subscribers are not listed."
 msgstr ""
 
@@ -7945,13 +8071,13 @@ msgstr ""
 msgid "No matches found."
 msgstr ""
 
-#: includes/brikpanel-helpers.php:582
-#: includes/brikpanel-helpers.php:591
+#: includes/brikpanel-helpers.php:630
+#: includes/brikpanel-helpers.php:639
 msgid "Simple product"
 msgstr ""
 
-#: includes/brikpanel-helpers.php:583
-#: includes/brikpanel-helpers.php:594
+#: includes/brikpanel-helpers.php:631
+#: includes/brikpanel-helpers.php:642
 msgid "Variable product"
 msgstr ""
 
@@ -8112,14 +8238,6 @@ msgstr ""
 #: includes/brikpanel-network-access.php:432
 #, php-format
 msgid "This network has more sites than can be listed here. Showing the first %d by site ID."
-msgstr ""
-
-#: includes/brikpanel-network-access.php:534
-msgid "You do not have permission to view BrikPanel settings."
-msgstr ""
-
-#: includes/brikpanel-network-access.php:541
-msgid "You do not have permission to change BrikPanel settings."
 msgstr ""
 
 #: includes/brikpanel-network-access.php:568
@@ -8369,14 +8487,6 @@ msgstr ""
 
 #: includes/brikpanel-store-summary.php:969
 msgid "Monthly Sales (last 24 months)"
-msgstr ""
-
-#: includes/brikpanel-store-summary.php:970
-#: includes/brikpanel-store-summary.php:2010
-#: includes/brikpanel-store-summary.php:2018
-#: includes/brikpanel-store-summary.php:2130
-#: includes/brikpanel-store-summary.php:2413
-msgid "Month"
 msgstr ""
 
 #: includes/brikpanel-store-summary.php:976
@@ -9154,10 +9264,6 @@ msgstr ""
 
 #: includes/cron/class-brikpanel-cron-page.php:75
 msgid "Background jobs and recurring tasks running through Action Scheduler."
-msgstr ""
-
-#: includes/cron/class-brikpanel-cron-page.php:80
-msgid "Refresh"
 msgstr ""
 
 #: includes/cron/class-brikpanel-cron-page.php:87

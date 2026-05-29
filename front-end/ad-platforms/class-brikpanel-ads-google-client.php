@@ -87,20 +87,27 @@ class Brikpanel_Ads_Google_Client {
 				'is_manager' => false,
 			];
 			try {
+				// Pass 403 as a "silent" code: it is expected and routine here.
+				// The user can see the customer in listAccessibleCustomers but
+				// has no direct read access (it is reachable only through a
+				// manager). We still surface the row so it can be picked once
+				// login_customer_id is set, so a 403 is not an error worth
+				// logging. Without this, every Load accounts for an MCC user
+				// would flood the "Recent errors" card. request() still logs
+				// genuinely unexpected enrichment failures (e.g. 500).
 				$detail = $this->request( 'POST', '/google-ads/customer-info', [
 					'customer_id' => $cid,
-				] );
+				], [ 403 ] );
 				if ( is_array( $detail ) ) {
 					$info['name']       = (string) ( $detail['descriptiveName'] ?? $cid );
 					$info['currency']   = (string) ( $detail['currencyCode'] ?? '' );
 					$info['is_manager'] = ! empty( $detail['manager'] );
 				}
 			} catch ( Brikpanel_Ads_Google_Exception $e ) {
-				// A 403 on customer-info typically means the user can see the
-				// customer in the list but doesn't have direct access (it's
-				// reachable only via a manager). Surface the row anyway so
-				// the user can pick it as long as login_customer_id is set.
-				Brikpanel_Ads_Logger::log( 'google', 'customer-info ' . $cid . ' returned ' . $e->http_code, $e->http_code );
+				// Expected/benign failures (403) are already silenced at the
+				// request() layer; anything else was logged there too. Nothing
+				// to do here but keep the row with its fallback (bare ID) label.
+				unset( $e );
 			}
 			$out[] = $info;
 		}
@@ -188,10 +195,16 @@ class Brikpanel_Ads_Google_Client {
 	 * @param string $method
 	 * @param string $path Relative to BRIKPANEL_ADS_PROXY_BASE (must start with "/").
 	 * @param array  $body
+	 * @param int[]  $silent_codes HTTP status codes that are an expected outcome
+	 *                             for this call and must NOT be written to the
+	 *                             error log (the exception is still thrown so the
+	 *                             caller can react). Example: customer-info passes
+	 *                             [403] because manager-only accounts routinely
+	 *                             return it during the account picker enrichment.
 	 * @return array
 	 * @throws Brikpanel_Ads_Google_Exception
 	 */
-	private function request( $method, $path, array $body ) {
+	private function request( $method, $path, array $body, array $silent_codes = [] ) {
 		$attempt        = 0;
 		$refreshed_once = false;
 		$last_status    = 0;
@@ -305,7 +318,9 @@ class Brikpanel_Ads_Google_Client {
 				continue;
 			}
 
-			Brikpanel_Ads_Logger::log( 'google', $method . ' ' . $path . ' → ' . $code . ' ' . $msg, $code, [ 'reason' => $reason ] );
+			if ( ! in_array( $code, $silent_codes, true ) ) {
+				Brikpanel_Ads_Logger::log( 'google', $method . ' ' . $path . ' → ' . $code . ' ' . $msg, $code, [ 'reason' => $reason ] );
+			}
 			throw new Brikpanel_Ads_Google_Exception( $last_message, $code, $reason );
 		}
 

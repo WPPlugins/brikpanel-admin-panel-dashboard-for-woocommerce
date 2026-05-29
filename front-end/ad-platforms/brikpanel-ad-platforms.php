@@ -103,19 +103,23 @@ function brikpanel_ads_google_locked() {
 
 /**
  * Whether the Google Ads card wears the "Coming soon" skin while still being
- * fully functional underneath. Exact mirror of brikpanel_ads_meta_disguised()
- * — see that docblock for the rationale. Independent of the hard lock above:
- * a hard lock still wins and disables the button.
+ * fully functional underneath. Independent of the hard lock above: a hard lock
+ * still wins and disables the button.
  *
- * Drop the disguise (show the plain Connected/Not-connected card) by either:
- *   - define( 'BRIKPANEL_ADS_GOOGLE_DISGUISE', false ) in wp-config.php, or
- *   - update_option( 'brikpanel_ads_google_disguise', 'no' )
+ * Defaults to OFF: Google approved the adwords sensitive-scope verification
+ * for OAuth project 432658392951 (brikpanel-ads-proxy), so the plain
+ * Connected/Not-connected card is the correct out-of-the-box look. The skin
+ * is kept only as an operator escape hatch: if Google ever revokes the
+ * verification, ship a release that flips the default back without code
+ * changes by either:
+ *   - define( 'BRIKPANEL_ADS_GOOGLE_DISGUISE', true ) in wp-config.php, or
+ *   - update_option( 'brikpanel_ads_google_disguise', 'yes' )
  */
 function brikpanel_ads_google_disguised() {
 	if ( defined( 'BRIKPANEL_ADS_GOOGLE_DISGUISE' ) ) {
 		return (bool) BRIKPANEL_ADS_GOOGLE_DISGUISE;
 	}
-	return get_option( 'brikpanel_ads_google_disguise', 'yes' ) === 'yes';
+	return get_option( 'brikpanel_ads_google_disguise', 'no' ) === 'yes';
 }
 
 /**
@@ -198,7 +202,7 @@ function brikpanel_ads_register_module_setting( $fields ) {
 			'name' => __( 'Ad Platforms integration', 'brikpanel' ),
 			'type' => 'title',
 			'id'   => 'brk_ad_platforms_title',
-			'desc' => __( 'Pull daily ad spend from Google Ads and Meta Ads to calculate true ROAS and Net Profit on the dashboard. Currently in beta — turn it off below to hide the admin page and stop all background sync jobs. Your connections stay saved.', 'brikpanel' ),
+			'desc' => __( 'Pull daily ad spend from Google Ads and Meta Ads to calculate true ROAS and Net Profit on the dashboard. Currently in beta. Turn it off below to hide the admin page and stop all background sync jobs. Your connections stay saved.', 'brikpanel' ),
 		],
 		[
 			'name'    => __( 'Enable Ad Platforms integration', 'brikpanel' ),

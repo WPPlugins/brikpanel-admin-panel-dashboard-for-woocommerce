@@ -39,11 +39,11 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 		$button_live = ! $locked; // disguised → clickable; hard-locked → disabled.
 		if ( $is_google ) {
 			$pending_title = __( 'Pending Google approval', 'brikpanel' );
-			$pending_copy  = __( 'Google Ads needs to approve our API access before this connection can go live. It will be enabled automatically once approved — no action is needed from you.', 'brikpanel' );
+			$pending_copy  = __( 'Google Ads needs to approve our API access before this connection can go live. It will be enabled automatically once approved. No action is needed from you.', 'brikpanel' );
 			$connect_label = __( 'Connect Google Ads', 'brikpanel' );
 		} else {
 			$pending_title = __( 'Pending Meta approval', 'brikpanel' );
-			$pending_copy  = __( 'Meta needs to review our app before this connection can go live. It will be enabled automatically once approved — no action is needed from you.', 'brikpanel' );
+			$pending_copy  = __( 'Meta needs to review our app before this connection can go live. It will be enabled automatically once approved. No action is needed from you.', 'brikpanel' );
 			$connect_label = __( 'Connect Meta Ads', 'brikpanel' );
 		}
 		?>
@@ -108,7 +108,7 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 				<p class="bp-ads-card-sub">
 					<?php
 					if ( $platform === Brikpanel_Ads_Tokens::PLATFORM_GOOGLE ) {
-						esc_html_e( 'BrikPanel will request read-only access to your Google Ads accounts. We only pull total daily spend, impressions and clicks — no campaign management.', 'brikpanel' );
+						esc_html_e( 'BrikPanel will request read-only access to your Google Ads accounts. We only pull total daily spend, impressions and clicks. No campaign management.', 'brikpanel' );
 					} else {
 						esc_html_e( 'BrikPanel will request read-only access (ads_read) to your Meta ad accounts. We only pull total daily spend, impressions and clicks.', 'brikpanel' );
 					}
@@ -160,7 +160,7 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 				<?php if ( $platform === Brikpanel_Ads_Tokens::PLATFORM_GOOGLE ) : ?>
 					<div class="bp-ads-field">
 						<label class="bp-ads-label" for="bp-ads-mcc">
-							<?php esc_html_e( 'Manager (MCC) account ID — optional', 'brikpanel' ); ?>
+							<?php esc_html_e( 'Manager (MCC) account ID (optional)', 'brikpanel' ); ?>
 						</label>
 						<p class="bp-ads-help">
 							<?php esc_html_e( 'Only fill in if you access the chosen account through a Google Ads manager. Digits only, no dashes.', 'brikpanel' ); ?>
@@ -189,7 +189,7 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 						if ( $last_ts > 0 ) {
 							echo esc_html( human_time_diff( $last_ts, time() ) ) . ' ' . esc_html__( 'ago', 'brikpanel' );
 							if ( ! $last_ok ) {
-								echo ' <span class="bp-ads-bad">' . esc_html__( '(last attempt failed — check the error log)', 'brikpanel' ) . '</span>';
+								echo ' <span class="bp-ads-bad">' . esc_html__( '(last attempt failed, check the error log)', 'brikpanel' ) . '</span>';
 							}
 						} else {
 							echo '—';
@@ -285,6 +285,23 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 			?>
 		</div>
 
+		<div class="bp-ads-card bp-ads-card-wide" id="bp-ads-insights" hidden>
+			<div class="bp-ads-card-header">
+				<div class="bp-ads-card-header-left">
+					<h2><?php esc_html_e( 'Imported spend data', 'brikpanel' ); ?></h2>
+					<p class="bp-ads-card-sub">
+						<?php esc_html_e( 'Everything BrikPanel has pulled so far, broken down by month. This is the raw data behind the dashboard ROAS and Net Profit figures.', 'brikpanel' ); ?>
+					</p>
+				</div>
+				<button type="button" class="bp-ads-btn bp-ads-btn-secondary" data-action="refresh-insights">
+					<?php esc_html_e( 'Refresh', 'brikpanel' ); ?>
+				</button>
+			</div>
+			<div class="bp-ads-card-body">
+				<div id="bp-ads-insights-body"></div>
+			</div>
+		</div>
+
 		<div class="bp-ads-card bp-ads-card-wide">
 			<div class="bp-ads-card-header">
 				<div class="bp-ads-card-header-left">
@@ -296,7 +313,7 @@ $render_platform_card = function ( $platform, $title, $tagline, $desc, $last_syn
 					<li><?php esc_html_e( 'Connect each platform once. Tokens are encrypted on this server and never leave it.', 'brikpanel' ); ?></li>
 					<li><?php esc_html_e( 'On first connect, the last 3 years of daily spend are loaded in the background (90-day chunks every 30 seconds).', 'brikpanel' ); ?></li>
 					<li><?php esc_html_e( 'After that, the last 7 days are refreshed once per day to capture late corrections.', 'brikpanel' ); ?></li>
-					<li><?php esc_html_e( 'Spend is stored in the ad account currency — the dashboard shows ad-currency totals next to your store revenue so you can compare them directly.', 'brikpanel' ); ?></li>
+					<li><?php esc_html_e( 'Spend is stored in the ad account currency. The dashboard shows ad-currency totals next to your store revenue so you can compare them directly.', 'brikpanel' ); ?></li>
 				</ul>
 			</div>
 		</div>

@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.1
+Stable tag: 3.1.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -12,7 +12,7 @@ Free WooCommerce dashboard & sales report: Google Sheets sync, ROAS, bulk editor
 
 == Description ==
 
-https://www.youtube.com/watch?v=cBJYPE1akJk
+https://www.youtube.com/watch?v=pmtmVQifZME&t
 
 **BrikPanel turns the default WooCommerce admin panel into a clean, fast, all-in-one cockpit** — a modern WooCommerce dashboard, a powerful WooCommerce bulk editor, an inventory management workspace, an order management center, a coupon manager, a custom WP login page, and a real-time conversion tracking suite. Everything is free. Forever. No premium tier, no feature locks, no monthly subscriptions. A self-hosted **Shopify alternative for WooCommerce** — own your data, your products, and your customer list, with no monthly platform fee and no transaction fee.
 
@@ -383,6 +383,13 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.2 (2026-05-29) =
+* New: **Google Ads is now live for everyone**. Google approved the `adwords` sensitive-scope verification for our OAuth project, so the "Coming soon" skin on the Google Ads card is off by default and the full flow works out of the box: **Connect Google Ads**, account picker, Manager (MCC) account support, **Sync now**, and Disconnect. Daily spend, impressions and clicks flow into the dashboard for real ROAS and Net Profit, exactly like Meta. The skin is kept only as an operator escape hatch (a single `wp-config.php` constant or option) in case Google ever revokes the verification, so it can be re-hidden without a code change. Meta Ads stays in its own pending-review state, unchanged
+* New: **"Imported spend data" panel on the Ad Platforms page**. A month-by-month breakdown plus an all-time summary for each connected platform, so you can see exactly what BrikPanel has pulled behind the dashboard figures: total spend, impressions, clicks, average CTR / CPC / CPM, the number of days with data, and the full date span. Rows are grouped by currency so a rare mid-life account-currency switch stays visible instead of being silently summed, and a Refresh button re-reads the latest. Backed by two new read-only store queries (`account_summary()` / `monthly_breakdown()`) and a nonce-checked, `manage_woocommerce`-gated `brikpanel_ads_spend_breakdown` AJAX endpoint
+* New: **Restrict BrikPanel settings to administrators**. A new "Restrict settings to administrators" toggle under WooCommerce -> Settings -> BrikPanel -> Access control keeps the settings tab administrator-only and is **on by default**. Shop managers and other roles that can manage WooCommerce keep the full BrikPanel interface but are kept out of the settings tab itself, even by direct link: the tab is removed from the WooCommerce settings nav, a direct hit on `?tab=brikpanel` lands silently on WC General (no PHP notice), and defense-in-depth 403 guards sit on the render and save paths. This is a separate, narrower axis from the existing interface Access control, so a shop manager can keep BrikPanel while only administrators touch its configuration. Turn it off to hand the settings page back to every `manage_woocommerce` user. Super admins on multisite always pass
+* Fix: **Loading accounts for a Google Ads manager (MCC) user no longer floods the "Recent errors" log**. Manager-only sub-accounts routinely return a 403 on the customer-info enrichment call (the account is visible in the list but only reachable through the manager), which is an expected outcome, not a failure. That specific 403 is now silenced from the error log while genuinely unexpected errors (for example a 500) are still recorded
+* Tweak: The Ad Platforms dashboard ROAS labels are now fully translatable, and a number of user-facing strings across the Ad Platforms screens were reworded for clarity
 
 = 3.1.1 (2026-05-24) =
 * New: **Google Sheets two-way sync — Sheets edits now flow back into WooCommerce**. The Sheets integration is no longer push-only. Two new flows ship alongside the existing one-way pushes: (1) **Orders pull** — the Orders tab is polled every 2 / 5 / 15 minutes (your pick), and any change to the **Order status** column is applied to the matching `WC_Order` via `update_status()` with a "Status changed via Google Sheets sync." order note; status text is normalised so "Processing", "wc-processing" and the localised label all map back to the right WC key. (2) **Products pull** — a new dedicated **Products** tab pushes every simple product and every variation (variations get their own row, parent_id column points to the parent) with id / SKU / name / price / **stock** / status; the Stock column is the only writable cell and changes flow back into WooCommerce on the next poll. Last-write-wins conflict resolution compares each cell against a sha256 snapshot stored on product/order meta AND against `_date_modified`, so a stale poll cannot clobber a fresh Woo edit (a 10s grace window absorbs same-second push/save races); divergence detected mid-poll is logged and the row is re-pushed instead. Push side is event-driven (`woocommerce_product_set_stock`, `woocommerce_variation_set_stock_status`, `woocommerce_new_product`, etc.) with a 5-second debounce so bulk inventory updates coalesce into one Sheets API call; a "Pull now" button next to "Sync now" runs the reverse direction synchronously and a structured toast reports `checked / applied / conflicts`. Tabs are dropdown-validated with the real WC status set on first push so merchants pick from a list instead of free-typing a status that would be silently skipped. Off by default per flow (the toggles say "Two-way sync: apply status / stock edits from Sheets") — the existing one-way push behaviour is unchanged for stores that don't opt in. Works identically on simple and variable stores

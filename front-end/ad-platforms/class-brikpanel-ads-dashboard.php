@@ -272,9 +272,21 @@ class Brikpanel_Ads_Dashboard {
 		wp_enqueue_style( 'brikpanel-ads-inline' );
 		wp_add_inline_style( 'brikpanel-ads-inline', $css );
 
+		wp_register_script( 'brikpanel-ads-inline', '', [], BRIKPANEL_VERSION, true );
+		wp_enqueue_script( 'brikpanel-ads-inline' );
+		wp_localize_script(
+			'brikpanel-ads-inline',
+			'BrikpanelAdsDashI18n',
+			[
+				'roas_label'           => __( 'Revenue / Ad spend', 'brikpanel' ),
+				'roas_cross_currency'  => __( 'Ad currency differs from store', 'brikpanel' ),
+			]
+		);
+
 		$js = <<<JS
 		(function () {
 			if (typeof window === 'undefined') return;
+			var i18n = (typeof BrikpanelAdsDashI18n === 'object' && BrikpanelAdsDashI18n) ? BrikpanelAdsDashI18n : {};
 
 			// Move the ROAS card out of its standalone wrapper and into the
 			// main KPI grid so it sits inline as the 6th card instead of
@@ -321,12 +333,12 @@ class Brikpanel_Ads_Dashboard {
 				if (\$roas) {
 					if (typeof ad.roas === 'number' && isFinite(ad.roas)) {
 						\$roas.textContent = ad.roas.toFixed(2) + 'x';
-						if (\$roasDelta) { \$roasDelta.textContent = 'Revenue / Ad spend'; }
+						if (\$roasDelta) { \$roasDelta.textContent = i18n.roas_label || ''; }
 					} else {
 						\$roas.textContent = '—';
 						if (\$roasDelta) {
 							\$roasDelta.textContent = ad.has_data
-								? 'Ad currency differs from store'
+								? (i18n.roas_cross_currency || '')
 								: '';
 						}
 					}
@@ -346,8 +358,6 @@ class Brikpanel_Ads_Dashboard {
 			}
 		})();
 JS;
-		wp_register_script( 'brikpanel-ads-inline', '', [], BRIKPANEL_VERSION, true );
-		wp_enqueue_script( 'brikpanel-ads-inline' );
 		wp_add_inline_script( 'brikpanel-ads-inline', $js );
 	}
 }

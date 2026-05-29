@@ -42,6 +42,11 @@ const BRIKPANEL_ACCESS_OPT_ADMINS = 'brikpanel_access_disable_for_admins';
 const BRIKPANEL_ACCESS_OPT_ROLES  = 'brikpanel_access_disabled_roles';
 const BRIKPANEL_ACCESS_OPT_USERS  = 'brikpanel_access_disabled_users';
 
+// Settings-page admin lock. When 'yes' (the default) only administrators may
+// open and change the BrikPanel settings tab. Every other role, including shop
+// managers who hold WooCommerce's `manage_woocommerce` cap, is kept out.
+const BRIKPANEL_ACCESS_OPT_SETTINGS_ADMINS_ONLY = 'brikpanel_settings_admins_only';
+
 // =============================================================================
 // CORE GATE
 // =============================================================================
@@ -172,6 +177,124 @@ function brikpanel_access_should_neutralize() {
 	}
 	return brikpanel_access_is_disabled_for_user();
 }
+
+// =============================================================================
+// SETTINGS-PAGE ADMIN LOCK
+// =============================================================================
+//
+// Separate, narrower axis from the interface gate above. The gate decides who
+// SEES BrikPanel (dashboard, product/order tools, styling); this lock decides
+// who may open and change BrikPanel's single configuration screen
+// (WooCommerce → Settings → BrikPanel). They are independent: a shop manager
+// can keep the full BrikPanel interface while the settings tab itself stays
+// administrator-only, which is the common store-owner ask.
+//
+// On by default so settings are protected out of the box. An administrator can
+// lift it from the Access control section, handing the tab back to every
+// `manage_woocommerce` user (the historic WooCommerce behaviour).
+
+/**
+ * Whether the BrikPanel settings tab is currently restricted to administrators.
+ *
+ * @return bool
+ */
+function brikpanel_settings_admins_only_active() {
+	return get_option( BRIKPANEL_ACCESS_OPT_SETTINGS_ADMINS_ONLY, 'yes' ) === 'yes';
+}
+
+/**
+ * Whether a user may open and save the BrikPanel settings tab.
+ *
+ * Baseline is WooCommerce's own `manage_woocommerce` cap (so a user who could
+ * never reach WC settings stays out regardless). When the admin lock is on the
+ * user must additionally be an administrator: `manage_options`, which shop
+ * managers do not hold. Super admins on multisite always pass because they
+ * carry every capability.
+ *
+ * @param WP_User|int|null $user Optional user or user ID; defaults to current.
+ * @return bool
+ */
+function brikpanel_user_can_open_settings( $user = null ) {
+	if ( null === $user ) {
+		$user = wp_get_current_user();
+	} elseif ( is_numeric( $user ) ) {
+		$user = get_user_by( 'id', (int) $user );
+	}
+	if ( ! $user instanceof WP_User || ! $user->ID ) {
+		return false;
+	}
+
+	if ( ! user_can( $user, 'manage_woocommerce' ) ) {
+		return false;
+	}
+
+	if ( ! brikpanel_settings_admins_only_active() ) {
+		return true;
+	}
+
+	return user_can( $user, 'manage_options' ) || is_super_admin( (int) $user->ID );
+}
+
+/**
+ * Hide the BrikPanel settings tab from the WooCommerce settings nav for a user
+ * the admin lock keeps out. Priority 102 so it runs after the tab is registered
+ * (priority 50) and after the multisite network-access gates (100 / 101).
+ */
+add_filter( 'woocommerce_settings_tabs_array', static function ( $tabs ) {
+	if ( is_array( $tabs ) && isset( $tabs['brikpanel'] ) && ! brikpanel_user_can_open_settings() ) {
+		unset( $tabs['brikpanel'] );
+	}
+	return $tabs;
+}, 102 );
+
+/**
+ * Clean denial path for a direct hit on WC → Settings → BrikPanel.
+ *
+ * Intercepting on admin_init (priority 0, before WooCommerce renders the tab or
+ * processes its save POST) sidesteps the "Undefined array key brikpanel" notice
+ * WooCommerce core would emit when it builds the breadcrumb from the filtered
+ * tab array we just trimmed. A blocked user lands silently on WC General, as if
+ * the tab never existed. The save POST URL also carries
+ * page=wc-settings&tab=brikpanel, so the same redirect discards an unauthorised
+ * save before WooCommerce can handle it.
+ */
+add_action( 'admin_init', static function () {
+	if ( ! is_admin() || wp_doing_ajax() ) {
+		return;
+	}
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only routing on menu params, no state change here.
+	$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+	$tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	if ( $page !== 'wc-settings' || $tab !== 'brikpanel' ) {
+		return;
+	}
+	if ( brikpanel_user_can_open_settings() ) {
+		return;
+	}
+	wp_safe_redirect( add_query_arg(
+		[ 'page' => 'wc-settings', 'tab' => 'general' ],
+		admin_url( 'admin.php' )
+	) );
+	exit;
+}, 0 );
+
+/**
+ * Defense-in-depth render + save guards for any non-HTTP code path that reaches
+ * the tab without passing through the admin_init redirect above. Priority 3 so
+ * they sit just after the multisite network-access guards (1 / 2).
+ */
+add_action( 'woocommerce_settings_tabs_brikpanel', static function () {
+	if ( ! brikpanel_user_can_open_settings() ) {
+		wp_die( esc_html__( 'You do not have permission to view BrikPanel settings.', 'brikpanel' ), 403 );
+	}
+}, 3 );
+
+add_action( 'woocommerce_update_options_brikpanel', static function () {
+	if ( ! brikpanel_user_can_open_settings() ) {
+		wp_die( esc_html__( 'You do not have permission to change BrikPanel settings.', 'brikpanel' ), 403 );
+	}
+}, 3 );
 
 // =============================================================================
 // LAYER 1 — OPTION NEUTRALIZATION
@@ -423,6 +546,13 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'type' => 'title',
 			'id'   => 'brk_access_title',
 			'desc' => __( 'Choose who sees the BrikPanel interface. Anyone disabled below gets the default WordPress / WooCommerce admin — native menu, dashboard, product and order screens, no BrikPanel styling — while everyone else keeps BrikPanel. Ideal for agencies that want clients (shop managers) on BrikPanel while their own administrator account stays untouched. This only changes the interface; BrikPanel analytics, tracking and background jobs keep running for the store. You can always reach this page to change it back, even while disabled for yourself.', 'brikpanel' ),
+		],
+		[
+			'name'    => __( 'Restrict settings to administrators', 'brikpanel' ),
+			'id'      => BRIKPANEL_ACCESS_OPT_SETTINGS_ADMINS_ONLY,
+			'type'    => 'checkbox',
+			'desc'    => __( 'Only administrators can open and change this BrikPanel settings page. Shop managers and other roles that can manage WooCommerce are kept out of this tab, even by direct link, while still keeping the BrikPanel interface itself. Turn this off to hand the settings page back to everyone who can manage WooCommerce. On by default.', 'brikpanel' ),
+			'default' => 'yes',
 		],
 		[
 			'name'    => __( 'Disable for administrators', 'brikpanel' ),

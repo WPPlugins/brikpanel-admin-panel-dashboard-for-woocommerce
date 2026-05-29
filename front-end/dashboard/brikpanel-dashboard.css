@@ -274,6 +274,24 @@
     width: 340px;
     max-width: min(420px, calc(100vw - 32px));
     padding: 0.625rem 0.75rem;
+    /* The simple tooltip is read-only, but this one has a scrollable product
+       list, so the cursor must be able to enter it and spin the wheel. */
+    pointer-events: auto;
+}
+
+/* Invisible bridge spanning the 8px gap between the "!" and the tooltip. The
+   bridge is a descendant of the flag, so while the cursor travels down across
+   it the flag stays `:hover` and the tooltip never closes mid-trip — without
+   it the merchant loses hover in the gap and can't reach the list to scroll.
+   Only shown while the tooltip is, since the hidden tooltip has no pointer
+   events (visibility: hidden), keeping the bridge inert when not needed. */
+.brikpanel-dash-flag-tip-list::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    height: 10px;
 }
 
 .brikpanel-dash-flag-tip-title {
@@ -353,6 +371,22 @@
 .brikpanel-dash-cards-profit .brikpanel-dash-card-delta-static {
     color: var(--bp-text-muted);
     font-weight: 500;
+}
+
+/* Keep every profit sub-label to a single line. Long deltas — the COGS
+   warning ("cost missing on N items — profit overstated") and the Net profit
+   trend ("↑ 507% · 64.4% of revenue") — otherwise wrap to two lines in the
+   4-column range (≤1500px), growing only that one card and breaking the row's
+   top alignment (the row uses align-items:start so the Expenses breakdown can
+   expand alone, so cards do NOT auto-equalize). Clamping to one line keeps all
+   four cards the same height at any width; the COGS detail still lives in the
+   "!" tooltip next to its label. */
+.brikpanel-dash-cards-profit .brikpanel-dash-card-delta {
+    display: block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* ---- Expenses breakdown: collapsible list inside the Expenses card ---- */

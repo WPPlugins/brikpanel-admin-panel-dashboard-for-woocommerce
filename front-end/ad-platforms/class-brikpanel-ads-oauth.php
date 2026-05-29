@@ -81,7 +81,7 @@ class Brikpanel_Ads_OAuth {
 		// approval) must never be able to start OAuth, even if the disabled
 		// button is bypassed with a hand-crafted request.
 		if ( function_exists( 'brikpanel_ads_platform_locked' ) && brikpanel_ads_platform_locked( $platform ) ) {
-			wp_send_json_error( [ 'message' => __( 'This connection is not available yet — it is pending platform approval.', 'brikpanel' ) ], 403 );
+			wp_send_json_error( [ 'message' => __( 'This connection is not available yet, it is pending platform approval.', 'brikpanel' ) ], 403 );
 		}
 
 		$state     = bin2hex( random_bytes( 16 ) );
@@ -215,7 +215,7 @@ class Brikpanel_Ads_OAuth {
 		// Refuse to redeem / persist tokens for a platform that got locked
 		// (e.g. unlock was reverted mid-flow). Mirrors the ajax_start gate.
 		if ( function_exists( 'brikpanel_ads_platform_locked' ) && brikpanel_ads_platform_locked( $platform ) ) {
-			$this->finish_with_notice( 'error', __( 'This connection is not available yet — it is pending platform approval.', 'brikpanel' ) );
+			$this->finish_with_notice( 'error', __( 'This connection is not available yet, it is pending platform approval.', 'brikpanel' ) );
 		}
 
 		// User identity binding — refuse to apply tokens for a different WP user.
