@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 3.1.1\n"
+"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 3.1.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/brikpanel\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-29T05:54:25+00:00\n"
+"POT-Creation-Date: 2026-05-29T15:16:11+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: brikpanel\n"
@@ -349,11 +349,13 @@ msgstr ""
 
 #: front-end/ad-platforms/class-brikpanel-ads-settings.php:154
 #: front-end/ad-platforms/views/page.php:267
+#: front-end/welcome/brikpanel-welcome.php:198
 msgid "Google Ads"
 msgstr ""
 
 #: front-end/ad-platforms/class-brikpanel-ads-settings.php:155
 #: front-end/ad-platforms/views/page.php:277
+#: front-end/welcome/brikpanel-welcome.php:199
 msgid "Meta Ads"
 msgstr ""
 
@@ -1170,6 +1172,7 @@ msgstr ""
 #: front-end/products/brikpanel-products-list.php:776
 #: front-end/search/brikpanel-search.php:94
 #: front-end/segments/views/page.php:152
+#: front-end/welcome/brikpanel-welcome.php:134
 msgid "Products"
 msgstr ""
 
@@ -1923,8 +1926,8 @@ msgstr ""
 #: front-end/segments/views/page.php:193
 #: front-end/vendors/class-brikpanel-stock-orders.php:218
 #: front-end/vendors/class-brikpanel-vendors.php:198
-#: front-end/welcome/brikpanel-welcome.php:68
-#: front-end/welcome/brikpanel-welcome.php:399
+#: front-end/welcome/brikpanel-welcome.php:69
+#: front-end/welcome/brikpanel-welcome.php:386
 #: includes/cron/class-brikpanel-cron-page.php:165
 msgid "Previous"
 msgstr ""
@@ -1935,8 +1938,8 @@ msgstr ""
 #: front-end/segments/views/page.php:195
 #: front-end/vendors/class-brikpanel-stock-orders.php:220
 #: front-end/vendors/class-brikpanel-vendors.php:200
-#: front-end/welcome/brikpanel-welcome.php:67
-#: front-end/welcome/brikpanel-welcome.php:402
+#: front-end/welcome/brikpanel-welcome.php:68
+#: front-end/welcome/brikpanel-welcome.php:389
 #: includes/cron/class-brikpanel-cron-page.php:167
 msgid "Next"
 msgstr ""
@@ -2044,7 +2047,7 @@ msgstr ""
 #: front-end/search/brikpanel-search.php:176
 #: front-end/vendors/class-brikpanel-vendors.php:209
 #: front-end/vendors/class-brikpanel-vendors.php:483
-#: front-end/welcome/brikpanel-welcome.php:107
+#: front-end/welcome/brikpanel-welcome.php:251
 #: includes/brikpanel-enqueue.php:832
 #: includes/brikpanel-hooks-api.php:221
 #: includes/cron/class-brikpanel-cron-page.php:176
@@ -2458,6 +2461,7 @@ msgstr ""
 #: front-end/navigation/brikpanel-nav-customizer.php:198
 #: front-end/search/brikpanel-search.php:100
 #: front-end/segments/views/page.php:38
+#: front-end/welcome/brikpanel-welcome.php:169
 #: includes/brikpanel-enqueue.php:152
 #: includes/brikpanel-enqueue.php:256
 #: includes/brikpanel-enqueue.php:421
@@ -2634,6 +2638,7 @@ msgid "Export engine unavailable on this server."
 msgstr ""
 
 #: front-end/dashboard/brikpanel-dashboard.php:2651
+#: front-end/welcome/brikpanel-welcome.php:185
 #: includes/brikpanel-enqueue.php:278
 msgid "New"
 msgstr ""
@@ -3615,6 +3620,7 @@ msgstr ""
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:135
 #: front-end/google-sheets/class-brikpanel-sheets-settings.php:147
 #: front-end/google-sheets/views/page.php:30
+#: front-end/welcome/brikpanel-welcome.php:197
 msgid "Google Sheets"
 msgstr ""
 
@@ -3859,6 +3865,7 @@ msgid "Email — to display which Google account is connected"
 msgstr ""
 
 #: front-end/google-sheets/views/page.php:77
+#: front-end/welcome/brikpanel-welcome.php:304
 msgid "Connect Google Sheets"
 msgstr ""
 
@@ -4871,7 +4878,6 @@ msgstr ""
 
 #: front-end/products/brikpanel-product-editor.php:112
 #: front-end/products/brikpanel-product-editor.php:123
-#: front-end/welcome/brikpanel-welcome.php:141
 msgid "Product Editor"
 msgstr ""
 
@@ -6902,202 +6908,278 @@ msgctxt "sub-label under \"open purchase orders\" stat — total monetary value 
 msgid "open value"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:69
+#: front-end/welcome/brikpanel-welcome.php:70
 msgid "Get Started"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:70
-#: front-end/welcome/brikpanel-welcome.php:395
+#: front-end/welcome/brikpanel-welcome.php:71
+#: front-end/welcome/brikpanel-welcome.php:381
 msgid "Skip tour"
 msgstr ""
 
+#: front-end/welcome/brikpanel-welcome.php:112
+msgid "Welcome"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:118
 #: front-end/welcome/brikpanel-welcome.php:120
-msgid "Welcome to BrikPanel"
+msgid "Dashboard & insights"
 msgstr ""
 
 #: front-end/welcome/brikpanel-welcome.php:121
-msgid "A modern, Shopify-inspired admin experience for WooCommerce. Here is what you get:"
+msgid "A real-time, Shopify-style overview of everything happening in your store."
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:123
+msgid "Sales, orders, and conversion rate at a glance"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:124
+msgid "Net profit after cost of goods, ads, and expenses"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:125
+msgid "Interactive sales chart with flexible date ranges"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:126
+msgid "Live visitor counter updated in real time"
 msgstr ""
 
 #: front-end/welcome/brikpanel-welcome.php:127
-#: front-end/welcome/brikpanel-welcome.php:178
-msgid "Analytics Dashboard"
+msgid "Your top products and best customers"
 msgstr ""
 
 #: front-end/welcome/brikpanel-welcome.php:128
-msgid "Real-time insights"
+msgid "An interactive globe of where customers are"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:134
-#: front-end/welcome/brikpanel-welcome.php:210
-msgid "Order Management"
+#: front-end/welcome/brikpanel-welcome.php:136
+msgid "Products, your way"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:135
-msgid "Streamlined workflow"
+#: front-end/welcome/brikpanel-welcome.php:137
+msgid "Create and edit products in a clean, fast, distraction-free editor."
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:142
-msgid "Simplified editing"
+#: front-end/welcome/brikpanel-welcome.php:139
+msgid "A simplified editor built for speed, not clutter"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:148
-#: front-end/welcome/brikpanel-welcome.php:274
-msgid "Coupon Manager"
+#: front-end/welcome/brikpanel-welcome.php:140
+msgid "Modern list with inline price and stock editing"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:149
-msgid "Quick drawer editor"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:155
-#: front-end/welcome/brikpanel-welcome.php:306
-msgid "Global Search"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:156
-msgid "Find anything fast"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:162
-msgid "Live Tracking"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:163
-msgid "Visitor monitoring"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:179
-msgid "A beautiful, Shopify-style overview of your store performance with interactive charts and real-time data."
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:183
-msgid "Sales, orders, and conversion rate cards"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:187
-msgid "Interactive sales chart with date range filtering"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:191
-msgid "Top products and customers overview"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:195
-msgid "Interactive globe showing customer locations"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:211
-msgid "Handle orders faster with inline actions, a modern edit page, and quick status updates."
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:215
-msgid "Inline status changes directly from the list"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:219
-msgid "Modern order edit page with sticky header"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:223
-msgid "One-click address copy to clipboard"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:227
-msgid "Order overview stats for the last 30 days"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:242
-msgid "Simplified Product Editor"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:243
-msgid "Create and edit products with a clean, distraction-free interface designed for speed."
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:247
+#: front-end/welcome/brikpanel-welcome.php:141
 msgid "Drag & drop image gallery with reordering"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:251
+#: front-end/welcome/brikpanel-welcome.php:142
 msgid "Variation wizard with ready-made templates"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:255
-msgid "Inline price and stock editing on product list"
+#: front-end/welcome/brikpanel-welcome.php:143
+msgid "Quick-edit side drawer for one-off changes"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:259
-msgid "Auto-save and one-click product duplication"
+#: front-end/welcome/brikpanel-welcome.php:144
+msgid "Duplicate, bulk-edit, and export in a click"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:275
-msgid "Create and manage coupons without leaving the page, using a fast side-drawer editor."
+#: front-end/welcome/brikpanel-welcome.php:147
+msgid "Works with simple & variable products"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:279
-msgid "Side drawer for quick coupon creation and editing"
+#: front-end/welcome/brikpanel-welcome.php:153
+#: front-end/welcome/brikpanel-welcome.php:155
+msgid "Orders & coupons"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:283
+#: front-end/welcome/brikpanel-welcome.php:156
+msgid "Process orders and run promotions without ever leaving the page."
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:158
+msgid "Change order status inline, right from the list"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:159
+msgid "Modern order edit page with a sticky action bar"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:160
+msgid "One-click copy of the customer address"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:161
+msgid "Sound, popup, and confetti on every new order"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:162
+msgid "Create and edit coupons in a fast side drawer"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:163
 msgid "Percentage, fixed cart, and fixed product discounts"
 msgstr ""
 
+#: front-end/welcome/brikpanel-welcome.php:171
+msgid "Know your customers"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:172
+msgid "Understand who your best customers are and how they behave over time."
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:174
+msgid "Lifetime value (LTV) for every customer"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:175
+msgid "RFM segments: VIP, at-risk, and dormant"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:176
+msgid "Cohort retention shows who keeps coming back"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:177
+msgid "Build custom segments with powerful filters"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:178
+msgid "Export any view to CSV in one click"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:184
+msgid "Integrations"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:187
+msgid "Connect & grow"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:188
+msgid "Plug BrikPanel into the tools you already use to grow your store."
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:190
+msgid "Sync orders, products, and customers to Google Sheets"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:191
+msgid "Real-time and scheduled exports, fully automated"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:192
+msgid "Pull ad spend from Google Ads and Meta"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:193
+msgid "See true ROAS and net profit on your dashboard"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:194
+msgid "Secure connection you can disconnect anytime"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:205
+msgid "Operations"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:207
+msgid "Stock & operations"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:208
+msgid "Keep stock, suppliers, and costs under control from one place."
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:210
+msgid "Manage vendors and suppliers with full contact details"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:211
+msgid "Create purchase orders and track received stock"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:212
+msgid "Assign a vendor per product and per variation"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:213
+msgid "Log operating expenses for accurate profit"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:214
+msgid "BrikControl health checks keep your store in shape"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:217
+msgid "Vendors work per variation"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:223
+#: front-end/welcome/brikpanel-welcome.php:225
+msgid "Make it yours"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:226
+msgid "Search instantly, restyle the admin, and make BrikPanel feel like yours."
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:228
+msgid "Global search from anywhere"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:229
+msgid "Find orders, products, and customers instantly"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:230
+msgid "Custom fonts, an accent color, and your own logo"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:231
+msgid "A modern, on-brand login page for your team"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:232
+msgid "Reorder the sidebar and import or export settings"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:238
+#: front-end/welcome/brikpanel-welcome.php:295
+msgid "You are all set"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:246
+#: front-end/welcome/brikpanel-welcome.php:286
+msgid "Welcome to BrikPanel"
+msgstr ""
+
+#: front-end/welcome/brikpanel-welcome.php:258
+msgid "Tour sections"
+msgstr ""
+
 #: front-end/welcome/brikpanel-welcome.php:287
-msgid "Usage limits, expiry dates, and spend restrictions"
+msgid "A modern, Shopify-inspired admin experience for WooCommerce. Run your whole store from one clean, fast place."
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:291
-msgid "Inline amount editing and status toggling"
+#: front-end/welcome/brikpanel-welcome.php:288
+msgid "Use the menu on the left to jump around, or click Next to take the quick tour."
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:307
-msgid "Search across orders, products, and customers from anywhere in the admin panel."
+#: front-end/welcome/brikpanel-welcome.php:296
+msgid "That is the tour. Everything is on by default, so you can dive straight in. Here are a couple of great places to start."
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:311
-msgid "Open with keyboard shortcut"
+#: front-end/welcome/brikpanel-welcome.php:299
+msgid "Open your dashboard"
 msgstr ""
 
-#: front-end/welcome/brikpanel-welcome.php:316
-msgid "Search by name, email, phone, order ID, or SKU"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:320
-msgid "Instant AJAX-powered results"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:324
-msgid "Available on every admin page"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:339
-msgid "Live Visitor Tracking"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:340
-msgid "Monitor your store visitors in real time and see their activity as it happens."
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:344
-msgid "Real-time active visitor count on dashboard"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:348
-msgid "See which pages visitors are browsing"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:352
-msgid "Track cart and checkout activity live"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:356
-msgid "Conversion funnel visualization"
-msgstr ""
-
-#: front-end/welcome/brikpanel-welcome.php:388
-#, php-format
-msgid "Slide %d"
+#: front-end/welcome/brikpanel-welcome.php:308
+msgid "Browse all settings"
 msgstr ""
 
 #: includes/brikpanel-access-control.php:289

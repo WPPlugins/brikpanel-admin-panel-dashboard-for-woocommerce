@@ -774,6 +774,7 @@ class Brikpanel_Product_Editor {
                                                 <th><?php esc_html_e('Sale Price', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Sale start', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Sale end', 'brikpanel'); ?></th>
+                                                <th class="var-track-col" title="<?php esc_attr_e('Track stock quantity for this variation', 'brikpanel'); ?>"><?php esc_html_e('Track', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                                 <?php if ($cogs_enabled) : ?><th><?php esc_html_e('COGS', 'brikpanel'); ?></th><?php endif; ?>
@@ -891,13 +892,39 @@ class Brikpanel_Product_Editor {
                 <?php if (in_array('inventory', $visible, true)) : ob_start(); ?>
                 <!-- Inventory (hidden when the product has variations — each
                      variation carries its own stock + SKU) -->
+                <?php $bp_manage = !empty($data['manage_stock']); ?>
                 <div class="brikpanel-pe-card" id="bpe-inventory-card">
+                    <!-- Track quantity (manage stock). When on, the merchant
+                         enters a quantity and WooCommerce derives the stock
+                         status; when off, the status is picked directly. This
+                         mirrors WooCommerce's native Inventory tab and avoids
+                         the "managed + qty 0 can't be in stock" trap. -->
+                    <div class="brikpanel-pe-toggle-row" id="bpe-manage-stock-row">
+                        <span class="brikpanel-pe-toggle-label">
+                            <?php esc_html_e('Track quantity', 'brikpanel'); ?>
+                            <small class="brikpanel-pe-toggle-help"><?php esc_html_e('Manage stock at product level. Turn off to simply mark the product in or out of stock.', 'brikpanel'); ?></small>
+                        </span>
+                        <label class="brikpanel-pe-switch">
+                            <input type="checkbox" id="bpe-manage-stock" <?php checked($bp_manage); ?>>
+                            <span class="brikpanel-pe-slider"></span>
+                        </label>
+                    </div>
                     <div class="brikpanel-pe-row brikpanel-pe-row-3">
-                        <div class="brikpanel-pe-field">
+                        <div class="brikpanel-pe-field" id="bpe-stock-qty-field"<?php echo $bp_manage ? '' : ' style="display:none"'; ?>>
                             <label for="bpe-stock"><?php esc_html_e('Stock quantity', 'brikpanel'); ?></label>
                             <input type="number" id="bpe-stock" value="<?php echo esc_attr($data['stock_quantity']); ?>" min="0" placeholder="0">
                         </div>
-                        <div class="brikpanel-pe-field">
+                        <div class="brikpanel-pe-field" id="bpe-backorders-field"<?php echo $bp_manage ? '' : ' style="display:none"'; ?>>
+                            <label for="bpe-backorders"><?php esc_html_e('Allow backorders?', 'brikpanel'); ?></label>
+                            <select id="bpe-backorders" class="brikpanel-pe-select">
+                                <option value="no" <?php selected($data['backorders'], 'no'); ?>><?php esc_html_e('Do not allow', 'brikpanel'); ?></option>
+                                <?php if ($backorder_notify_on) : ?>
+                                <option value="notify" <?php selected($data['backorders'], 'notify'); ?>><?php esc_html_e('Allow, but notify customer', 'brikpanel'); ?></option>
+                                <?php endif; ?>
+                                <option value="yes" <?php selected($data['backorders'], 'yes'); ?>><?php esc_html_e('Allow', 'brikpanel'); ?></option>
+                            </select>
+                        </div>
+                        <div class="brikpanel-pe-field" id="bpe-stock-status-field"<?php echo $bp_manage ? ' style="display:none"' : ''; ?>>
                             <label for="bpe-stock-status"><?php esc_html_e('Stock status', 'brikpanel'); ?></label>
                             <select id="bpe-stock-status" class="brikpanel-pe-select">
                                 <option value="instock" <?php selected($data['stock_status'], 'instock'); ?>><?php esc_html_e('In stock', 'brikpanel'); ?></option>
@@ -2264,6 +2291,7 @@ class Brikpanel_Product_Editor {
             'tags'              => [],
             'stock_status'      => 'instock',
             'backorders'        => 'no',
+            'manage_stock'      => false,
             'cogs_value'        => '',
             'sale_from'         => '',
             'sale_to'           => '',
@@ -2431,6 +2459,10 @@ class Brikpanel_Product_Editor {
                     'regular_price'  => $variation->get_regular_price(),
                     'sale_price'     => $variation->get_sale_price(),
                     'stock_quantity' => $variation->get_stock_quantity(),
+                    // Per-variation stock management flag. Drives the row's
+                    // "Track" checkbox; when off the variation uses a direct
+                    // in/out/backorder status instead of a tracked quantity.
+                    'manage_stock'   => (bool) $variation->get_manage_stock(),
                     'sku'            => $variation->get_sku() ?? '',
                     'global_unique_id' => $variation->get_global_unique_id() ?? '',
                     'tax_class'      => (string) $variation->get_tax_class('edit'),
@@ -2627,6 +2659,11 @@ class Brikpanel_Product_Editor {
             'gallery'           => $gallery,
             'tags'              => wp_get_object_terms($product->get_id(), 'product_tag', ['fields' => 'names']),
             'stock_status'      => $product->get_stock_status() ?: 'instock',
+            // Whether WC stock management is enabled at product level. The
+            // editor's "Track quantity" toggle reads this; when off the
+            // merchant picks an in/out/backorder status directly instead of
+            // a quantity (mirrors WooCommerce's native Inventory tab).
+            'manage_stock'      => (bool) $product->get_manage_stock(),
             // Same as variations — keep the raw `no/yes/notify` so the
             // editor's optional "Notify customer" radio survives a save.
             'backorders'        => $product->get_backorders() ?: 'no',
@@ -2880,32 +2917,37 @@ class Brikpanel_Product_Editor {
             $product->set_date_on_sale_to($sale_to   !== '' ? $sale_to   : null);
         }
 
-        // Stock
-        $stock = isset($_POST['stock_quantity']) && $_POST['stock_quantity'] !== '' ? intval($_POST['stock_quantity']) : null;
+        // Stock. The "Track quantity" toggle is the explicit source of truth
+        // for manage_stock — we no longer infer it from whether a quantity
+        // was typed. WC supports three backorder values: no / yes / notify.
+        $manage_stock = !empty($_POST['manage_stock']);
+        $stock = isset($_POST['stock_quantity']) && $_POST['stock_quantity'] !== '' ? intval($_POST['stock_quantity']) : 0;
         $stock_status = sanitize_key($_POST['stock_status'] ?? 'instock');
         if (!in_array($stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
             $stock_status = 'instock';
         }
-        // Backorder behavior. WC supports three values: no / yes / notify.
-        // The "notify" sub-option is opt-in via settings and only relevant
-        // while the stock status is "On backorder"; in every other case we
-        // collapse to the legacy yes/no mapping so existing saves keep
-        // working unchanged.
         $backorders_raw = sanitize_key($_POST['backorders'] ?? '');
-        if ($stock_status === 'onbackorder') {
-            $backorders_value = in_array($backorders_raw, ['yes', 'notify'], true) ? $backorders_raw : 'yes';
-        } else {
-            $backorders_value = 'no';
-        }
-        if (!$is_variable && $stock !== null) {
-            $product->set_manage_stock(true);
-            $product->set_stock_quantity($stock);
-            $product->set_stock_status($stock_status);
-            $product->set_backorders($backorders_value);
-        } elseif (!$is_variable) {
-            $product->set_manage_stock(false);
-            $product->set_stock_status($stock_status);
-            $product->set_backorders($backorders_value);
+        if (!$is_variable) {
+            if ($manage_stock) {
+                // Tracking on: merchant sets quantity + backorders, WC derives
+                // the stock status from them (qty>0 → in stock, qty<=0 with
+                // backorders → on backorder, else out of stock). We do NOT
+                // force a status here, which is exactly what eliminates the
+                // "managed + qty 0 stuck out of stock" trap.
+                $backorders_value = in_array($backorders_raw, ['yes', 'notify'], true) ? $backorders_raw : 'no';
+                $product->set_manage_stock(true);
+                $product->set_stock_quantity($stock);
+                $product->set_backorders($backorders_value);
+            } else {
+                // Tracking off: status is chosen directly. Backorders only
+                // carries meaning while the status is "On backorder".
+                $backorders_value = ($stock_status === 'onbackorder')
+                    ? (in_array($backorders_raw, ['yes', 'notify'], true) ? $backorders_raw : 'yes')
+                    : 'no';
+                $product->set_manage_stock(false);
+                $product->set_stock_status($stock_status);
+                $product->set_backorders($backorders_value);
+            }
         }
 
         // SKU
@@ -3351,7 +3393,9 @@ class Brikpanel_Product_Editor {
         // overrides the user's explicit choice — and the secondary
         // $refreshed->save() above re-runs it. Write the meta directly here,
         // *after* every WC save has finished, so the requested status sticks.
-        if (!$is_variable && isset($_POST['stock_status'])) {
+        // Only relevant when stock tracking is OFF: when it is on we let WC
+        // derive the status from quantity + backorders on purpose.
+        if (!$is_variable && empty($_POST['manage_stock']) && isset($_POST['stock_status'])) {
             $requested_status = sanitize_key($_POST['stock_status']);
             if (in_array($requested_status, ['instock', 'outofstock', 'onbackorder'], true)
                 && get_post_meta($saved_id, '_stock_status', true) !== $requested_status) {
@@ -3830,25 +3874,34 @@ class Brikpanel_Product_Editor {
             $variation->set_date_on_sale_from($var_sale_from !== '' ? $var_sale_from : null);
             $variation->set_date_on_sale_to($var_sale_to     !== '' ? $var_sale_to   : null);
 
-            // Stock
+            // Stock. Each variation carries its own "Track" checkbox — the
+            // explicit source of truth for manage_stock, mirroring the
+            // simple-product toggle. We no longer force every variation to
+            // manage stock.
+            $var_manage = !empty($var_data['manage_stock']);
             $var_stock = isset($var_data['stock_quantity']) && $var_data['stock_quantity'] !== '' ? intval($var_data['stock_quantity']) : 0;
             $var_stock_status = sanitize_key($var_data['stock_status'] ?? 'instock');
             if (!in_array($var_stock_status, ['instock', 'outofstock', 'onbackorder'], true)) {
                 $var_stock_status = 'instock';
             }
-            // Same three-value backorder mapping as the simple-product
-            // branch — the JS only sends `backorders` while the variation
-            // is "On backorder", so other statuses fall back to "no".
             $var_backorders_raw = isset($var_data['backorders']) ? sanitize_key($var_data['backorders']) : '';
-            if ($var_stock_status === 'onbackorder') {
-                $var_backorders_value = in_array($var_backorders_raw, ['yes', 'notify'], true) ? $var_backorders_raw : 'yes';
+            if ($var_manage) {
+                // Tracking on: quantity + backorders, status derived by WC.
+                $var_backorders_value = in_array($var_backorders_raw, ['yes', 'notify'], true) ? $var_backorders_raw : 'no';
+                $variation->set_manage_stock(true);
+                $variation->set_stock_quantity($var_stock);
+                $variation->set_backorders($var_backorders_value);
             } else {
-                $var_backorders_value = 'no';
+                // Tracking off: direct in/out/backorder status. Leave the
+                // stored quantity untouched so re-enabling tracking later
+                // restores it (matches WooCommerce's native behavior).
+                $var_backorders_value = ($var_stock_status === 'onbackorder')
+                    ? (in_array($var_backorders_raw, ['yes', 'notify'], true) ? $var_backorders_raw : 'yes')
+                    : 'no';
+                $variation->set_manage_stock(false);
+                $variation->set_stock_status($var_stock_status);
+                $variation->set_backorders($var_backorders_value);
             }
-            $variation->set_manage_stock(true);
-            $variation->set_stock_quantity($var_stock);
-            $variation->set_stock_status($var_stock_status);
-            $variation->set_backorders($var_backorders_value);
 
             // SKU
             $var_sku = sanitize_text_field($var_data['sku'] ?? '');
@@ -3960,8 +4013,10 @@ class Brikpanel_Product_Editor {
             // WC core's validate_props() resets stock_status back to "instock"
             // whenever stock_qty > 0 during save(). Re-apply the explicit
             // choice via direct meta write — same pattern as simple products.
+            // Only when tracking is OFF for this variation; when it is on we
+            // intentionally let WC derive the status from quantity.
             $vid = $variation->get_id();
-            if ($vid && get_post_meta($vid, '_stock_status', true) !== $var_stock_status) {
+            if (!$var_manage && $vid && get_post_meta($vid, '_stock_status', true) !== $var_stock_status) {
                 update_post_meta($vid, '_stock_status', $var_stock_status);
                 wp_cache_delete('product-' . $vid, 'products');
                 clean_post_cache($vid);

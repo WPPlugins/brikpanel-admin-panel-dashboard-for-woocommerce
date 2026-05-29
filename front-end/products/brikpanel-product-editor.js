@@ -29,6 +29,7 @@
         initTags();
         initSaleDates();
         initAttributes();
+        initManageStock();
         initBackorderNotify();
         initLinkedProducts();
         loadExistingData();
@@ -114,6 +115,27 @@
         });
     }
 
+    /* "Track quantity" toggle for simple products. When on, the merchant
+       enters a quantity + backorder rule and WooCommerce derives the stock
+       status; when off, they pick an in/out/backorder status directly. The
+       two field sets are mutually exclusive, mirroring WC's native tab. */
+    function initManageStock() {
+        var $toggle = $('#bpe-manage-stock');
+        if (!$toggle.length) return;
+        function sync() {
+            var on = $toggle.is(':checked');
+            $('#bpe-stock-qty-field, #bpe-backorders-field').toggle(on);
+            $('#bpe-stock-status-field').toggle(!on);
+            // The "Backorder behavior" radio collapse belongs to the
+            // tracking-off flow (it refines a manual "On backorder" status).
+            // While tracking is on, backorders are set via the dropdown, so
+            // keep the collapse closed to avoid a duplicate control.
+            $('#bpe-backorder-notify').toggleClass('open', !on && $('#bpe-stock-status').val() === 'onbackorder');
+        }
+        $toggle.on('change', function () { sync(); state.dirty = true; });
+        sync();
+    }
+
     /* Backorder notification — opt-in via setting. The collapse opens
        only when the simple-product stock status is "On backorder". */
     function initBackorderNotify() {
@@ -121,6 +143,9 @@
         if (!$collapse.length) return;
         var $sel = $('#bpe-stock-status');
         function sync() {
+            // Never open while stock tracking is on — backorders are picked
+            // via the "Allow backorders?" dropdown in that mode.
+            if ($('#bpe-manage-stock').is(':checked')) { $collapse.removeClass('open'); return; }
             $collapse.toggleClass('open', $sel.val() === 'onbackorder');
         }
         $sel.on('change', sync);
@@ -1378,6 +1403,7 @@
             v.sale_price     = parsePrice($row.find('.var-sale-price').val(), sep);
             v.sale_from      = $row.find('.var-sale-from').val() || '';
             v.sale_to        = $row.find('.var-sale-to').val()   || '';
+            v.manage_stock   = $row.find('.var-manage').is(':checked');
             v.stock_quantity = $row.find('.var-stock').val();
             v.stock_status   = $row.find('.var-stock-status').val() || 'instock';
             v.sku            = $row.find('.var-sku').val();
@@ -1427,6 +1453,10 @@
                 regular_price: ex ? ex.regular_price : '', sale_price: ex ? ex.sale_price : '',
                 stock_quantity: ex ? (ex.stock_quantity !== null ? ex.stock_quantity : '') : '',
                 stock_status: ex ? (ex.stock_status || 'instock') : 'instock',
+                // New variations track stock by default (quantity column
+                // active), preserving the prior behavior; existing ones keep
+                // whatever was saved.
+                manage_stock: ex ? !!ex.manage_stock : true,
                 backorders: ex ? (ex.backorders || 'no') : 'no',
                 sale_from: ex ? (ex.sale_from || '') : '',
                 sale_to:   ex ? (ex.sale_to   || '') : '',
@@ -1493,13 +1523,20 @@
         }
         var extras = productData.variation_extras || {};
         // colspan for the extras row — main row has 9 base cols + optional gtin + optional tax class + optional cogs + optional vendor + expander + delete
-        var baseCols = 9 + (hasGtin ? 1 : 0) + (hasTax ? 1 : 0) + (hasShipping ? 1 : 0) + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // +1 expander toggle, +1 delete cell
+        var baseCols = 10 + (hasGtin ? 1 : 0) + (hasTax ? 1 : 0) + (hasShipping ? 1 : 0) + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // 10 base (incl. Track) +1 expander toggle, +1 delete cell
         state.variations.forEach(function (v, idx) {
             var pv = v.regular_price ? ('' + v.regular_price).replace('.', sep) : '';
             var sv = v.sale_price ? ('' + v.sale_price).replace('.', sep) : '';
             var stk = v.stock_quantity !== '' && v.stock_quantity !== null ? v.stock_quantity : '';
             var cogsv = hasCogs && v.cogs_value ? ('' + v.cogs_value).replace('.', sep) : '';
             var varStatus = v.stock_status || 'instock';
+            // Per-variation stock tracking. When on, the quantity input is
+            // active and the status select is disabled (WC derives it); when
+            // off, the reverse. Mirrors the simple-product "Track quantity".
+            var varManage = !!v.manage_stock;
+            var trackTd = '<td class="var-track-cell"><label class="brikpanel-pe-switch brikpanel-pe-switch-sm">' +
+                '<input type="checkbox" class="var-manage"' + (varManage ? ' checked' : '') + '>' +
+                '<span class="brikpanel-pe-slider"></span></label></td>';
             var imgCellHtml = buildVarImageCell(v.images, idx);
             var cogsTd = hasCogs ? '<td><input type="text" class="var-cogs" value="' + esc(cogsv) + '" data-price="1" placeholder="0' + sep + '00"></td>' : '';
             var taxTd = '';
@@ -1535,7 +1572,7 @@
                 }
                 vendorTd = '<td class="var-vendor-cell"><select class="var-vendor brikpanel-pe-vendor-select">' + opts + '</select></td>';
             }
-            var statusTd = '<td><select class="var-stock-status">' +
+            var statusTd = '<td><select class="var-stock-status"' + (varManage ? ' disabled' : '') + '>' +
                 '<option value="instock"' + (varStatus === 'instock' ? ' selected' : '') + '>' + (PE.i18n.in_stock || 'In stock') + '</option>' +
                 '<option value="outofstock"' + (varStatus === 'outofstock' ? ' selected' : '') + '>' + (PE.i18n.out_of_stock || 'Out of stock') + '</option>' +
                 '<option value="onbackorder"' + (varStatus === 'onbackorder' ? ' selected' : '') + '>' + (PE.i18n.on_backorder || 'On backorder') + '</option>' +
@@ -1570,7 +1607,8 @@
                 '<td><input type="text" class="var-sale-price" value="' + esc(sv) + '" data-price="1" placeholder="0' + sep + '00"></td>' +
                 '<td><input type="text" class="var-sale-from" value="' + esc(v.sale_from || '') + '" placeholder="YYYY-MM-DD" autocomplete="off"></td>' +
                 '<td><input type="text" class="var-sale-to"   value="' + esc(v.sale_to   || '') + '" placeholder="YYYY-MM-DD" autocomplete="off"></td>' +
-                '<td><input type="number" class="var-stock" value="' + esc('' + stk) + '" min="0" placeholder="0"></td>' +
+                trackTd +
+                '<td><input type="number" class="var-stock" value="' + esc('' + stk) + '" min="0" placeholder="0"' + (varManage ? '' : ' disabled') + '></td>' +
                 statusTd +
                 cogsTd +
                 vendorTd +
@@ -1612,6 +1650,23 @@
             var open = $row.is('[hidden]');
             if (open) { $row.removeAttr('hidden'); $(this).addClass('open'); }
             else      { $row.attr('hidden', 'hidden'); $(this).removeClass('open'); }
+        });
+        // Per-variation "Track" toggle: enables the quantity input and lets
+        // WC derive the status (status select disabled), or vice-versa.
+        // Bound on fresh checkboxes each render — no event stacking.
+        $tb.find('.var-manage').on('change', function () {
+            var $cb = $(this), $row = $cb.closest('tr.var-main-row');
+            var on = $cb.is(':checked');
+            $row.find('.var-stock').prop('disabled', !on);
+            $row.find('.var-stock-status').prop('disabled', on);
+            if (on) {
+                // Tracking on: status is derived, so collapse any open
+                // backorder sub-row tied to a manual "On backorder" choice.
+                var idx = $row.data('idx');
+                $tb.find('tr.var-backorder-row[data-idx="' + idx + '"]').attr('hidden', 'hidden');
+                $row.removeClass('has-backorder');
+            }
+            state.dirty = true;
         });
         // Reveal the per-variation backorder sub-row only when the row's
         // stock status flips to "On backorder". Adds/removes the
@@ -1706,7 +1761,20 @@
         var stock = $.trim($('#bpe-bulk-stock').val());
         if (price) $('#bpe-var-table-body .var-price').val(price);
         if (salePrice) $('#bpe-var-table-body .var-sale-price').val(salePrice);
-        if (stock !== '') $('#bpe-var-table-body .var-stock').val(stock);
+        if (stock !== '') {
+            // Setting a bulk quantity implies the merchant wants tracking on,
+            // so enable it across all rows (and disable the now-derived status
+            // select) before applying the value.
+            $('#bpe-var-table-body tr.var-main-row').each(function () {
+                var $row = $(this);
+                $row.find('.var-manage').prop('checked', true);
+                $row.find('.var-stock').prop('disabled', false).val(stock);
+                $row.find('.var-stock-status').prop('disabled', true);
+                $row.removeClass('has-backorder');
+                var idx = $row.data('idx');
+                $('#bpe-var-table-body tr.var-backorder-row[data-idx="' + idx + '"]').attr('hidden', 'hidden');
+            });
+        }
     }
 
     /* Validation — only enforces required fields that are actually visible.
@@ -1809,15 +1877,24 @@
             data.sale_from  = $('#bpe-sale-from').val() || '';
             data.sale_to    = $('#bpe-sale-to').val()   || '';
         }
-        data.stock_quantity = $('#bpe-stock').val();
-        data.stock_status = $('#bpe-stock-status').val() || 'instock';
-        // Backorder mode — only sent when the merchant turned on the
-        // "Notify customer" sub-option *and* the status is "On backorder".
-        // Falls through to the legacy yes/no mapping on the server otherwise.
-        if (data.stock_status === 'onbackorder') {
-            var $backRadio = $('input[name="backorders"]:checked');
-            if ($backRadio.length) {
-                data.backorders = $backRadio.val() === 'notify' ? 'notify' : 'yes';
+        // "Track quantity" toggle is the explicit manage_stock source. When
+        // on we send quantity + backorder rule and let WC derive the status;
+        // when off we send the directly-chosen status instead.
+        var manageStock = $('#bpe-manage-stock').is(':checked');
+        data.manage_stock = manageStock ? 1 : 0;
+        if (manageStock) {
+            data.stock_quantity = $('#bpe-stock').val();
+            data.backorders = $('#bpe-backorders').val() || 'no';
+        } else {
+            data.stock_status = $('#bpe-stock-status').val() || 'instock';
+            // Backorder mode — only sent when the merchant turned on the
+            // "Notify customer" sub-option *and* the status is "On backorder".
+            // Falls through to the legacy yes/no mapping on the server otherwise.
+            if (data.stock_status === 'onbackorder') {
+                var $backRadio = $('input[name="backorders"]:checked');
+                if ($backRadio.length) {
+                    data.backorders = $backRadio.val() === 'notify' ? 'notify' : 'yes';
+                }
             }
         }
         // Only forward COGS when the section is rendered. Sending an empty
@@ -2032,12 +2109,14 @@
             $('#bpe-var-table-body tr.var-main-row').each(function (idx) {
                 var v = state.variations[idx]; if (!v) return;
                 var $mainRow = $(this);
+                var varManageStock = $mainRow.find('.var-manage').is(':checked');
                 var varStockStatus = $mainRow.find('.var-stock-status').val() || 'instock';
                 var varObj = { id: v.id || 0, attributes: v.attributes,
                     regular_price: parsePrice($mainRow.find('.var-price').val(), sep),
                     sale_price: parsePrice($mainRow.find('.var-sale-price').val(), sep),
                     sale_from: $mainRow.find('.var-sale-from').val() || '',
                     sale_to:   $mainRow.find('.var-sale-to').val()   || '',
+                    manage_stock: varManageStock ? 1 : 0,
                     stock_quantity: $mainRow.find('.var-stock').val(),
                     stock_status: varStockStatus,
                     sku: $mainRow.find('.var-sku').val(),
@@ -2048,9 +2127,13 @@
                 if ($varTax.length) varObj.tax_class = $varTax.val();
                 var $varShip = $mainRow.find('.var-shipping-class');
                 if ($varShip.length) varObj.shipping_class = $varShip.val();
-                // Per-variation backorder mode — only relevant while status
-                // is "On backorder" and the sub-option is enabled.
-                if (varStockStatus === 'onbackorder') {
+                // Backorder mode. When tracking is on, WC derives the status,
+                // so we roundtrip the stored backorder rule (preserving any
+                // existing "allow/notify"). When off, it only matters while
+                // the manually-chosen status is "On backorder".
+                if (varManageStock) {
+                    if (v.backorders && v.backorders !== 'no') varObj.backorders = v.backorders;
+                } else if (varStockStatus === 'onbackorder') {
                     var $backRow = $('#bpe-var-table-body tr.var-backorder-row[data-idx="' + idx + '"]');
                     var $backSel = $backRow.find('input[type="radio"]:checked');
                     if ($backSel.length) {

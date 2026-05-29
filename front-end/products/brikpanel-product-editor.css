@@ -612,6 +612,16 @@
 /* Variation table stock status select */
 .brikpanel-pe-var-table .var-stock-status{width:100%;min-width:90px;padding:.375rem .5rem;font-size:.8125rem;border:1px solid var(--pe-border);border-radius:4px;outline:none;cursor:pointer;background:var(--pe-card);transition:border-color .15s ease,box-shadow .15s ease;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' fill='none' stroke='%23616161' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .5rem center}
 .brikpanel-pe-var-table .var-stock-status:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
+/* Per-variation "Track" (manage stock) toggle cell */
+.brikpanel-pe-var-table .var-track-cell{text-align:center;vertical-align:middle}
+.brikpanel-pe-var-table th.var-track-col{text-align:center}
+.brikpanel-pe-switch-sm{width:34px;height:18px}
+.brikpanel-pe-switch-sm .brikpanel-pe-slider::before{width:12px;height:12px}
+.brikpanel-pe-switch-sm input:checked+.brikpanel-pe-slider::before{transform:translateX(16px)}
+/* When a row isn't tracking, its quantity input is inert; greyed so the
+   active control (status select) reads as the source of truth. Same the
+   other way for the status select while tracking is on. */
+.brikpanel-pe-var-table .var-stock:disabled,.brikpanel-pe-var-table .var-stock-status:disabled{background:#f1f1f1;color:var(--pe-text-muted);cursor:not-allowed;opacity:.7}
 
 /* Variation Bulk — single row with Apply at end */
 .brikpanel-pe-var-bulk{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1rem;padding:.75rem;background:#fafafa;border-radius:var(--pe-radius-sm)}
