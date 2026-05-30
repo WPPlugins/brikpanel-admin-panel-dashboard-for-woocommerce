@@ -65,7 +65,7 @@
 		left.innerHTML =
 			'<a href="' + ordersUrl + '" class="brikpanel-order-header__back">' +
 				'<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4l-6 6 6 6"/></svg>' +
-				cfg.i18n.orders +
+				'<span class="brk-back-label">' + escHtml(cfg.i18n.orders) + '</span>' +
 			'</a>' +
 			'<div class="brikpanel-order-header__divider"></div>' +
 			'<span class="brikpanel-order-header__title">#' + orderId + '</span>' +
@@ -126,11 +126,24 @@
 
 		wrap.insertBefore(header, wrap.firstChild);
 
-		// Position header to align with WP content area
+		// Position header to align with WP content area and reserve vertical
+		// space below the fixed header. The reserve cannot live on the
+		// header's next CSS sibling (it is the hidden original <h1>), so we
+		// measure the actual overlap and pad #poststuff. This self-adjusts
+		// across breakpoints, header heights and translated labels.
+		var poststuff = document.getElementById('poststuff');
 		function positionHeader() {
 			var wpcontent = document.getElementById('wpcontent');
 			if (wpcontent) {
 				header.style.left = wpcontent.getBoundingClientRect().left + 'px';
+			}
+			if (poststuff) {
+				poststuff.style.paddingTop = '0px';
+				var gap = 16;
+				var overlap = Math.round(
+					header.getBoundingClientRect().bottom - poststuff.getBoundingClientRect().top + gap
+				);
+				poststuff.style.paddingTop = ( overlap > 0 ? overlap : 0 ) + 'px';
 			}
 		}
 		positionHeader();

@@ -292,6 +292,15 @@ class Brikpanel_Dashboard_Topbar {
                     }
                     ?>
 
+                    <?php
+                    // Master on/off switch (administrators only). Lets an admin
+                    // hand the whole store the classic WordPress admin in one
+                    // click while BrikPanel is still being tuned.
+                    if ( class_exists( 'Brikpanel_Master_Switch' ) ) {
+                        Brikpanel_Master_Switch::instance()->render_topbar_switch();
+                    }
+                    ?>
+
                     <?php $this->render_cache_clear_button(); ?>
 
                     <!-- View site -->

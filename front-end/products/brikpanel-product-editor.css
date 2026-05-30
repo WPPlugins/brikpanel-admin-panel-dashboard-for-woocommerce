@@ -28,6 +28,15 @@
 .brikpanel-pe-featured-star.is-on{color:#eab308}
 .brikpanel-pe-featured-star.is-on:hover{color:#ca8a04;background:#fef9c3}
 
+/* Header overflow ("More actions") menu — on desktop the wrapper and its menu
+   are display:contents so View product / Duplicate / Add new render inline in
+   the header exactly as before, and the kebab trigger is hidden. The mobile
+   breakpoint (≤782px) re-enables the wrapper as a real popover to keep the
+   sticky header compact. */
+.brikpanel-pe-header-overflow{display:contents}
+.brikpanel-pe-overflow-trigger{display:none}
+.brikpanel-pe-overflow-menu{display:contents}
+
 /* Content */
 .brikpanel-pe-content{max-width:820px;margin:0 auto;padding:1.5rem 2rem 3rem;display:flex;flex-direction:column;gap:1rem}
 
@@ -739,12 +748,26 @@ body.admin_page_brikpanel-product-editor{overflow-x:clip}
 .brikpanel-pe{overflow-x:clip}
 
 @media screen and (max-width:782px){
-.brikpanel-pe-header{top:46px;padding:.625rem 1rem;flex-wrap:wrap}
+/* Compact two-row sticky header: row 1 = back + product title (left), the
+   action cluster wraps onto row 2 (right-aligned). The secondary nav actions
+   collapse into the kebab menu below, so the header stays ~2 rows instead of 3. */
+.brikpanel-pe-header{top:46px;padding:.5rem .875rem;gap:.5rem;flex-wrap:wrap}
+.brikpanel-pe-header-left{flex:1 1 100%;min-width:0;gap:.375rem}
+.brikpanel-pe-header-left .brikpanel-pe-back{flex-shrink:0;padding:.25rem .375rem}
+.brikpanel-pe-header-left h1{font-size:1.0625rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brikpanel-pe-header-right{flex:1 1 100%;gap:.375rem;justify-content:flex-end}
 .brikpanel-pe-content{padding:1rem}
 .brikpanel-pe-row{grid-template-columns:1fr}
 .brikpanel-pe-row-3{grid-template-columns:1fr}
 .brikpanel-pe-var-templates{grid-template-columns:1fr}
 .brikpanel-pe-var-bulk{flex-direction:column;align-items:stretch}
+/* Stack each bulk-edit control (label over a full-width field) so the nowrap
+   labels and fixed-width inputs can't push past the gray panel on narrow phones. */
+.brikpanel-pe-var-bulk-item{flex-direction:column;align-items:stretch;gap:.25rem}
+.brikpanel-pe-var-bulk-item label{white-space:normal}
+.brikpanel-pe-var-bulk-item .brikpanel-pe-input-group,
+.brikpanel-pe-var-bulk-item .brikpanel-pe-input,
+.brikpanel-pe-var-bulk-item input{width:100%!important;min-width:0}
 .brikpanel-pe-var-bulk #bpe-apply-bulk{margin-left:0}
 .brikpanel-pe-card{padding:1rem}
 .brikpanel-pe-field input[type="text"],.brikpanel-pe-field input[type="number"],.brikpanel-pe-field textarea{font-size:1rem;padding:.75rem}
@@ -752,11 +775,39 @@ body.admin_page_brikpanel-product-editor{overflow-x:clip}
 .brikpanel-pe-btn{padding:.625rem 1rem;font-size:.875rem}
 .brikpanel-pe-inline-form{flex-wrap:wrap}
 .brikpanel-pe-tooltip::after{left:auto;right:0;transform:none}
+/* Rich-text toolbar: let the formatting buttons wrap onto a second row instead
+   of overflowing the card on narrow screens. Drop the auto margin so the HTML
+   toggle flows inline with the rest rather than being pinned far right. */
+.brikpanel-pe-editor-toolbar{flex-wrap:wrap;row-gap:2px}
+.brikpanel-pe-editor-toolbar .brikpanel-pe-html-toggle{margin-left:0}
+
+/* Header overflow menu becomes a real kebab popover on mobile/tablet. */
+.brikpanel-pe-header-overflow{display:inline-block;position:relative}
+.brikpanel-pe-overflow-trigger{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:2.25rem;height:2.25rem;padding:0;background:var(--pe-card);color:var(--pe-text-secondary);border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.05);transition:background .15s ease,color .15s ease,border-color .15s ease}
+.brikpanel-pe-overflow-trigger:hover{background:#f7f7f7;color:var(--pe-text)}
+.brikpanel-pe-header-overflow.is-open .brikpanel-pe-overflow-trigger{background:#f0f0f0;border-color:#d4d4d4;color:var(--pe-text)}
+.brikpanel-pe-overflow-menu{display:flex;flex-direction:column;gap:.125rem;position:absolute;top:calc(100% + .375rem);left:0;min-width:190px;margin:0;padding:.375rem;list-style:none;background:var(--pe-card);border:1px solid var(--pe-border);border-radius:var(--pe-radius);box-shadow:0 6px 20px rgba(0,0,0,.12),0 2px 4px rgba(0,0,0,.04);opacity:0;transform:translateY(-4px) scale(.98);transform-origin:top left;pointer-events:none;transition:opacity .15s ease,transform .15s ease;z-index:200}
+.brikpanel-pe-header-overflow.is-open .brikpanel-pe-overflow-menu{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+.brikpanel-pe-overflow-menu .brikpanel-pe-btn{width:100%;justify-content:flex-start;gap:.5rem;background:transparent;border:none;box-shadow:none!important;padding:.5rem .625rem;border-radius:.4375rem;font-size:.8125rem;font-weight:500;color:var(--pe-text)}
+.brikpanel-pe-overflow-menu .brikpanel-pe-btn:hover{background:#f7f7f7}
+
+/* Variations table: smoother momentum scroll + a fade hint on the right edge
+   so it reads as horizontally scrollable on touch. */
+.brikpanel-pe-var-table-wrap{-webkit-overflow-scrolling:touch;position:relative}
 }
 @media screen and (max-width:480px){
 .brikpanel-pe-header-left h1{font-size:1rem}
-.brikpanel-pe-header-right{width:100%;justify-content:flex-end}
 .brikpanel-pe-dropzone{padding:1.5rem}
+/* Phone: collapse the catalog-visibility control to its eye icon so the whole
+   action cluster (kebab, star, status, visibility, Update) fits on one row.
+   The label is still reachable inside the dropdown it opens. */
+.brikpanel-pe-catvis-trigger .brikpanel-pe-catvis-label{display:none}
+.brikpanel-pe-catvis-trigger{padding:.4375rem .375rem}
+/* Tighten the action cluster so it stays on a single row down to ~340px
+   instead of wrapping the Update button onto its own line. */
+.brikpanel-pe-header-right{gap:.3125rem}
+.brikpanel-pe-overflow-trigger{width:2rem;height:2rem}
+.brikpanel-pe-featured-star{width:1.875rem;height:1.875rem}
 }
 
 /* ==========================================================================
@@ -814,8 +865,14 @@ body.admin_page_brikpanel-product-editor{overflow-x:clip}
 .brikpanel-pe-catvis-menu li[role="option"].is-active{background:#f1f1f1;font-weight:600}
 
 @media screen and (max-width:480px){
-  .brikpanel-pe-status-trigger{min-width:0;padding:.4375rem .5rem .4375rem .625rem}
-  .brikpanel-pe-status-menu{right:auto;left:0;min-width:calc(100vw - 2rem);max-width:320px}
+  .brikpanel-pe-status-trigger{min-width:0;gap:.375rem;padding:.4375rem .4375rem .4375rem .5rem}
+  /* The status trigger sits mid-row, so anchoring its (wide) menu to the
+     trigger pushes it off the right edge and it gets clipped. Re-anchor the
+     menu to the full-width header-right bar instead, so it drops down as a
+     near-full-width sheet that always stays on screen. */
+  .brikpanel-pe-header-right{position:relative}
+  .brikpanel-pe-status-wrap{position:static}
+  .brikpanel-pe-status-menu{left:0;right:0;width:auto;min-width:0;max-width:none;transform-origin:top center}
 }
 
 /* Non-hierarchical taxonomy metaboxes rendered by WP core's

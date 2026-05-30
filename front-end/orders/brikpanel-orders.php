@@ -926,19 +926,37 @@ add_action( 'admin_head', function () {
     /* ------------------------------------------------------------------
      * Canvas
      * ------------------------------------------------------------------ */
+    /* Guard against any stray element (a WC tab-bar overflow, a sort marker)
+       giving <html> a few px of horizontal scroll — clip it so the panel can
+       never shift sideways on phones. */
+    html { overflow-x: clip; }
     #wpbody-content .wrap {
         margin: 18px 22px 40px 22px;
         padding-left: 0;
     }
-    /* WC's admin.css adds `body.woocommerce_page_wc-settings #mainform
-       { padding-left: 30px }` to push the settings panel away from the
-       horizontal tab bar's bottom border. We rebuild the layout with
-       cards and our own pill subnav, so we want the form flush with
-       `.wrap` and let the cards do the breathing. */
+    /* WC's admin.css adds a 30px inline padding to #mainform to push the
+       settings panel away from the horizontal tab bar's bottom border
+       (it lands on padding-right in current WC, left in RTL). We rebuild
+       the layout with cards and our own pill subnav, so we zero BOTH sides
+       — otherwise the panel is shoved off-centre (a 30px gap on one side)
+       which reads as asymmetric on narrow screens. */
     #wpbody-content .wrap form#mainform {
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         color: #303030;
         padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+    /* WooCommerce's top settings tab bar (General | Products | … | BrikPanel)
+       is content-width and overflows the viewport on phones. Cap it to the
+       container and let the tabs scroll horizontally instead of pushing the
+       whole page sideways. */
+    #wpbody-content .wrap .nav-tab-wrapper {
+        max-width: 100%;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        flex-wrap: nowrap;
+        white-space: nowrap;
     }
 
     /* ------------------------------------------------------------------

@@ -15,6 +15,7 @@
         bindEvents();
         initStatusDropdown();
         initCatalogVisibility();
+        initHeaderOverflow();
         initFeaturedStar();
         initToggles();
         initImages();
@@ -246,6 +247,19 @@
         });
     }
 
+    /* Close every other header popover (status / catalog visibility / overflow)
+       except the one passed in. The triggers call e.stopPropagation(), so the
+       per-dropdown outside-click handlers don't fire for sibling triggers;
+       this keeps only one header menu open at a time. */
+    function closeHeaderPopovers(except) {
+        $('.brikpanel-pe-status-wrap, #bpe-catvis-wrap, #bpe-header-overflow').not(except).each(function () {
+            var $w = $(this);
+            if ($w.hasClass('is-open')) {
+                $w.removeClass('is-open').find('[aria-expanded="true"]').attr('aria-expanded', 'false');
+            }
+        });
+    }
+
     /* Custom Visibility dropdown (replaces the old <select>) */
     function initStatusDropdown() {
         var $wrap = $('.brikpanel-pe-status-wrap');
@@ -265,6 +279,7 @@
 
         $trigger.on('click', function (e) {
             e.stopPropagation();
+            closeHeaderPopovers($wrap);
             $wrap.hasClass('is-open') ? close() : open();
         });
 
@@ -333,6 +348,7 @@
 
         $trigger.on('click', function (e) {
             e.stopPropagation();
+            closeHeaderPopovers($wrap);
             $wrap.hasClass('is-open') ? close() : open();
         });
 
@@ -348,6 +364,39 @@
 
         $(document).on('click', function (e) {
             if (!$(e.target).closest('#bpe-catvis-wrap').length) close();
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape' && $wrap.hasClass('is-open')) close();
+        });
+    }
+
+    /* Header overflow ("More actions") menu — only interactive on mobile,
+       where View product / Duplicate / Add new collapse behind a kebab
+       trigger. On desktop the menu is display:contents, so the trigger is
+       hidden and the actions render inline; the handlers below are harmless
+       there. Mirrors the status / catalog-visibility dropdown pattern. */
+    function initHeaderOverflow() {
+        var $wrap = $('#bpe-header-overflow');
+        if (!$wrap.length) return;
+        var $trigger = $('#bpe-overflow-trigger');
+
+        function close() { $wrap.removeClass('is-open'); $trigger.attr('aria-expanded', 'false'); }
+        function open()  { $wrap.addClass('is-open');  $trigger.attr('aria-expanded', 'true');  }
+
+        $trigger.on('click', function (e) {
+            e.stopPropagation();
+            closeHeaderPopovers($wrap);
+            $wrap.hasClass('is-open') ? close() : open();
+        });
+
+        // Collapse the menu once an action is chosen (Duplicate stays on the
+        // page; View product / Add new navigate away anyway).
+        $wrap.find('.brikpanel-pe-overflow-menu').on('click', 'a, button', function () {
+            close();
+        });
+
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('#bpe-header-overflow').length) close();
         });
         $(document).on('keydown', function (e) {
             if (e.key === 'Escape' && $wrap.hasClass('is-open')) close();

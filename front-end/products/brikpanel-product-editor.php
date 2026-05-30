@@ -485,17 +485,32 @@ class Brikpanel_Product_Editor {
                 </div>
                 <div class="brikpanel-pe-header-right">
                     <?php $is_live = $is_edit && (in_array($data['status'], ['publish', 'private'], true)); ?>
-                    <?php if ($is_live) : ?>
-                        <a href="<?php echo esc_url(get_permalink($product_id)); ?>" class="brikpanel-pe-btn secondary" id="bpe-view-product" target="_blank"><?php esc_html_e('View product', 'brikpanel'); ?></a>
-                    <?php endif; ?>
+                    <?php
+                    // Secondary navigation actions (View product / Duplicate /
+                    // Add new). On desktop they render inline; on mobile they
+                    // collapse behind the "More actions" overflow menu (CSS +
+                    // initHeaderOverflow()) so the sticky header stays compact.
+                    // The overflow wrapper is only emitted for an existing
+                    // product, where at least the Duplicate action is available.
+                    ?>
                     <?php if ($is_edit) : ?>
-                        <button type="button" class="brikpanel-pe-btn secondary" id="bpe-duplicate" data-id="<?php echo esc_attr($product_id); ?>"><?php esc_html_e('Duplicate', 'brikpanel'); ?></button>
-                    <?php endif; ?>
-                    <?php if ($is_live) : ?>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=brikpanel-product-editor')); ?>" class="brikpanel-pe-btn secondary" id="bpe-add-new">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        <?php esc_html_e('Add new', 'brikpanel'); ?>
-                    </a>
+                    <div class="brikpanel-pe-header-overflow" id="bpe-header-overflow">
+                        <button type="button" class="brikpanel-pe-overflow-trigger" id="bpe-overflow-trigger" aria-haspopup="true" aria-expanded="false" aria-label="<?php esc_attr_e('More actions', 'brikpanel'); ?>" title="<?php esc_attr_e('More actions', 'brikpanel'); ?>">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+                        </button>
+                        <div class="brikpanel-pe-overflow-menu" role="menu">
+                            <?php if ($is_live) : ?>
+                            <a href="<?php echo esc_url(get_permalink($product_id)); ?>" class="brikpanel-pe-btn secondary" id="bpe-view-product" role="menuitem" target="_blank"><?php esc_html_e('View product', 'brikpanel'); ?></a>
+                            <?php endif; ?>
+                            <button type="button" class="brikpanel-pe-btn secondary" id="bpe-duplicate" role="menuitem" data-id="<?php echo esc_attr($product_id); ?>"><?php esc_html_e('Duplicate', 'brikpanel'); ?></button>
+                            <?php if ($is_live) : ?>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=brikpanel-product-editor')); ?>" class="brikpanel-pe-btn secondary" id="bpe-add-new" role="menuitem">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                <?php esc_html_e('Add new', 'brikpanel'); ?>
+                            </a>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                     <?php endif; ?>
                     <?php
                     // Password-protected is not a real WP status — it's "publish"

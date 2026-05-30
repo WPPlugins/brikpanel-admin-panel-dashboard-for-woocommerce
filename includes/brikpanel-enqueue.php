@@ -124,12 +124,14 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         true
     );
 
-    // Dashboard styles
+    // Dashboard styles (filemtime version → edits bust the browser cache)
+    $dash_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.css' ) ?: BRIKPANEL_VERSION;
+    $dash_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.js' ) ?: BRIKPANEL_VERSION;
     wp_enqueue_style(
         'brikpanel_dashboard_styles',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.css',
         [],
-        BRIKPANEL_VERSION . '.d29'
+        $dash_css_ver
     );
 
     // Dashboard scripts
@@ -137,7 +139,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         'brikpanel_dashboard_scripts',
         BRIKPANEL_URL . 'front-end/dashboard/brikpanel-dashboard.js',
         [ 'flatpickr-js', 'chart-js', 'cobe-globe' ],
-        BRIKPANEL_VERSION . '.d26',
+        $dash_js_ver,
         true
     );
 
@@ -296,18 +298,21 @@ function brikpanel_enqueue_segments_assets($hook) {
         return;
     }
 
+    $seg_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/segments/brikpanel-segments.css' ) ?: BRIKPANEL_VERSION;
+    $seg_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/segments/brikpanel-segments.js' ) ?: BRIKPANEL_VERSION;
+
     wp_enqueue_style(
         'brikpanel_segments_styles',
         BRIKPANEL_URL . 'front-end/segments/brikpanel-segments.css',
         [],
-        BRIKPANEL_VERSION
+        $seg_css_ver
     );
 
     wp_enqueue_script(
         'brikpanel_segments_scripts',
         BRIKPANEL_URL . 'front-end/segments/brikpanel-segments.js',
         [],
-        BRIKPANEL_VERSION,
+        $seg_js_ver,
         true
     );
 
@@ -545,11 +550,16 @@ function brikpanel_enqueue_woo_assets($hook) {
 
         // ── Order edit page assets (styles + JS) ──────────────────────
         if ( $is_order_edit && get_option( 'brikpanel_modern_order_edit', 'yes' ) !== 'no' ) {
+            // filemtime-based version so any edit to the order assets busts
+            // the browser cache (falls back to the plugin version).
+            $order_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/order/brikpanel-order.css' ) ?: BRIKPANEL_VERSION;
+            $order_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/order/brikpanel-order.js' ) ?: BRIKPANEL_VERSION;
+
             wp_enqueue_style(
                 'brikpanel_order_styles',
                 BRIKPANEL_URL . 'front-end/order/brikpanel-order.css',
                 ['woocommerce_admin_styles'],
-                BRIKPANEL_VERSION
+                $order_css_ver
             );
             $order_id = absint( $_GET['id'] ?? 0 );
             $order    = $order_id ? wc_get_order( $order_id ) : null;
@@ -558,7 +568,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'brikpanel_order_edit',
                 BRIKPANEL_URL . 'front-end/order/brikpanel-order.js',
                 [],
-                BRIKPANEL_VERSION,
+                $order_js_ver,
                 true
             );
 
@@ -600,11 +610,13 @@ function brikpanel_enqueue_woo_assets($hook) {
 
         // ── Enhanced orders page (conditional, skip on edit page) ──
         if (!$is_order_edit && get_option('brikpanel_orders_enhancements', 'yes') !== 'no') {
+            $orders_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.css' ) ?: BRIKPANEL_VERSION;
+            $orders_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.js' ) ?: BRIKPANEL_VERSION;
             wp_enqueue_script(
                 'brikpanel_orders_scripts',
                 BRIKPANEL_URL . 'front-end/orders/brikpanel-orders.js',
                 ['jquery', 'wc-enhanced-select'],
-                BRIKPANEL_VERSION,
+                $orders_js_ver,
                 true
             );
 
@@ -612,7 +624,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'brikpanel_orders_styles',
                 BRIKPANEL_URL . 'front-end/orders/brikpanel-orders.css',
                 ['woocommerce_admin_styles'],
-                BRIKPANEL_VERSION
+                $orders_css_ver
             );
 
             wp_localize_script( 'brikpanel_orders_scripts', 'brikpanelOrdersOverview', [
@@ -668,11 +680,12 @@ function brikpanel_enqueue_woo_assets($hook) {
         && in_array(sanitize_key($_GET['taxonomy']), get_object_taxonomies('product'), true);
 
     if ($is_styled_taxonomy || $is_attributes_page) {
+        $tax_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/products/brikpanel-taxonomy.css' ) ?: BRIKPANEL_VERSION;
         wp_enqueue_style(
             'brikpanel_taxonomy_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-taxonomy.css',
             [],
-            BRIKPANEL_VERSION . '.8'
+            $tax_css_ver
         );
     }
 
@@ -706,18 +719,23 @@ function brikpanel_enqueue_woo_assets($hook) {
         // library to attach downloadable files, same as the product editor.
         wp_enqueue_media();
 
+        // filemtime-based version so any edit to the products-list assets
+        // busts the browser cache (falls back to the plugin version).
+        $pl_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/products/brikpanel-products-list.css' ) ?: BRIKPANEL_VERSION;
+        $pl_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/products/brikpanel-products-list.js' ) ?: BRIKPANEL_VERSION;
+
         wp_enqueue_style(
             'brikpanel_products_list_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.css',
             [],
-            BRIKPANEL_VERSION . '.11'
+            $pl_css_ver
         );
 
         wp_enqueue_script(
             'brikpanel_products_list_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-products-list.js',
             ['jquery', 'jquery-ui-sortable'],
-            BRIKPANEL_VERSION . '.12',
+            $pl_js_ver,
             true
         );
 
@@ -1154,18 +1172,20 @@ function brikpanel_enqueue_woo_assets($hook) {
             true
         );
 
+        $pe_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/products/brikpanel-product-editor.css' ) ?: BRIKPANEL_VERSION;
+        $pe_js_ver  = @filemtime( BRIKPANEL_PATH . 'front-end/products/brikpanel-product-editor.js' ) ?: BRIKPANEL_VERSION;
         wp_enqueue_style(
             'brikpanel_product_editor_styles',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.css',
             [],
-            BRIKPANEL_VERSION . '.21'
+            $pe_css_ver
         );
 
         wp_enqueue_script(
             'brikpanel_product_editor_scripts',
             BRIKPANEL_URL . 'front-end/products/brikpanel-product-editor.js',
             ['jquery', 'jquery-ui-sortable', 'flatpickr-js'],
-            BRIKPANEL_VERSION . '.16',
+            $pe_js_ver,
             true
         );
 

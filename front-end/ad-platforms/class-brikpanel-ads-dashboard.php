@@ -243,7 +243,7 @@ class Brikpanel_Ads_Dashboard {
 				.brikpanel-dash-cards.brikpanel-dash-cards--has-roas { grid-template-columns: repeat(2, 1fr); }
 			}
 			@media (max-width: 600px) {
-				.brikpanel-dash-cards.brikpanel-dash-cards--has-roas { grid-template-columns: 1fr; }
+				.brikpanel-dash-cards.brikpanel-dash-cards--has-roas { grid-template-columns: repeat(2, 1fr); }
 			}
 			.brikpanel-dash-card[data-metric="roas"] .brikpanel-dash-card-delta,
 			.brikpanel-dash-card[data-metric="net_profit"] .brikpanel-dash-card-delta {

@@ -27,6 +27,9 @@ body.brikpanel-tax #wpbody-content {
     max-width: 1200px;
     margin: 0 auto;
     padding: 0 1rem 2rem;
+    /* Without border-box the 1rem side padding is added on top of the full
+       content width, pushing the page ~32px past the viewport on phones. */
+    box-sizing: border-box;
 }
 
 /* ---------- Hide defaults ---------- */
@@ -757,12 +760,229 @@ body.brikpanel-tax .inline-edit-row .button {
     border-radius: 0.5rem !important;
 }
 
-/* ---------- Responsive ---------- */
+/* ==========================================================================
+   Responsive – Tablet & Mobile (<= 960px, single column)
+   --------------------------------------------------------------------------
+   Below 960px the layout is already single-column, so we take full control of
+   the term table instead of leaving a cramped, horizontally-squeezed grid.
+   WordPress ships an excellent expandable-card collapse for list tables, but
+   only activates it at <=782px. We mirror that exact behaviour up to 960px so
+   tablets get the same clean, finger-friendly card view as phones — one
+   consistent experience across every small screen. The rules below are kept
+   deliberately resilient to third-party columns (Yoast, etc.): they key off
+   WP's own .column-primary / data-colname contract, never a fixed column set.
+   ========================================================================== */
 @media screen and (max-width: 960px) {
-    body.brikpanel-tax #col-container,
-    body.brikpanel-tax #col-container,
+    /* Stack the add-form and the term table. We switch off grid entirely
+       (display:block) rather than relying on grid-template-columns:1fr —
+       the container inherits grid-auto-flow that otherwise drops the two
+       panels into side-by-side implicit columns that overflow on phones. */
     body.brikpanel-tax #col-container {
-        grid-template-columns: 1fr !important;
+        display: block !important;
+    }
+    body.brikpanel-tax #col-left,
+    body.brikpanel-tax #col-right {
+        width: 100% !important;
+        max-width: 100% !important;
+        float: none !important;
+        margin: 0 0 1.25rem 0 !important;
+    }
+    body.brikpanel-tax #col-right {
+        margin-bottom: 0 !important;
+    }
+
+    /* ---------- Page padding: tighter on small screens ---------- */
+    body.brikpanel-tax #wpbody-content {
+        padding: 0 0.75rem 2rem;
+    }
+
+    /* ---------- Header: stack title + full-width search ---------- */
+    .brikpanel-cat-header {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 0.625rem;
+    }
+    /* WP renders the heading as inline-block, so it never fills the column —
+       force it block + left so it lines up with the cards below. */
+    .brikpanel-cat-header h1.wp-heading-inline {
+        display: block;
+        width: 100%;
+        text-align: left;
+    }
+    .brikpanel-cat-header form.search-form {
+        width: 100% !important;
+    }
+    .brikpanel-cat-header .search-box {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        gap: 0.5rem;
+        width: 100% !important;
+    }
+    .brikpanel-cat-header #tag-search-input {
+        flex: 1 1 auto;
+        width: auto !important;
+        min-width: 0;
+    }
+    .brikpanel-cat-header #search-submit {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    /* ---------- Term table -> expandable cards ---------- */
+    /* The card body must grow with the stacked rows (desktop sets it hidden). */
+    body.brikpanel-tax #col-right .col-wrap {
+        overflow: visible;
+    }
+
+    /* Empty top tablenav (bulk actions move to the foot on small screens) just
+       leaves a blank band under the card head — drop it. Bulk actions and
+       pagination remain available in the bottom tablenav. */
+    body.brikpanel-tax .tablenav.top {
+        display: none !important;
+    }
+
+    /* Header row: keep only the primary (Name) column, full width. */
+    body.brikpanel-tax .wp-list-table thead th.column-primary,
+    body.brikpanel-tax .wp-list-table tfoot th.column-primary {
+        width: 100% !important;
+    }
+    body.brikpanel-tax .wp-list-table thead th:not(.column-primary):not(.check-column),
+    body.brikpanel-tax .wp-list-table tfoot th:not(.column-primary):not(.check-column) {
+        display: none !important;
+    }
+
+    /* Keep the select-all checkbox visible. */
+    body.brikpanel-tax .wp-list-table tr th.check-column {
+        display: table-cell !important;
+        width: 2.5em !important;
+    }
+
+    /* Collapse every non-primary body cell until the row is expanded. */
+    body.brikpanel-tax .wp-list-table tr:not(.inline-edit-row):not(.no-items) td.column-primary ~ td:not(.check-column) {
+        display: none;
+    }
+
+    /* The image column sits before the name and carries little value on a
+       phone — hide it so the card head stays a single clean line. */
+    body.brikpanel-tax .wp-list-table .column-thumb {
+        display: none !important;
+    }
+
+    /* Reveal the expand/collapse toggle WP renders into the primary cell. */
+    body.brikpanel-tax .wp-list-table .column-primary .toggle-row {
+        display: block;
+    }
+
+    /* Stack the visible cells as full-width blocks. */
+    body.brikpanel-tax .wp-list-table tr:not(.inline-edit-row):not(.no-items) td:not(.check-column) {
+        position: relative;
+        clear: both;
+        width: auto !important;
+        float: none !important;
+    }
+    body.brikpanel-tax .wp-list-table td.column-primary {
+        padding: 0.625rem 50px 0.625rem 0.75rem !important;
+        font-size: 0.9375rem !important;
+    }
+
+    /* Expanded detail cells: muted label in a left gutter, value to its right. */
+    body.brikpanel-tax .wp-list-table tr:not(.inline-edit-row):not(.no-items) td.column-primary ~ td:not(.check-column) {
+        padding: 0.5rem 0.75rem 0.5rem 38% !important;
+        text-align: left !important;
+        border-top: 1px solid var(--bpl-border) !important;
+        min-height: 0;
+    }
+    body.brikpanel-tax .wp-list-table tr:not(.inline-edit-row):not(.no-items) td:not(.column-primary):not(.check-column)::before {
+        position: absolute;
+        left: 0.75rem;
+        top: 0.5rem;
+        display: block;
+        overflow: hidden;
+        width: 32%;
+        content: attr(data-colname);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: var(--bpl-text-secondary);
+        line-height: 1.5;
+    }
+    body.brikpanel-tax .wp-list-table .is-expanded td:not(.hidden) {
+        display: block !important;
+        overflow: hidden;
+    }
+    /* Keep the image column hidden even when the row is expanded — the
+       .is-expanded reveal rule above out-specifies the plain .column-thumb
+       hide, so it must be excluded explicitly. */
+    body.brikpanel-tax .wp-list-table .is-expanded td.column-thumb {
+        display: none !important;
+    }
+
+    /* Count pill reads better left-aligned beside its label when stacked. */
+    body.brikpanel-tax .wp-list-table td.column-posts {
+        text-align: left !important;
+    }
+
+    /* The drag-to-nest handle needs a mouse; hide it on touch/tablet so the
+       category name owns the full card head. (Re-parenting is still available
+       via the Parent field in Quick Edit / the add form.) */
+    body.brikpanel-tax .brikpanel-cat-drag-handle {
+        display: none !important;
+    }
+
+    /* Finger-friendly expand toggle. */
+    body.brikpanel-tax .wp-list-table .toggle-row {
+        height: 40px;
+        width: 40px;
+    }
+    body.brikpanel-tax .wp-list-table .toggle-row::before {
+        width: 40px;
+        height: 40px;
+        line-height: 40px;
+        font-size: 22px;
+    }
+
+    /* Bottom tablenav: let bulk actions + pagination breathe and wrap. */
+    body.brikpanel-tax .tablenav.bottom {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    body.brikpanel-tax .tablenav.bottom .bulkactions {
+        display: flex;
+        gap: 0.5rem;
+        flex: 1 1 auto;
+    }
+    body.brikpanel-tax .tablenav.bottom .bulkactions select {
+        flex: 1 1 auto;
+        max-width: 220px;
+    }
+    body.brikpanel-tax .tablenav-pages {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+    body.brikpanel-tax .tablenav-pages .page-numbers {
+        min-width: 2.25rem;
+        height: 2.25rem;
+    }
+}
+
+/* ---------- Phone tightening (<= 600px) ---------- */
+@media screen and (max-width: 600px) {
+    /* Give the add-form card a touch more horizontal room on narrow phones. */
+    body.brikpanel-tax #col-left .col-wrap {
+        padding: 1.25rem 1rem;
+    }
+    /* Widen the detail label gutter ratio so values don't get crushed. */
+    body.brikpanel-tax .wp-list-table tr:not(.inline-edit-row):not(.no-items) td.column-primary ~ td:not(.check-column) {
+        padding-left: 42% !important;
+    }
+    body.brikpanel-tax .wp-list-table tr:not(.inline-edit-row):not(.no-items) td:not(.column-primary):not(.check-column)::before {
+        width: 36%;
     }
 }
 

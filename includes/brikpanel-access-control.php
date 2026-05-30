@@ -47,6 +47,27 @@ const BRIKPANEL_ACCESS_OPT_USERS  = 'brikpanel_access_disabled_users';
 // managers who hold WooCommerce's `manage_woocommerce` cap, is kept out.
 const BRIKPANEL_ACCESS_OPT_SETTINGS_ADMINS_ONLY = 'brikpanel_settings_admins_only';
 
+// Global master switch for the whole BrikPanel interface. When 'no', every
+// gated interface option is neutralized for *every* back-office user (not only
+// an excluded one), so the entire store sees the stock WordPress / WooCommerce
+// admin in one click. This is the broad on/off an administrator flips while the
+// plugin is still being tuned. The control itself lives in the BrikPanel top
+// bar and the native WordPress admin bar (front-end/master-switch/). It is a
+// store-wide setting only administrators can change. On ('yes') by default.
+const BRIKPANEL_MASTER_OPT = 'brikpanel_master_enabled';
+
+/**
+ * Whether the BrikPanel interface master switch is currently on.
+ *
+ * Treats a missing option as on, so a fresh install ships with BrikPanel
+ * visible. Any explicit 'no' turns the whole interface off store-wide.
+ *
+ * @return bool
+ */
+function brikpanel_master_enabled() {
+	return get_option( BRIKPANEL_MASTER_OPT, 'yes' ) !== 'no';
+}
+
 // =============================================================================
 // CORE GATE
 // =============================================================================
@@ -174,6 +195,13 @@ function brikpanel_access_should_neutralize() {
 	}
 	if ( brikpanel_access_on_settings_page() ) {
 		return false;
+	}
+	// Global master switch wins over the per-user rules: when it is off the
+	// whole interface is neutralized for everyone (the settings tab stays
+	// exempt above so an administrator can always read the real toggle states
+	// and switch it back on).
+	if ( ! brikpanel_master_enabled() ) {
+		return true;
 	}
 	return brikpanel_access_is_disabled_for_user();
 }
@@ -546,6 +574,13 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'type' => 'title',
 			'id'   => 'brk_access_title',
 			'desc' => __( 'Choose who sees the BrikPanel interface. Anyone disabled below gets the default WordPress / WooCommerce admin — native menu, dashboard, product and order screens, no BrikPanel styling — while everyone else keeps BrikPanel. Ideal for agencies that want clients (shop managers) on BrikPanel while their own administrator account stays untouched. This only changes the interface; BrikPanel analytics, tracking and background jobs keep running for the store. You can always reach this page to change it back, even while disabled for yourself.', 'brikpanel' ),
+		],
+		[
+			'name'    => __( 'BrikPanel interface', 'brikpanel' ),
+			'id'      => BRIKPANEL_MASTER_OPT,
+			'type'    => 'checkbox',
+			'desc'    => __( 'Master switch for the whole BrikPanel interface. Turn this off to instantly hand every back-office user the default WordPress / WooCommerce admin store-wide; turn it on to bring BrikPanel back. You can also flip this from the on/off switch in the BrikPanel top bar, or from the native WordPress admin bar while it is off. Only administrators see and change it. On by default.', 'brikpanel' ),
+			'default' => 'yes',
 		],
 		[
 			'name'    => __( 'Restrict settings to administrators', 'brikpanel' ),

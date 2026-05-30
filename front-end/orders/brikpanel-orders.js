@@ -28,9 +28,9 @@ function brikpanelOrderTableFilters() {
 	// Customer filter
 	brikpanelFilterSelect2SubmitEvent('.wc-customer-search');
 
-	// Position custom dropdowns correctly
-	brikpanelAdjustCustomDropdownPosition('date');
-	brikpanelAdjustCustomDropdownPosition('order-tags-99w');
+	// Custom dropdowns are positioned under their chip on open
+	// (see brikpanelAdjustCustomDropdownPosition), so the layout stays
+	// correct after the filter row wraps on mobile/tablet.
 
 	// Clear filters button
 	brikpanelClearFilters(['#filter-by-date', 'select[name="wcot_order_tags_filter"]', '.wc-customer-search', '#dropdown_shop_order_subtype']);
@@ -362,19 +362,29 @@ function brikpanelClearSearch() {
 }
 
 function brikpanelAdjustCustomDropdownPosition(key) {
-	waitForElement('.brikpanel-filters').then(() => {
-		const $filterButton = document.querySelector(`.brikpanel-${key}-filter`);
-		let $previousElement = $filterButton.previousElementSibling;
-		let shift = 0;
-		while ($previousElement) {
-			shift += $previousElement.clientWidth + 4;
-			$previousElement = $previousElement.previousElementSibling;
-		}
-		document.querySelector(`.brikpanel-${key}-dropdown`).setAttribute(
-			'style',
-			`transform: translateX(${shift + 2}px);`
-		);
-	});
+	const $filterButton = document.querySelector(`.brikpanel-${key}-filter`);
+	const $dropdown = document.querySelector(`.brikpanel-${key}-dropdown`);
+	if (!$filterButton || !$dropdown) {
+		return;
+	}
+	// The dropdown is absolutely positioned inside the filter form (its
+	// offset parent). Anchor it directly under its own chip using live
+	// layout offsets so it stays correct whether the filter row sits on a
+	// single line (desktop) or wraps onto several lines (mobile/tablet).
+	const $form = $filterButton.closest('#posts-filter, #wc-orders-filter');
+	if (!$form) {
+		return;
+	}
+	const top = $filterButton.offsetTop + $filterButton.offsetHeight + 4;
+	let left = $filterButton.offsetLeft;
+	// Keep the panel fully inside the form on narrow viewports.
+	const maxLeft = $form.clientWidth - $dropdown.offsetWidth - 8;
+	if (left > maxLeft) {
+		left = Math.max(4, maxLeft);
+	}
+	$dropdown.style.transform = 'none';
+	$dropdown.style.left = `${left}px`;
+	$dropdown.style.top = `${top}px`;
 }
 
 function brikpanelFilterCustomDropdown(key, prettyText, selectSelector, selectedOptionSelector) {
@@ -385,6 +395,9 @@ function brikpanelFilterCustomDropdown(key, prettyText, selectSelector, selected
 			const $dropdown = document.querySelector(`.brikpanel-${key}-dropdown`);
 			$dropdown.classList.toggle('expanded');
 			if ($dropdown.classList.contains('expanded')) {
+				// Re-anchor under the chip every time it opens — the row may
+				// have re-wrapped since init (resize, orientation change).
+				brikpanelAdjustCustomDropdownPosition(key);
 				const closeDropdownListener = (event) => {
 					if (!event.target.closest(`.brikpanel-${key}-dropdown`) && !event.target.closest(`.brikpanel-${key}-filter`)) {
 						document.querySelector(`.brikpanel-${key}-dropdown`).classList.remove('expanded');

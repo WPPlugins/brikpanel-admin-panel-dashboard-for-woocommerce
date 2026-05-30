@@ -1219,6 +1219,19 @@
 
 /* ---------- Responsive ---------- */
 @media screen and (max-width: 782px) {
+    /* WordPress gives #wpcontent an asymmetric 10px-left / 0-right padding on
+       mobile, which shoves the whole panel off-centre (extra space always ends
+       up on one side). Zero it and apply a single symmetric gutter on the panel
+       itself so the left and right margins always match. */
+    body.admin_page_brikpanel-products #wpcontent {
+        padding-left: 0 !important;
+    }
+    .brikpanel-pl {
+        padding-left: 14px;
+        padding-right: 14px;
+        box-sizing: border-box;
+    }
+
     .brikpanel-pl-header {
         flex-direction: column;
         align-items: flex-start;
@@ -1286,11 +1299,13 @@
     .brikpanel-pl-filter-group #bpl-cat-filter {
         grid-column: 1 / -1;
     }
-    .brikpanel-pl-columns-menu {
-        grid-column: 1 / -1;
-    }
     .brikpanel-pl-columns-menu .brikpanel-pl-columns-btn {
         width: 100%;
+        justify-content: center;
+    }
+    /* Sort + Columns buttons share the final row (2-up on tablet, stacked on
+       phone), both centred so they read as a matched action pair. */
+    .brikpanel-pl-filter-group > .brikpanel-pl-btn {
         justify-content: center;
     }
 
@@ -1401,6 +1416,16 @@
 
     .brikpanel-pl-drawer-overlay.open ~ .brikpanel-pl-wrap {
         pointer-events: none;
+    }
+}
+
+/* Phones (<=600px): stack every filter full width in a single column. The
+   2-column grid leaves an odd item (Sort) alone on its own row and pushes the
+   selects hard against the right edge — a single column is cleaner, perfectly
+   symmetric and matches native mobile form pickers. */
+@media screen and (max-width: 600px) {
+    .brikpanel-pl-filter-group {
+        grid-template-columns: 1fr;
     }
 }
 
