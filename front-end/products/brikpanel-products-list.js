@@ -2590,6 +2590,15 @@
             $(this).addClass('active');
             $('.brikpanel-pl-modal-tab-content').removeClass('active');
             $('#' + tab).addClass('active');
+            refreshBulkValueUI();
+        });
+
+        // Action change → swap the value control (numeric / shipping unit / term picker)
+        $('#bpl-bulk-action-cat, #bpl-bulk-action-sel').on('change', refreshBulkValueUI);
+
+        // Term picker search (categories / tags / brands), delegated.
+        $(document).on('input', '.bpl-bulk-term-search', function () {
+            filterTermList($(this).siblings('.bpl-bulk-term-list'), $(this).val());
         });
 
         // Scope toggle (all / category)
@@ -2689,6 +2698,14 @@
         // Reset scope selector to category (default)
         $('#bpl-bulk-scope').val('category').trigger('change');
 
+        // Reset taxonomy term pickers so stale selections never carry over.
+        $('.bpl-bulk-term-cb').prop('checked', false);
+        $('.bpl-bulk-term-search').val('');
+        $('.bpl-bulk-term-list').find('li, .brikpanel-pl-qe-term-item').show();
+
+        // Sync the value control to the currently selected action.
+        refreshBulkValueUI();
+
         // Reset delete tab
         $('#bpl-del-mode').val('selected').trigger('change');
 
@@ -2744,42 +2761,94 @@
         });
     }
 
+    // Reads the active update tab, swaps the value control to match the chosen
+    // action (numeric input, shipping unit suffix, or taxonomy term picker) and
+    // hides the variation filter where it does not apply.
+    function refreshBulkValueUI() {
+        var activeTab = $('.brikpanel-pl-modal-tab.active').data('tab');
+        if (activeTab !== 'bpl-bulk-tab-cat' && activeTab !== 'bpl-bulk-tab-sel') {
+            $('#bpl-bulk-term-region').hide();
+            return;
+        }
+
+        var which   = activeTab === 'bpl-bulk-tab-sel' ? 'sel' : 'cat';
+        var $action = $('#bpl-bulk-action-' + which);
+        var action  = $action.val() || '';
+        var $opt    = $action.find('option:selected');
+        var $valWrap = $('#bpl-bulk-value-' + which + '-wrap');
+
+        var isTax = action.indexOf('tax_set__') === 0 || action.indexOf('tax_add__') === 0;
+        var isShipping = action === 'set_weight' || action === 'set_length' ||
+                         action === 'set_width' || action === 'set_height';
+
+        // The variation filter only applies to per-variation price/stock edits.
+        if (which === 'cat') {
+            $('#bpl-bulk-varfilter-cat').toggle(!isTax && !isShipping);
+        }
+
+        if (isTax) {
+            $valWrap.hide();
+            var taxonomy = action.split('__')[1];
+            var $region = $('#bpl-bulk-term-region').show();
+            $region.find('.bpl-bulk-term-picker').hide();
+            $region.find('.bpl-bulk-term-picker[data-taxonomy="' + taxonomy + '"]').show();
+            $('#bpl-bulk-term-label').text($opt.text().replace(/\s+/g, ' ').trim());
+        } else {
+            $('#bpl-bulk-term-region').hide();
+            $valWrap.show();
+            var $unit = $valWrap.find('.bpl-bulk-unit');
+            if (isShipping) {
+                var unit = $opt.data('unit') || '';
+                $unit.text(unit).toggle(!!unit);
+            } else {
+                $unit.text('').hide();
+            }
+        }
+    }
+
     function applyBulkUpdate() {
         var activeTab = $('.brikpanel-pl-modal-tab.active').data('tab');
-        var params;
+        var which   = activeTab === 'bpl-bulk-tab-sel' ? 'sel' : 'cat';
+        var action  = $('#bpl-bulk-action-' + which).val() || '';
+        var isTax   = action.indexOf('tax_set__') === 0 || action.indexOf('tax_add__') === 0;
 
+        // Collect taxonomy term IDs from the visible picker when a tax action runs.
+        var termIds = '';
+        if (isTax) {
+            var taxonomy = action.split('__')[1];
+            var termSel = '#bpl-bulk-term-region .bpl-bulk-term-picker[data-taxonomy="' + taxonomy + '"] .bpl-bulk-term-cb:checked'; // i18n-ignore: CSS selector
+            var ids = $(termSel).map(function () { return parseInt(this.value, 10); }).get();
+            if (action.indexOf('tax_add__') === 0 && !ids.length) {
+                showToast(PL.i18n.bulk_select_terms, 'error');
+                return;
+            }
+            termIds = ids.join(',');
+        }
+
+        var params;
         if (activeTab === 'bpl-bulk-tab-cat') {
             var scope = $('#bpl-bulk-scope').val();
-            if (scope === 'all') {
-                if (!confirm(PL.i18n.bulk_all_confirm)) return;
-                params = {
-                    mode: 'all',
-                    bulk_action: $('#bpl-bulk-action-cat').val(),
-                    value: $('#bpl-bulk-value-cat').val(),
-                    attr_key: $('#bpl-bulk-attr-key').val() || '',
-                    attr_val: $('#bpl-bulk-attr-val').val() || ''
-                };
-            } else {
-                var catId = $('#bpl-bulk-cat').val();
-                if (!catId) { showToast(PL.i18n.bulk_select_cat, 'error'); return; }
-                if (!confirm(PL.i18n.bulk_cat_confirm)) return;
-                params = {
-                    mode: 'category',
-                    category: catId,
-                    bulk_action: $('#bpl-bulk-action-cat').val(),
-                    value: $('#bpl-bulk-value-cat').val(),
-                    attr_key: $('#bpl-bulk-attr-key').val() || '',
-                    attr_val: $('#bpl-bulk-attr-val').val() || ''
-                };
-            }
+            var catId = $('#bpl-bulk-cat').val();
+            if (scope === 'category' && !catId) { showToast(PL.i18n.bulk_select_cat, 'error'); return; }
+            if (!confirm(scope === 'all' ? PL.i18n.bulk_all_confirm : PL.i18n.bulk_cat_confirm)) return;
+            params = {
+                mode: scope === 'all' ? 'all' : 'category',
+                category: scope === 'all' ? '' : catId,
+                bulk_action: action,
+                value: $('#bpl-bulk-value-cat').val(),
+                term_ids: termIds,
+                attr_key: isTax ? '' : ($('#bpl-bulk-attr-key').val() || ''),
+                attr_val: isTax ? '' : ($('#bpl-bulk-attr-val').val() || '')
+            };
         } else {
             if (!state.selected.length) { showToast(PL.i18n.bulk_no_selection, 'error'); return; }
             if (!confirm(PL.i18n.bulk_confirm)) return;
             params = {
                 mode: 'selected',
                 selected_ids: state.selected.join(','),
-                bulk_action: $('#bpl-bulk-action-sel').val(),
-                value: $('#bpl-bulk-value-sel').val()
+                bulk_action: action,
+                value: $('#bpl-bulk-value-sel').val(),
+                term_ids: termIds
             };
         }
 

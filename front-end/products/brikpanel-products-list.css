@@ -1143,6 +1143,37 @@
     min-width: 0;
 }
 
+.brikpanel-pl-input-suffix {
+    display: flex;
+    align-items: center;
+    padding: 0 0.625rem;
+    background: #f7f7f7;
+    border-left: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* ---------- Bulk taxonomy term picker ---------- */
+#bpl-bulk-term-region {
+    margin-top: 0.75rem;
+}
+
+.bpl-bulk-term-picker {
+    margin-top: 0.375rem;
+}
+
+.bpl-bulk-term-picker .brikpanel-pl-qe-term-wrap {
+    border: 1px solid var(--input-border);
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.bpl-bulk-term-picker .brikpanel-pl-qe-term-list {
+    max-height: 220px;
+}
+
 /* ---------- Toast Notifications ---------- */
 .brikpanel-pl-toast-container {
     position: fixed;

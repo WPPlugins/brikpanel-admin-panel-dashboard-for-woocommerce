@@ -432,7 +432,7 @@ class Brikpanel_Products_List {
      * categories / tags blocks so the existing `filterTermList()` JS handles
      * both hierarchical and flat modes without modification.
      */
-    private function render_qe_taxonomy_checklist($terms, $hierarchical, $parent = 0, $depth = 0) {
+    private function render_qe_taxonomy_checklist($terms, $hierarchical, $parent = 0, $depth = 0, $cb_class = 'bpl-qe-tax-cb') {
         if (!$hierarchical) {
             if (empty($terms)) {
                 echo '<p class="brikpanel-pl-qe-term-empty">' . esc_html__('No terms found.', 'brikpanel') . '</p>';
@@ -440,7 +440,7 @@ class Brikpanel_Products_List {
             }
             foreach ($terms as $t) {
                 echo '<label class="brikpanel-pl-qe-term-item" data-name="' . esc_attr(mb_strtolower($t->name)) . '">';
-                echo '<input type="checkbox" class="bpl-qe-tax-cb" value="' . esc_attr($t->term_id) . '"> ' . esc_html($t->name);
+                echo '<input type="checkbox" class="' . esc_attr($cb_class) . '" value="' . esc_attr($t->term_id) . '"> ' . esc_html($t->name);
                 echo '</label>';
             }
             return;
@@ -462,11 +462,132 @@ class Brikpanel_Products_List {
         echo '<ul class="' . esc_attr($class) . '">';
         foreach ($children as $t) {
             echo '<li data-name="' . esc_attr(mb_strtolower($t->name)) . '" class="brikpanel-pl-qe-term-depth-' . esc_attr($depth) . '">';
-            echo '<label class="brikpanel-pl-qe-term-item"><input type="checkbox" class="bpl-qe-tax-cb" value="' . esc_attr($t->term_id) . '"> ' . esc_html($t->name) . '</label>';
-            $this->render_qe_taxonomy_checklist($terms, true, $t->term_id, $depth + 1);
+            echo '<label class="brikpanel-pl-qe-term-item"><input type="checkbox" class="' . esc_attr($cb_class) . '" value="' . esc_attr($t->term_id) . '"> ' . esc_html($t->name) . '</label>';
+            $this->render_qe_taxonomy_checklist($terms, true, $t->term_id, $depth + 1, $cb_class);
             echo '</li>';
         }
         echo '</ul>';
+    }
+
+    /**
+     * Returns the taxonomies eligible for bulk term assignment, keyed by slug.
+     * Always exposes product_cat and product_tag; brands and other custom
+     * product taxonomies are folded in via the same allowlist + capability
+     * gate used by the quick-edit drawer so users only see what they can save.
+     *
+     * @return array Map of taxonomy_slug => WP_Taxonomy object.
+     */
+    public static function get_bulk_taxonomies() {
+        $out = [];
+        foreach (['product_cat', 'product_tag'] as $slug) {
+            $tax = get_taxonomy($slug);
+            if ($tax) {
+                $out[$slug] = $tax;
+            }
+        }
+
+        // Brands and other custom product taxonomies. Unlike the quick-edit
+        // drawer this is NOT gated behind the QE `custom_taxonomies` toggle —
+        // bulk edit is its own surface and brand bulk editing should always be
+        // available. Attribute taxonomies (`pa_*`) stay out (handled through
+        // variations) and capability is still enforced per taxonomy.
+        $attribute_taxonomies = function_exists('wc_get_attribute_taxonomy_names')
+            ? (array) wc_get_attribute_taxonomy_names()
+            : [];
+        foreach (get_object_taxonomies('product', 'objects') as $name => $tax) {
+            if (isset($out[$name])) continue;
+            if (empty($tax->show_ui)) continue;
+            if (in_array($name, $attribute_taxonomies, true)) continue;
+            if (!empty($tax->cap->assign_terms) && !current_user_can($tax->cap->assign_terms)) continue;
+            $out[$name] = $tax;
+        }
+
+        return apply_filters('brikpanel_bulk_taxonomies', $out);
+    }
+
+    /**
+     * Outputs the shared <optgroup> set for the bulk-update action dropdowns.
+     * Used for both the "By scope" and "Selected products" tabs so price,
+     * stock, shipping and organization (categories / tags / brands) actions
+     * stay in sync. Taxonomy actions are encoded as `tax_<set|add>__<slug>`.
+     */
+    private function render_bulk_action_options() {
+        $weight_unit = get_option('woocommerce_weight_unit', 'kg');
+        $dim_unit    = get_option('woocommerce_dimension_unit', 'cm');
+        ?>
+        <optgroup label="<?php esc_attr_e('Price', 'brikpanel'); ?>">
+            <option value="set_regular_price"><?php esc_html_e('Set regular price', 'brikpanel'); ?></option>
+            <option value="set_sale_price"><?php esc_html_e('Set sale price', 'brikpanel'); ?></option>
+            <option value="sale_from_regular_percent"><?php esc_html_e('Sale from regular price %', 'brikpanel'); ?></option>
+            <option value="increase_price_percent"><?php esc_html_e('Increase prices by %', 'brikpanel'); ?></option>
+            <option value="decrease_price_percent"><?php esc_html_e('Decrease prices by %', 'brikpanel'); ?></option>
+            <option value="remove_sale_price"><?php esc_html_e('Remove sale price', 'brikpanel'); ?></option>
+        </optgroup>
+        <optgroup label="<?php esc_attr_e('Stock', 'brikpanel'); ?>">
+            <option value="set_stock"><?php esc_html_e('Set stock quantity', 'brikpanel'); ?></option>
+            <option value="increase_stock"><?php esc_html_e('Increase stock by', 'brikpanel'); ?></option>
+        </optgroup>
+        <optgroup label="<?php esc_attr_e('Shipping', 'brikpanel'); ?>">
+            <option value="set_weight" data-unit="<?php echo esc_attr($weight_unit); ?>"><?php esc_html_e('Set weight', 'brikpanel'); ?></option>
+            <option value="set_length" data-unit="<?php echo esc_attr($dim_unit); ?>"><?php esc_html_e('Set length', 'brikpanel'); ?></option>
+            <option value="set_width" data-unit="<?php echo esc_attr($dim_unit); ?>"><?php esc_html_e('Set width', 'brikpanel'); ?></option>
+            <option value="set_height" data-unit="<?php echo esc_attr($dim_unit); ?>"><?php esc_html_e('Set height', 'brikpanel'); ?></option>
+        </optgroup>
+        <optgroup label="<?php esc_attr_e('Organization', 'brikpanel'); ?>">
+            <?php foreach (self::get_bulk_taxonomies() as $slug => $tax) :
+                $label = isset($tax->labels->name) ? $tax->labels->name : $slug;
+                ?>
+                <option value="tax_set__<?php echo esc_attr($slug); ?>" data-taxonomy="<?php echo esc_attr($slug); ?>">
+                    <?php
+                    /* translators: %s: taxonomy label (e.g. Categories, Tags, Brands) */
+                    echo esc_html(sprintf(__('Set %s', 'brikpanel'), $label));
+                    ?>
+                </option>
+                <option value="tax_add__<?php echo esc_attr($slug); ?>" data-taxonomy="<?php echo esc_attr($slug); ?>">
+                    <?php
+                    /* translators: %s: taxonomy label (e.g. Categories, Tags, Brands) */
+                    echo esc_html(sprintf(__('Add to %s', 'brikpanel'), $label));
+                    ?>
+                </option>
+            <?php endforeach; ?>
+        </optgroup>
+        <?php
+    }
+
+    /**
+     * Outputs the shared term-picker pool used by taxonomy bulk actions. One
+     * collapsible checkbox list per bulk taxonomy; JS reveals the matching one
+     * when a `tax_*` action is selected and reads the checked `.bpl-bulk-term-cb`
+     * values on apply. Hidden by default and kept outside the tab panels so a
+     * single set of controls serves both update tabs.
+     */
+    private function render_bulk_term_pickers() {
+        foreach (self::get_bulk_taxonomies() as $slug => $tax) {
+            $is_hierarchical = !empty($tax->hierarchical);
+            $label           = isset($tax->labels->name) ? $tax->labels->name : $slug;
+            /* translators: %s: taxonomy label */
+            $placeholder     = sprintf(__('Search %s...', 'brikpanel'), $label);
+            $list_classes    = 'brikpanel-pl-qe-term-list bpl-bulk-term-list' . ($is_hierarchical ? '' : ' brikpanel-pl-qe-term-list-flat');
+
+            $terms = get_terms([
+                'taxonomy'   => $slug,
+                'hide_empty' => false,
+                'orderby'    => 'name',
+            ]);
+            if (is_wp_error($terms)) {
+                $terms = [];
+            }
+            ?>
+            <div class="bpl-bulk-term-picker" data-taxonomy="<?php echo esc_attr($slug); ?>" style="display:none;">
+                <div class="brikpanel-pl-qe-term-wrap">
+                    <input type="text" class="brikpanel-pl-qe-term-search bpl-bulk-term-search" placeholder="<?php echo esc_attr($placeholder); ?>">
+                    <div class="<?php echo esc_attr($list_classes); ?>">
+                        <?php $this->render_qe_taxonomy_checklist($terms, $is_hierarchical, 0, 0, 'bpl-bulk-term-cb'); ?>
+                    </div>
+                </div>
+            </div>
+            <?php
+        }
     }
 
     /**
@@ -1078,41 +1199,35 @@ class Brikpanel_Products_List {
                                 <div class="brikpanel-pl-modal-field grow">
                                     <label><?php esc_html_e('Action', 'brikpanel'); ?></label>
                                     <select id="bpl-bulk-action-cat" class="brikpanel-pl-select full">
-                                        <optgroup label="<?php esc_attr_e('Price', 'brikpanel'); ?>">
-                                            <option value="set_regular_price"><?php esc_html_e('Set regular price', 'brikpanel'); ?></option>
-                                            <option value="set_sale_price"><?php esc_html_e('Set sale price', 'brikpanel'); ?></option>
-                                            <option value="sale_from_regular_percent"><?php esc_html_e('Sale from regular price %', 'brikpanel'); ?></option>
-                                            <option value="increase_price_percent"><?php esc_html_e('Increase prices by %', 'brikpanel'); ?></option>
-                                            <option value="decrease_price_percent"><?php esc_html_e('Decrease prices by %', 'brikpanel'); ?></option>
-                                            <option value="remove_sale_price"><?php esc_html_e('Remove sale price', 'brikpanel'); ?></option>
-                                        </optgroup>
-                                        <optgroup label="<?php esc_attr_e('Stock', 'brikpanel'); ?>">
-                                            <option value="set_stock"><?php esc_html_e('Set stock quantity', 'brikpanel'); ?></option>
-                                            <option value="increase_stock"><?php esc_html_e('Increase stock by', 'brikpanel'); ?></option>
-                                        </optgroup>
+                                        <?php $this->render_bulk_action_options(); ?>
                                     </select>
                                 </div>
-                                <div class="brikpanel-pl-modal-field" style="width:100px;">
+                                <div class="brikpanel-pl-modal-field bpl-bulk-value-wrap" id="bpl-bulk-value-cat-wrap" style="width:120px;">
                                     <label><?php esc_html_e('Value', 'brikpanel'); ?></label>
-                                    <input type="text" id="bpl-bulk-value-cat" placeholder="0">
+                                    <div class="brikpanel-pl-input-group">
+                                        <input type="text" id="bpl-bulk-value-cat" placeholder="0">
+                                        <span class="brikpanel-pl-input-suffix bpl-bulk-unit" style="display:none;"></span>
+                                    </div>
                                 </div>
                             </div>
                             <!-- Variation attribute filter -->
-                            <div class="brikpanel-pl-modal-divider"></div>
-                            <div class="brikpanel-pl-modal-field-label"><?php esc_html_e('Variation filter (optional)', 'brikpanel'); ?></div>
-                            <div class="brikpanel-pl-modal-row">
-                                <div class="brikpanel-pl-modal-field grow">
-                                    <select id="bpl-bulk-attr-key" class="brikpanel-pl-select full">
-                                        <option value=""><?php esc_html_e('All products / variations', 'brikpanel'); ?></option>
-                                    </select>
+                            <div id="bpl-bulk-varfilter-cat">
+                                <div class="brikpanel-pl-modal-divider"></div>
+                                <div class="brikpanel-pl-modal-field-label"><?php esc_html_e('Variation filter (optional)', 'brikpanel'); ?></div>
+                                <div class="brikpanel-pl-modal-row">
+                                    <div class="brikpanel-pl-modal-field grow">
+                                        <select id="bpl-bulk-attr-key" class="brikpanel-pl-select full">
+                                            <option value=""><?php esc_html_e('All products / variations', 'brikpanel'); ?></option>
+                                        </select>
+                                    </div>
+                                    <div class="brikpanel-pl-modal-field grow">
+                                        <select id="bpl-bulk-attr-val" class="brikpanel-pl-select full" disabled>
+                                            <option value=""><?php esc_html_e('Select attribute first', 'brikpanel'); ?></option>
+                                        </select>
+                                    </div>
                                 </div>
-                                <div class="brikpanel-pl-modal-field grow">
-                                    <select id="bpl-bulk-attr-val" class="brikpanel-pl-select full" disabled>
-                                        <option value=""><?php esc_html_e('Select attribute first', 'brikpanel'); ?></option>
-                                    </select>
-                                </div>
+                                <p class="brikpanel-pl-modal-hint"><?php esc_html_e('Use the variation filter to update only specific variations, e.g. only "Size: XL".', 'brikpanel'); ?></p>
                             </div>
-                            <p class="brikpanel-pl-modal-hint"><?php esc_html_e('Use the variation filter to update only specific variations, e.g. only "Size: XL".', 'brikpanel'); ?></p>
                         </div>
 
                         <!-- Tab: Selected Products -->
@@ -1122,26 +1237,26 @@ class Brikpanel_Products_List {
                                 <div class="brikpanel-pl-modal-field grow">
                                     <label><?php esc_html_e('Action', 'brikpanel'); ?></label>
                                     <select id="bpl-bulk-action-sel" class="brikpanel-pl-select full">
-                                        <optgroup label="<?php esc_attr_e('Price', 'brikpanel'); ?>">
-                                            <option value="set_regular_price"><?php esc_html_e('Set regular price', 'brikpanel'); ?></option>
-                                            <option value="set_sale_price"><?php esc_html_e('Set sale price', 'brikpanel'); ?></option>
-                                            <option value="sale_from_regular_percent"><?php esc_html_e('Sale from regular price %', 'brikpanel'); ?></option>
-                                            <option value="increase_price_percent"><?php esc_html_e('Increase prices by %', 'brikpanel'); ?></option>
-                                            <option value="decrease_price_percent"><?php esc_html_e('Decrease prices by %', 'brikpanel'); ?></option>
-                                            <option value="remove_sale_price"><?php esc_html_e('Remove sale price', 'brikpanel'); ?></option>
-                                        </optgroup>
-                                        <optgroup label="<?php esc_attr_e('Stock', 'brikpanel'); ?>">
-                                            <option value="set_stock"><?php esc_html_e('Set stock quantity', 'brikpanel'); ?></option>
-                                            <option value="increase_stock"><?php esc_html_e('Increase stock by', 'brikpanel'); ?></option>
-                                        </optgroup>
+                                        <?php $this->render_bulk_action_options(); ?>
                                     </select>
                                 </div>
-                                <div class="brikpanel-pl-modal-field" style="width:100px;">
+                                <div class="brikpanel-pl-modal-field bpl-bulk-value-wrap" id="bpl-bulk-value-sel-wrap" style="width:120px;">
                                     <label><?php esc_html_e('Value', 'brikpanel'); ?></label>
-                                    <input type="text" id="bpl-bulk-value-sel" placeholder="0">
+                                    <div class="brikpanel-pl-input-group">
+                                        <input type="text" id="bpl-bulk-value-sel" placeholder="0">
+                                        <span class="brikpanel-pl-input-suffix bpl-bulk-unit" style="display:none;"></span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Shared term picker pool (revealed for taxonomy actions) -->
+                        <div id="bpl-bulk-term-region" style="display:none;">
+                            <div class="brikpanel-pl-modal-field-label" id="bpl-bulk-term-label"><?php esc_html_e('Terms', 'brikpanel'); ?></div>
+                            <?php $this->render_bulk_term_pickers(); ?>
+                            <p class="brikpanel-pl-modal-hint"><?php esc_html_e('Terms apply at the product level. For variable products they are set on the parent product.', 'brikpanel'); ?></p>
+                        </div>
+
                         <!-- Tab: Bulk Delete -->
                         <div class="brikpanel-pl-modal-tab-content" id="bpl-bulk-tab-del">
                             <div class="brikpanel-pl-modal-danger-banner">
@@ -2211,6 +2326,10 @@ class Brikpanel_Products_List {
         'set_stock',
         'increase_stock',
         'remove_sale_price',
+        'set_weight',
+        'set_length',
+        'set_width',
+        'set_height',
     ];
 
     /**
@@ -2306,16 +2425,45 @@ class Brikpanel_Products_List {
         // Collect and validate params per job type.
         $params = [];
         if ($job_type === 'update') {
-            $action = sanitize_key($_POST['bulk_action'] ?? '');
-            if (!in_array($action, self::$bulk_update_actions, true)) {
-                wp_send_json_error(['message' => __('Invalid action.', 'brikpanel')]);
+            $action_raw = sanitize_text_field(wp_unslash($_POST['bulk_action'] ?? ''));
+
+            // Taxonomy actions are encoded as `tax_<set|add>__<taxonomy_slug>`.
+            if (preg_match('/^tax_(set|add)__([a-z0-9_\-]+)$/i', $action_raw, $m)) {
+                $tax_op   = strtolower($m[1]);
+                $taxonomy = sanitize_key($m[2]);
+                $allowed  = self::get_bulk_taxonomies();
+                if (!isset($allowed[$taxonomy])) {
+                    wp_send_json_error(['message' => __('Invalid taxonomy.', 'brikpanel')]);
+                }
+                $tax_obj = $allowed[$taxonomy];
+                if (is_object($tax_obj) && !empty($tax_obj->cap->assign_terms) && !current_user_can($tax_obj->cap->assign_terms)) {
+                    wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
+                }
+                $term_csv = sanitize_text_field(wp_unslash($_POST['term_ids'] ?? ''));
+                $term_ids = $term_csv === ''
+                    ? []
+                    : array_values(array_unique(array_filter(array_map('intval', explode(',', $term_csv)))));
+                if ($tax_op === 'add' && empty($term_ids)) {
+                    wp_send_json_error(['message' => __('Please select at least one term to add.', 'brikpanel')]);
+                }
+                $params = [
+                    'action'   => 'taxonomy',
+                    'tax_op'   => $tax_op,
+                    'taxonomy' => $taxonomy,
+                    'term_ids' => $term_ids,
+                ];
+            } else {
+                $action = sanitize_key($action_raw);
+                if (!in_array($action, self::$bulk_update_actions, true)) {
+                    wp_send_json_error(['message' => __('Invalid action.', 'brikpanel')]);
+                }
+                $params = [
+                    'action'   => $action,
+                    'value'    => sanitize_text_field($_POST['value'] ?? ''),
+                    'attr_key' => sanitize_text_field($_POST['attr_key'] ?? ''),
+                    'attr_val' => sanitize_text_field($_POST['attr_val'] ?? ''),
+                ];
             }
-            $params = [
-                'action'   => $action,
-                'value'    => sanitize_text_field($_POST['value'] ?? ''),
-                'attr_key' => sanitize_text_field($_POST['attr_key'] ?? ''),
-                'attr_val' => sanitize_text_field($_POST['attr_val'] ?? ''),
-            ];
         } else { // delete
             $fast = ($_POST['fast'] ?? '0') === '1';
             $params = [
@@ -2617,6 +2765,8 @@ class Brikpanel_Products_List {
             'increase_price_percent', 'decrease_price_percent',
             'remove_sale_price', 'sale_from_regular_percent',
         ], true);
+        $is_taxonomy = ($action === 'taxonomy');
+        $is_shipping = in_array($action, ['set_weight', 'set_length', 'set_width', 'set_height'], true);
         $has_attr_filter = ($attr_key !== '' && $attr_val !== '');
 
         $processed = 0;
@@ -2625,8 +2775,32 @@ class Brikpanel_Products_List {
 
         foreach ($parent_ids as $pid) {
             try {
+                // Taxonomy assignment is post-level — categories, tags and brands
+                // live on the parent product, never on individual variations.
+                if ($is_taxonomy) {
+                    $target_id = $pid;
+                    $maybe = wc_get_product($pid);
+                    if ($maybe && $maybe->is_type('variation')) {
+                        $target_id = $maybe->get_parent_id();
+                    }
+                    $this->apply_taxonomy_action($target_id, $params);
+                    $processed++;
+                    continue;
+                }
+
                 $product = wc_get_product($pid);
                 if (!$product) continue;
+
+                // Weight/dimensions are stored on the product post (the parent
+                // default for variable products); variations inherit when their
+                // own value is empty, so we set the parent and leave overrides
+                // intact.
+                if ($is_shipping) {
+                    $this->apply_bulk_action($product, $action, $value);
+                    $product->save();
+                    $processed++;
+                    continue;
+                }
 
                 if ($product->get_type() === 'variable') {
                     if ($is_price || $has_attr_filter) {
@@ -2917,7 +3091,34 @@ class Brikpanel_Products_List {
             case 'remove_sale_price':
                 $product->set_sale_price('');
                 break;
+            case 'set_weight':
+                $product->set_weight($value === '' ? '' : wc_format_decimal($value));
+                break;
+            case 'set_length':
+                $product->set_length($value === '' ? '' : wc_format_decimal($value));
+                break;
+            case 'set_width':
+                $product->set_width($value === '' ? '' : wc_format_decimal($value));
+                break;
+            case 'set_height':
+                $product->set_height($value === '' ? '' : wc_format_decimal($value));
+                break;
         }
+    }
+
+    /**
+     * Assigns (replace or append) taxonomy terms to a single product.
+     * Used by the bulk update job for categories, tags and brands. Empty
+     * term sets are allowed for "replace" so a bulk action can clear terms.
+     */
+    private function apply_taxonomy_action($product_id, array $params) {
+        $taxonomy = $params['taxonomy'] ?? '';
+        $term_ids = isset($params['term_ids']) ? array_map('intval', (array) $params['term_ids']) : [];
+        if ($taxonomy === '' || !taxonomy_exists($taxonomy)) {
+            return;
+        }
+        $append = (($params['tax_op'] ?? 'set') === 'add');
+        wp_set_object_terms((int) $product_id, $term_ids, $taxonomy, $append);
     }
 
     // =========================================================================

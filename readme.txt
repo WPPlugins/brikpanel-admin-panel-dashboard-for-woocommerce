@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.5
+Stable tag: 3.1.6
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -385,6 +385,11 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.6 (2026-05-30) =
+* New: **Master on/off switch for the whole BrikPanel interface**. A single store-wide toggle (WooCommerce -> Settings -> BrikPanel -> Access control, "BrikPanel interface", on by default) flips every back-office user between BrikPanel and the stock WordPress / WooCommerce admin in one click. You can also flip it from the on/off switch in the BrikPanel top bar, or from the native WordPress admin bar while BrikPanel is off, so you can always get back in. Only administrators see and control it, the control is nonce-checked and `manage_options`-gated, and its styling is inlined so it survives even when all BrikPanel assets are swept off. This is the global, all-users axis that sits above the existing per-user / per-role Access control
+* New: **Reworked mobile and tablet layouts across the interface**. The dashboard, product list, product editor, orders and top bar were all given proper responsive breakpoints (960 / 782 / 600 / 480 / 380px). KPI and profit cards reflow from four to three to two columns as the screen narrows, the product editor's sticky header folds into two rows with the status menu re-anchored as a near-full-width sheet that stays on screen, the product list table and filter bar compress for phones, and the top bar collapses to icon-only on the smallest screens. Pure CSS, no markup or query changes, and it covers both simple and variable product screens
+* New: **Bulk editor now covers categories, brands, weight, dimensions and tags**. The product list bulk update gained shipping fields (Set weight / length / width / height, shown in your store's configured weight and dimension units) and per-taxonomy actions that are generated for every product taxonomy on the store: Set / Add to Categories, Tags, Brands (any registered brand taxonomy is auto-detected) and any custom product taxonomy. "Set" replaces the terms, "Add to" appends them, with a searchable hierarchical term picker. Each taxonomy is capability-gated, runs in safe batches via the existing job runner (prepare / process / cancel AJAX), and works on both simple and variable products
 
 = 3.1.5 (2026-05-29) =
 * New: **Google Ads is now live for everyone**. Google approved the `adwords` sensitive-scope verification for our OAuth project, so the "Coming soon" skin on the Google Ads card is off by default and the full flow works out of the box: **Connect Google Ads**, account picker, Manager (MCC) account support, **Sync now**, and Disconnect. Daily spend, impressions and clicks flow into the dashboard for real ROAS and Net Profit, exactly like Meta. The skin is kept only as an operator escape hatch (a single `wp-config.php` constant or option) in case Google ever revokes the verification, so it can be re-hidden without a code change. Meta Ads stays in its own pending-review state, unchanged

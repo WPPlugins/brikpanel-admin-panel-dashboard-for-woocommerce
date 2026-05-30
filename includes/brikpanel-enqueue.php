@@ -751,6 +751,8 @@ function brikpanel_enqueue_woo_assets($hook) {
             'open_in_new_tab'    => get_option('brikpanel_open_edit_in_new_tab', 'yes') !== 'no',
             'show_featured_star' => function_exists('brikpanel_qe_is_field_visible') && brikpanel_qe_is_field_visible('featured'),
             'qe_cogs_visible'    => function_exists('brikpanel_qe_is_field_visible') && brikpanel_qe_is_field_visible('cogs'),
+            'weight_unit'        => get_option('woocommerce_weight_unit', 'kg'),
+            'dimension_unit'     => get_option('woocommerce_dimension_unit', 'cm'),
             'i18n'     => [
                 'no_products'         => __('No products found.', 'brikpanel'),
                 'error'               => __('An error occurred. Please try again.', 'brikpanel'),
@@ -788,6 +790,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'bulk_all_confirm'    => __('Apply this action to ALL products in the store? This cannot be undone.', 'brikpanel'),
                 'bulk_select_cat'     => __('Please select a category.', 'brikpanel'),
                 'bulk_no_selection'   => __('No products selected. Select products from the table first.', 'brikpanel'),
+                'bulk_select_terms'   => __('Please select at least one item to add.', 'brikpanel'),
                 'bulk_selected_count' => __('%d products selected', 'brikpanel'),
                 'applying'            => __('Applying...', 'brikpanel'),
                 'apply'               => __('Apply', 'brikpanel'),
