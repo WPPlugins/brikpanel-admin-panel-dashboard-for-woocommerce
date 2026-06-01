@@ -102,11 +102,6 @@ class Brikpanel_Ads_Proxy {
 
 		foreach ( $targets as $platform ) {
 			Brikpanel_Ads_Tokens::disconnect( $platform );
-			// Drop any queued history import too, otherwise every remaining
-			// chunk wakes up, finds no connection and files an identical note.
-			if ( class_exists( 'Brikpanel_Ads_Sync' ) ) {
-				Brikpanel_Ads_Sync::cancel_backfill( $platform, Brikpanel_Ads_Sync::HALT_CONNECTION_LOST );
-			}
 		}
 
 		update_option(
@@ -118,7 +113,7 @@ class Brikpanel_Ads_Proxy {
 		if ( class_exists( 'Brikpanel_Ads_Logger' ) ) {
 			Brikpanel_Ads_Logger::log(
 				'oauth',
-				'Operator kill-switch received (' . $directive . ') via ' . $context . '; local tokens wiped.'
+				'Operator kill-switch received (' . $directive . ') via ' . $context . ' — local tokens wiped.'
 			);
 		}
 	}

@@ -16,43 +16,14 @@
 	if (!$root) { return; }
 
 	// ---------- helpers ----------
-	// Every failure is an Error with `kind` (session, cutoff, fetch, server)
-	// and `data`. A reply that is not BrikPanel's own (a PHP fatal, a host
-	// time-out, a front server's error page) used to reach r.json() and show
-	// the browser's "Unexpected token '<' ... is not valid JSON" in the toast.
-	function ajaxError(kind, message, data) {
-		var err = new Error(message);
-		err.kind = kind;
-		err.data = data || {};
-		return err;
-	}
-
-	function parseAnswer(text) {
-		try { return JSON.parse(text); } catch (e) { /* read below */ }
-		// PHP notices printed ahead of the answer: read from where it starts.
-		var at = text.lastIndexOf('{"success"');
-		if (at > 0) {
-			try { return JSON.parse(text.slice(at)); } catch (e2) { /* not ours */ }
-		}
-		return null;
-	}
-
-	function ajax(action, data, opts) {
-		opts = opts || {};
-		var fallback = opts.fallback || BP.i18n.server_error_generic;
+	function ajax(action, data) {
 		var fd = new FormData();
 		fd.append('action', action);
 		fd.append('_ajax_nonce', BP.nonce);
 		if (data && typeof data === 'object') {
 			Object.keys(data).forEach(function (k) {
-				var v = data[k];
-				if (v === undefined || v === null) { return; }
-				if (Array.isArray(v)) {
-					// PHP reads "key[]" as an array. Appending the array itself
-					// would send one comma-joined string.
-					v.forEach(function (item) { fd.append(k + '[]', item); });
-				} else {
-					fd.append(k, v);
+				if (data[k] !== undefined && data[k] !== null) {
+					fd.append(k, data[k]);
 				}
 			});
 		}
@@ -60,46 +31,34 @@
 			method: 'POST',
 			credentials: 'same-origin',
 			body: fd
-		}).then(function (r) {
-			return r.text().then(function (text) {
-				var raw = String(text || '').trim();
-				// "-1": the security token expired; "0": logged out, or no handler.
-				if (raw === '-1' || raw === '0') {
-					throw ajaxError('session', BP.i18n.session_expired, { http: r.status });
-				}
-				var json = parseAnswer(raw);
-				if (!json || typeof json !== 'object') {
-					throw ajaxError('cutoff', fallback, { http: r.status });
-				}
-				if (!json.success) {
-					var d = json.data;
-					var msg = (d && typeof d === 'object' && d.message) ? d.message
-						: ((typeof d === 'string' && d) ? d : BP.i18n.generic_error);
-					throw ajaxError('server', msg, (d && typeof d === 'object') ? d : {});
-				}
-				return json.data || {};
-			});
-		}, function () {
-			throw ajaxError('fetch', fallback, {});
+		}).then(function (r) { return r.json(); })
+		.then(function (json) {
+			if (!json || typeof json !== 'object') {
+				throw new Error(BP.i18n.generic_error);
+			}
+			if (!json.success) {
+				var msg = (json.data && json.data.message) || BP.i18n.generic_error;
+				var err = new Error(msg);
+				err.data = json.data || {};
+				throw err;
+			}
+			return json.data || {};
 		});
 	}
 
 	function toast(message, tone) {
 		var $t = document.getElementById('bp-ads-toast');
 		if (!$t) { return; }
-		// Both timers go: the slide-out's own 320 ms hide used to fire after a
-		// new toast had appeared, and took that one away with it.
-		clearTimeout(toast._timer);
-		clearTimeout(toast._hideTimer);
 		$t.textContent = message;
 		$t.className = 'bp-ads-toast ' + (tone === 'error' ? 'is-error' : 'is-success');
 		$t.hidden = false;
 		// reflow then animate in
 		void $t.offsetWidth;
 		$t.classList.add('is-visible');
+		clearTimeout(toast._timer);
 		toast._timer = setTimeout(function () {
 			$t.classList.remove('is-visible');
-			toast._hideTimer = setTimeout(function () { $t.hidden = true; }, 320);
+			setTimeout(function () { $t.hidden = true; }, 320);
 		}, 3500);
 	}
 
@@ -121,13 +80,8 @@
 	(function () {
 		var tone = $root.getAttribute('data-flash-tone');
 		var msg  = $root.getAttribute('data-flash-message');
-		if (tone) {
-			// An error flash carries no text of its own any more (the server
-			// fills the box from a one-time record), so a reload may arrive
-			// with none.
-			if (msg) {
-				toast(msg, tone === 'success' ? 'success' : 'error');
-			}
+		if (tone && msg) {
+			toast(msg, tone === 'success' ? 'success' : 'error');
 			// Strip the flash params from the URL so refresh doesn't re-show.
 			if (window.history && window.history.replaceState) {
 				var url = new URL(window.location.href);
@@ -148,19 +102,14 @@
 
 		switch (action) {
 			case 'connect':
-				return handleConnect($btn, platform, false);
 			case 'reconnect':
-				// Re-authorize must be able to win back a permission the user
-				// unticked last time, which needs auth_type=rerequest upstream.
-				return handleConnect($btn, platform, true);
+				return handleConnect($btn, platform);
 			case 'disconnect':
 				return handleDisconnect($btn, platform);
 			case 'load-accounts':
 				return handleLoadAccounts($btn, platform);
-			case 'save-accounts':
-				return handleSaveAccounts($btn, platform);
-			case 'save-manual':
-				return handleSaveManual($btn, platform);
+			case 'save-primary':
+				return handleSavePrimary($btn, platform);
 			case 'save-mcc':
 				return handleSaveMcc($btn);
 			case 'sync-now':
@@ -174,130 +123,33 @@
 		}
 	});
 
-	// Keep Save, the hints and the currency note in step with the ticks.
+	// Enable Save when the selection changes.
 	$root.addEventListener('change', function (e) {
-		var $box = e.target.closest('.bp-ads-account-check');
-		if (!$box) { return; }
-		refreshAccountState($box.closest('.bp-ads-card'));
-	});
-
-	// ---------- connect / re-authorize ----------
-	// The server asks brksoft.com for the platform's sign-in address. When
-	// that request cannot get through, the browser asks once more (the server
-	// then uses IPv4 only) and says "Still trying…" meanwhile. If that fails
-	// too, the box in the card says what went wrong, why and what to do, and
-	// stays until the next click. The two cards share one guard, so two
-	// connects can never race.
-	var connectInFlight = false;
-
-	function connectParts($btn) {
-		var $card = cardForButton($btn);
-		return {
-			btn: $btn,
-			box: $card ? $card.querySelector('[data-role="connect-error"]') : null,
-			status: $card ? $card.querySelector('[data-role="connect-status"]') : null
-		};
-	}
-
-	function setConnectBusy(ui, on, statusText) {
-		busy(ui.btn, on);
-		if (ui.btn) {
-			if (on) { ui.btn.setAttribute('aria-busy', 'true'); } else { ui.btn.removeAttribute('aria-busy'); }
-		}
-		if (ui.status) { ui.status.textContent = on ? (statusText || '') : ''; }
-	}
-
-	function setBoxPart($box, role, text) {
-		var $el = $box.querySelector('[data-role="' + role + '"]');
-		if (!$el) { return; }
-		$el.textContent = text || '';
-		$el.hidden = !text;
-	}
-
-	function showConnectError(ui, info) {
-		if (!ui.box) {
-			toast(info.title || info.reason || BP.i18n.generic_error, 'error');
-			return;
-		}
-		// Shown first, filled after: role="alert" then reads the new text out.
-		ui.box.hidden = false;
-		setBoxPart(ui.box, 'connect-error-title', info.title);
-		setBoxPart(ui.box, 'connect-error-reason', info.reason);
-		setBoxPart(ui.box, 'connect-error-help', info.help);
-		var $row = ui.box.querySelector('[data-role="connect-error-detail-row"]');
-		var $code = ui.box.querySelector('[data-role="connect-error-detail"]');
-		if ($code) { $code.textContent = info.detail || ''; }
-		if ($row) { $row.hidden = !info.detail; }
-	}
-
-	function connectErrorInfo(err) {
-		if (err && err.kind === 'session') {
-			return { title: '', reason: err.message, help: '', detail: '' };
-		}
-		if (err && (err.kind === 'cutoff' || err.kind === 'fetch')) {
-			var http = err.data && err.data.http ? err.data.http : 0;
-			return {
-				title: BP.i18n.connect_failed_title,
-				reason: BP.i18n.connect_cut_off,
-				help: BP.i18n.connect_help,
-				detail: http ? 'HTTP ' + http : '' // i18n-ignore: protocol name and status number, not prose
-			};
-		}
-		var d = (err && err.data) || {};
-		return {
-			title: d.message || (err && err.message) || BP.i18n.generic_error,
-			reason: d.reason || '',
-			help: d.help || '',
-			detail: d.detail || ''
-		};
-	}
-
-	function handleConnect($btn, platform, reauth) {
-		if (!platform || connectInFlight) { return; }
-		connectInFlight = true;
-		var ui = connectParts($btn);
-		if (ui.box) { ui.box.hidden = true; }
-		setConnectBusy(ui, true, BP.i18n.connecting);
-
-		function attempt(n) {
-			return ajax('brikpanel_ads_oauth_start', { platform: platform, reauth: reauth ? 1 : 0, attempt: n }, { fallback: BP.i18n.connect_cut_off })
-				.then(function (data) {
-					if (data && data.authorize_url) {
-						// Stay busy while the browser leaves for the platform.
-						window.location.href = data.authorize_url;
-						return;
-					}
-					throw ajaxError('server', BP.i18n.generic_error, {});
-				})
-				.catch(function (err) {
-					var d = (err && err.data) || {};
-					// Only a request that never got an answer is worth repeating.
-					var again = n < 2 && (d.retry === true || (err && (err.kind === 'cutoff' || err.kind === 'fetch')));
-					if (again) {
-						setConnectBusy(ui, true, BP.i18n.still_trying);
-						return new Promise(function (resolve) { setTimeout(resolve, 1000); })
-							.then(function () { return attempt(n + 1); });
-					}
-					connectInFlight = false;
-					setConnectBusy(ui, false);
-					showConnectError(ui, connectErrorInfo(err));
-					if ($btn && document.activeElement === document.body) { $btn.focus(); }
-				});
-		}
-		attempt(1);
-	}
-
-	// Coming back with the Back button restores the page as it was left: a
-	// button still spinning for the trip to the consent screen.
-	window.addEventListener('pageshow', function (ev) {
-		if (!ev.persisted) { return; }
-		connectInFlight = false;
-		Array.prototype.forEach.call($root.querySelectorAll('[data-action="connect"], [data-action="reconnect"]'), function ($b) {
-			setConnectBusy(connectParts($b), false);
-		});
+		var $sel = e.target.closest('[data-role="primary-select"]');
+		if (!$sel) { return; }
+		var $card = $sel.closest('.bp-ads-card');
+		var $save = $card.querySelector('[data-action="save-primary"]');
+		if ($save) { $save.disabled = !$sel.value; }
 	});
 
 	// ---------- action handlers ----------
+	function handleConnect($btn, platform) {
+		if (!platform) { return; }
+		busy($btn, true);
+		ajax('brikpanel_ads_oauth_start', { platform: platform })
+			.then(function (data) {
+				if (data && data.authorize_url) {
+					window.location.href = data.authorize_url;
+				} else {
+					busy($btn, false);
+					toast(BP.i18n.generic_error, 'error');
+				}
+			})
+			.catch(function (err) {
+				busy($btn, false);
+				toast(err.message || BP.i18n.generic_error, 'error');
+			});
+	}
 
 	function handleDisconnect($btn, platform) {
 		if (!platform) { return; }
@@ -314,157 +166,11 @@
 			});
 	}
 
-	// ---------- ad account list ----------
-	function accountField($card) {
-		return $card ? $card.querySelector('[data-role="accounts-field"]') : null;
-	}
-
-	// The selection as the page was rendered (what the server has stored).
-	function savedAccounts($card) {
-		var $field = accountField($card);
-		try {
-			var list = JSON.parse(($field && $field.getAttribute('data-saved')) || '[]');
-			return Array.isArray(list) ? list.map(String) : [];
-		} catch (e) {
-			return [];
-		}
-	}
-
-	function accountChecks($card) {
-		var $field = accountField($card);
-		return $field ? Array.prototype.slice.call($field.querySelectorAll('.bp-ads-account-check')) : [];
-	}
-
-	function tickedAccounts($card) {
-		return accountChecks($card)
-			.filter(function ($c) { return $c.checked; })
-			.map(function ($c) { return $c.value; });
-	}
-
-	function sameSet(a, b) {
-		if (a.length !== b.length) { return false; }
-		var x = a.slice().sort();
-		var y = b.slice().sort();
-		for (var i = 0; i < x.length; i++) {
-			if (x[i] !== y[i]) { return false; }
-		}
-		return true;
-	}
-
-	function refreshAccountState($card) {
-		if (!$card || !accountField($card)) { return; }
-		var $save = $card.querySelector('[data-action="save-accounts"]');
-		if ($save) { $save.disabled = sameSet(tickedAccounts($card), savedAccounts($card)); }
-
-		// Ticking a manager account is allowed — rare setups do report spend
-		// on one — but it is far more often a mistake, so warn rather than
-		// block. Google only ever returns accounts linked directly to the
-		// signed-in address, so an agency whose login sits on the manager
-		// sees nothing but managers; say what to do instead.
-		var managerTicked = accountChecks($card).some(function ($c) {
-			return $c.checked && $c.getAttribute('data-manager') === '1';
-		});
-		showAccountHint($card, managerTicked
-			? BP.i18n.manager_picked
-			: ($card.getAttribute('data-only-managers') === '1' ? BP.i18n.only_managers : ''));
-
-		updateCurrencyNote($card);
-	}
-
-	// Ticked accounts that spend in another currency than the store: converted
-	// with the Settings > Currency rate, or left out of ROAS and Net profit
-	// until one is entered. The same text the page draws first
-	// (Brikpanel_Ads_Settings::currency_note_text()).
-	function updateCurrencyNote($card) {
-		var $note = $card.querySelector('[data-role="currency-note"]');
-		if (!$note) { return; }
-		var $text = $note.querySelector('[data-role="currency-note-text"]');
-		var store = String(BP.storeCurrency || '').toUpperCase();
-		var rates = BP.fxRates || {};
-		var missing = [];
-		var done = {};
-		var order = [];
-		accountChecks($card).forEach(function ($c) {
-			var cur = String($c.getAttribute('data-currency') || '').toUpperCase();
-			if (!$c.checked || !store || !cur || cur === store) { return; }
-			if (Object.prototype.hasOwnProperty.call(rates, cur) && Number(rates[cur]) > 0) {
-				if (!done[cur]) {
-					done[cur] = Number(rates[cur]);
-					order.push(cur);
-				}
-			} else {
-				missing.push($c.getAttribute('data-name') || $c.value);
-			}
-		});
-		if (!$text || (!missing.length && !order.length) || !window.brikpanelFormat) {
-			if ($text) { $text.textContent = ''; }
-			$note.hidden = true;
-			return;
-		}
-		var F = window.brikpanelFormat;
-		var parts = [];
-		if (missing.length) {
-			parts.push(F.format(F.plural(BP.i18n.currency_note, missing.length), [missing.join(', ')]));
-		}
-		order.forEach(function (cur) {
-			var rate = F.format(BP.i18n.fx_rate, [cur, F.number(done[cur], 6, true), store]);
-			parts.push(F.format(BP.i18n.currency_converted, [cur, rate]));
-		});
-		$text.textContent = parts.join(' ');
-		$note.hidden = false;
-	}
-
-	function accountRow(id, a, saved) {
-		var $li = document.createElement('li');
-		$li.className = 'bp-ads-account';
-		var $label = document.createElement('label');
-		$label.className = 'bp-ads-account-label';
-
-		var $box = document.createElement('input');
-		$box.type = 'checkbox';
-		$box.className = 'bp-ads-account-check';
-		$box.value = id;
-		$box.checked = !!a.checked;
-		$box.setAttribute('data-name', a.name || '');
-		$box.setAttribute('data-currency', a.currency || '');
-		$box.setAttribute('data-has-data', a.hasData ? '1' : '0');
-		$box.setAttribute('data-manager', a.manager ? '1' : '0');
-
-		var $text = document.createElement('span');
-		$text.className = 'bp-ads-account-text';
-		var $name = document.createElement('span');
-		$name.className = 'bp-ads-account-name';
-		$name.textContent = a.name || id;
-		$text.appendChild($name);
-
-		var parts = [a.name ? id : '', a.currency || '', a.status || '', a.manager ? BP.i18n.manager_suffix : '']
-			.filter(function (p) { return !!p; });
-		if (parts.length) {
-			var $meta = document.createElement('span');
-			$meta.className = 'bp-ads-account-meta';
-			$meta.textContent = parts.join(' · ');
-			$text.appendChild($meta);
-		}
-
-		$label.appendChild($box);
-		$label.appendChild($text);
-
-		// Spend still stored for an account the saved selection leaves out.
-		if (a.hasData && saved.indexOf(id) === -1) {
-			var $badge = document.createElement('span');
-			$badge.className = 'brikpanel-badge bp-ads-account-badge';
-			$badge.textContent = BP.i18n.not_selected || '';
-			$label.appendChild($badge);
-		}
-		$li.appendChild($label);
-		return $li;
-	}
-
 	function handleLoadAccounts($btn, platform) {
 		if (!platform) { return; }
 		var $card = cardForButton($btn);
-		var $list = $card ? $card.querySelector('[data-role="account-list"]') : null;
-		if (!$list) { return; }
+		var $sel  = $card.querySelector('[data-role="primary-select"]');
+		var $save = $card.querySelector('[data-action="save-primary"]');
 		busy($btn, true);
 		ajax('brikpanel_ads_list_accounts', { platform: platform })
 			.then(function (data) {
@@ -474,54 +180,24 @@
 					busy($btn, false);
 					return;
 				}
-				// Keep what is on screen: ticks the merchant already changed, and
-				// rows the server listed (accounts added by ID, accounts with
-				// imported spend) that the platform's list may not contain.
-				var order = [];
-				var info = {};
-				accountChecks($card).forEach(function ($c) {
-					order.push($c.value);
-					info[$c.value] = {
-						checked: $c.checked,
-						name: $c.getAttribute('data-name') || '',
-						currency: $c.getAttribute('data-currency') || '',
-						hasData: $c.getAttribute('data-has-data') === '1',
-						manager: $c.getAttribute('data-manager') === '1',
-						status: ''
-					};
-				});
+				var current = $sel.value;
+				$sel.innerHTML = '';
 				accounts.forEach(function (acc) {
-					var id = platform === 'google_ads'
-						? String(acc.id || '')
-						: String(acc.id || (acc.account_id ? 'act_' + acc.account_id : ''));
-					if (!id) { return; }
-					var prev = info[id];
-					info[id] = {
-						checked: prev ? prev.checked : false,
-						name: acc.name && String(acc.name) !== id ? String(acc.name) : (prev ? prev.name : ''),
-						currency: acc.currency ? String(acc.currency).toUpperCase() : (prev ? prev.currency : ''),
-						hasData: prev ? prev.hasData : false,
-						manager: !!acc.is_manager,
-						// Surface disabled / closed / unsettled accounts so the
-						// merchant doesn't tick a dead one and then wonder why
-						// today's spend never moves off zero.
-						status: acc.status_label ? String(acc.status_label) : ''
-					};
-					if (!prev) { order.push(id); }
+					var opt = document.createElement('option');
+					if (platform === 'google_ads') {
+						opt.value = acc.id;
+						opt.textContent = (acc.name || acc.id) +
+							(acc.currency ? ' (' + acc.currency + ')' : '') +
+							(acc.is_manager ? ' — ' + BP.i18n.manager_suffix : '');
+					} else {
+						opt.value = acc.id || ('act_' + (acc.account_id || ''));
+						opt.textContent = (acc.name || acc.id) +
+							(acc.currency ? ' (' + acc.currency + ')' : '');
+					}
+					if (opt.value === current) { opt.selected = true; }
+					$sel.appendChild(opt);
 				});
-
-				var saved = savedAccounts($card);
-				$list.innerHTML = '';
-				order.forEach(function (id) { $list.appendChild(accountRow(id, info[id], saved)); });
-				$list.hidden = false;
-				var $empty = $card.querySelector('[data-role="accounts-empty"]');
-				if ($empty) { $empty.remove(); }
-
-				if (platform === 'google_ads') {
-					var onlyManagers = accounts.every(function (acc) { return !!acc.is_manager; });
-					$card.setAttribute('data-only-managers', onlyManagers ? '1' : '0');
-				}
-				refreshAccountState($card);
+				if ($save) { $save.disabled = !$sel.value; }
 				busy($btn, false);
 			})
 			.catch(function (err) {
@@ -530,82 +206,20 @@
 			});
 	}
 
-	// Show (or clear) an inline hint under the account list.
-	function showAccountHint($card, message) {
-		var $field = accountField($card);
-		if (!$field) { return; }
-		var $hint = $field.querySelector('[data-role="account-hint"]');
-		if (!message) {
-			if ($hint) { $hint.remove(); }
-			return;
-		}
-		if (!$hint) {
-			$hint = document.createElement('p');
-			$hint.className = 'bp-ads-inline-hint';
-			$hint.setAttribute('data-role', 'account-hint');
-			var $actions = $field.querySelector('.bp-ads-accounts-actions');
-			$field.insertBefore($hint, $actions ? $actions.nextSibling : null);
-		}
-		$hint.textContent = message;
-	}
-
-	// The saved card is drawn by the server (names, "Not selected" marks,
-	// Sync now), so a save reloads the page and says how it went there.
-	function reloadWithFlash(message, tone) {
-		var url = new URL(window.location.href);
-		url.searchParams.set('brikpanel_ads_flash', tone === 'error' ? 'error' : 'success');
-		url.searchParams.set('brikpanel_msg', message);
-		window.location.href = url.toString();
-	}
-
-	function handleSaveAccounts($btn, platform) {
+	function handleSavePrimary($btn, platform) {
 		if (!platform) { return; }
 		var $card = cardForButton($btn);
-		var ticked = tickedAccounts($card);
-		if (!ticked.length) {
-			toast(BP.i18n.pick_accounts_first, 'error');
-			return;
-		}
-		// The server deletes the stored spend of every account left out.
-		var losing = accountChecks($card).some(function ($c) {
-			return !$c.checked && $c.getAttribute('data-has-data') === '1';
-		});
-		if (losing && !window.confirm(BP.i18n.remove_confirm)) { return; }
-
-		busy($btn, true);
-		ajax('brikpanel_ads_save_accounts', {
-			platform: platform,
-			mode: 'replace',
-			account_ids: ticked,
-			// The list this page shows. If another tab has changed the stored
-			// list since, the server refuses instead of deleting spend of an
-			// account this page never showed.
-			base_ids: savedAccounts($card)
-		})
-			.then(function (data) {
-				reloadWithFlash((data && data.message) || BP.i18n.saved, 'success');
-			})
-			.catch(function (err) {
-				busy($btn, false);
-				toast(err.message || BP.i18n.generic_error, 'error');
-			});
-	}
-
-	// "Can't find your account?": adds one account to the stored list and
-	// never removes one, whatever the boxes above show.
-	function handleSaveManual($btn, platform) {
-		if (!platform) { return; }
-		var $card = cardForButton($btn);
-		var $inp  = $card.querySelector('[data-role="manual-account"]');
-		var accountId = $inp ? $inp.value.trim() : '';
+		var $sel  = $card.querySelector('[data-role="primary-select"]');
+		var accountId = $sel ? $sel.value : '';
 		if (!accountId) {
-			toast(BP.i18n.manual_empty, 'error');
+			toast(BP.i18n.pick_account_first, 'error');
 			return;
 		}
 		busy($btn, true);
-		ajax('brikpanel_ads_save_accounts', { platform: platform, mode: 'add', account_ids: [accountId] })
+		ajax('brikpanel_ads_save_primary', { platform: platform, account_id: accountId })
 			.then(function (data) {
-				reloadWithFlash((data && data.message) || BP.i18n.saved, 'success');
+				toast((data && data.message) || BP.i18n.saved, 'success');
+				busy($btn, false);
 			})
 			.catch(function (err) {
 				busy($btn, false);
@@ -634,7 +248,7 @@
 		busy($btn, true);
 		ajax('brikpanel_ads_sync_now', { platform: platform })
 			.then(function (data) {
-				toast((data && data.message) || BP.i18n.saved, data && data.tone === 'error' ? 'error' : 'success');
+				toast((data && data.message) || BP.i18n.saved, 'success');
 				busy($btn, false);
 				// Update last-sync line without a full page reload.
 				var $card = cardForButton($btn);
@@ -696,15 +310,8 @@
 		}
 		var html = '';
 		entries.forEach(function (e) {
-			// A background job that correctly found nothing to do is not a
-			// failure. Label it, so a run of routine notes stops reading as a
-			// run of errors.
-			var isNote = e.severity === 'info';
-			html += '<div class="bp-ads-log-entry' + (isNote ? ' is-note' : '') + '">'
+			html += '<div class="bp-ads-log-entry">'
 				+   '<div class="bp-ads-log-meta">'
-				+     '<span class="bp-ads-log-sev' + (isNote ? ' is-note' : '') + '">'
-				+       escapeHtml(isNote ? (BP.i18n.log_note_label || '') : (BP.i18n.log_error_label || ''))
-				+     '</span>'
 				+     '<span class="bp-ads-log-flow">' + escapeHtml(e.flow || '') + '</span>'
 				+     '<span>' + escapeHtml(e.ts_display || '') + '</span>'
 				+     (e.code ? '<span class="bp-ads-log-code">HTTP ' + escapeHtml(String(e.code)) + '</span>' : '')
@@ -722,29 +329,32 @@
 	}
 
 	// ---------- imported spend data (monthly breakdown) ----------
-	// Laid out like the store's prices, numbers and dates, in the viewer's
-	// language (front-end/shared/brikpanel-format.js); the amount keeps the ad
-	// account's own currency symbol. All of it used to follow the browser's
-	// language (field test E2).
-	var BF = window.brikpanelFormat || null;
-	var symbols = {};
 	function fmtMoney(amount, currency) {
 		var n = Number(amount) || 0;
-		var code = String(currency || '').toUpperCase();
-		if (!BF) { return (code ? code + ' ' : '') + n.toFixed(2); }
-		return BF.money(n, { symbol: symbols[code] || code, decimals: 2 });
+		try {
+			return new Intl.NumberFormat(undefined, {
+				style: 'currency',
+				currency: currency || 'USD',
+				maximumFractionDigits: 2
+			}).format(n);
+		} catch (e) {
+			return (currency ? currency + ' ' : '') + n.toFixed(2);
+		}
 	}
 	function fmtNum(n) {
-		return BF ? BF.number(Number(n) || 0) : String(Number(n) || 0);
+		try { return new Intl.NumberFormat().format(Number(n) || 0); }
+		catch (e) { return String(Number(n) || 0); }
 	}
 	function fmtPct(n) {
-		return BF ? BF.percent(Number(n) || 0, 2, false) : (Number(n) || 0).toFixed(2);
+		return (Number(n) || 0).toFixed(2) + '%';
 	}
 	function fmtMonth(ym) {
-		return BF && /^\d{4}-\d{1,2}$/.test(String(ym)) ? BF.monthYear(ym + '-01') : String(ym);
-	}
-	function fmtDay(ymd) {
-		return BF && ymd ? BF.dateShort(ymd) : String(ymd || '');
+		var parts = String(ym).split('-');
+		if (parts.length !== 2) { return ym; }
+		var d = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+		try {
+			return new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(d);
+		} catch (e) { return ym; }
 	}
 	function derive(spend, impr, clicks) {
 		return {
@@ -760,20 +370,19 @@
 			+ '</div>';
 	}
 
-	function renderPlatformInsight(platform, acc, i18n, fold) {
+	function renderPlatformInsight(platform, pd, i18n) {
 		var name = platform === 'google_ads'
 			? (BP.i18n.platform_google || '')
 			: (BP.i18n.platform_meta || '');
-		var cur = acc.currency || '';
-		var s = acc.summary;
+		var cur = pd.currency || '';
+		var s = pd.summary;
 		var d = derive(s.spend, s.impressions, s.clicks);
 
-		var label = acc.name ? acc.name + ' (' + acc.account_id + ')' : acc.account_id;
-		var meta = (i18n.account || '').replace('%s', escapeHtml(label))
+		var meta = (i18n.account || '').replace('%s', escapeHtml(pd.account_id))
 			+ ' · ' + escapeHtml(cur)
 			+ ' · ' + (i18n.span || '')
-				.replace('%1$s', escapeHtml(fmtDay(s.first_date)))
-				.replace('%2$s', escapeHtml(fmtDay(s.last_date)));
+				.replace('%1$s', escapeHtml(s.first_date))
+				.replace('%2$s', escapeHtml(s.last_date));
 
 		var kpis = [
 			kpiCell(fmtMoney(s.spend, cur), i18n.kpi_spend),
@@ -785,7 +394,7 @@
 		].join('');
 
 		var totalRow = '<tr class="bp-ads-table-total">'
-			+ '<td class="brikpanel-fit-lead">' + escapeHtml(i18n.total_row || '') + '</td>'
+			+ '<td>' + escapeHtml(i18n.total_row || '') + '</td>'
 			+ '<td class="num">' + escapeHtml(fmtMoney(s.spend, cur)) + '</td>'
 			+ '<td class="num">' + escapeHtml(fmtNum(s.impressions)) + '</td>'
 			+ '<td class="num">' + escapeHtml(fmtNum(s.clicks)) + '</td>'
@@ -793,12 +402,12 @@
 			+ '<td class="num">' + escapeHtml(fmtMoney(d.cpc, cur)) + '</td>'
 			+ '</tr>';
 
-		var rows = acc.months.map(function (m) {
+		var rows = pd.months.map(function (m) {
 			var md = derive(m.spend, m.impressions, m.clicks);
 			var rc = m.currency || cur;
 			return '<tr>'
-				+ '<td class="brikpanel-fit-lead">' + escapeHtml(fmtMonth(m.month)) + '</td>'
-				+ '<td class="num brikpanel-fit-headline">' + escapeHtml(fmtMoney(m.spend, rc)) + '</td>'
+				+ '<td>' + escapeHtml(fmtMonth(m.month)) + '</td>'
+				+ '<td class="num">' + escapeHtml(fmtMoney(m.spend, rc)) + '</td>'
 				+ '<td class="num">' + escapeHtml(fmtNum(m.impressions)) + '</td>'
 				+ '<td class="num">' + escapeHtml(fmtNum(m.clicks)) + '</td>'
 				+ '<td class="num">' + escapeHtml(fmtPct(md.ctr)) + '</td>'
@@ -806,7 +415,13 @@
 				+ '</tr>';
 		}).join('');
 
-		var table = '<div class="bp-ads-table-wrap"><table class="bp-ads-table brikpanel-fit-table">'
+		return '<div class="bp-ads-insight">'
+			+ '<div class="bp-ads-insight-head">'
+			+   '<span class="bp-ads-insight-name">' + escapeHtml(name) + '</span>'
+			+   '<span class="bp-ads-insight-meta">' + meta + '</span>'
+			+ '</div>'
+			+ '<div class="bp-ads-kpi-strip">' + kpis + '</div>'
+			+ '<div class="bp-ads-table-wrap"><table class="bp-ads-table">'
 			+   '<thead><tr>'
 			+     '<th>' + escapeHtml(i18n.col_month || '') + '</th>'
 			+     '<th class="num">' + escapeHtml(i18n.col_spend || '') + '</th>'
@@ -816,50 +431,8 @@
 			+     '<th class="num">' + escapeHtml(i18n.col_cpc || '') + '</th>'
 			+   '</tr></thead>'
 			+   '<tbody>' + totalRow + rows + '</tbody>'
-			+ '</table></div>';
-
-		// With many accounts the month tables are folded: twenty of them open
-		// at once make a very long page, and each one is measured to fit.
-		if (fold) {
-			table = '<details class="bp-ads-insight-months">'
-				+ '<summary class="bp-ads-insight-months-toggle">' + escapeHtml(i18n.months || '') + '</summary>'
-				+ table
-				+ '</details>';
-		}
-
-		var badge = acc.selected ? ''
-			: ' <span class="brikpanel-badge bp-ads-account-badge">' + escapeHtml(BP.i18n.not_selected || '') + '</span>';
-
-		return '<div class="bp-ads-insight">'
-			+ '<div class="bp-ads-insight-head">'
-			+   '<span class="bp-ads-insight-name">' + escapeHtml(name) + badge + '</span>'
-			+   '<span class="bp-ads-insight-meta">' + meta + '</span>'
-			+ '</div>'
-			+ '<div class="bp-ads-kpi-strip">' + kpis + '</div>'
-			+ table
+			+ '</table></div>'
 			+ '</div>';
-	}
-
-	// Stacked into cards when a month table cannot show every column (field
-	// test B6: on a phone CTR and CPC scrolled out of sight). Measured while
-	// visible; a folded table is measured when it is opened.
-	function fitInsightTables($body) {
-		if (!window.brikpanelFitTable) { return; }
-		Array.prototype.forEach.call($body.querySelectorAll('.bp-ads-table-wrap'), function (wrap) {
-			var fitNow = function () {
-				if (wrap.bpFit) { wrap.bpFit.refit(); return; }
-				var fit = window.brikpanelFitTable(wrap, { labels: 'head', slack: 0 });
-				if (fit) { wrap.bpFit = fit; fit.refit(); }
-			};
-			var $details = wrap.closest('details');
-			if (!$details) {
-				fitNow();
-			} else {
-				$details.addEventListener('toggle', function () {
-					if ($details.open) { fitNow(); }
-				});
-			}
-		});
 	}
 
 	function loadInsights($btn) {
@@ -870,27 +443,17 @@
 		if ($btn) { busy($btn, true); }
 		ajax('brikpanel_ads_spend_breakdown', {})
 			.then(function (data) {
-				var blocks = [];
+				var sections = [];
 				['google_ads', 'meta_ads'].forEach(function (p) {
 					var pd = data && data[p];
-					if (!pd || !pd.connected || !Array.isArray(pd.accounts)) { return; }
-					if (pd.symbols) {
-						Object.keys(pd.symbols).forEach(function (k) { symbols[k] = pd.symbols[k]; });
-					}
-					pd.accounts.forEach(function (acc) {
-						if (!acc || !acc.summary || !acc.months || !acc.months.length) { return; }
-						blocks.push({ platform: p, acc: acc });
-					});
+					if (!pd || !pd.connected || !pd.summary || !pd.months || !pd.months.length) { return; }
+					sections.push(renderPlatformInsight(p, pd, i18n));
 				});
-				if (!blocks.length) {
+				if (!sections.length) {
 					$card.hidden = true;
 				} else {
-					var fold = blocks.length > 3;
-					$body.innerHTML = blocks.map(function (b) {
-						return renderPlatformInsight(b.platform, b.acc, i18n, fold);
-					}).join('');
+					$body.innerHTML = sections.join('');
 					$card.hidden = false;
-					fitInsightTables($body);
 				}
 				if ($btn) { busy($btn, false); }
 			})
@@ -912,8 +475,6 @@
 					var $back = $card.querySelector('.bp-ads-backfill');
 					var total     = state.backfill && state.backfill.total     || 0;
 					var completed = state.backfill && state.backfill.completed || 0;
-					var halted    = !!(state.backfill && state.backfill.halted);
-					var reason    = (state.backfill && state.backfill.error) || '';
 					if (total > 0 && completed < total) {
 						if (!$back) {
 							var fragment = document.createElement('div');
@@ -927,26 +488,10 @@
 						}
 						var pct = Math.min(100, Math.round((completed / Math.max(1, total)) * 100));
 						$back.querySelector('.bp-ads-backfill-fill').style.width = pct + '%';
-						// A stalled bar with no words is what merchants report as
-						// a bug. When the import gave up, say so and say why.
-						$back.classList.toggle('is-halted', halted);
-						$back.querySelector('.bp-ads-backfill-label').textContent = halted
-							? String(BP.i18n.backfill_halted || '')
-							: String(BP.i18n.backfill_progress || '')
+						$back.querySelector('.bp-ads-backfill-label').textContent =
+							(BP.i18n.backfill_progress || 'Loading history… %1$d of %2$d 90-day chunks done')
 								.replace('%1$d', completed)
 								.replace('%2$d', total);
-
-						var $reason = $back.querySelector('.bp-ads-backfill-reason');
-						if (reason) {
-							if (!$reason) {
-								$reason = document.createElement('p');
-								$reason.className = 'bp-ads-backfill-reason';
-								$back.appendChild($reason);
-							}
-							$reason.textContent = reason;
-						} else if ($reason) {
-							$reason.remove();
-						}
 					} else if ($back) {
 						$back.remove();
 					}
@@ -954,8 +499,6 @@
 			})
 			.catch(function () { /* silent */ });
 	}
-
-	Array.prototype.forEach.call($root.querySelectorAll('.bp-ads-card[data-connected="1"]'), refreshAccountState);
 
 	// Only poll when at least one card is connected (otherwise nothing to update).
 	var anyConnected = !!$root.querySelector('.bp-ads-card[data-connected="1"]');

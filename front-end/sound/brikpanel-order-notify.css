@@ -6,9 +6,7 @@
 #brikpanel-order-notify-stack {
     position: fixed;
     top: 44px;
-    /* Logical side: in right-to-left languages the admin menu is on the
-       right, and a physical `right` parked the toast on top of it. */
-    inset-inline-end: 20px;
+    right: 20px;
     z-index: 999999;
     display: flex;
     flex-direction: column;
@@ -41,24 +39,6 @@
 .bp-order-notify.is-leaving {
     transform: translateX(120%);
     opacity: 0;
-}
-
-/* Right-to-left: the toast slides in from the left edge, where it sits. */
-body.rtl .bp-order-notify,
-body.rtl .bp-order-notify.is-leaving {
-    transform: translateX(-120%);
-}
-
-body.rtl .bp-order-notify.is-visible {
-    transform: translateX(0);
-}
-
-/* The subtitle and the summary card's "+2 more" have dir="auto" (an
-   untranslated English line keeps its own order); they still line up with the
-   title on the right. */
-body.rtl .bp-order-notify__title small,
-body.rtl .bp-order-notify__more {
-    text-align: right;
 }
 
 .bp-order-notify__head {
@@ -98,23 +78,8 @@ body.rtl .bp-order-notify__more {
     display: block;
     font-size: 0.75rem;
     font-weight: 400;
-    color: #616161;
+    color: #8a8a8a;
     margin-top: 2px;
-}
-
-/* "Awaiting payment" on a bank-transfer order that waits on-hold. */
-.bp-order-notify__tag {
-    display: inline-block;
-    margin-inline-start: 0.375rem;
-    padding: 0 0.375rem;
-    border-radius: 0.375rem;
-    background: #f1f1f1;
-    color: #616161;
-    font-size: 0.6875rem;
-    font-weight: 550;
-    line-height: 1.5;
-    vertical-align: 1px;
-    white-space: nowrap;
 }
 
 .bp-order-notify__close {
@@ -153,7 +118,7 @@ body.rtl .bp-order-notify__more {
 }
 
 .bp-order-notify__row .label {
-    color: #616161;
+    color: #8a8a8a;
     font-size: 0.75rem;
     font-weight: 550;
     text-transform: none;
@@ -164,7 +129,7 @@ body.rtl .bp-order-notify__more {
     color: #303030;
     font-size: 0.8125rem;
     font-weight: 600;
-    text-align: end;
+    text-align: right;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -174,43 +139,6 @@ body.rtl .bp-order-notify__more {
 .bp-order-notify__row .value--total {
     font-size: 0.9375rem;
     font-weight: 700;
-}
-
-/* Summary card for three or more new orders, one row per order:
-   "#88357 Deniz Test ... $39.00". A long name gives way, the amount stays whole.
-   The gap between number and name is a flex gap: the number sits in a <bdi>,
-   whose own direction is left to right, so a margin on it landed on the wrong
-   side in right-to-left admins. */
-.bp-order-notify__row--pile .label {
-    display: flex;
-    gap: 0.375rem;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.bp-order-notify__row--pile .value {
-    flex: 0 0 auto;
-    max-width: none;
-}
-
-.bp-order-notify__no {
-    flex: 0 0 auto;
-    color: #303030;
-    font-weight: 600;
-}
-
-.bp-order-notify__who {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* "+2 more" under the rows. */
-.bp-order-notify__more {
-    padding-top: 0.25rem;
-    font-size: 0.75rem;
-    color: #616161;
 }
 
 .bp-order-notify__actions {
@@ -276,7 +204,8 @@ body.rtl .bp-order-notify__more {
 
 @media (max-width: 600px) {
     #brikpanel-order-notify-stack {
-        inset-inline: 10px;
+        right: 10px;
+        left: 10px;
         max-width: none;
         top: 56px;
     }

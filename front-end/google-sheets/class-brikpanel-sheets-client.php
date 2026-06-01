@@ -63,21 +63,10 @@ class Brikpanel_Sheets_Client {
 	 * @param string $tab_name
 	 * @param array  $rows  Array of arrays of scalars. e.g. [['#1','John',9.99], ...]
 	 * @param string $value_input_option USER_ENTERED parses formulas; RAW writes literal.
-	 * @param bool   $retry_ambiguous Pass false when the caller wants to handle
-	 *               ambiguous failures (network timeout, 5xx) itself. An append
-	 *               is NOT idempotent: when a request times out AFTER Google
-	 *               processed it, a blind internal retry appends the same rows
-	 *               a second time — the classic source of duplicated order
-	 *               blocks in the sheet. With false, those failures throw
-	 *               immediately with api_reason "ambiguous_failure" so the
-	 *               caller can read the sheet back and decide whether the rows
-	 *               actually landed before retrying. Unambiguous rejections
-	 *               (429 rate limit, quota 403) are still retried internally in
-	 *               both modes since Google did not execute them.
 	 * @return array
 	 * @throws Brikpanel_Sheets_Exception
 	 */
-	public function append_rows( $spreadsheet_id, $tab_name, array $rows, $value_input_option = 'USER_ENTERED', $retry_ambiguous = true ) {
+	public function append_rows( $spreadsheet_id, $tab_name, array $rows, $value_input_option = 'USER_ENTERED' ) {
 		if ( empty( $rows ) ) {
 			return [];
 		}
@@ -88,7 +77,7 @@ class Brikpanel_Sheets_Client {
 			. ':append?valueInputOption=' . rawurlencode( $value_input_option )
 			. '&insertDataOption=INSERT_ROWS&includeValuesInResponse=false';
 
-		return $this->request( 'POST', self::SHEETS_BASE . $path, [ 'values' => $rows ], $retry_ambiguous );
+		return $this->request( 'POST', self::SHEETS_BASE . $path, [ 'values' => $rows ] );
 	}
 
 	/**
@@ -106,36 +95,6 @@ class Brikpanel_Sheets_Client {
 			. '/values/' . rawurlencode( $range )
 			. '?valueInputOption=' . rawurlencode( $value_input_option );
 		return $this->request( 'PUT', self::SHEETS_BASE . $path, [ 'values' => $values, 'range' => $range ] );
-	}
-
-	/**
-	 * Overwrite several A1 ranges in one request (values:batchUpdate).
-	 *
-	 * Google applies the whole batch or none of it, so a caller that needs
-	 * per-row failure isolation must fall back to values_update() itself.
-	 *
-	 * @param string                $spreadsheet_id
-	 * @param array<string, array>  $data  [ A1 range => array of rows ].
-	 * @param string                $value_input_option
-	 * @return array
-	 * @throws Brikpanel_Sheets_Exception
-	 */
-	public function values_batch_update( $spreadsheet_id, array $data, $value_input_option = 'USER_ENTERED' ) {
-		if ( empty( $data ) ) {
-			return [];
-		}
-		$entries = [];
-		foreach ( $data as $range => $values ) {
-			$entries[] = [
-				'range'  => (string) $range,
-				'values' => self::neutralise_formula_injection( (array) $values, $value_input_option ),
-			];
-		}
-		$path = '/spreadsheets/' . rawurlencode( $spreadsheet_id ) . '/values:batchUpdate';
-		return $this->request( 'POST', self::SHEETS_BASE . $path, [
-			'valueInputOption' => $value_input_option,
-			'data'             => $entries,
-		] );
 	}
 
 	/**
@@ -175,7 +134,7 @@ class Brikpanel_Sheets_Client {
 				// Truncate over-long strings regardless of input mode — both RAW
 				// and USER_ENTERED reject cells > 50k chars.
 				if ( strlen( $cell ) > $max_len ) {
-					$cell = brikpanel_strimwidth( $cell, 0, $max_len, '…' );
+					$cell = mb_strimwidth( $cell, 0, $max_len, '…', 'UTF-8' );
 					$rows[ $r ][ $c ] = $cell;
 				}
 				if ( ! $is_user_entered ) {
@@ -216,49 +175,6 @@ class Brikpanel_Sheets_Client {
 		$resp = $this->request( 'GET', self::SHEETS_BASE . $path );
 		$rows = isset( $resp['values'] ) && is_array( $resp['values'] ) ? $resp['values'] : [];
 		return $rows;
-	}
-
-	/**
-	 * Read several ranges in one request (values:batchGet).
-	 *
-	 * The reverse pull only needs two or three columns of the tab (the id, the
-	 * status, the line item). Reading the whole tab to get them downloaded and
-	 * decoded every other column on every poll, which on a big store is
-	 * megabytes of order text a few times an hour for nothing.
-	 *
-	 * @param string   $spreadsheet_id
-	 * @param string[] $ranges              A1 ranges, e.g. "'Orders'!C2:C".
-	 * @param string   $value_render_option See values_get().
-	 * @param string   $major_dimension     'ROWS' or 'COLUMNS'. With COLUMNS a
-	 *                                      one-column range comes back as
-	 *                                      [ [ cell, cell, ... ] ].
-	 * @return array<int, array> One entry per requested range, in the order
-	 *                           asked, [] for a range with no values. Trailing
-	 *                           empty cells are omitted, as in values_get().
-	 */
-	public function values_batch_get( $spreadsheet_id, array $ranges, $value_render_option = 'FORMATTED_VALUE', $major_dimension = 'ROWS' ) {
-		$ranges = array_values( $ranges );
-		if ( empty( $ranges ) ) {
-			return [];
-		}
-		$query = [];
-		foreach ( $ranges as $range ) {
-			$query[] = 'ranges=' . rawurlencode( (string) $range );
-		}
-		$query[] = 'valueRenderOption=' . rawurlencode( $value_render_option );
-		$query[] = 'majorDimension=' . ( 'COLUMNS' === $major_dimension ? 'COLUMNS' : 'ROWS' );
-
-		$path = '/spreadsheets/' . rawurlencode( $spreadsheet_id ) . '/values:batchGet?' . implode( '&', $query );
-		$resp = $this->request( 'GET', self::SHEETS_BASE . $path );
-
-		$value_ranges = isset( $resp['valueRanges'] ) && is_array( $resp['valueRanges'] ) ? array_values( $resp['valueRanges'] ) : [];
-		$out          = [];
-		foreach ( $ranges as $i => $unused ) {
-			$out[ $i ] = isset( $value_ranges[ $i ]['values'] ) && is_array( $value_ranges[ $i ]['values'] )
-				? $value_ranges[ $i ]['values']
-				: [];
-		}
-		return $out;
 	}
 
 	/**
@@ -564,15 +480,10 @@ class Brikpanel_Sheets_Client {
 	 * @param string     $method GET|POST|PUT|DELETE
 	 * @param string     $url    Full URL (already includes query string).
 	 * @param array|object|null $body  JSON-serialisable body for POST/PUT.
-	 * @param bool       $retry_ambiguous See append_rows(): false makes ambiguous
-	 *                   failures (network error, 5xx — where Google MAY have
-	 *                   executed the request) throw immediately with api_reason
-	 *                   "ambiguous_failure" instead of blind-retrying, so a
-	 *                   non-idempotent caller can verify before re-sending.
 	 * @return array Decoded JSON response.
 	 * @throws Brikpanel_Sheets_Exception
 	 */
-	private function request( $method, $url, $body = null, $retry_ambiguous = true ) {
+	private function request( $method, $url, $body = null ) {
 		$attempt          = 0;
 		$refreshed_once   = false;
 		$last_status      = 0;
@@ -582,17 +493,6 @@ class Brikpanel_Sheets_Client {
 		while ( $attempt < self::MAX_ATTEMPTS ) {
 			$token = Brikpanel_Sheets_Tokens::get_access_token();
 			if ( $token === null ) {
-				// Same symptom, two very different causes. Saying "not connected"
-				// for a temporary outage on our side sends merchants off
-				// reconnecting Google or suspecting their host, neither of which
-				// is the problem — and the connection is still perfectly valid.
-				if ( Brikpanel_Sheets_Tokens::had_service_outage() ) {
-					throw new Brikpanel_Sheets_Exception(
-						__( 'The BrikPanel service that renews your Google session is temporarily unreachable, so this sync was skipped. Your connection is still in place. It will resume on its own, or you can click Sync now again in a few minutes.', 'brikpanel' ),
-						0,
-						'service_unavailable'
-					);
-				}
 				throw new Brikpanel_Sheets_Exception( __( 'Not connected to Google Sheets.', 'brikpanel' ), 0, 'not_connected' );
 			}
 
@@ -613,12 +513,6 @@ class Brikpanel_Sheets_Client {
 			$resp = wp_remote_request( $url, $args );
 			if ( is_wp_error( $resp ) ) {
 				$last_message = $resp->get_error_message();
-				if ( ! $retry_ambiguous ) {
-					// The request may have reached Google and been executed even
-					// though we never saw the response (timeout after send).
-					// Non-idempotent caller — surface it instead of re-sending.
-					throw new Brikpanel_Sheets_Exception( $last_message, 0, 'ambiguous_failure' );
-				}
 				// Transient network error — backoff and retry.
 				$this->sleep_backoff( $attempt, self::BACKOFF );
 				$attempt++;
@@ -664,15 +558,7 @@ class Brikpanel_Sheets_Client {
 				continue;
 			}
 
-			// 5xx: Google may or may not have executed the request before
-			// failing — ambiguous for non-idempotent callers, same as a
-			// network error above.
-			if ( $code >= 500 && $code < 600 && ! $retry_ambiguous ) {
-				throw new Brikpanel_Sheets_Exception( $last_message, $code, 'ambiguous_failure' );
-			}
-
-			// 429 / 5xx -> standard backoff. (429 means the request was
-			// rejected before execution, so retrying it is always safe.)
+			// 429 / 5xx -> standard backoff.
 			if ( $code === 429 || ( $code >= 500 && $code < 600 ) ) {
 				$this->sleep_backoff( $attempt, self::BACKOFF );
 				$attempt++;

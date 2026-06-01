@@ -50,7 +50,7 @@ class Brikpanel_Sheets_Customers_Sync {
 		Brikpanel_Cron::register_handler(
 			self::HOOK,
 			[ $this, 'handle' ],
-			static function () { return [ 'label' => __( 'Sheets: customers + RFM snapshot', 'brikpanel' ) ]; }
+			[ 'label' => __( 'Sheets — customers + RFM snapshot', 'brikpanel' ) ]
 		);
 	}
 
@@ -122,8 +122,8 @@ class Brikpanel_Sheets_Customers_Sync {
 				        bm_ln.meta_value AS billing_last_name
 				 FROM {$tbl} m
 				 LEFT JOIN {$wpdb->users} u ON m.user_id = u.ID AND m.user_id > 0
-				 LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_fn' ) . "
-				 LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ln' ) . "
+				 LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name'
+				 LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name'
 				 ORDER BY m.total_spent DESC
 				 LIMIT %d OFFSET %d",
 				self::BATCH_SIZE, $offset
@@ -137,8 +137,7 @@ class Brikpanel_Sheets_Customers_Sync {
 			foreach ( $rows_raw as $r ) {
 				$name = trim( trim( (string) $r->billing_first_name . ' ' . (string) $r->billing_last_name ) );
 				if ( $name === '' ) {
-					// WordPress stores display names HTML-encoded ("&amp;").
-					$name = brikpanel_plain_name( (string) $r->display_name );
+					$name = (string) $r->display_name;
 				}
 				if ( $name === '' ) {
 					$name = (string) $r->customer_email;

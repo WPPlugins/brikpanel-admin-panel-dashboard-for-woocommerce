@@ -7,7 +7,7 @@
     --bp-card: #ffffff;
     --bp-text: #303030;
     --bp-text-secondary: #616161;
-    --bp-text-placeholder: #8a8a8a;
+    --bp-text-muted: #8a8a8a;
     --bp-border: #e3e3e3;
     --bp-input-border: #8a8a8a;
     --bp-input-focus: #303030;
@@ -17,159 +17,41 @@
     --bp-error: #d72c0d;
 }
 
-/* Layout. Width, gutters and top spacing: the wide page shell
-   (front-end/shared/brikpanel-ui.css, `brikpanel-shell__page`). */
+/* Layout */
 .brikpanel-dashboard {
-    padding-bottom: 3rem;
+    padding: 1.5rem 1rem 3rem;
+    max-width: 100%;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     color: var(--bp-text);
     line-height: 1.5;
-    /* The help-hint tooltips are position:absolute and, while hidden, still sit
-       in their default rightward position (left:-8px, up to 300px wide). On a
-       phone the tooltips anchored to right-column cards spilled past the
-       viewport and gave the whole page a horizontal scroll ("sağ kayma").
-       `clip` removes that overflow on the X axis only — vertical content still
-       flows into the page scroll, and a tooltip the user actually opens flips
-       leftward (brikpanel-dashboard.js) so it stays inside this box and fully
-       readable. `clip` (not `hidden`) is required so it does NOT turn the
-       dashboard into its own scroll container. */
-    overflow-x: clip;
-    /* The redesigned cards (end of this file) lay out by the width the
-       dashboard really has, admin menu or not: a script writes bp-dv-lt*
-       classes here (and is-w* on the cards). Not a size container: in
-       Chromium a container holds position:fixed boxes, so the help bubbles
-       were cut by their card and a modal would open inside the page box. */
-    --bp-dv-line-2: #ebebeb;
-    --bp-dv-soft: #f7f7f7;
-    --bp-dv-track: #f1f1f1;
-    --bp-dv-quiet: #b5b5b5;
-    --bp-dv-good-bg: #e4f5e1;
-    --bp-dv-good-fg: #1a6b15;
-    --bp-dv-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Header
-   Levels set by brikpanel-fit-row.js (the PHP lists them): one line while it
-   fits (title, Copy everything, "More actions", date buttons, date button);
-   `is-fold` is on at every level (since 3.3.50 ad platforms, Export and
-   Customize always sit in "More actions"); `is-two-rows` gives the date
-   buttons and the date button their own row; `is-preset-grid` makes the date
-   buttons an even 3 x 2 grid with the date button across the width under it;
-   `is-stacked-main` puts the buttons under the title; `is-icon-copy` shows
-   Copy everything as its icon (last resort). The main group is
-   `display: contents` on one line. */
+/* Header */
 .brikpanel-dash-header {
-    --bp-overflow-size: 1.875rem; /* "More actions" as tall as the buttons */
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.75rem;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
     margin-bottom: 1.25rem;
 }
 
-.brikpanel-dash-header-main {
-    display: contents;
-}
-
-/* The title with "About these numbers" beside it and, while BrikMarket is
-   active, "With marketplace" under it. */
-.brikpanel-dash-heading {
-    min-width: 0;
-    margin-inline-end: auto;
-    order: 0;
-}
-
-.brikpanel-dash-heading-line {
-    display: flex;
-    align-items: center;
-    gap: 0.3125rem;
-}
-
-.brikpanel-dash-heading-line .brikpanel-dash-hint {
-    flex: none;
-    margin-inline-start: 0;
-}
-
 .brikpanel-dash-header h1 {
-    font-size: var(--brikpanel-title-size, 1.125rem);
-    font-weight: var(--brikpanel-title-weight, 600);
-    line-height: var(--brikpanel-title-line, 1.3);
-    padding: 0;
+    font-size: 1.375rem;
+    font-weight: 600;
     margin: 0;
     color: var(--bp-text);
-    white-space: nowrap;
 }
 
-.brikpanel-dash-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: none;
-    order: 1;
-}
-
-.brikpanel-dash-range-wrap {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: none;
-    order: 2;
-}
-
-.brikpanel-dash-header.is-two-rows {
-    flex-wrap: wrap;
-    row-gap: 0.75rem;
-}
-
-.brikpanel-dash-header.is-two-rows .brikpanel-dash-header-main {
+.brikpanel-dash-filters {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    flex: 1 1 100%;
-    min-width: 0;
-}
-
-.brikpanel-dash-header.is-two-rows .brikpanel-dash-range-wrap {
-    flex: 1 1 100%;
-    min-width: 0;
-}
-
-/* The grid, then the date button under it, both as wide as the page. */
-.brikpanel-dash-header.is-preset-grid .brikpanel-dash-range-wrap {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 0.375rem;
-}
-
-.brikpanel-dash-header.is-stacked-main .brikpanel-dash-header-main {
     flex-wrap: wrap;
-    row-gap: 0.625rem;
 }
 
-.brikpanel-dash-header.is-stacked-main .brikpanel-dash-heading {
-    flex: 1 1 100%;
-}
-
-.brikpanel-dash-header.is-stacked-main .brikpanel-dash-actions {
-    flex: 1 1 100%;
-    justify-content: space-between;
-}
-
-.brikpanel-dash-header.is-icon-copy .brikpanel-dash-copy-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-.brikpanel-dash-header.is-icon-copy .brikpanel-dash-copy-summary {
-    padding-inline: 0.5rem;
+.brikpanel-dash-range-wrap {
+    position: relative;
 }
 
 .brikpanel-dash-presets {
@@ -181,13 +63,12 @@
     background: var(--bp-card);
 }
 
-/* Dividers on the end side: the same rule serves right-to-left pages. */
 .brikpanel-dash-preset {
-    padding: 0.4375rem 0.75rem;
+    padding: 0.4375rem 0.875rem;
     font-size: 0.8125rem;
     font-weight: 500;
     border: none;
-    border-inline-end: 1px solid var(--bp-border);
+    border-right: 1px solid var(--bp-border);
     background: transparent;
     color: var(--bp-text-secondary);
     cursor: pointer;
@@ -196,34 +77,7 @@
 }
 
 .brikpanel-dash-preset:last-child {
-    border-inline-end: none;
-}
-
-/* Narrow: six equal buttons in three columns, each with its own frame; a
-   wrapped segmented control lost its dividers and corners (field test C6). */
-.brikpanel-dash-header.is-preset-grid .brikpanel-dash-presets {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem;
-    border: 0;
-    border-radius: 0;
-    overflow: visible;
-    background: transparent;
-}
-
-.brikpanel-dash-header.is-preset-grid .brikpanel-dash-preset {
-    padding: 0.5rem 0.375rem;
-    border: 1px solid var(--bp-border);
-    border-radius: 0.5rem;
-    background: var(--bp-card);
-    text-align: center;
-    white-space: normal;
-    line-height: 1.2;
-}
-
-.brikpanel-dash-header.is-preset-grid .brikpanel-dash-preset.active {
-    border-color: var(--bp-primary);
-    background: var(--bp-primary);
+    border-right: none;
 }
 
 .brikpanel-dash-preset:hover {
@@ -236,98 +90,28 @@
     color: #fff;
 }
 
-/* The date button: the window on screen ("Oct 15 to Nov 13"); a click opens
-   the calendar, and a range picked there lights it like a preset. As tall as
-   the date buttons beside it (same padding, type and frame). */
-.brikpanel-dash-picker {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4375rem;
-    flex: none;
-    min-width: 0;
-    margin: 0;
+.brikpanel-dash-custom-range {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    z-index: 100;
+}
+
+.brikpanel-dash-custom-range input {
     padding: 0.4375rem 0.75rem;
     font-size: 0.8125rem;
-    font-weight: 500;
+    border: 1px solid var(--bp-input-border);
+    border-radius: 0.5rem;
     color: var(--bp-text);
     background: var(--bp-card);
-    border: 1px solid var(--bp-border);
-    border-radius: 0.5rem;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    min-width: 220px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
-.brikpanel-dash-picker:hover {
-    background: #f7f7f7;
-}
-
-.brikpanel-dash-picker:focus-visible {
-    outline: 2px solid var(--bp-primary);
-    outline-offset: 1px;
-}
-
-.brikpanel-dash-picker.active {
-    color: #fff;
-    background: var(--bp-primary);
-    border-color: var(--bp-primary);
-}
-
-.brikpanel-dash-picker.active:hover {
-    background: var(--bp-primary-hover);
-}
-
-.brikpanel-dash-picker-icon {
-    flex: none;
-    color: var(--bp-text-secondary);
-}
-
-.brikpanel-dash-picker.active .brikpanel-dash-picker-icon {
-    color: currentColor;
-}
-
-/* The text sits on top of hidden copies of every preset window, centred: the
-   button keeps the width of the longest one whatever it shows. */
-.brikpanel-dash-picker-face {
-    display: inline-grid;
-    justify-items: center;
-    align-items: center;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.brikpanel-dash-picker-now,
-.brikpanel-dash-picker-size {
-    grid-area: 1 / 1;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4375rem;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.brikpanel-dash-picker-size {
-    visibility: hidden;
-}
-
-.brikpanel-dash-picker-size-icon {
-    flex: none;
-    width: 14px;
-    height: 14px;
-}
-
-.brikpanel-dash-picker-dates {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* Under the grid on a phone: one frame across the width, as tall as the
-   grid's buttons (their padding and line height). */
-.brikpanel-dash-header.is-preset-grid .brikpanel-dash-picker {
-    padding: 0.5rem 0.75rem;
-    line-height: 1.2;
+.brikpanel-dash-custom-range input:focus {
+    outline: none;
+    border-color: var(--bp-input-focus);
+    box-shadow: 0 0 0 1px var(--bp-input-focus);
 }
 
 /* ===== Summary Cards ===== */
@@ -355,52 +139,9 @@
 }
 
 .brikpanel-dash-card-label {
-    font-size: var(--brikpanel-label-size, 0.8125rem);
-    font-weight: var(--brikpanel-label-weight, 550);
-    text-transform: var(--brikpanel-caps-case, none);
-    letter-spacing: var(--brikpanel-caps-track, normal);
+    font-size: 0.8125rem;
+    font-weight: 550;
     color: var(--bp-text-secondary);
-}
-
-/* A card's first line: its name, "?" and "!" on the start side, its buttons
-   ("+", the breakdown chevron, ROAS refresh) on the end side, in the flow.
-   The buttons used to sit in the corner by absolute position with space held
-   back in the label for them: a translated label or the "!" ran under the "+"
-   on a phone, or the "!" dropped to a second line and made that card taller
-   than its neighbours (field test C9). The name ends in "…" only when the line
-   has no room at all. */
-.brikpanel-dash-card-head {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
-}
-
-.brikpanel-dash-card-head > .brikpanel-dash-card-label {
-    display: flex;
-    align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.brikpanel-dash-card-label-text {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.brikpanel-dash-card-head .brikpanel-dash-card-label > :not(.brikpanel-dash-card-label-text) {
-    flex: none;
-}
-
-.brikpanel-dash-card-tools {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.125rem;
-    flex: none;
-    margin-block: -0.1875rem;
-    margin-inline-end: -0.375rem;
 }
 
 .brikpanel-dash-card-value {
@@ -430,7 +171,7 @@
 }
 
 .brikpanel-dash-card-delta.neutral {
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
 }
 
 /* No-baseline period ("New"): distinct from a flat "--" but not styled as
@@ -448,65 +189,19 @@
     font-weight: 600;
 }
 
-/* Orders card: the change and the units sold share one line, so the card
-   stays as tall as its neighbours. When the card is too narrow the units
-   drop under the change instead of being cut. The dot between them sits in
-   the column gap; on a wrapped line that gap is outside the box, so
-   overflow clips the dot instead of leaving it at the start of the line. */
-.brikpanel-dash-card-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.75rem;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.brikpanel-dash-card-items {
-    position: relative;
-    min-width: 0;
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.125rem;
-    color: var(--bp-text-secondary, #616161);
-    overflow-wrap: anywhere;
-}
-
-.brikpanel-dash-card-items::before {
-    content: "\00B7";
-    position: absolute;
-    inset-inline-start: -0.5rem;
-    font-weight: 700;
-}
-
-/* Compact catalog-size line under the Low Stock heading: quiet, monochrome
-   reference info (products / variations / sellable items), not a headline
-   metric — it sits right below the panel title without its own card. */
-.brikpanel-dash-inv-line {
-    margin: -0.25rem 0 0.875rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--bp-text-secondary, #616161);
-    line-height: 1.4;
-    cursor: default;
-}
-
 /* Net profit shown while some sold items have no cost on file: a quiet,
    monochrome "!" next to the label instead of a loud card border. It
-   reveals what to fix on hover, focus or a tap; the bubble is placed by
-   front-end/shared/brikpanel-tip.js (a phone's half-width card used to cut
-   it down to a sliver). */
+   reveals what to fix on hover/focus. */
 .brikpanel-dash-flag {
-    --bp-tip-w: 242px;
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 15px;
     height: 15px;
-    margin-inline-start: 0.375rem;
+    margin-left: 0.375rem;
     border-radius: 50%;
-    border: 1px solid var(--bp-text-placeholder);
+    border: 1px solid var(--bp-text-muted);
     color: var(--bp-text-secondary);
     cursor: help;
     vertical-align: middle;
@@ -514,8 +209,7 @@
 }
 
 .brikpanel-dash-flag:hover,
-.brikpanel-dash-flag:focus-visible,
-.brikpanel-dash-flag.is-bp-tip-open {
+.brikpanel-dash-flag:focus-visible {
     border-color: var(--bp-text);
     color: var(--bp-text);
     outline: none;
@@ -527,27 +221,77 @@
     line-height: 1;
 }
 
-/* The look only; the shared arrow takes this background and border. */
 .brikpanel-dash-flag-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    width: max-content;
+    max-width: 220px;
     padding: 0.5rem 0.625rem;
     background: var(--bp-card);
     color: var(--bp-text-secondary);
     font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.45;
+    text-align: left;
+    white-space: normal;
     border: 1px solid var(--bp-border);
     border-radius: 0.5rem;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 20;
 }
 
-/* "Cost missing on N items": wider, a heading and a scrolling list of the
-   products to fix, so the merchant sees which ones without leaving the
-   dashboard. Both widths are border-box (340 content + padding + border);
-   brikpanel-tip--interactive lets the pointer into it to scroll the list. */
+/* Small arrow above the tooltip pointing up at the "!" */
+.brikpanel-dash-flag-tip::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: var(--bp-border);
+}
+
+.brikpanel-dash-flag:hover .brikpanel-dash-flag-tip,
+.brikpanel-dash-flag:focus-visible .brikpanel-dash-flag-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* "Cost missing on N items" tooltip — same anchor as the simple one but
+   wider, with a heading + scrollable list of product names so the merchant
+   can see exactly which products to fix without leaving the dashboard.
+   Width covers typical product names (incl. variant suffixes and the
+   "no longer in catalog" tag) without forcing the merchant to read an
+   ellipsis. Caps at viewport-32 so it never overflows on narrow screens. */
 .brikpanel-dash-flag-tip-list {
-    --bp-tip-width: 366px;
-    --bp-tip-w: 446px;
+    width: 340px;
+    max-width: min(420px, calc(100vw - 32px));
     padding: 0.625rem 0.75rem;
+    /* The simple tooltip is read-only, but this one has a scrollable product
+       list, so the cursor must be able to enter it and spin the wheel. */
+    pointer-events: auto;
+}
+
+/* Invisible bridge spanning the 8px gap between the "!" and the tooltip. The
+   bridge is a descendant of the flag, so while the cursor travels down across
+   it the flag stays `:hover` and the tooltip never closes mid-trip — without
+   it the merchant loses hover in the gap and can't reach the list to scroll.
+   Only shown while the tooltip is, since the hidden tooltip has no pointer
+   events (visibility: hidden), keeping the bridge inert when not needed. */
+.brikpanel-dash-flag-tip-list::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    height: 10px;
 }
 
 .brikpanel-dash-flag-tip-title {
@@ -564,7 +308,6 @@
     list-style: none;
     max-height: 220px;
     overflow-y: auto;
-    overscroll-behavior: contain;
 }
 
 .brikpanel-dash-flag-tip-item {
@@ -593,7 +336,7 @@
 
 .brikpanel-dash-flag-tip-item-meta {
     flex-shrink: 0;
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-variant-numeric: tabular-nums;
 }
 
@@ -604,7 +347,7 @@
 }
 
 .brikpanel-dash-flag-tip-item-unlinked {
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-style: normal;
     font-weight: 400;
     font-size: 0.6875rem;
@@ -613,52 +356,6 @@
 /* ===== Profit section ===== */
 .brikpanel-dash-profit {
     margin-bottom: 1.25rem;
-}
-
-/* ===== Orders not counted as sales (3.3.58) =====
-   One line above the store cards, only while orders of the period sit in a
-   status nobody decided on: the question on the left, its two buttons on the
-   right; narrow, the buttons go under the text. Spaced like the sections
-   around it. The buttons keep the shared size (brikpanel-ui.css). */
-.brikpanel-dash-uncounted {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1rem;
-    margin-bottom: 1.25rem;
-    padding-block: 0.75rem;
-    padding-inline: 1.25rem 1rem;
-    background: var(--bp-card);
-    border: 1px solid var(--bp-border);
-    border-radius: 0.75rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    color: var(--bp-text);
-}
-.brikpanel-dash-uncounted[hidden] {
-    display: none;
-}
-.brikpanel-dash-uncounted__icon {
-    flex: 0 0 auto;
-    width: 1.25rem;
-    height: 1.25rem;
-    color: var(--bp-text-secondary);
-}
-.brikpanel-dash-uncounted__text {
-    flex: 1 1 16rem;
-    min-width: 0;
-    margin: 0;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-    text-align: start;
-}
-.brikpanel-dash-uncounted__lead {
-    font-weight: 600;
-}
-.brikpanel-dash-uncounted__actions {
-    display: flex;
-    flex: 0 0 auto;
-    gap: 0.5rem;
 }
 
 /* Higher specificity (.brikpanel-dash-profit .…) so this always wins over the
@@ -671,21 +368,8 @@
     align-items: start;
 }
 
-/* The Cost of Goods and Expenses cards are optional (Settings ▸ Dashboard ▸
-   Profit section fields), so the row can hold 2, 3 or 4 cards. Match the
-   column count to what actually renders so hidden cards never leave a gap. */
-.brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-2 {
-    grid-template-columns: repeat(2, 1fr);
-}
-.brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-3 {
-    grid-template-columns: repeat(3, 1fr);
-}
-.brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-4 {
-    grid-template-columns: repeat(4, 1fr);
-}
-
 .brikpanel-dash-cards-profit .brikpanel-dash-card-delta-static {
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-weight: 500;
 }
 
@@ -705,26 +389,28 @@
     text-overflow: ellipsis;
 }
 
-/* ---- Breakdown: collapsible list inside the Expenses and Revenue cards ---- */
-.brikpanel-dash-card[data-metric="profit_expenses"],
-.brikpanel-dash-card[data-metric="profit_revenue"] {
+/* ---- Expenses breakdown: collapsible list inside the Expenses card ---- */
+.brikpanel-dash-card[data-metric="profit_expenses"] {
     position: relative;
 }
 
-/* Icon-only buttons in the card's head row (.brikpanel-dash-card-tools): no
-   taller than the label line, so every card keeps the same height; only
-   expanding grows the Expenses card. */
+/* Icon-only affordance in the card's top-right corner. Absolutely
+   positioned so it adds NO flow height — all four cards stay identical
+   when collapsed; only expanding grows the Expenses card. */
 .brikpanel-dash-bd-toggle {
     appearance: none;
     -webkit-appearance: none;
     background: none;
     border: 0;
-    padding: 0.1875rem;
+    padding: 0.2rem;
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     line-height: 0;
     border-radius: 0.375rem;
     transition: color 0.15s ease, background-color 0.15s ease;
@@ -742,33 +428,6 @@
 
 .brikpanel-dash-bd-toggle[hidden] {
     display: none;
-}
-
-/* "+" quick add-expense button, before the breakdown chevron in the head row. */
-.brikpanel-dash-bd-add {
-    appearance: none;
-    -webkit-appearance: none;
-    background: none;
-    border: 0;
-    padding: 0.1875rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    color: var(--bp-text-secondary, #616161);
-    line-height: 0;
-    border-radius: 0.375rem;
-    transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.brikpanel-dash-bd-add:hover {
-    color: var(--bp-text);
-    background: var(--bp-bg);
-}
-
-.brikpanel-dash-bd-add:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--bp-text);
 }
 
 .brikpanel-dash-bd-chevron {
@@ -816,152 +475,22 @@
 
 .brikpanel-dash-bd-row {
     display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.125rem 0.75rem;
+    gap: 0.75rem;
     font-size: 0.75rem;
     line-height: 1.4;
-}
-
-/* Expenses filed under another one. Both lines carry their own amount because
-   nesting never merges money, so the ONLY job of this styling is to make the
-   belonging obvious — indentation alone was too quiet to read at this size, so
-   the children hang off a connector drawn down their left edge, ending in a
-   short tick into each label. The literal fallbacks matter because an
-   unresolved var() computes to nothing, which would erase the colour. */
-.brikpanel-dash-bd-row.is-parent {
-    margin-top: 0.4375rem;
-}
-
-.brikpanel-dash-bd-row.is-parent:first-child {
-    margin-top: 0;
-}
-
-.brikpanel-dash-bd-row.is-parent .brikpanel-dash-bd-k {
-    color: var(--bp-text, #303030);
-    font-weight: 600;
-}
-
-.brikpanel-dash-bd-row.is-child .brikpanel-dash-bd-k {
-    position: relative;
-    padding-inline-start: 1rem;
-    color: var(--bp-text-secondary, #616161);
-    font-weight: 400;
-}
-
-/* The spine. It starts above the row so it bridges the list's row gap and meets
-   the line above, and runs to the bottom so consecutive children share one
-   unbroken rule. */
-.brikpanel-dash-bd-row.is-child .brikpanel-dash-bd-k::before {
-    content: "";
-    position: absolute;
-    inset-inline-start: 0.25rem;
-    top: -0.5rem;
-    bottom: 0;
-    border-inline-start: 1px solid var(--bp-border, #e3e3e3);
-}
-
-/* Last of a run: stop the spine at the tick instead of letting it dangle. */
-.brikpanel-dash-bd-row.is-child-last .brikpanel-dash-bd-k::before {
-    bottom: 50%;
-}
-
-/* The tick from the spine into the label. */
-.brikpanel-dash-bd-row.is-child .brikpanel-dash-bd-k::after {
-    content: "";
-    position: absolute;
-    inset-inline-start: 0.25rem;
-    top: 50%;
-    width: 0.375rem;
-    border-top: 1px solid var(--bp-border, #e3e3e3);
-}
-
-/* A parent name that has no expense of its own in the viewed window: a heading
-   with nothing to show on the right. Muted so it never reads as a zero cost. */
-.brikpanel-dash-bd-row.is-label .brikpanel-dash-bd-k {
-    color: var(--bp-text-secondary, #616161);
-    font-weight: 600;
 }
 
 .brikpanel-dash-bd-k {
     color: var(--bp-text-secondary);
     font-weight: 550;
-    min-width: 0;
-    overflow-wrap: break-word;
 }
 
-/* Converted ad spend: the account's own figure and the rate under the name
-   ("$1,076.49 · 1 USD = 0.76 GBP"). A line of its own, so the name and the
-   amount beside it keep one baseline. */
-.brikpanel-dash-bd-note {
-    display: block;
-    margin-top: 0.0625rem;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.6875rem;
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Remove control on a breakdown line. Always in the layout so hovering never
-   nudges the row; only its opacity changes. Kept reachable by keyboard, where
-   it becomes visible on focus. */
-.brikpanel-dash-bd-x {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    margin-inline-start: 0.125rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0.25rem;
-    background: transparent;
-    color: var(--bp-text-placeholder, #8a8a8a);
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
-}
-
-.brikpanel-dash-bd-row:hover .brikpanel-dash-bd-x,
-.brikpanel-dash-bd-x:focus-visible {
-    opacity: 1;
-}
-
-.brikpanel-dash-bd-x:hover {
-    color: var(--bp-error, #d72c0d);
-    background: var(--bp-bg, #f1f1f1);
-}
-
-.brikpanel-dash-bd-x:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 1px var(--bp-text, #303030);
-}
-
-.brikpanel-dash-bd-x.is-busy {
-    opacity: 1;
-    cursor: default;
-    animation: brikpanel-dash-x-pulse 0.9s ease-in-out infinite;
-}
-
-@keyframes brikpanel-dash-x-pulse {
-    0%, 100% { opacity: 1; }
-    50%      { opacity: 0.35; }
-}
-
-/* Touch and coarse pointers have no hover, so the control must stay visible. */
-@media (hover: none) {
-    .brikpanel-dash-bd-x { opacity: 1; }
-}
-
-/* margin-inline-start: auto keeps the amount at the end of its line, also
-   when the row wraps and it sits under the name on a line of its own. */
 .brikpanel-dash-bd-v {
     color: var(--bp-text);
     font-weight: 650;
     white-space: nowrap;
-    margin-inline-start: auto;
 }
 
 .brikpanel-dash-bd-v .woocommerce-Price-amount {
@@ -970,311 +499,9 @@
 }
 
 .brikpanel-dash-bd-pct {
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-weight: 550;
-    margin-inline-start: 0.25rem;
-}
-
-/* Revenue breakdown row variants: a deduction (Returns) reads in the error
-   tone, the Net revenue line is the bold total, and informational rows
-   (Coupons, already inside the order totals) sit quietly below a hairline. */
-.brikpanel-dash-bd-row-deduct .brikpanel-dash-bd-v {
-    color: var(--bp-error);
-}
-
-.brikpanel-dash-bd-row-total {
-    margin-top: 0.125rem;
-    padding-top: 0.375rem;
-    border-top: 1px solid var(--bp-border);
-}
-
-.brikpanel-dash-bd-row-total .brikpanel-dash-bd-k,
-.brikpanel-dash-bd-row-total .brikpanel-dash-bd-v {
-    color: var(--bp-text);
-    font-weight: 700;
-}
-
-.brikpanel-dash-bd-row-info .brikpanel-dash-bd-k,
-.brikpanel-dash-bd-row-info .brikpanel-dash-bd-v {
-    color: var(--bp-text-secondary, #616161);
-    font-weight: 550;
-}
-
-/* ===== Add-expense modal ===== */
-.brikpanel-exp-modal[hidden] { display: none; }
-.brikpanel-exp-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 100000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-}
-.brikpanel-exp-modal-overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.35);
-}
-.brikpanel-exp-modal-card {
-    position: relative;
-    width: 100%;
-    max-width: 420px;
-    background: var(--bp-card, #fff);
-    border: 1px solid var(--bp-border, #e3e3e3);
-    border-radius: 0.75rem;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    animation: brikpanel-exp-pop 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-}
-@keyframes brikpanel-exp-pop {
-    from { transform: translateY(8px) scale(0.98); opacity: 0; }
-    to   { transform: none; opacity: 1; }
-}
-.brikpanel-exp-modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--bp-border, #e3e3e3);
-}
-.brikpanel-exp-modal-head h2 {
-    margin: 0;
-    font-size: 1.0625rem;
-    font-weight: 600;
-    color: var(--bp-text, #303030);
-}
-.brikpanel-exp-modal-x {
-    background: none;
-    border: 0;
-    padding: 0.25rem;
-    cursor: pointer;
-    color: var(--bp-text-placeholder, #8a8a8a);
-    line-height: 0;
-    border-radius: 0.375rem;
-}
-.brikpanel-exp-modal-x:hover { color: var(--bp-text, #303030); background: var(--bp-bg, #f1f1f1); }
-.brikpanel-exp-modal-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
-.brikpanel-exp-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-/* An explicit display on the grid/flex rows beats the UA `[hidden]{display:none}`
-   rule, so the JS `.hidden = true` (used to drop Date+Repeats for a percentage
-   cost) would otherwise leave them visible. Re-assert display:none for [hidden]. */
-.brikpanel-exp-row2[hidden] { display: none; }
-/* Fields, labels and boxes are the shared parts in
-   front-end/shared/brikpanel-ui.css (.brikpanel-field, .brikpanel-control),
-   the same as on the Expenses page (field test D1). */
-/* One quiet line under the "Part of" picker. It carries the only thing the
-   label cannot say on its own — that filing a cost under another one does not
-   merge the two amounts. */
-.brikpanel-exp-hint {
-    margin: 0.375rem 0 0;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.6875rem;
-    font-weight: 400;
-    line-height: 1.4;
-}
-.brikpanel-exp-optional {
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.6875rem;
-    font-weight: 400;
-}
-.brikpanel-exp-input-group {
-    display: flex;
-    align-items: stretch;
-    box-sizing: border-box;
-    height: var(--brikpanel-control-h, 2.5rem);
-    background: #fff;
-    border: 1px solid var(--bp-input-border, #8a8a8a);
-    border-radius: 0.5rem;
-    overflow: hidden;
-}
-.brikpanel-exp-input-group:focus-within {
-    border-color: var(--bp-input-focus, #303030);
-    box-shadow: 0 0 0 1px var(--bp-input-focus, #303030);
-}
-.brikpanel-exp-prefix,
-.brikpanel-exp-suffix {
-    display: flex;
-    align-items: center;
-    padding: 0 0.625rem;
-    background: #f7f7f7;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.875rem;
-}
-.brikpanel-exp-prefix { border-right: 1px solid var(--bp-border, #e3e3e3); }
-.brikpanel-exp-suffix { border-left: 1px solid var(--bp-border, #e3e3e3); }
-.brikpanel-exp-prefix[hidden],
-.brikpanel-exp-suffix[hidden] { display: none; }
-.brikpanel-exp-input-group input {
-    border: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    flex: 1;
-    min-width: 0;
-    height: auto;
-    min-height: 0;
-    margin: 0;
-    padding: 0 0.75rem;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--bp-text, #303030);
-    background: transparent;
-}
-.brikpanel-exp-recurring-hint {
-    margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.45;
-    color: var(--bp-text-secondary, #616161);
-}
-.brikpanel-exp-recurring-hint[hidden] { display: none; }
-.brikpanel-exp-msg {
-    font-size: 0.8125rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-    line-height: 1.4;
-}
-.brikpanel-exp-msg[hidden] { display: none; }
-.brikpanel-exp-msg.is-error { background: #fce4e4; color: #c62828; border: 1px solid #f1b0b0; }
-.brikpanel-exp-msg.is-ok { background: #e4f5e1; color: #1a6b15; border: 1px solid #b7e1b0; }
-.brikpanel-exp-modal-foot {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    padding: 1rem 1.25rem;
-    border-top: 1px solid var(--bp-border, #e3e3e3);
-}
-.brikpanel-exp-btn {
-    font-size: 0.8125rem;
-    font-weight: 550;
-    padding: 0.5rem 1rem;
-    border-radius: 0.5rem;
-    cursor: pointer;
-    border: 0;
-    transition: background-color 0.15s ease;
-}
-.brikpanel-exp-btn-primary {
-    background: var(--bp-primary, #303030);
-    color: #fff;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-.brikpanel-exp-btn-primary:hover { background: var(--bp-primary-hover, #1a1a1a); }
-.brikpanel-exp-btn-primary:disabled { opacity: 0.6; cursor: default; }
-.brikpanel-exp-btn-secondary {
-    background: #fff;
-    color: var(--bp-text, #303030);
-    box-shadow: inset 0 0 0 1px var(--bp-border, #e3e3e3), 0 1px 0 rgba(0, 0, 0, 0.05);
-}
-.brikpanel-exp-btn-secondary:hover { background: #f7f7f7; }
-/* Removing is destructive and cannot be undone, so its button says so. */
-.brikpanel-exp-btn-danger {
-    background: var(--bp-error, #d72c0d);
-    color: #fff;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-.brikpanel-exp-btn-danger:hover { background: #b8250b; }
-.brikpanel-exp-btn-danger:disabled { opacity: 0.6; cursor: default; }
-body.brikpanel-exp-modal-open { overflow: hidden; }
-
-/* ---- Remove-expense confirmation ------------------------------------- */
-.brikpanel-expdel-card { max-width: 26rem; }
-
-.brikpanel-expdel-body {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--bp-text, #303030);
-}
-
-.brikpanel-expdel-note {
-    margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.5;
-    color: var(--bp-text-secondary, #616161);
-}
-.brikpanel-expdel-note[hidden] { display: none; }
-
-.brikpanel-expdel-only {
-    margin: 0;
-    font-size: 0.8125rem;
-    color: var(--bp-text-secondary, #616161);
-}
-
-.brikpanel-expdel-scopes {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.brikpanel-expdel-scope {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid var(--bp-border, #e3e3e3);
-    border-radius: 0.5rem;
-    cursor: pointer;
-    font-size: 0.8125rem;
-    line-height: 1.45;
-}
-
-.brikpanel-expdel-scope:hover { background: #f7f7f7; }
-
-.brikpanel-expdel-scope input { margin-top: 0.2rem; }
-
-/* The class is set by the script; :has() is kept as well so the highlight is
-   right even before the first change event. */
-.brikpanel-expdel-scope.is-selected,
-.brikpanel-expdel-scope:has(input:checked) {
-    border-color: var(--bp-text, #303030);
-    box-shadow: 0 0 0 1px var(--bp-text, #303030);
-}
-
-.brikpanel-expdel-scope-detail {
-    display: block;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.75rem;
-}
-
-/* ---- Toast ------------------------------------------------------------ */
-.brikpanel-dash-toast {
-    position: fixed;
-    top: 44px;
-    inset-inline-end: 20px;
-    z-index: 100050;
-    max-width: 22rem;
-    padding: 0.625rem 0.875rem;
-    border-radius: 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    line-height: 1.4;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-    /* The 20px inset has to be cleared as well, or a short message peeks in
-       from the edge while it is supposed to be hidden. */
-    transform: translateX(calc(100% + 24px));
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.brikpanel-dash-toast.is-visible { transform: translateX(0); }
-
-/* Anchored to the inline end, so it has to slide out towards the other side
-   when the admin is right-to-left. */
-[dir="rtl"] .brikpanel-dash-toast { transform: translateX(calc(-100% - 24px)); }
-[dir="rtl"] .brikpanel-dash-toast.is-visible { transform: translateX(0); }
-
-.brikpanel-dash-toast--success {
-    background: #e4f5e1;
-    color: #1a6b15;
-    border: 1px solid #b7e1b0;
-}
-
-.brikpanel-dash-toast--error {
-    background: #fce4e4;
-    color: #c62828;
-    border: 1px solid #f1b0b0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .brikpanel-dash-toast { transition: none; transform: translateX(0); }
-    .brikpanel-dash-bd-x.is-busy { animation: none; }
+    margin-left: 0.25rem;
 }
 
 .brikpanel-dash-card[data-metric="profit_net"].is-profit .brikpanel-dash-card-value {
@@ -1285,24 +512,14 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
     color: var(--bp-error);
 }
 
-/* The `.bp-profit-cols-N` classes above carry an extra class of specificity
-   (0,3,0), so the responsive collapse must repeat them or it loses the tie and
-   the row stays 3-4 columns — on a phone that crushed each card until "$0.00"
-   wrapped to two lines. List every variant so 2 columns always wins on small
-   screens. */
 @media (max-width: 960px) {
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit,
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-3,
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-4 {
+    .brikpanel-dash-profit .brikpanel-dash-cards-profit {
         grid-template-columns: repeat(2, 1fr);
     }
 }
 
 @media (max-width: 600px) {
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit,
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-2,
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-3,
-    .brikpanel-dash-profit .brikpanel-dash-cards-profit.bp-profit-cols-4 {
+    .brikpanel-dash-profit .brikpanel-dash-cards-profit {
         grid-template-columns: repeat(2, 1fr);
     }
 }
@@ -1314,6 +531,15 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
     margin-bottom: 1.25rem;
 }
 
+.brikpanel-dash-row-2-1 {
+    grid-template-columns: 2fr 1fr;
+}
+
+.brikpanel-dash-row-1-1 {
+    grid-template-columns: 1fr 1fr;
+}
+
+
 .brikpanel-dash-panel {
     background: var(--bp-card);
     border: 1px solid var(--bp-border);
@@ -1324,87 +550,149 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
 }
 
 .brikpanel-dash-panel h2 {
-    font-size: var(--brikpanel-card-title-size, 0.9375rem);
-    font-weight: var(--brikpanel-card-title-weight, 600);
+    font-size: 0.875rem;
+    font-weight: 600;
     color: var(--bp-text);
     margin: 0 0 1rem;
     padding: 0;
 }
 
-/* Abandoned carts: one line under the funnel chart. While two panels share
-   the row, the chart gives up the line's height, so the funnel panel stays as
-   tall as Order rates beside it. The dot before an item sits in the column
-   gap; on a wrapped line that gap is outside the box and the dot is clipped
-   instead of opening the line. */
-.brikpanel-dash-cartab {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.75rem;
-    row-gap: 0.125rem;
-    min-width: 0;
-    margin: 0.5rem 0 0;
-    overflow: hidden;
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
-    color: var(--bp-text-secondary, #616161);
-}
-
-.brikpanel-dash-cartab[hidden] {
-    display: none;
-}
-
-.brikpanel-dash-cartab-label {
-    color: var(--bp-text, #303030);
-    font-weight: 550;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.brikpanel-dash-cartab-item {
+/* Charts */
+.brikpanel-dash-chart-wrap {
     position: relative;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.375rem;
-    min-width: 0;
+    height: 280px;
+    width: 100%;
 }
 
-.brikpanel-dash-cartab-item strong {
-    color: var(--bp-text, #303030);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.brikpanel-dash-cartab-sep::before {
-    content: "\00B7";
-    position: absolute;
-    inset-inline-start: -0.5rem;
-    font-weight: 700;
-}
-
-.brikpanel-dash-cartab .brikpanel-dash-card-delta {
-    min-height: 0;
+.brikpanel-dash-chart-short {
+    height: 240px;
 }
 
 /* ===== Live Visitors ===== */
+.brikpanel-dash-live {
+    display: flex;
+    flex-direction: column;
+}
 
-/* Device icon column. Fixed width so rows with no device recorded (entries
-   written before the feature shipped, up to one transient cycle) keep the
-   same alignment as the rest. */
-.brikpanel-dash-live-device {
-    flex-shrink: 0;
+.brikpanel-dash-live-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.brikpanel-dash-live-header h2 {
+    margin: 0;
+}
+
+.brikpanel-dash-live-count {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
-    color: var(--bp-text-secondary, #616161);
+    min-width: 2rem;
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    background: var(--bp-success);
+    color: #fff;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    font-weight: 600;
 }
 
-.brikpanel-dash-live-device svg {
-    width: 14px;
-    height: 14px;
-    display: block;
+.brikpanel-dash-live-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 260px;
+}
+
+.brikpanel-dash-live-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.625rem 0;
+    border-bottom: 1px solid var(--bp-border);
+    font-size: 0.8125rem;
+    cursor: default;
+    position: relative;
+}
+
+.brikpanel-dash-live-item:last-child {
+    border-bottom: none;
+}
+
+.brikpanel-dash-live-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    overflow: hidden;
+    flex: 1;
+    min-width: 0;
+}
+
+.brikpanel-dash-live-name {
+    font-weight: 600;
+    color: var(--bp-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.brikpanel-dash-live-ip {
+    font-size: 0.6875rem;
+    color: var(--bp-text-muted);
+    font-family: monospace;
+    margin-left: 0.375rem;
+    font-weight: 400;
+}
+
+.brikpanel-dash-live-page {
+    color: var(--bp-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+}
+
+.brikpanel-dash-live-badge {
+    display: inline-block;
+    padding: 0.1875rem 0.5rem;
+    border-radius: 1rem;
+    font-size: 0.6875rem;
+    font-weight: 550;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.brikpanel-dash-live-badge.browsing {
+    background: #f1f1f1;
+    color: var(--bp-text-muted);
+}
+
+.brikpanel-dash-live-badge.added-to-cart {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.brikpanel-dash-live-badge.order-received {
+    background: #e4f5e1;
+    color: #1a6b15;
+}
+
+/* Live visitor tooltip */
+.brikpanel-dash-tooltip {
+    position: absolute;
+    z-index: 99999;
+    background: var(--bp-primary);
+    color: #fff;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    max-width: 300px;
+    word-break: break-all;
+    pointer-events: none;
 }
 
 /* ===== Tables ===== */
@@ -1418,14 +706,14 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
 }
 
 .brikpanel-dash-table th {
-    font-size: var(--brikpanel-th-size, 0.75rem);
-    font-weight: var(--brikpanel-th-weight, 600);
-    color: #616161;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--bp-text-muted);
     text-align: left;
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--bp-border);
-    text-transform: var(--brikpanel-caps-case, none);
-    letter-spacing: var(--brikpanel-caps-track, normal);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
 }
 
 .brikpanel-dash-table th:last-child {
@@ -1468,9 +756,42 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
 }
 
 .brikpanel-dash-table .rank {
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-weight: 550;
     width: 2rem;
+}
+
+/* Order status badges */
+.brikpanel-dash-status {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 1rem;
+    font-size: 0.6875rem;
+    font-weight: 550;
+    text-transform: capitalize;
+}
+
+.brikpanel-dash-status.completed,
+.brikpanel-dash-status.processing {
+    background: #e4f5e1;
+    color: #1a6b15;
+}
+
+.brikpanel-dash-status.on-hold,
+.brikpanel-dash-status.pending {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.brikpanel-dash-status.cancelled,
+.brikpanel-dash-status.failed {
+    background: #fce4e4;
+    color: #c62828;
+}
+
+.brikpanel-dash-status.refunded {
+    background: #f1f1f1;
+    color: var(--bp-text-secondary);
 }
 
 /* ===== Globe - Order Locations ===== */
@@ -1478,9 +799,6 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
     display: flex;
     align-items: center;
     justify-content: space-between;
-    /* World | Country wraps under the title when the card is narrow. */
-    flex-wrap: wrap;
-    gap: 0.75rem;
     margin-bottom: 0.75rem;
 }
 
@@ -1488,14 +806,28 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
     margin: 0;
 }
 
-/* The globe's box. One rule (it used to be written twice, the later copy's
-   450px floor winning over the 320px height). Since 3.3.50 it fills the left
-   column of the Locations card: 560px, 420px when the card stacks, 320px on a
-   phone (Locations card rules below). With no order to place the box is
-   hidden and the line after it says why (field test F3). */
+.brikpanel-dash-globe-theme-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--bp-border);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--bp-text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.brikpanel-dash-globe-theme-btn:hover {
+    background: #f7f7f7;
+    color: var(--bp-text);
+}
+
 .brikpanel-dash-globe-wrap {
     position: relative;
-    height: 560px;
+    height: 320px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1504,12 +836,37 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
     transition: background 0.3s ease;
 }
 
-.brikpanel-dash-globe-wrap[hidden] {
-    display: none;
-}
-
 .brikpanel-dash-globe-wrap canvas {
     display: block;
+}
+
+/* Dark theme */
+.brikpanel-globe-dark {
+    background: #1a1a1a;
+    border-color: #333;
+}
+
+.brikpanel-globe-dark .brikpanel-dash-globe-header h2 {
+    color: #e0e0e0;
+}
+
+.brikpanel-globe-dark .brikpanel-dash-globe-theme-btn {
+    border-color: #444;
+    color: #999;
+}
+
+.brikpanel-globe-dark .brikpanel-dash-globe-theme-btn:hover {
+    background: #333;
+    color: #fff;
+}
+
+.brikpanel-globe-dark .brikpanel-dash-globe-wrap {
+    background: #111;
+}
+
+/* Light theme */
+.brikpanel-globe-light .brikpanel-dash-globe-wrap {
+    background: #fafafa;
 }
 
 /* Locations panel */
@@ -1522,311 +879,24 @@ body.brikpanel-exp-modal-open { overflow: hidden; }
     margin-top: 1.25rem !important;
 }
 
-/* No country means no city: the script hides this title with the table.
-   WordPress gives every admin h2 display: block, which beats [hidden]. */
-.brikpanel-dash-locations-h2[hidden] {
-    display: none;
+/* Order source badges */
+.brikpanel-dash-source {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
 }
 
-/* Empty state. Full width also inside a flex row or a grid, or the text
-   shrinks to its own width and sits at the start of the card however it is
-   aligned (field test D7: the RFM card). */
+/* Empty state */
 .brikpanel-dash-empty {
-    box-sizing: border-box;
-    width: 100%;
-    grid-column: 1 / -1;
     text-align: center;
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-size: 0.8125rem;
     padding: 2rem 0;
     margin: 0;
-}
-
-/* Low stock with nothing low: "12 products are out of stock", linking to
-   exactly those products (field test E3). Also the "Show last 30 days"
-   button of a quiet window (field test F1), drawn as the same link. */
-.brikpanel-dash-empty .brikpanel-dash-empty-link {
-    display: inline-block;
-    margin-top: 0.375rem;
-    padding: 0;
-    font-family: inherit;
-    font-size: inherit;
-    line-height: inherit;
-    color: var(--bp-text);
-    font-weight: 550;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-}
-
-.brikpanel-dash-empty .brikpanel-dash-empty-link:hover {
-    color: var(--bp-text);
-    text-decoration-thickness: 2px;
-}
-
-.brikpanel-dash-empty .brikpanel-dash-empty-link:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 2px;
-    box-shadow: none;
-}
-
-/* "3 orders were placed from administrator accounts": its own line under
-   the reason. */
-.brikpanel-dash-empty .brikpanel-dash-empty-note {
-    display: block;
-    margin-top: 0.25rem;
-}
-
-/* ===== New store guide (field test F1) =====
-   "Your store is ready for its first order": above the cards while the store
-   has never had a real order. A checklist in the panel's own card style;
-   open steps are rows that lead to the screen (dashed circle, arrow), done
-   steps are ticked and quiet. */
-.brikpanel-dash-guide {
-    margin-bottom: 1.25rem;
-    padding: 1.25rem 1.5rem;
-    background: var(--bp-card);
-    border: 1px solid var(--bp-border);
-    border-radius: 0.75rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.brikpanel-dash-guide__head {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-}
-
-.brikpanel-dash-guide__intro {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.brikpanel-dash-guide__title {
-    margin: 0;
-    padding: 0;
-    font-size: var(--brikpanel-card-title-size, 0.9375rem);
-    font-weight: var(--brikpanel-card-title-weight, 600);
-    line-height: 1.4;
-    color: var(--bp-text);
-}
-
-.brikpanel-dash-guide__lead {
-    margin: 0.25rem 0 0;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    color: var(--bp-text-secondary);
-}
-
-.brikpanel-dash-guide__close {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    margin-block-start: -0.375rem;
-    margin-inline-end: -0.5rem;
-    padding: 0;
-    color: var(--bp-text-secondary);
-    background: none;
-    border: 0;
-    border-radius: 0.5rem;
-    cursor: pointer;
-}
-
-.brikpanel-dash-guide__close:hover {
-    color: var(--bp-text);
-    background: #f1f1f1;
-}
-
-.brikpanel-dash-guide__close:focus {
-    outline: none;
-    box-shadow: none;
-}
-
-.brikpanel-dash-guide__close:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 0;
-}
-
-.brikpanel-dash-guide__steps {
-    margin: 1rem 0 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid var(--bp-border);
-    border-radius: 0.5rem;
-    overflow: hidden;
-}
-
-.brikpanel-dash-guide__step {
-    margin: 0;
-    padding: 0;
-}
-
-.brikpanel-dash-guide__step + .brikpanel-dash-guide__step {
-    border-top: 1px solid var(--bp-border);
-}
-
-/* The row itself: a link, a button (Add expense) or, once done, plain text. */
-.brikpanel-dash-guide__item {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    box-sizing: border-box;
-    width: 100%;
-    margin: 0;
-    padding: 0.75rem 1rem;
-    font-family: inherit;
-    font-size: 0.875rem;
-    font-weight: 550;
-    line-height: 1.4;
-    text-align: start;
-    color: var(--bp-text);
-    text-decoration: none;
-    background: none;
-    border: 0;
-    border-radius: 0;
-}
-
-a.brikpanel-dash-guide__item,
-button.brikpanel-dash-guide__item {
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-}
-
-a.brikpanel-dash-guide__item:hover,
-button.brikpanel-dash-guide__item:hover {
-    color: var(--bp-text);
-    background: #f7f7f7;
-}
-
-a.brikpanel-dash-guide__item:focus,
-button.brikpanel-dash-guide__item:focus {
-    color: var(--bp-text);
-    outline: none;
-    box-shadow: none;
-}
-
-a.brikpanel-dash-guide__item:focus-visible,
-button.brikpanel-dash-guide__item:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: -2px;
-}
-
-.brikpanel-dash-guide__mark {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 1.25rem;
-    height: 1.25rem;
-    color: #fff;
-    border: 1.5px dashed var(--bp-input-border);
-    border-radius: 50%;
-}
-
-.brikpanel-dash-guide__step.is-done .brikpanel-dash-guide__mark {
-    background: var(--bp-text);
-    border: 1.5px solid var(--bp-text);
-}
-
-.brikpanel-dash-guide__mark svg {
-    display: block;
-}
-
-.brikpanel-dash-guide__label {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.brikpanel-dash-guide__step.is-done .brikpanel-dash-guide__item {
-    font-weight: 400;
-    color: var(--bp-text-secondary);
-}
-
-.brikpanel-dash-guide__chev {
-    flex: 0 0 auto;
-    color: var(--bp-text-secondary);
-}
-
-/* The arrow points the way the text reads. */
-.rtl .brikpanel-dash-guide__chev,
-.rtl .brikpanel-dash-guide__demo svg {
-    transform: scaleX(-1);
-}
-
-.brikpanel-dash-guide__foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.5rem;
-    margin-top: 1rem;
-}
-
-.brikpanel-dash-guide__note {
-    flex: 1 1 22rem;
-    min-width: 0;
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    color: var(--bp-text-secondary);
-}
-
-/* Only administrators' test orders so far: say how many. */
-.brikpanel-dash-guide__admin {
-    display: block;
-    margin-top: 0.25rem;
-    font-weight: 550;
-    color: var(--bp-text);
-}
-
-.brikpanel-dash-guide__demo,
-.brikpanel-dash-guide__demo:visited {
-    flex: 0 1 auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-width: 0;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    line-height: 1.4;
-    color: var(--bp-text);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.brikpanel-dash-guide__demo:hover,
-.brikpanel-dash-guide__demo:focus {
-    color: var(--bp-text);
-    text-decoration-thickness: 2px;
-    box-shadow: none;
-    outline: none;
-}
-
-.brikpanel-dash-guide__demo:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 2px;
-    border-radius: 2px;
-}
-
-.brikpanel-dash-guide__demo svg {
-    flex: 0 0 auto;
-}
-
-@media (max-width: 600px) {
-    .brikpanel-dash-guide {
-        padding: 1rem 1.125rem;
-    }
-
-    .brikpanel-dash-guide__item {
-        padding: 0.75rem 0.875rem;
-    }
 }
 
 /* Loading skeleton */
@@ -1843,6 +913,109 @@ button.brikpanel-dash-guide__item:focus-visible {
 @keyframes brikpanel-shimmer {
     0%   { background-position: 200% 0; }
     100% { background-position: -200% 0; }
+}
+
+/* ===== Device breakdown widget ===== */
+.brikpanel-device-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.5rem 0;
+}
+
+.brikpanel-device-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 40px 56px;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.brikpanel-device-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--bp-text);
+}
+
+.brikpanel-device-bar-wrap {
+    background: var(--bp-border);
+    border-radius: 999px;
+    height: 6px;
+    overflow: hidden;
+}
+
+.brikpanel-device-bar {
+    background: var(--bp-text);
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+    min-width: 2px;
+}
+
+.brikpanel-device-pct {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bp-text);
+    text-align: right;
+}
+
+.brikpanel-device-count {
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+/* ===== Returns & Refunds widget ===== */
+.brikpanel-dash-returns {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+
+.brikpanel-dash-returns-kpi {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.brikpanel-dash-returns-rate {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.brikpanel-dash-returns-label {
+    font-size: 0.8125rem;
+    color: var(--bp-text-secondary);
+}
+
+.brikpanel-dash-badge-ok      { color: var(--bp-success, #1a8917); }
+.brikpanel-dash-badge-warning  { color: #d07000; }
+.brikpanel-dash-badge-danger   { color: var(--bp-error, #d72c0d); }
+
+/* ===== Customer LTV widget (replaces Returns & Refunds panel) ===== */
+.brikpanel-dash-ltv {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+
+.brikpanel-dash-ltv-headline {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.brikpanel-dash-ltv-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #303030;
+}
+
+.brikpanel-dash-ltv-label {
+    font-size: 0.8125rem;
+    color: var(--bp-text-secondary, #616161);
 }
 
 /* ===== Globe location view tabs ===== */
@@ -1886,245 +1059,18 @@ button.brikpanel-dash-guide__item:focus-visible {
     box-shadow: 0 1px 2px rgba(0,0,0,0.08);
 }
 
-/* ===== Region maps (3.3.36; every country with a map since 3.3.50) ===== */
-/* The end of the card's head: on the globe one button, "<flag> <country>
-   map" (the busiest country that has a map); on a map World and the
-   country, dark, which opens the menu of the other countries' maps. */
-.brikpanel-loc-mode {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-inline-start: auto;
-}
-
-.brikpanel-loc-mode[hidden] {
-    display: none;
-}
-
-.brikpanel-loc-mode-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4375rem;
-    height: 1.875rem;
-    padding: 0 0.75rem;
-    border: 0;
-    border-radius: 0.5rem;
-    background: var(--bp-card, #fff);
-    box-shadow: inset 0 0 0 1px var(--bp-border, #e3e3e3), 0 1px 0 rgba(0, 0, 0, 0.05);
-    color: var(--bp-text);
-    font-size: 0.8125rem;
-    font-weight: 550;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
-}
-
-.brikpanel-loc-mode-btn[hidden] {
-    display: none;
-}
-
-.brikpanel-loc-mode-btn:hover {
-    background: #f7f7f7;
-}
-
-.brikpanel-loc-mode-btn[aria-pressed="true"] {
-    background: var(--bp-primary, #303030);
-    color: #fff;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-
-.brikpanel-loc-mode-btn[aria-pressed="true"]:hover {
-    background: var(--bp-primary-hover, #1a1a1a);
-}
-
-.brikpanel-loc-mode-btn:focus-visible {
-    outline: 2px solid var(--bp-text, #303030);
-    outline-offset: 1px;
-}
-
-.brikpanel-loc-mode-btn svg {
-    flex: none;
-    color: var(--bp-text-secondary, #616161);
-}
-
-.brikpanel-loc-mode-btn[aria-pressed="true"] svg {
-    color: currentColor;
-}
-
-/* The map icon on the globe; on a map the menu's arrow, when there are
-   other countries' maps to open. */
-.brikpanel-loc-mode-btn[aria-pressed="true"] .bp-loc-open-icon,
-.bp-loc-open:not([aria-haspopup]) .bp-loc-chev {
-    display: none;
-}
-
-/* A long country name gives way before the button leaves the head. */
-.bp-loc-open .brikpanel-loc-mode-country {
-    overflow: hidden;
-    max-width: 12.5rem;
-    text-overflow: ellipsis;
-}
-
-.bp-loc-flag {
-    font-size: 0.9375rem;
-    line-height: 1;
-}
-
-.bp-loc-flag:empty {
-    display: none;
-}
-
-/* The other countries' maps, under the country button. */
-.bp-loc-menu {
-    position: absolute;
-    top: calc(100% + 0.375rem);
-    inset-inline-end: 0;
-    z-index: 40;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    box-sizing: border-box;
-    min-width: 13.75rem;
-    max-width: calc(100vw - 2rem);
-    max-height: 20rem;
-    overflow-y: auto;
-    padding: 0.375rem;
-    background: var(--bp-card, #fff);
-    border: 1px solid var(--bp-border, #e3e3e3);
-    border-radius: 0.75rem;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.04);
-}
-
-.bp-loc-menu[hidden] {
-    display: none;
-}
-
-.bp-loc-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    min-height: 2.125rem;
-    padding: 0.375rem 0.625rem;
-    border: 0;
-    border-radius: 0.4375rem;
-    background: transparent;
-    color: var(--bp-text);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    text-align: start;
-    cursor: pointer;
-}
-
-.bp-loc-menu-item:hover,
-.bp-loc-menu-item:focus-visible {
-    background: #f7f7f7;
-    outline: none;
-}
-
-.bp-loc-menu-item[aria-checked="true"] {
-    font-weight: 600;
-}
-
-.bp-loc-menu-name {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.bp-loc-menu-item small {
-    margin-inline-start: auto;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-}
-
-/* The map fills the globe's box, over the world globe while one hands over
-   to the other (it fades in and out over it; brikpanel-dashboard-regions.js). */
-.brikpanel-dash-globe-wrap.brikpanel-loc-map-on {
-    background: transparent;
-}
-
-.brikpanel-loc-map {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    width: 100%;
-    height: 100%;
-    touch-action: manipulation;
-    transition: opacity 0.22s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .brikpanel-loc-map {
-        transition: none;
-    }
-}
-
-/* Under the map: orders no region was found for, and the colour scale
-   (the same five greys as brikpanel-dashboard-regions.js). */
-.brikpanel-loc-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    min-height: 18px;
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: var(--bp-text-secondary, #616161);
-}
-
-.brikpanel-loc-foot[hidden] {
-    display: none;
-}
-
-.brikpanel-loc-legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-inline-start: auto;
-}
-
-/* No colour scale under the Visitors globe (3.3.40). */
-.brikpanel-loc-legend[hidden] {
-    display: none;
-}
-
-.brikpanel-loc-legend i {
-    display: inline-block;
-    width: 14px;
-    height: 8px;
-    border-radius: 2px;
-    background: #d9d9df;
-}
-
-.brikpanel-loc-legend i:nth-of-type(2) {
-    background: #b1b1ba;
-}
-
-.brikpanel-loc-legend i:nth-of-type(3) {
-    background: #84848e;
-}
-
-.brikpanel-loc-legend i:nth-of-type(4) {
-    background: #55555e;
-}
-
-.brikpanel-loc-legend i:nth-of-type(5) {
-    background: #1d1d1f;
-}
-
 /* ===== Panel head row (h2 + inline tabs/actions) ===== */
+.brikpanel-dash-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+    flex-wrap: wrap;
+}
 
-/* Order Rates head: units sold, quiet, beside the title. */
-.brikpanel-dash-rates-items {
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--bp-text-secondary, #616161);
-    white-space: nowrap;
+.brikpanel-dash-panel-head h2 {
+    margin: 0;
 }
 
 /* ===== Subscriptions widget ===== */
@@ -2168,7 +1114,7 @@ button.brikpanel-dash-guide__item:focus-visible {
 
 .brikpanel-subs-card-icon {
     font-size: 0.75rem;
-    color: var(--bp-text-placeholder, #8a8a8a);
+    color: var(--bp-text-muted, #8a8a8a);
     line-height: 1;
     margin-bottom: 0.125rem;
 }
@@ -2188,7 +1134,7 @@ button.brikpanel-dash-guide__item:focus-visible {
 
 .brikpanel-subs-card-pct {
     font-size: 0.75rem;
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted, #8a8a8a);
     margin-top: 0.125rem;
 }
 
@@ -2214,29 +1160,95 @@ button.brikpanel-dash-guide__item:focus-visible {
 }
 
 @media (max-width: 960px) {
+    .brikpanel-dash-row-2-1,
+    .brikpanel-dash-row-1-1 {
+        grid-template-columns: 1fr;
+    }
+
     .brikpanel-dash-cards {
         grid-template-columns: repeat(2, 1fr);
     }
 
-    /* Without the fit helper (a caching plugin dropped it) the header
-       wraps: title, buttons, then the date buttons on their own row. */
-    .brikpanel-dash-header:not([data-bp-fit-level]) {
-        flex-wrap: wrap;
-    }
-
-    .brikpanel-dash-header:not([data-bp-fit-level]) .brikpanel-dash-range-wrap {
+    /* Drop the filter bar onto its own full-width row beneath the title so the
+       controls have room to breathe instead of fighting the heading for space. */
+    .brikpanel-dash-filters {
         flex: 1 1 100%;
-        flex-wrap: wrap;
+        width: 100%;
     }
 
-    .brikpanel-dash-header:not([data-bp-fit-level]) .brikpanel-dash-presets {
+    .brikpanel-dash-range-wrap {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    /* The joined segmented control turns ragged the moment it wraps (stray
+       internal dividers, a chopped border-radius). Below tablet width, recast
+       the presets as individual rounded pills that wrap cleanly and stretch to
+       fill each row. */
+    .brikpanel-dash-presets {
         flex-wrap: wrap;
+        gap: 0.375rem;
+        border: 0;
+        background: transparent;
+        border-radius: 0;
+        overflow: visible;
+    }
+
+    .brikpanel-dash-preset {
+        flex: 1 1 auto;
+        justify-content: center;
+        text-align: center;
+        border: 1px solid var(--bp-border);
+        border-radius: 0.5rem;
+        background: var(--bp-card);
+    }
+
+    .brikpanel-dash-preset.active {
+        border-color: var(--bp-primary);
+    }
+}
+
+/* WordPress' mobile #wpcontent padding is 10px-left / 0-right (it kicks in
+   at 782px, where the admin menu collapses), which shoves the whole dashboard
+   off-centre on BOTH tablet and phone. Zero it and let the wrapper's own
+   symmetric padding be the gutter. */
+@media (max-width: 782px) {
+    body.admin_page_brikpanel-dashboard #wpcontent {
+        padding-left: 0 !important;
     }
 }
 
 @media (max-width: 600px) {
     .brikpanel-dashboard {
-        padding-bottom: 1rem;
+        padding: 1rem;
+    }
+
+    .brikpanel-dash-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    /* Stack the action buttons full-width so each is a comfortable tap target
+       instead of three controls crammed onto one squeezed row. */
+    .brikpanel-dash-filters {
+        gap: 0.5rem;
+    }
+
+    .brikpanel-dash-copy-wrap {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .brikpanel-dash-copy-summary {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .brikpanel-dash-ads-cta {
+        flex: 1 1 auto;
+        margin-left: 0;
+        justify-content: center;
     }
 
     /* Keep KPI cards two-up on phones — a single column wastes half the
@@ -2268,7 +1280,10 @@ button.brikpanel-dash-guide__item:focus-visible {
     }
 
     /* Hide Source column in Recent Orders on mobile */
-    
+    #recent-orders-table .brikpanel-dash-table th:nth-child(3),
+    #recent-orders-table .brikpanel-dash-table td:nth-child(3) {
+        display: none;
+    }
 
     .brikpanel-dash-table-wrap {
         overflow-x: auto;
@@ -2277,15 +1292,32 @@ button.brikpanel-dash-guide__item:focus-visible {
     }
     .brikpanel-dash-table-wrap::-webkit-scrollbar { height: 6px; }
     .brikpanel-dash-table-wrap::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 3px; }
-    /* Only short values stay on one line; names wrap at spaces (CLAUDE.md
-       table rule). Making every cell nowrap pushed the right-hand totals out
-       of the box; a table that still cannot fit turns into cards (field test
-       B6, brikpanel-fit-table.js). */
-    .brikpanel-dash-table td.rank,
-    .brikpanel-dash-table td:last-child { white-space: nowrap; }
+    /* Keep cells from wrapping awkwardly so the table reads cleanly when scrolled. */
+    .brikpanel-dash-table th,
+    .brikpanel-dash-table td { white-space: nowrap; }
+
+    .brikpanel-dash-globe-wrap {
+        min-height: 300px;
+    }
 }
 
-/* Globe container: .brikpanel-dash-globe-wrap above (one rule). */
+/* ===== Globe Theme Toggle (Hidden) ===== */
+#globe-theme-toggle {
+    display: none;
+}
+
+/* ===== Globe Container ===== */
+.brikpanel-dash-globe-wrap {
+    min-height: 450px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brikpanel-dash-globe-wrap canvas {
+    display: block;
+}
 
 /* Static globe fallback for slow WebGL devices */
 .brikpanel-globe-static-wrap {
@@ -2321,25 +1353,6 @@ button.brikpanel-dash-guide__item:focus-visible {
     }
 }
 
-/* The labels over the WebGL globe (3.3.50): one layer, each pin moved by a
-   transform from the globe's projection (setupGlobeLabels()). The label in it
-   keeps its own fade and lift. The drawn globe still places its labels in
-   anchors of its own, with the same .globe-code-tag. */
-.globe-tag-layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-.globe-tag-pin {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 0;
-    height: 0;
-    will-change: transform;
-}
-
 .globe-code-tag {
     position: absolute;
     left: 6px;
@@ -2369,325 +1382,74 @@ button.brikpanel-dash-guide__item:focus-visible {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
 }
 
-/* The country whose row is pointed at (3.3.50). */
-.globe-code-tag--visible.globe-code-tag--focus {
-    background: var(--bp-primary, #303030);
-    border-color: var(--bp-primary, #303030);
-    color: #fff;
-    transform: translateY(0) scale(1.12);
-}
-
-/* ===== Locations card (one card since 3.3.50) =====
-   The globe or a region map on the left, the list on the right; stacked
-   when the dashboard is under 800px (bp-dv-lt800), the head in two lines on
-   a phone (bp-dv-lt560). */
-.bp-loc-head {
-    flex-wrap: nowrap;
-    margin-bottom: 0;
-}
-
-.bp-loc-summary {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.625rem;
-    margin: 0.875rem 0 0.25rem;
-}
-
-.bp-loc-summary[hidden] {
-    display: none;
-}
-
-.bp-loc-big {
-    color: var(--bp-text);
-    font-size: 1.625rem;
-    font-weight: 650;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-loc-sub {
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.8125rem;
-}
-
-.bp-loc-sub b {
-    color: var(--bp-text);
-    font-weight: 600;
-}
-
-.bp-loc-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-items: start;
-}
-
-.bp-loc-stage {
-    min-width: 0;
-}
-
-.bp-loc-side {
-    min-width: 0;
-    margin-inline-start: 1.375rem;
-    padding-inline-start: 1.625rem;
-    border-inline-start: 1px solid #ebebeb;
-}
-
-.bp-loc-side-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0.625rem 0 0.5rem;
-}
-
-.bp-loc-card .bp-loc-side h3 {
-    margin: 0;
-    padding: 0;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.78125rem;
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-.bp-loc-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.25rem;
-    margin-inline-start: -0.25rem;
-    border: 0;
-    border-radius: 0.375rem;
-    background: transparent;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.78125rem;
-    font-weight: 550;
-    cursor: pointer;
-}
-
-.bp-loc-back[hidden] {
-    display: none;
-}
-
-.bp-loc-back:hover {
-    background: #f7f7f7;
-    color: var(--bp-text);
-}
-
-.bp-loc-back:focus-visible {
-    outline: 2px solid var(--bp-text, #303030);
-    outline-offset: 1px;
-}
-
-/* Right to left the countries are back to the right. */
-[dir="rtl"] .bp-loc-back svg {
-    transform: scaleX(-1);
-}
-
-/* Rows: rank, flag, name, the figure with its count, the map icon, the bar
-   under the name. A country row is a button (its map, or the globe turns
-   to it); a region row is the same grid without one. */
+/* ===== Country List (rich panel) ===== */
 .brikpanel-country-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.625rem;
 }
 
 .brikpanel-country-row {
-    display: grid;
-    grid-template-columns: 1.125rem 1.375rem minmax(0, 1fr) auto 1.75rem;
-    align-items: center;
-    column-gap: 0.625rem;
-    row-gap: 0.3125rem;
-    box-sizing: border-box;
-    width: 100%;
-    margin: 0;
-    padding: 0.5rem 0.375rem 0.5625rem;
-    border: 0;
-    border-radius: 0.5625rem;
-    background: transparent;
-    color: var(--bp-text);
-    font: inherit;
-    text-align: start;
-}
-
-button.brikpanel-country-row {
-    cursor: pointer;
-}
-
-button.brikpanel-country-row:hover,
-button.brikpanel-country-row:focus-visible,
-.brikpanel-country-row.is-hover {
-    background: #f7f7f7;
-}
-
-button.brikpanel-country-row:focus-visible {
-    outline: 2px solid var(--bp-text, #303030);
-    outline-offset: -2px;
-}
-
-.bp-loc-rank {
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
 }
 
 .country-flag {
-    font-size: 1.125rem;
+    font-size: 1.25rem;
     line-height: 1;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.country-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.country-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
 }
 
 .country-name {
-    overflow: hidden;
+    font-size: 0.8125rem;
+    font-weight: 600;
     color: var(--bp-text);
-    font-size: 0.84375rem;
-    font-weight: 550;
     white-space: nowrap;
+    overflow: hidden;
     text-overflow: ellipsis;
-}
-
-.bp-loc-val {
-    text-align: end;
-    white-space: nowrap;
 }
 
 .country-total {
-    display: block;
-    color: var(--bp-text);
     font-size: 0.8125rem;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.country-meta {
-    display: block;
-    margin-top: 1px;
-    color: var(--bp-text-secondary, #616161);
-    font-size: 0.71875rem;
-    font-weight: 500;
-}
-
-.bp-loc-mapicon {
-    display: grid;
-    place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 0.4375rem;
-    color: var(--bp-text-secondary, #616161);
-}
-
-button.brikpanel-country-row:hover .bp-loc-mapicon,
-button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
-.brikpanel-country-row.is-hover .bp-loc-mapicon {
-    background: var(--bp-card, #fff);
-    box-shadow: inset 0 0 0 1px var(--bp-border, #e3e3e3);
     color: var(--bp-text);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .country-bar-wrap {
-    grid-column: 3 / 5;
     height: 4px;
-    overflow: hidden;
+    background: var(--bp-bg);
     border-radius: 2px;
-    background: #f1f1f1;
+    margin: 0.25rem 0;
+    overflow: hidden;
 }
 
 .country-bar {
-    display: block;
     height: 100%;
-    min-width: 2px;
-    border-radius: 2px;
     background: var(--bp-text);
+    border-radius: 2px;
+    min-width: 2px;
     transition: width 0.4s ease;
 }
 
-/* Cities: name and count, a hairline between them. */
-.bp-loc-cities {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.8125rem;
-}
-
-.bp-loc-cities li {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0.4375rem 0.375rem;
-    border-bottom: 1px solid #f1f1f1;
-}
-
-.bp-loc-cities li:last-child {
-    border-bottom: 0;
-}
-
-.bp-loc-cities span {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--bp-text);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.bp-loc-cities b {
-    flex: none;
-    color: var(--bp-text);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Waiting for a country's map (its figures or file). */
-.bp-loc-card.bp-loc-wait,
-.bp-loc-card.bp-loc-wait button {
-    cursor: progress;
-}
-
-/* Stacked: the globe over the list. */
-.brikpanel-dashboard.bp-dv-lt800 .bp-loc-body {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.brikpanel-dashboard.bp-dv-lt800 .bp-loc-side {
-    margin: 0.5rem 0 0;
-    padding: 0;
-    border: 0;
-}
-
-.brikpanel-dashboard.bp-dv-lt800 .bp-loc-stage .brikpanel-dash-globe-wrap {
-    height: 420px;
-}
-
-/* Phone: the title and the map button on the first line, the tabs across
-   the second. */
-.brikpanel-dashboard.bp-dv-lt560 .bp-loc-head {
-    flex-wrap: wrap;
-    row-gap: 0.75rem;
-}
-
-.brikpanel-dashboard.bp-dv-lt560 .bp-loc-head .brikpanel-dash-globe-title-group {
-    display: contents;
-}
-
-.brikpanel-dashboard.bp-dv-lt560 .bp-loc-head .brikpanel-loc-tabs {
-    order: 3;
-    display: flex;
-    flex: 1 1 100%;
-}
-
-.brikpanel-dashboard.bp-dv-lt560 .bp-loc-head .brikpanel-loc-tab {
-    flex: 1 1 0;
-}
-
-.brikpanel-dashboard.bp-dv-lt560 .bp-loc-stage .brikpanel-dash-globe-wrap {
-    height: 320px;
-}
-
-.brikpanel-dashboard.bp-dv-lt560 .bp-loc-big {
-    font-size: 1.375rem;
+.country-meta {
+    font-size: 0.6875rem;
+    color: var(--bp-text-muted);
 }
 
 /* =============================================================================
@@ -2883,31 +1645,175 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
     padding-bottom: 0.375rem;
 }
 
+
 /* =============================================================================
-   BrikMarket: "With marketplace" under the page title, and the quiet change
-   line of the profit cards. The Marketplaces cards themselves are in the
-   redesigned cards' block (bp-dv-mp, end of this file).
+   Marketplace Analytics (BrikMarket integration)
    ============================================================================= */
 
-/* Render the marketplace qualifier as a muted sub-line beneath the title
-   instead of inline. Inline, it widened the <h1> by ~130px, which — at common
-   laptop widths (~1478-1610px) — was enough to tip the toolbar onto a second
-   row only when BrikMarket was active, so enabling the marketplace appeared to
-   "shift" the filters. As a block sub-line the heading keeps the title's narrow
-   footprint, so the toolbar wraps identically whether or not BrikMarket is on. */
+.brikpanel-dash-marketplace {
+    margin-bottom: 1.25rem;
+}
+
 .brikpanel-dash-header-suffix {
-    display: block;
     font-size: 0.8125rem;
     font-weight: 500;
-    line-height: 1.3;
-    color: var(--bp-text-secondary, #616161);
-    margin-top: 0.125rem;
+    color: var(--bp-text-muted);
+    margin-left: 0.25rem;
     letter-spacing: 0.005em;
 }
 
+.brikpanel-dash-mp-cards {
+    grid-template-columns: repeat(4, 1fr);
+}
+
 .brikpanel-dash-card-delta-static {
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted);
     font-weight: 500;
+}
+
+/* Per-marketplace list */
+.brikpanel-dash-mp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.brikpanel-dash-mp-item {
+    border: 1px solid var(--bp-border);
+    border-radius: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    background: #fafafa;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.brikpanel-dash-mp-item:hover {
+    background: #ffffff;
+    border-color: #cfcfcf;
+}
+
+.brikpanel-dash-mp-item-head {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.brikpanel-dash-mp-badge {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 0.5rem;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.18);
+}
+
+.brikpanel-dash-mp-name {
+    flex: 1;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--bp-text);
+}
+
+.brikpanel-dash-mp-share {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--bp-text-secondary);
+    background: #ffffff;
+    border: 1px solid var(--bp-border);
+    padding: 0.125rem 0.4375rem;
+    border-radius: 999px;
+}
+
+.brikpanel-dash-mp-bar {
+    width: 100%;
+    height: 6px;
+    background: #ececec;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.brikpanel-dash-mp-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.3s cubic-bezier(.4,0,.2,1);
+}
+
+.brikpanel-dash-mp-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+}
+
+.brikpanel-dash-mp-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.brikpanel-dash-mp-stats span {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--bp-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.brikpanel-dash-mp-stats strong {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--bp-text);
+}
+
+.brikpanel-dash-mp-stats strong .woocommerce-Price-amount {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.brikpanel-dash-mp-delta.positive {
+    color: var(--bp-success);
+}
+
+.brikpanel-dash-mp-delta.negative {
+    color: var(--bp-error);
+}
+
+.brikpanel-dash-mp-delta.neutral {
+    color: var(--bp-text-muted);
+}
+
+.brikpanel-dash-mp-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3125rem;
+    margin-top: 0.125rem;
+}
+
+.brikpanel-dash-mp-cat {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--bp-text-secondary);
+    background: #ffffff;
+    border: 1px solid var(--bp-border);
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+}
+
+@media (max-width: 1100px) {
+    .brikpanel-dash-mp-cards { grid-template-columns: repeat(2, 1fr); }
+    .brikpanel-dash-mp-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 782px) {
+    .brikpanel-dash-mp-cards { grid-template-columns: 1fr; }
+    .brikpanel-dash-mp-stats { grid-template-columns: 1fr 1fr; }
 }
 
 /* =========================================================================
@@ -2942,19 +1848,15 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
     appearance: none;
 }
 
-/* Help icon — sits next to the Copy everything button. Its bubble is placed
-   by front-end/shared/brikpanel-tip.js (field report 2026-09-26: on a phone
-   the header levels moved the icon to the left edge and the bubble, pinned to
-   the icon's right edge, opened off the screen). */
+/* Help icon — sits next to the Copy everything button */
 .brikpanel-dash-copy-help {
-    --bp-tip-w: 304px;
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 18px;
     height: 18px;
-    color: var(--bp-text-secondary, #616161);
+    color: var(--bp-text-muted, #8a8a8a);
     border-radius: 50%;
     cursor: help;
     transition: color 0.15s ease, background 0.15s ease;
@@ -2962,8 +1864,7 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
 }
 
 .brikpanel-dash-copy-help:hover,
-.brikpanel-dash-copy-help:focus-visible,
-.brikpanel-dash-copy-help.is-bp-tip-open {
+.brikpanel-dash-copy-help:focus-visible {
     color: var(--bp-text, #303030);
     background: rgba(48,48,48,0.08);
 }
@@ -2977,19 +1878,49 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
     pointer-events: none;
 }
 
-/* "?" bubbles (Copy everything and the hints). Where and when they open:
-   front-end/shared/brikpanel-tip.js; the widest they get comes from the
-   trigger (--bp-tip-w). */
-.brikpanel-dash-copy-help-tip,
-.brikpanel-dash-hint-tip {
+.brikpanel-dash-copy-help-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    z-index: 100;
+    display: block;
+    width: max-content;
+    max-width: 280px;
     padding: 0.625rem 0.75rem;
     background: #303030;
     color: #fff;
     border-radius: 0.5rem;
     box-shadow: 0 4px 16px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12);
     font-size: 0.75rem;
-    font-weight: 400;
     line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+}
+
+/* Arrow */
+.brikpanel-dash-copy-help-tip::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 8px;
+    height: 8px;
+    background: #303030;
+    border-radius: 1px;
+}
+
+.brikpanel-dash-copy-help:hover .brikpanel-dash-copy-help-tip,
+.brikpanel-dash-copy-help:focus-visible .brikpanel-dash-copy-help-tip,
+.brikpanel-dash-copy-help:focus-within .brikpanel-dash-copy-help-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
 }
 
 .brikpanel-dash-copy-help-title {
@@ -3005,54 +1936,24 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
     color: rgba(255,255,255,0.85);
 }
 
-/* Generic inline help hint — a small "?" with a dark tooltip, reused next to
-   metric labels and panel headings to explain where a figure comes from. The
-   bubble hangs from the icon's start edge (data-bp-tip="start") or, for the
-   last card in a row, its end edge; brikpanel-tip.js keeps it on screen. */
-.brikpanel-dash-hint {
-    --bp-tip-w: 324px;
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    margin-inline-start: 0.25rem;
-    vertical-align: middle;
-    color: var(--bp-text-secondary, #616161);
-    border-radius: 50%;
-    cursor: help;
-    transition: color 0.15s ease, background 0.15s ease;
-    outline: none;
-}
-
-.brikpanel-dash-hint:hover,
-.brikpanel-dash-hint:focus-visible,
-.brikpanel-dash-hint.is-bp-tip-open {
-    color: var(--bp-text, #303030);
-    background: rgba(48,48,48,0.08);
-}
-
-.brikpanel-dash-hint:focus-visible {
-    box-shadow: 0 0 0 2px var(--bp-primary, #303030);
-}
-
-.brikpanel-dash-hint-icon {
-    display: block;
-    pointer-events: none;
-}
-
-.brikpanel-dash-hint-title {
-    display: block;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    margin-bottom: 0.1875rem;
-    color: #fff;
-}
-
-.brikpanel-dash-hint-body {
-    display: block;
-    color: rgba(255,255,255,0.85);
+/* When the wrapper is near the right edge of the viewport on smaller screens,
+   anchor the tooltip to the right so it doesn't get clipped. */
+@media (max-width: 900px) {
+    .brikpanel-dash-copy-help-tip {
+        left: auto;
+        right: -4px;
+        transform: translateY(-4px);
+    }
+    .brikpanel-dash-copy-help-tip::before {
+        left: auto;
+        right: 8px;
+        transform: rotate(45deg);
+    }
+    .brikpanel-dash-copy-help:hover .brikpanel-dash-copy-help-tip,
+    .brikpanel-dash-copy-help:focus-visible .brikpanel-dash-copy-help-tip,
+    .brikpanel-dash-copy-help:focus-within .brikpanel-dash-copy-help-tip {
+        transform: translateY(0);
+    }
 }
 
 .brikpanel-dash-copy-summary:hover:not(:disabled) {
@@ -3172,6 +2073,18 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
     display: none;
 }
 
+@media (max-width: 600px) {
+    .brikpanel-dash-copy-wrap {
+        order: -1;
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+    .brikpanel-dash-copy-summary {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
 /* =========================================================================
    EXPORT CSV BUTTON  (secondary style — mirrors the design system)
    ========================================================================= */
@@ -3219,2336 +2132,28 @@ button.brikpanel-country-row:focus-visible .bp-loc-mapicon,
     color: var(--bp-text-secondary, #616161);
 }
 
-/* "Keep screen on" (phones). Never in the unfolded row on wide screens: the
-   folded More menu shows it (brikpanel-overflow.css, :not([hidden])), and
-   brikpanel-wake-lock.js unhides it only on phones that can keep the screen on. */
-.brikpanel-wake-toggle {
-    display: none;
-}
-
-.brikpanel-wake-toggle[hidden] {
-    display: none;
-}
-
-.brikpanel-wake-toggle__icon {
-    display: inline-flex;
-    align-items: center;
-    color: var(--bp-text-secondary, #616161);
-}
-
-.brikpanel-wake-toggle[aria-pressed="true"] .brikpanel-wake-toggle__icon {
-    color: #1a8917;
-}
-
-/* The ad platforms link and Customize beside Export: the same secondary
-   button. The ad link's style used to be printed inline by the ads module,
-   where a margin-left beat the phone rules and pushed it out of line (field
-   test C6). Customize sat at the end of the date line until 3.3.49. */
-.brikpanel-dash-ads-cta,
-.brikpanel-dash-customize {
-    display: inline-flex;
+/* =========================================================================
+   PERIOD SUBTITLE  (which dates / how long the report covers)
+   ========================================================================= */
+.brikpanel-dash-period {
+    display: flex;
     align-items: center;
     gap: 0.4375rem;
-    padding: 0.5rem 0.875rem;
+    margin: -0.5rem 0 1.25rem;
     font-size: 0.8125rem;
-    font-weight: 550;
-    line-height: 1;
-    color: var(--bp-text, #303030);
-    background: var(--bp-card, #fff);
-    border-radius: 0.5rem;
-    box-shadow: inset 0 0 0 1px var(--bp-border, #e3e3e3), 0 1px 0 rgba(0,0,0,0.05);
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background-color 0.15s ease;
-}
-
-.brikpanel-dash-ads-cta:hover,
-.brikpanel-dash-ads-cta:focus,
-.brikpanel-dash-customize:hover,
-.brikpanel-dash-customize:focus {
-    background: #f7f7f7;
-    color: var(--bp-text, #303030);
-}
-
-.brikpanel-dash-ads-cta:focus-visible,
-.brikpanel-dash-customize:focus-visible {
-    outline: 2px solid var(--bp-primary, #303030);
-    outline-offset: 1px;
-    box-shadow: inset 0 0 0 1px var(--bp-border, #e3e3e3);
-}
-
-.brikpanel-dash-ads-cta-icon,
-.brikpanel-dash-customize-icon {
-    display: inline-flex;
+    font-weight: 500;
     color: var(--bp-text-secondary, #616161);
 }
 
-/* Stacked dashboard tables (field test B6; brikpanel-fit-table.css draws the
-   card). Narrower tiles than the default keep two per line in a phone-width
-   widget. The cards keep the ranking order, so the rank column can go. */
-.brikpanel-dash-table.is-stacked {
-    --bp-fit-tile: 7rem;
-}
-
-.brikpanel-dash-table.is-stacked td.rank {
-    display: none;
-}
-
-/* A stacked row is one card: the hover and focus fill cover the whole row.
-   The table rule above paints each cell (0,3,2), which left grey patches with
-   white gaps between the tiles. */
-.brikpanel-dash-table.is-stacked tr.brikpanel-dash-row-link:hover,
-.brikpanel-dash-table.is-stacked tr.brikpanel-dash-row-link:focus-visible {
-    background-color: #f7f7f7;
-}
-
-.brikpanel-dash-table.is-stacked tr.brikpanel-dash-row-link:hover td,
-.brikpanel-dash-table.is-stacked tr.brikpanel-dash-row-link:focus-visible td {
-    background-color: transparent;
-}
-
-/* =============================================================================
-   Redesigned cards (October 2026)
-   Store and money rows, Sales over time, Live visitors, Conversion funnel,
-   Order rates, Products, Recent orders, Visitors, Customers, Low stock and
-   lifetime value. The charts are SVG drawn by brikpanel-dashboard-viz.js; their
-   colours live here and nowhere else. Layout follows the space the dashboard
-   really has, measured by the script (bp-dv-lt* on the page, is-w* on the
-   cards), not the window: the admin menu takes 160 to 220px of it. No
-   container queries: a container is the containing block of the fixed help
-   bubbles and windows inside it, which then get cut or misplaced.
-   ============================================================================= */
-
-/* ---- Store cards and money cards ---- */
-/* The store row: the shared tiles helper picks 6, 3 + 3 or 2 + 2 + 2 (the
-   widest the figures fit) and writes the columns inline. */
-.bp-dv-kpis {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    gap: 0.875rem;
-    margin-bottom: 1.25rem;
-}
-
-.brikpanel-dash-cards.brikpanel-dash-cards-profit {
-    grid-auto-rows: 1fr;
-}
-
-.brikpanel-dash-card.bp-dv-kpi {
-    position: relative;
-    min-width: 0;
-}
-
-.bp-dv-kpi > .brikpanel-dash-card-label {
-    display: flex;
+.brikpanel-dash-period-icon {
+    display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
-    font-size: clamp(0.71875rem, 0.4rem + 0.42vw, 0.8125rem);
-    white-space: nowrap;
+    color: var(--bp-text-muted, #8a8a8a);
 }
 
-/* Not cut with "…" (the shared label rule above does that): a name that
-   does not fit sticks out, which tells the tiles helper to give the cards
-   more room (2 + 2 + 2 on a phone). */
-.bp-dv-kpi > .brikpanel-dash-card-label .brikpanel-dash-card-label-text {
-    min-width: 0;
-    overflow: visible;
-    text-overflow: clip;
-}
-
-.bp-dv-kpi > .brikpanel-dash-card-label > :not(.brikpanel-dash-card-label-text) {
-    flex: none;
-}
-
-/* The profit cards' names too (they sit in the head row with "+" and the
-   chevron): cut with "…" they never stuck out, so on a day with no sales the
-   four short figures fitted four columns on a phone and the names read
-   "Mal …", "Gi" (384px Samsung, 27 Oct 2026). Now the cards go 2 + 2. */
-.brikpanel-dash-cards-profit .brikpanel-dash-card-head .brikpanel-dash-card-label-text {
-    overflow: visible;
-    text-overflow: clip;
-}
-
-/* The figure scales with its card and never breaks; a figure that does not
-   fit overflows, which is how the tiles helper sees a row is too tight. */
-.bp-dv-kpi .brikpanel-dash-card-value {
-    font-size: clamp(1rem, 0.5rem + 0.85vw, 1.5rem);
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-}
-
-/* One size down for a row whose longest figure would not fit otherwise
-   (is-long, set by the script only when this size keeps the row whole). */
-[data-bp-tiles].is-long > .bp-dv-kpi .brikpanel-dash-card-value {
-    font-size: clamp(0.9375rem, 0.4rem + 0.72vw, 1.3125rem);
-}
-
-/* The head's buttons hang 6px past the label line (.brikpanel-dash-card-tools,
-   margin-inline-end); the head reaches into the card's padding by as much, so
-   nothing sticks out of it and the tiles helper does not read a full row. */
-.bp-dv-kpi > .brikpanel-dash-card-head {
-    margin-inline-end: -0.375rem;
-    padding-inline-end: 0.375rem;
-}
-
-.bp-dv-kpi-main {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.625rem;
-    min-width: 0;
-}
-
-/* The small line gives way first (it shrinks, never pushes the figure out);
-   a card too narrow for it hides it (is-narrow, set by the script). */
-.bp-dv-spark {
-    flex: 0 1 84px;
-    min-width: 0;
-    height: 30px;
-    margin-bottom: 3px;
-    overflow: hidden;
-}
-
-.bp-dv-spark.is-empty {
-    display: none;
-}
-
-.bp-dv-spark-svg {
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-spark-line {
-    fill: none;
-    stroke: #8a8a8a;
-    stroke-width: 1.5;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-}
-
-.bp-dv-spark-area {
-    fill: rgba(48, 48, 48, 0.06);
-}
-
-.bp-dv-spark-end {
-    fill: #303030;
-    stroke: #fff;
-    stroke-width: 1.5;
-}
-
-.bp-dv-kpi.is-narrow .bp-dv-spark {
-    display: none;
-}
-
-/* Below 800px of dashboard (a tablet) the store cards take 3 + 3, as in
-   the approved design: an empty line of 8.5rem inside each card tells the
-   tiles helper six columns are too narrow there. One pixel tall (an empty
-   box adds no overflow), its height and the card's gap taken back. */
-.brikpanel-dashboard.bp-dv-lt800 .bp-dv-kpis > .bp-dv-kpi::after {
-    content: "";
-    display: block;
-    width: 8.5rem;
-    height: 1px;
-    margin-top: calc(-0.25rem - 1px);
-}
-
-/* Six store cards on a small laptop leave no room for the "?" beside
-   Visitors and Conversion rate; the same note is in the funnel's title and
-   on the date line. A media query, not a measured class: the tiles helper
-   tries six columns with whatever is on screen at that moment. */
-@media (min-width: 783px) and (max-width: 1180px) {
-    .bp-dv-kpi > .brikpanel-dash-card-label .brikpanel-dash-hint {
-        display: none;
+@media (max-width: 600px) {
+    .brikpanel-dash-export {
+        flex: 1 1 auto;
+        justify-content: center;
     }
-}
-
-.brikpanel-dashboard.bp-dv-lt1300 .bp-dv-kpis > .brikpanel-dash-card,
-.brikpanel-dashboard.bp-dv-lt1300 .brikpanel-dash-cards-profit > .brikpanel-dash-card {
-    padding: 1rem;
-}
-
-.brikpanel-dashboard.bp-dv-lt1000 .bp-dv-kpis > .brikpanel-dash-card,
-.brikpanel-dashboard.bp-dv-lt1000 .brikpanel-dash-cards-profit > .brikpanel-dash-card {
-    padding: 0.875rem 0.75rem;
-}
-
-/* A row of one card per line (the tiles helper's last resort): the name and
-   the figure side by side. */
-.bp-dv-kpis.is-tiles-list,
-.brikpanel-dash-cards-profit.is-tiles-list {
-    gap: 0.5rem;
-}
-
-.bp-dv-kpis.is-tiles-list .bp-dv-spark {
-    display: none;
-}
-
-/* ---- Rows and cards ---- */
-.bp-dv-row {
-    display: grid;
-    gap: 0.875rem;
-    margin-bottom: 1.25rem;
-}
-
-.bp-dv-row--21 {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-
-.bp-dv-row--11 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* A narrow card before a wide one (Live visitors moved above Sales over
-   time): the mirror of --21. */
-.bp-dv-row--12 {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
-
-.bp-dv-row--1 {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-/* One card per line below 920px of dashboard; the media query covers the
-   first paint before the script has measured. */
-.brikpanel-dashboard.bp-dv-lt920 .bp-dv-row--21,
-.brikpanel-dashboard.bp-dv-lt920 .bp-dv-row--12,
-.brikpanel-dashboard.bp-dv-lt920 .bp-dv-row--11 {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-@media (max-width: 960px) {
-    .bp-dv-row--21,
-    .bp-dv-row--12,
-    .bp-dv-row--11 { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Subscriptions has no bottom margin of its own (it used to sit at the end);
-   a box placed right under it keeps the usual gap. */
-.brikpanel-dash-subs-panel + .bp-dv-row,
-.brikpanel-dash-subs-panel + .brikpanel-dash-row,
-.brikpanel-dash-subs-panel + .brikpanel-dash-profit,
-.brikpanel-dash-subs-panel + .bp-dv-kpis {
-    margin-top: 1.25rem;
-}
-
-.bp-dv-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 1.25rem 1.5rem;
-    background: var(--bp-card);
-    border: 1px solid var(--bp-border);
-    border-radius: 0.75rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.brikpanel-dashboard.bp-dv-lt560 .bp-dv-card {
-    padding: 1rem;
-}
-
-.bp-dv-card-h {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.375rem 0.625rem;
-    min-height: 1.625rem;
-    margin-bottom: 1rem;
-}
-
-.bp-dv-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin: 0;
-    padding: 0;
-    color: var(--bp-text);
-    font-size: var(--brikpanel-card-title-size, 0.9375rem);
-    font-weight: var(--brikpanel-card-title-weight, 600);
-    line-height: 1.3;
-}
-
-.bp-dv-aside {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.375rem;
-    min-width: 0;
-    max-width: 100%;
-    margin-inline-start: auto;
-    color: var(--bp-text-secondary);
-    font-size: 0.8125rem;
-    white-space: nowrap;
-}
-
-.bp-dv-aside b {
-    color: var(--bp-text);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-aside .brikpanel-dash-rates-items::before {
-    content: "\00B7";
-    margin-inline-end: 0.375rem;
-}
-
-.bp-dv-card-body {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-}
-
-/* A list starts right under the head; only a message (nothing to list)
-   sits in the middle of the card. */
-.bp-dv-list-body:has(> ul) {
-    justify-content: flex-start;
-}
-
-.bp-dv-card-foot {
-    margin-top: auto;
-    padding-top: 0.75rem;
-}
-
-.bp-dv-muted {
-    color: var(--bp-text-secondary);
-}
-
-.bp-dv-note {
-    margin: -0.5rem 0 0.5rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-.bp-dv-card .brikpanel-dash-empty {
-    margin: 0;
-}
-
-/* "View all ›": the shared link look (brikpanel-ui.css); only the gap to
-   the chevron is set here. */
-.bp-dv-more {
-    gap: 0.125rem;
-}
-
-.bp-dv-chev {
-    flex: none;
-    color: var(--bp-text-secondary);
-}
-
-[dir="rtl"] .bp-dv-more .bp-dv-chev {
-    transform: scaleX(-1);
-}
-
-/* ---- Tabs (a scroll strip: one line, scrolls inside itself) ---- */
-.bp-dv-tabs {
-    gap: 2px;
-    padding: 2px;
-    background: #f1f1f1;
-    border-radius: 0.5rem;
-}
-
-.bp-dv-tab {
-    padding: 0.3125rem 0.6875rem;
-    border: 0;
-    border-radius: 0.375rem;
-    background: transparent;
-    color: var(--bp-text-secondary);
-    font-size: 0.78125rem;
-    font-weight: 550;
-    line-height: 1.4;
-    cursor: pointer;
-}
-
-.bp-dv-tab:hover {
-    color: var(--bp-text);
-}
-
-.bp-dv-tab[aria-selected="true"] {
-    background: #fff;
-    color: var(--bp-text);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
-}
-
-.bp-dv-tab:focus {
-    outline: none;
-}
-
-.bp-dv-tab:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: -2px;
-}
-
-.bp-dv-panel[hidden] {
-    display: none;
-}
-
-/* ---- Change arrows ---- */
-.bp-dv-delta {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-delta.is-up {
-    color: var(--bp-success);
-}
-
-.bp-dv-delta.is-down {
-    color: var(--bp-error);
-}
-
-.bp-dv-delta[hidden] {
-    display: none;
-}
-
-/* ---- Sales over time ---- */
-.bp-dv-sales-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin: -0.25rem 0 0.625rem;
-}
-
-.bp-dv-sales-total {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem;
-}
-
-.bp-dv-sales-figure {
-    font-size: 1.375rem;
-    font-weight: 650;
-    letter-spacing: -0.015em;
-}
-
-.bp-dv-sales-total .bp-dv-muted {
-    font-size: 0.78125rem;
-}
-
-.bp-dv-legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.875rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-.bp-dv-legend[hidden] {
-    display: none;
-}
-
-.bp-dv-legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    white-space: nowrap;
-}
-
-.bp-dv-legend > span[hidden] {
-    display: none;
-}
-
-.bp-dv-legend i {
-    width: 16px;
-    border-top: 2px solid #303030;
-}
-
-.bp-dv-legend i.bp-dv-legend-prev {
-    border-top: 2px dashed var(--bp-dv-quiet);
-}
-
-.bp-dv-chart {
-    position: relative;
-    flex: 1 1 auto;
-    min-height: 250px;
-    touch-action: pan-y;
-}
-
-.bp-dv-chart[hidden] {
-    display: none;
-}
-
-.bp-dv-chart:focus {
-    outline: none;
-}
-
-.bp-dv-chart:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 4px;
-    border-radius: 0.375rem;
-}
-
-.bp-dv-ch {
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-ch-grid { stroke: #efefef; stroke-width: 1; }
-.bp-dv-ch-axis { fill: #616161; font-size: 11px; font-family: inherit; }
-.bp-dv-ch-line { fill: none; stroke: #303030; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.bp-dv-ch-prev { fill: none; stroke: var(--bp-dv-quiet); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.bp-dv-ch-part { fill: none; stroke: #303030; stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
-.bp-dv-ch-cross { stroke: #303030; stroke-opacity: 0.25; stroke-width: 1; }
-.bp-dv-ch-dot { fill: #303030; stroke: #fff; stroke-width: 2; }
-.bp-dv-ch-dot-prev { fill: var(--bp-dv-quiet); stroke: #fff; stroke-width: 2; }
-.bp-dv-ch-single { fill: #303030; }
-.bp-dv-ch-stop-a { stop-color: #303030; stop-opacity: 0.12; }
-.bp-dv-ch-stop-b { stop-color: #303030; stop-opacity: 0; }
-
-/* ---- Live visitors ---- */
-.bp-dv-live-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: #f3f3f3;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.bp-dv-live-pill[hidden] {
-    display: none;
-}
-
-.bp-dv-live-pill i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--bp-dv-quiet);
-}
-
-.bp-dv-live-pill.is-on {
-    background: #f0faf0;
-    color: var(--bp-dv-good-fg);
-    box-shadow: inset 0 0 0 1px #d5ecd4;
-}
-
-/* The ring grows and fades by transform and opacity (3.3.50): a box-shadow
-   animation repainted on the main thread every frame, next to the globe. */
-.bp-dv-live-pill.is-on i {
-    position: relative;
-    background: var(--bp-success);
-}
-
-.bp-dv-live-pill.is-on i::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: rgba(26, 137, 23, 0.45);
-    animation: bp-dv-live-pulse 2s ease-out infinite;
-}
-
-@keyframes bp-dv-live-pulse {
-    0% { transform: scale(1); opacity: 1; }
-    70% { transform: scale(2.7); opacity: 0; }
-    100% { transform: scale(2.7); opacity: 0; }
-}
-
-.bp-dv-live-body {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.bp-dv-live-empty {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.625rem 0.75rem;
-    border-radius: 0.625rem;
-    background: var(--bp-dv-soft);
-    color: var(--bp-text-secondary);
-    font-size: 0.8125rem;
-}
-
-.bp-dv-live-empty svg {
-    flex: none;
-    color: #8a8a8a;
-}
-
-.bp-dv-live-list {
-    display: grid;
-}
-
-/* "N more on the store" opened: the whole list, scrolling inside the card. */
-.bp-dv-live-list.is-open {
-    max-height: 22rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-.bp-dv-live-row {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.625rem;
-    width: 100%;
-    padding: 0.5rem 0;
-    border: 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-size: 0.8125rem;
-    text-align: start;
-    cursor: default;
-}
-
-.bp-dv-live-row:first-child {
-    border-top: 0;
-    padding-top: 0;
-}
-
-.bp-dv-live-row:focus {
-    outline: none;
-}
-
-.bp-dv-live-row:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 2px;
-    border-radius: 0.25rem;
-}
-
-.bp-dv-live-main {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.bp-dv-live-who,
-.bp-dv-live-what {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: -webkit-match-parent; /* Chrome, Safari */
-    text-align: match-parent;
-}
-
-.bp-dv-live-who {
-    color: var(--bp-text);
-    font-weight: 550;
-}
-
-.bp-dv-live-what {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-/* The visitor's country leads the grey line (3.3.40): the flag, or where
-   flags do not draw, a smaller copy of the country-code badge. */
-.bp-dv-live-flag {
-    margin-inline-end: 0.25rem;
-}
-
-.bp-dv-live-what .bp-dv-flag-code {
-    min-width: 1.375rem;
-    height: 0.9375rem;
-    font-size: 0.625rem;
-    vertical-align: text-bottom;
-}
-
-.bp-dv-live-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    font-size: 0.75rem;
-    white-space: nowrap;
-}
-
-.bp-dv-live-chip {
-    padding: 0 0.4375rem;
-    border-radius: 999px;
-    background: #fff1d6;
-    color: #7a5200;
-    font-weight: 550;
-    line-height: 1.125rem;
-}
-
-.bp-dv-live-chip.is-order {
-    background: var(--bp-dv-good-bg);
-    color: var(--bp-dv-good-fg);
-}
-
-.bp-dv-live-ago {
-    color: var(--bp-text-secondary);
-}
-
-.bp-dv-live-more {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 0.5625rem 0 0;
-    border: 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-    background: none;
-    color: var(--bp-text);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    text-align: start;
-    cursor: pointer;
-}
-
-.bp-dv-live-more:hover {
-    text-decoration: underline;
-}
-
-.bp-dv-live-more .bp-dv-chev.is-up {
-    transform: rotate(180deg);
-}
-
-/* With visitors on the store, today's figures shrink to one line at the bottom. */
-.bp-dv-today-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.875rem;
-    margin: auto 0 0;
-    padding-top: 0.75rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.78125rem;
-}
-
-.bp-dv-live-list + .bp-dv-today-line,
-.bp-dv-live-more + .bp-dv-today-line {
-    margin-top: auto;
-    border-top: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-today-line-h {
-    margin-inline-end: auto;
-    font-weight: 600;
-}
-
-.bp-dv-today-line b,
-.bp-dv-today-figs b,
-.bp-dv-last-order b {
-    color: var(--bp-text);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-today-h {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin: auto 0 0.5rem;
-    padding-top: 1rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.bp-dv-today-figs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-}
-
-.bp-dv-today-figs > div {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-}
-
-.bp-dv-today-figs > div > span {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-.bp-dv-today-figs b {
-    font-size: 1.0625rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-}
-
-.bp-dv-hours-box {
-    margin-top: 0.75rem;
-    touch-action: pan-y;
-}
-
-.bp-dv-hours-box:focus {
-    outline: none;
-}
-
-.bp-dv-hours-box:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 3px;
-    border-radius: 0.25rem;
-}
-
-.bp-dv-hours {
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-hb { fill: #d6d6d6; }
-.bp-dv-hb.is-now { fill: #303030; }
-.bp-dv-hb.is-later { fill: #f1f1f1; }
-.bp-dv-hb.is-hl { fill: #616161; }
-.bp-dv-hb-label { fill: #616161; font-size: 10.5px; font-family: inherit; }
-
-.bp-dv-last-order {
-    margin: 0.75rem 0 0;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-.bp-dv-last-order a {
-    color: var(--bp-text);
-    font-weight: 600;
-    text-decoration: underline;
-    text-decoration-color: #c9c9c9;
-    text-underline-offset: 2px;
-}
-
-.bp-dv-last-order a:hover {
-    text-decoration-color: currentColor;
-}
-
-/* ---- Conversion funnel (B: a ribbon that narrows with the people left) ---- */
-.bp-dv-flow {
-    position: relative;
-    width: 100%;
-}
-
-.bp-dv-flow[hidden] {
-    display: none;
-}
-
-.bp-dv-flow-svg {
-    position: absolute;
-    inset: 0;
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-flow-env { fill: #f3f3f3; }
-.bp-dv-flow-strand { fill: none; stroke: #fff; stroke-opacity: 0.13; stroke-width: 1; }
-.bp-dv-flow-term { fill: #2b2b2b; }
-.bp-dv-flow-stop-a { stop-color: #6b6b6b; }
-.bp-dv-flow-stop-b { stop-color: #3f3f3f; }
-.bp-dv-flow-stop-c { stop-color: #262626; }
-
-.bp-dv-flow-cross {
-    stroke: #303030;
-    stroke-opacity: 0;
-    stroke-width: 1;
-    transition: stroke-opacity 0.15s var(--bp-dv-ease);
-}
-
-.bp-dv-flow-cross.is-on {
-    stroke-opacity: 0.28;
-}
-
-.bp-dv-flow-lab {
-    position: absolute;
-    top: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    text-align: center;
-    transition: opacity 0.15s var(--bp-dv-ease);
-}
-
-.bp-dv-flow-vlab {
-    position: absolute;
-    inset-inline-end: 0;
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.625rem;
-    transition: opacity 0.15s var(--bp-dv-ease);
-}
-
-.bp-dv-flow-name {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 550;
-    line-height: 1.3;
-}
-
-.bp-dv-flow-val {
-    font-size: 1.0625rem;
-    font-weight: 650;
-    line-height: 1.35;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-flow-vlab .bp-dv-flow-name { font-size: 0.8125rem; }
-.bp-dv-flow-vlab .bp-dv-flow-val { font-size: 0.9375rem; }
-
-.bp-dv-flow-bead {
-    position: absolute;
-    padding: 1px 8px;
-    border-radius: 999px;
-    background: #fff;
-    font-size: 0.71875rem;
-    font-weight: 600;
-    line-height: 18px;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.12);
-    transform: translate(-50%, -50%);
-    transition: opacity 0.15s var(--bp-dv-ease);
-    pointer-events: none;
-}
-
-.bp-dv-card.is-hl .bp-dv-flow-lab.is-dim,
-.bp-dv-card.is-hl .bp-dv-flow-vlab.is-dim,
-.bp-dv-card.is-hl .bp-dv-flow-bead.is-dim {
-    opacity: 0.4;
-}
-
-.bp-dv-flow-hit {
-    position: absolute;
-    padding: 0;
-    border: 0;
-    border-radius: 0.625rem;
-    background: transparent;
-    cursor: default;
-}
-
-.bp-dv-flow-hit:focus {
-    outline: none;
-}
-
-.bp-dv-flow-hit:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: -2px;
-}
-
-/* Abandoned carts: one line under the funnel, the link at the start and
-   the figures at the end. */
-.bp-dv-funnel .brikpanel-dash-cartab {
-    margin: 0.875rem 0 0;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--bp-dv-line-2);
-    column-gap: 1rem;
-    overflow: visible;
-}
-
-.bp-dv-funnel .brikpanel-dash-cartab-label {
-    white-space: nowrap;
-    text-decoration-color: #c9c9c9;
-    text-underline-offset: 3px;
-}
-
-.bp-dv-funnel .brikpanel-dash-cartab-label:hover {
-    text-decoration-color: currentColor;
-}
-
-.brikpanel-dash-cartab-vals {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.875rem;
-    min-width: 0;
-    margin-inline-start: auto;
-    overflow: hidden;
-}
-
-/* ---- Order rates (D: out of every 100 orders) ---- */
-.bp-dv-lead {
-    margin: -0.25rem 0 0.75rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.8125rem;
-}
-
-.bp-dv-lead[hidden],
-.bp-dv-rates-box[hidden] {
-    display: none;
-}
-
-.bp-dv-rates-box,
-.bp-dv-mp-mix-box {
-    display: flex;
-    align-items: center;
-    gap: 1.75rem;
-}
-
-.bp-dv-rates-box.is-narrow,
-.bp-dv-mp-mix-box.is-narrow {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.875rem;
-}
-
-.bp-dv-rates-box.is-narrow .bp-dv-waffle {
-    align-self: center;
-}
-
-.bp-dv-waffle {
-    flex: none;
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-sq {
-    transition: opacity 0.15s var(--bp-dv-ease);
-}
-
-.bp-dv-sq.is-successful, .bp-dv-sw.is-successful { fill: #303030; background: #303030; }
-.bp-dv-sq.is-refunded, .bp-dv-sw.is-refunded { fill: #8a8a8a; background: #8a8a8a; }
-.bp-dv-sq.is-cancelled, .bp-dv-sw.is-cancelled { fill: #c2c2c2; background: #c2c2c2; }
-.bp-dv-sq.is-failed, .bp-dv-sw.is-failed { fill: #d72c0d; background: #d72c0d; }
-
-.bp-dv-card.is-hl .bp-dv-sq.is-dim,
-.bp-dv-card.is-hl .bp-dv-rates-item.is-dim,
-.bp-dv-card.is-hl .bp-dv-ring-arc.is-dim,
-.bp-dv-card.is-hl .bp-dv-mp-mixitem.is-dim {
-    opacity: 0.22;
-}
-
-.bp-dv-rates-leg,
-.bp-dv-mp-mixleg {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.bp-dv-rates-box.is-narrow .bp-dv-rates-leg,
-.bp-dv-mp-mix-box.is-narrow .bp-dv-mp-mixleg {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 1rem;
-}
-
-.bp-dv-rates-item,
-.bp-dv-mp-mixitem {
-    display: grid;
-    grid-template-columns: 10px minmax(0, 1fr) max-content;
-    align-items: center;
-    gap: 0.625rem;
-    min-height: 2.75rem;
-    margin: 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-    transition: opacity 0.15s var(--bp-dv-ease);
-}
-
-.bp-dv-rates-item:first-child,
-.bp-dv-mp-mixitem:first-child {
-    border-top: 0;
-}
-
-.bp-dv-rates-box.is-narrow .bp-dv-rates-item:nth-child(2),
-.bp-dv-mp-mix-box.is-narrow .bp-dv-mp-mixitem:nth-child(2) {
-    border-top: 0;
-}
-
-.bp-dv-rates-item:focus,
-.bp-dv-mp-mixitem:focus {
-    outline: none;
-}
-
-.bp-dv-rates-item:focus-visible,
-.bp-dv-mp-mixitem:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 2px;
-    border-radius: 0.25rem;
-}
-
-.bp-dv-sw {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 2.5px;
-}
-
-.bp-dv-lname {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: 1.3;
-}
-
-.bp-dv-lname small {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-lpct {
-    font-size: 1rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-rates-item.is-zero .bp-dv-lname,
-.bp-dv-rates-item.is-zero .bp-dv-lpct,
-.bp-dv-mp-mixitem.is-zero .bp-dv-lname,
-.bp-dv-mp-mixitem.is-zero .bp-dv-mp-mixname,
-.bp-dv-mp-mixitem.is-zero .bp-dv-lpct {
-    color: var(--bp-text-secondary);
-}
-
-.bp-dv-rates-item.is-zero .bp-dv-sw,
-.bp-dv-mp-mixitem.is-zero .bp-dv-sw {
-    opacity: 0.4;
-}
-
-/* ---- Products (Best sellers, Most viewed, Most added to cart) ---- */
-.bp-dv-plist,
-.bp-dv-olist,
-.bp-dv-srcs,
-.bp-dv-refs,
-.bp-dv-camps {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.bp-dv-prow,
-.bp-dv-orow {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    align-items: center;
-    margin: 0 -0.5rem;
-    padding: 0.5625rem 0.5rem;
-    border-radius: 0.5rem;
-}
-
-/* The rows share the list's columns (subgrid): names, badges, totals and
-   the ends of the bars line up from row to row, and each row keeps its own
-   box for the hover fill. Its padding and negative margin cancel out at the
-   edges of the columns. */
-.bp-dv-plist {
-    display: grid;
-    grid-template-columns: 18px 34px minmax(0, 1fr) max-content;
-    column-gap: 0.75rem;
-}
-
-.bp-dv-prow + .bp-dv-prow,
-.bp-dv-orow + .bp-dv-orow {
-    box-shadow: inset 0 1px 0 var(--bp-dv-line-2);
-}
-
-.bp-dv-prow.brikpanel-dash-row-link,
-.bp-dv-orow.brikpanel-dash-row-link {
-    cursor: pointer;
-}
-
-.bp-dv-prow.brikpanel-dash-row-link:hover,
-.bp-dv-orow.brikpanel-dash-row-link:hover {
-    background: var(--bp-dv-soft);
-    box-shadow: none;
-}
-
-.bp-dv-prow.brikpanel-dash-row-link:hover + .bp-dv-prow,
-.bp-dv-orow.brikpanel-dash-row-link:hover + .bp-dv-orow {
-    box-shadow: none;
-}
-
-.bp-dv-prow.brikpanel-dash-row-link:focus,
-.bp-dv-orow.brikpanel-dash-row-link:focus {
-    outline: none;
-}
-
-.bp-dv-prow.brikpanel-dash-row-link:focus-visible,
-.bp-dv-orow.brikpanel-dash-row-link:focus-visible {
-    outline: 2px solid var(--bp-input-focus);
-    outline-offset: -2px;
-}
-
-.bp-dv-rank {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-}
-
-.bp-dv-ptile {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 0.5rem;
-    background: #f1f1f1;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05);
-    color: var(--bp-text-secondary);
-    font-size: 0.6875rem;
-    font-weight: 650;
-    letter-spacing: 0.02em;
-}
-
-.bp-dv-pmain {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    min-width: 0;
-}
-
-.bp-dv-pname {
-    overflow: hidden;
-    color: var(--bp-text);
-    font-size: 0.8125rem;
-    font-weight: 550;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: -webkit-match-parent; /* Chrome, Safari */
-    text-align: match-parent;
-}
-
-.bp-dv-pbar,
-.bp-dv-sbar {
-    overflow: hidden;
-    background: var(--bp-dv-track);
-}
-
-.bp-dv-pbar {
-    height: 4px;
-    border-radius: 2px;
-}
-
-.bp-dv-pbar i,
-.bp-dv-sbar i {
-    display: block;
-    height: 100%;
-    transform-origin: left center;
-}
-
-[dir="rtl"] .bp-dv-pbar i,
-[dir="rtl"] .bp-dv-sbar i {
-    transform-origin: right center;
-}
-
-.bp-dv-pbar i {
-    border-radius: 2px;
-    background: #303030;
-}
-
-.bp-dv-pval {
-    font-variant-numeric: tabular-nums;
-    text-align: end;
-    white-space: nowrap;
-}
-
-.bp-dv-pval b {
-    display: block;
-    font-weight: 600;
-}
-
-.bp-dv-pval > span {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-/* A page's type after its name (Product, Page, Category), in the Most viewed
-   pages window. */
-.bp-dv-pline {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    min-width: 0;
-}
-
-.bp-dv-ptype {
-    flex: none;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    white-space: nowrap;
-}
-
-/* The Products foot keeps its line when the open tab has no link there (Most
-   viewed pages with no more pages than the card shows): the card never jumps
-   between tabs. */
-.bp-dv-foot-pages {
-    min-height: 1.21875rem;
-}
-
-/* ---- Recent orders: the Orders page rows ---- */
-.bp-dv-olist {
-    display: grid;
-    grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr) max-content max-content;
-    column-gap: 0.875rem;
-}
-
-.bp-dv-orow {
-    font-size: 0.8125rem;
-}
-
-/* The badge keeps its own width in the shared column, beside the total. */
-.bp-dv-orow > .bp-dv-pill {
-    justify-self: end;
-}
-
-.bp-dv-ono b {
-    display: block;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-ono > span,
-.bp-dv-otot > span {
-    display: block;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    white-space: nowrap;
-}
-
-.bp-dv-ocust {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.bp-dv-oname,
-.bp-dv-osrc {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: -webkit-match-parent; /* Chrome, Safari */
-    text-align: match-parent;
-}
-
-.bp-dv-osrc {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-.bp-dv-otot {
-    font-variant-numeric: tabular-nums;
-    text-align: end;
-}
-
-.bp-dv-otot b {
-    display: block;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.bp-dv-otot .woocommerce-Price-amount {
-    font-size: inherit;
-    font-weight: inherit;
-}
-
-.bp-dv-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 4px 9px;
-    border-radius: 999px;
-    background: #ebebeb;
-    color: #303030;
-    font-size: 0.75rem;
-    font-weight: 550;
-    line-height: 1;
-    white-space: nowrap;
-}
-
-.bp-dv-pill::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-}
-
-.bp-dv-pill.is-processing { background: var(--bp-dv-good-bg); color: var(--bp-dv-good-fg); }
-.bp-dv-pill.is-on-hold,
-.bp-dv-pill.is-pending { background: #fff1d6; color: #7a5200; }
-.bp-dv-pill.is-cancelled,
-.bp-dv-pill.is-failed { background: #fce4e4; color: #c62828; }
-
-.bp-dv-card.is-w470 .bp-dv-olist {
-    display: block;
-}
-
-.bp-dv-card.is-w470 .bp-dv-orow {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.375rem 0.875rem;
-}
-
-.bp-dv-card.is-w470 .bp-dv-ocust {
-    grid-column: 1;
-    grid-row: 2;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-}
-
-.bp-dv-card.is-w470 .bp-dv-orow .bp-dv-pill {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
-}
-
-/* ---- Visitors (devices, sources, campaigns) ---- */
-.bp-dv-visitors .bp-dv-panel {
-    min-height: 13.25rem;
-}
-
-.bp-dv-sub {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-    margin-bottom: 0.625rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.8125rem;
-}
-
-.bp-dv-dev-blk + .bp-dv-dev-blk {
-    margin-top: 1rem;
-    padding-top: 0.875rem;
-    border-top: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-blk-row {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5625rem;
-}
-
-.bp-dv-blk-row.is-side {
-    flex-direction: row;
-    align-items: center;
-    gap: 1.75rem;
-}
-
-.bp-dv-strip {
-    flex: none;
-    line-height: 0;
-}
-
-.bp-dv-dots {
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-dot.is-k0, .bp-dv-dot-sw.is-k0 { fill: #303030; background: #303030; }
-.bp-dv-dot.is-k1, .bp-dv-dot-sw.is-k1 { fill: #8a8a8a; background: #8a8a8a; }
-.bp-dv-dot.is-k2, .bp-dv-dot-sw.is-k2 { fill: #c9c9c9; background: #c9c9c9; }
-.bp-dv-dot.is-k3, .bp-dv-dot-sw.is-k3 { fill: #a8a8a8; background: #a8a8a8; }
-.bp-dv-dot.is-loyal, .bp-dv-dot-sw.is-loyal { fill: #1a8917; background: #1a8917; }
-.bp-dv-dot.is-attention, .bp-dv-dot-sw.is-attention { fill: #b5b5b5; background: #b5b5b5; }
-.bp-dv-dot.is-risk, .bp-dv-dot-sw.is-risk { fill: #d72c0d; background: #d72c0d; }
-
-.bp-dv-dleg {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem 1.125rem;
-    min-width: 0;
-}
-
-.bp-dv-blk-row.is-side .bp-dv-dleg {
-    flex-direction: column;
-    gap: 0.3125rem;
-}
-
-.bp-dv-dleg-item {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.375rem;
-    white-space: nowrap;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-dot-sw {
-    align-self: center;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-}
-
-.bp-dv-dleg-item b {
-    font-weight: 600;
-}
-
-.bp-dv-dleg-item em {
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-style: normal;
-}
-
-.bp-dv-src2 {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: 1.75rem;
-}
-
-.bp-dv-src2 > [hidden] {
-    display: none;
-}
-
-.bp-dv-h3 {
-    margin: 0 0 0.5rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.bp-dv-srcs li {
-    display: grid;
-    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 2.6rem;
-    align-items: center;
-    gap: 0.625rem;
-    margin: 0;
-    padding: 0.3125rem 0;
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-src-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.bp-dv-sbar {
-    height: 6px;
-    border-radius: 3px;
-}
-
-.bp-dv-sbar i {
-    border-radius: 3px;
-    background: #8a8a8a;
-}
-
-.bp-dv-srcs li:first-child .bp-dv-sbar i {
-    background: #303030;
-}
-
-.bp-dv-spct {
-    font-weight: 600;
-    text-align: end;
-}
-
-.bp-dv-refs li {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.625rem;
-    margin: 0;
-    padding: 0.3125rem 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-refs li:first-child {
-    border-top: 0;
-}
-
-.bp-dv-refs li > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.bp-dv-refs b {
-    font-weight: 600;
-}
-
-/* Channel of a Top referrers row, only when the same site is listed twice
-   (from ads and from search, for example). */
-.bp-dv-ref-ch {
-    margin-inline-start: 0.5rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-style: normal;
-}
-
-.bp-dv-camps li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: baseline;
-    gap: 1rem;
-    margin: 0;
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-camps li:first-child {
-    border-top: 0;
-    padding-top: 0.125rem;
-}
-
-.bp-dv-camp {
-    min-width: 0;
-    overflow: hidden;
-    font-weight: 550;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: -webkit-match-parent; /* Chrome, Safari */
-    text-align: match-parent;
-}
-
-.bp-dv-cmeta {
-    color: var(--bp-text-secondary);
-    font-size: 0.78125rem;
-    white-space: nowrap;
-}
-
-.bp-dv-crev {
-    font-weight: 600;
-    text-align: end;
-    white-space: nowrap;
-}
-
-.bp-dv-card.is-w560 .bp-dv-src2 { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.bp-dv-card.is-w560 .bp-dv-camps li { grid-template-columns: minmax(0, 1fr) auto; }
-.bp-dv-card.is-w560 .bp-dv-cmeta { grid-column: 1; grid-row: 2; }
-.bp-dv-card.is-w560 .bp-dv-crev { grid-row: 1 / span 2; align-self: center; }
-
-/* Sources with the campaigns (is-src3, fitVisitors() in brikpanel-dashboard.js):
-   on a card at least 740px wide the campaigns are a third column and the Top
-   campaigns tab steps aside. Every row stays one line, so the tallest column is
-   still the six channel rows and the card is no taller than before; a
-   narrower card keeps the tab. */
-.bp-dv-visitors:not(.is-src3) .bp-dv-src-camps,
-.bp-dv-visitors.is-src3 .bp-dv-tab[data-bp-dv-tab="campaigns"] {
-    display: none;
-}
-
-.bp-dv-visitors.is-src3 .bp-dv-src2 {
-    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) minmax(0, 1.5fr);
-    gap: 1.5rem;
-}
-
-/* Visitor tracking off: no referrers column, the other two share the row. */
-.bp-dv-visitors.is-src3 .bp-dv-src2.is-noref {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-}
-
-.bp-dv-visitors.is-src3 .bp-dv-srcs li {
-    grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr) 2.6rem;
-}
-
-.bp-dv-src-camps .bp-dv-h3 {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-}
-
-.bp-dv-src-camps .bp-dv-camps li {
-    grid-template-columns: minmax(4.5rem, 1fr) minmax(0, max-content) max-content;
-    gap: 0.625rem;
-    padding: 0.3125rem 0;
-}
-
-.bp-dv-src-camps .bp-dv-cmeta {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* ---- Customers (new and returning, segments in three groups) ---- */
-.bp-dv-cust-body {
-    justify-content: flex-start;
-}
-
-.bp-dv-blk + .bp-dv-blk {
-    margin-top: 1rem;
-    padding-top: 0.875rem;
-    border-top: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-blk-h {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 0.625rem;
-    margin-bottom: 0.625rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-.bp-dv-blk-h .bp-dv-muted {
-    font-size: 0.78125rem;
-    font-weight: 500;
-}
-
-.bp-dv-blk-meta > span + span:not(:empty)::before {
-    content: "\00B7";
-    margin-inline: 0.375rem;
-}
-
-.bp-dv-seg-detail {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem 1.25rem;
-    margin-top: 0.75rem;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    line-height: 1.5;
-}
-
-.bp-dv-seg-detail p {
-    margin: 0;
-}
-
-.bp-dv-seg-detail b {
-    color: var(--bp-text);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-/* Wraps inside only when the name alone is wider than its column. */
-.bp-dv-seg-item {
-    display: inline-block;
-    max-width: 100%;
-}
-
-.bp-dv-card.is-w560 .bp-dv-seg-detail { grid-template-columns: minmax(0, 1fr); }
-
-/* ---- Marketplaces (BrikMarket, 3.3.53) ----
-   One row of two cards (render_section_marketplace_analytics()): the
-   period's marketplace figures, their sales day by day and where the
-   period's sales came from (the website and each marketplace, one ring), and
-   the best sellers there (the Products list's rows above). The brand colours
-   are the marketplaces' own; the website is the dashboard's dark grey. */
-.bp-dv-mp-row[hidden] {
-    display: none;
-}
-
-/* One marketplace: its mark and name at the end of the title line. */
-.bp-dv-mp-one {
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--bp-text);
-    font-weight: 550;
-}
-
-.bp-dv-mp-one-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.bp-dv-mp-chip {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 1.375rem;
-    height: 1.375rem;
-    border-radius: 0.375rem;
-    background: var(--bp-mp, #616161);
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18);
-    color: #fff;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    line-height: 1;
-}
-
-/* The figures at the top, the ring at the bottom: a card shorter than the
-   best sellers beside it keeps both edges lined up with that card's rows. */
-.bp-dv-mp-body {
-    justify-content: space-between;
-    gap: 1.25rem;
-}
-
-/* Sales, Orders, Avg. order value: three columns parted by a thin line, or
-   one per line when the figures do not fit (the tiles helper). */
-.bp-dv-mp-figs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
-}
-
-.bp-dv-mp-fig {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
-    padding-inline: 1.25rem;
-    border-inline-start: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-mp-fig:first-child {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-}
-
-.bp-dv-mp-label {
-    color: var(--bp-text-secondary);
-    font-size: var(--brikpanel-label-size, 0.8125rem);
-    font-weight: var(--brikpanel-label-weight, 550);
-    white-space: nowrap;
-}
-
-.bp-dv-mp-value {
-    font-size: clamp(1.0625rem, 0.55rem + 0.7vw, 1.375rem);
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-}
-
-.bp-dv-mp-figs.is-tiles-list > .bp-dv-mp-fig {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 0.625rem;
-    padding: 0.5rem 0;
-    border-inline-start: 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-mp-figs.is-tiles-list > .bp-dv-mp-fig:first-child {
-    padding-top: 0;
-    border-top: 0;
-}
-
-.bp-dv-mp-figs.is-tiles-list .bp-dv-mp-label {
-    flex: 1 1 auto;
-}
-
-.bp-dv-mp-figs.is-tiles-list .bp-dv-mp-value {
-    font-size: 1.0625rem;
-}
-
-/* Marketplace sales day by day (V.columns), the Live card's hourly bars'
-   look; a column under the pointer or the keyboard turns dark. */
-.bp-dv-mp-cols {
-    touch-action: pan-y;
-}
-
-.bp-dv-mp-cols:focus {
-    outline: none;
-}
-
-.bp-dv-mp-cols:focus-visible {
-    outline: 2px solid var(--bp-text);
-    outline-offset: 3px;
-    border-radius: 0.25rem;
-}
-
-.bp-dv-cols {
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-col {
-    fill: #d6d6d6;
-    transform-box: fill-box;
-    transform-origin: center bottom;
-}
-
-.bp-dv-col.is-zero,
-.bp-dv-col.is-later { fill: #ebebeb; }
-.bp-dv-col.is-hl { fill: #303030; }
-.bp-dv-col-label { fill: #616161; font-size: 10.5px; font-family: inherit; }
-
-/* Where the sales came from: one ring (the website dark grey, each
-   marketplace its colour) beside a line per part, the Order rates card's
-   legend (its rules above take these lines too). Under 400px of card the
-   ring is smaller (is-compact), under 280px it sits above two columns of
-   lines (is-narrow). */
-.bp-dv-ring {
-    flex: none;
-    display: block;
-    overflow: visible;
-}
-
-.bp-dv-mp-mix-box.is-narrow .bp-dv-ring {
-    align-self: center;
-}
-
-.bp-dv-mp-mix-box.is-compact {
-    gap: 1rem;
-}
-
-.bp-dv-ring-bg {
-    stroke: var(--bp-dv-track);
-}
-
-/* A part without its own colour is the website: the dashboard's dark grey. */
-.bp-dv-ring-arc {
-    stroke: var(--bp-ring, #303030);
-    transition: opacity 0.15s var(--bp-dv-ease);
-}
-
-.bp-dv-mp-mixitem .bp-dv-sw {
-    background: var(--bp-ring, #303030);
-}
-
-/* Its own direction (dir="auto", a Latin name on an Arabic screen) but the
-   line's side: the name and the money under it start at the same edge. */
-.bp-dv-mp-mixname {
-    overflow: hidden;
-    color: var(--bp-text);
-    font-size: 0.8125rem;
-    font-weight: 550;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: -webkit-match-parent; /* Chrome, Safari */
-    text-align: match-parent;
-}
-
-/* ---- Low stock + lifetime value ---- */
-.bp-dv-stock .brikpanel-dash-inv-line {
-    margin: -0.375rem 0 0.625rem;
-}
-
-.bp-dv-stock-name,
-.bp-dv-stock-name:visited {
-    color: var(--bp-text);
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.bp-dv-stock-name:hover {
-    text-decoration: underline;
-}
-
-.bp-dv-stock-name small {
-    display: block;
-    color: var(--bp-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 400;
-    text-align: -webkit-match-parent; /* Chrome, Safari */
-    text-align: match-parent;
-}
-
-/* A long SKU wraps at its dashes (the <wbr> skuHtml() puts after each) when
-   the card is short of room, never inside a letter group. Not `nowrap`:
-   Chrome breaks at <wbr> even then, Firefox does not, and the Low stock
-   table turned into cards on a phone in Firefox only. */
-.bp-dv-stock-sku {
-    white-space: normal;
-}
-
-/* The Products page stock badge. */
-.bp-dv-stock-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 1rem;
-    background: #fff3e0;
-    color: #b04a00;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-ltv-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-}
-
-.bp-dv-ltv-top b {
-    font-size: 1.5rem;
-    font-weight: 650;
-    letter-spacing: -0.015em;
-}
-
-.bp-dv-ltv-top b .woocommerce-Price-amount {
-    font-size: inherit;
-    font-weight: inherit;
-}
-
-.bp-dv-ltv-top > span {
-    color: var(--bp-text-secondary);
-    font-size: 0.8125rem;
-}
-
-.bp-dv-kv-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.625rem 0;
-    border-top: 1px solid var(--bp-dv-line-2);
-    font-size: 0.8125rem;
-}
-
-.bp-dv-kv-row > span {
-    color: var(--bp-text-secondary);
-}
-
-.bp-dv-kv-row b {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.bp-dv-kv-row b .woocommerce-Price-amount {
-    font-size: inherit;
-    font-weight: inherit;
-}
-
-/* ---- Order locations: the two-letter badge where flags cannot be drawn ---- */
-.bp-dv-flag-code {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.625rem;
-    height: 1.125rem;
-    padding: 0 0.25rem;
-    border-radius: 0.25rem;
-    background: #f1f1f1;
-    box-shadow: inset 0 0 0 1px #e3e3e3;
-    color: #616161;
-    font-size: 0.6875rem;
-    font-weight: 650;
-    line-height: 1;
-    letter-spacing: 0.02em;
-}
-
-/* ---- Chart tooltips ----
-   One floating box for the charts (on <body>, outside the dashboard box) and
-   the same dark look for the bubbles of funnel steps, rate rows and live
-   visitors, which the shared help bubble places (front-end/shared/
-   brikpanel-tip.js; its arrow takes this background). */
-.bp-dv-tipbox {
-    --bp-tip-w: 300px;
-    padding: 0.5625rem 0.6875rem;
-    border: 1px solid #303030;
-    border-radius: 0.5rem;
-    background: #303030;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
-    color: rgba(255, 255, 255, 0.82);
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.45;
-    text-align: start;
-    white-space: normal;
-}
-
-.bp-dv-tip {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 100060;
-    max-width: 300px;
-    pointer-events: none;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-}
-
-.bp-dv-tip[hidden] {
-    display: none;
-}
-
-.bp-dv-tip-t {
-    display: block;
-    margin-bottom: 0.25rem;
-    color: #fff;
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-.bp-dv-tip-r {
-    display: flex;
-    justify-content: space-between;
-    gap: 1.125rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.bp-dv-tip-r b {
-    color: #fff;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.bp-dv-tip-p {
-    margin: 0;
-}
-
-.bp-dv-tip-n {
-    margin-top: 0.375rem;
-    padding-top: 0.375rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.bp-dv-tip-line {
-    display: block;
-    overflow-wrap: anywhere;
-}
-
-/* ---- Most viewed pages window (render_pages_window()) ---- */
-/* On <html>, with !important, like html.brikpanel-welcome-lock: the top bar
-   fixes <body>'s height, so a body lock jumps. */
-html.bp-dv-pages-lock {
-    overflow-y: hidden !important;
-}
-
-/* No display here: a closed <dialog> must keep the browser's display:none. */
-.bp-dv-pages {
-    box-sizing: border-box;
-    width: min(42rem, calc(100vw - 2rem));
-    max-width: none;
-    max-height: min(52rem, calc(100dvh - 4rem));
-    margin: auto;
-    padding: 0;
-    overflow: hidden;
-    color: var(--bp-text);
-    background: var(--bp-card);
-    border: 0;
-    border-radius: 0.75rem;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
-}
-
-.bp-dv-pages::backdrop {
-    background: rgba(48, 48, 48, 0.4);
-}
-
-.bp-dv-pages-box {
-    display: flex;
-    flex-direction: column;
-    max-height: min(52rem, calc(100dvh - 4rem));
-}
-
-.bp-dv-pages-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1.125rem 1.25rem 0.875rem;
-    border-bottom: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-pages-titles {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.bp-dv-pages-title {
-    margin: 0 0 0.125rem;
-    color: var(--bp-text);
-    font-size: var(--brikpanel-card-title-size, 1rem);
-    font-weight: 600;
-    line-height: 1.35;
-}
-
-.bp-dv-pages-sub {
-    margin: 0;
-    color: var(--bp-text-secondary);
-    font-size: 0.78125rem;
-}
-
-.bp-dv-pages-x {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    color: var(--bp-text);
-    background: #f1f1f1;
-    border: 0;
-    border-radius: 0.5rem;
-    cursor: pointer;
-}
-
-.bp-dv-pages-x:hover {
-    background: #e3e3e3;
-}
-
-.bp-dv-pages-x:focus-visible {
-    outline: 2px solid var(--bp-input-focus);
-    outline-offset: 2px;
-}
-
-.bp-dv-pages-tools {
-    padding: 0.75rem 1.25rem;
-    border-bottom: 1px solid var(--bp-dv-line-2);
-}
-
-.bp-dv-pages-q {
-    width: 100%;
-}
-
-.bp-dv-pages-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 0.375rem 1.25rem 1rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-/* Ranks run to three digits here. */
-.bp-dv-pages-list {
-    grid-template-columns: 2rem 34px minmax(0, 1fr) max-content;
-}
-
-.bp-dv-pages-note {
-    padding: 1.5rem 0;
-}
-
-.bp-dv-pages-foot {
-    display: flex;
-    justify-content: center;
-    padding-top: 0.75rem;
-}
-
-/* A phone: the whole screen. */
-@media (max-width: 782px) {
-    .bp-dv-pages {
-        width: 100vw;
-        height: 100dvh;
-        max-height: 100dvh;
-        border-radius: 0;
-    }
-
-    .bp-dv-pages-box {
-        height: 100%;
-        max-height: none;
-    }
-
-    .bp-dv-pages-head,
-    .bp-dv-pages-tools {
-        padding-inline: 1rem;
-    }
-
-    .bp-dv-pages-body {
-        padding-inline: 1rem;
-    }
-}
-
-/* ---- Motion: none at all when the system asks for it ---- */
-@media (prefers-reduced-motion: reduce) {
-    .bp-dv-live-pill.is-on i::after { animation: none; opacity: 0; }
-    .bp-dv-flow-cross,
-    .bp-dv-flow-lab,
-    .bp-dv-flow-vlab,
-    .bp-dv-flow-bead,
-    .bp-dv-sq,
-    .bp-dv-rates-item { transition: none; }
-}
-
-/* DB-IP's credit (3.3.51): its free country list asks for a link where its
-   countries are shown. Grey and small, at the end of the two cards that show
-   them, only while they do (the dashboard script); up to 3.3.50 one line
-   closed the whole dashboard. Under the Visitors globe it takes the colour
-   scale's place, that tab has none. */
-.brikpanel-loc-credit {
-    margin-inline-start: auto;
-    color: inherit;
-}
-
-/* The Live card: the last line, at its end edge. */
-.bp-dv-live-credit {
-    align-self: flex-end;
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: var(--bp-text-secondary, #616161);
-}
-
-.brikpanel-loc-credit:hover,
-.bp-dv-live-credit:hover {
-    color: var(--bp-text, #303030);
 }
