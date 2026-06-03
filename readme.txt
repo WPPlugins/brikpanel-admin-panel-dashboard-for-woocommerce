@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.9
+Stable tag: 3.1.10
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -386,7 +386,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 3.1.9 (2026-06-01) =
+= 3.1.10 (2026-06-01) =
 * Fix: **Variable products no longer stay "out of stock" once their variations are back in stock**. If a variable product had ever been switched to manage stock at the *parent* level with a quantity of 0 (so the parent was pinned to "out of stock"), turning the variations back on and raising their stock left the whole product reading out of stock, because WooCommerce trusts a parent that manages its own stock and never looks at the children. BrikPanel never manages stock at the parent level for variable products (each variation owns its own stock), so the editor now clears that leftover parent-level stock flag on every save and lets the stock status be derived from the variations: when any variation is in stock, the product is in stock. A one-time, self-healing migration runs in the background on upgrade and repairs already-saved products in the same situation (parent managing stock, marked out of stock, but with at least one in-stock variation), in safe batches so large catalogs are never slowed; products that are genuinely out of stock are left untouched. Applies to both simple and variable products
 
 = 3.1.7 (2026-06-01) =

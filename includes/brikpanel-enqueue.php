@@ -788,6 +788,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'confirm_bulk_delete_perm' => __('Are you sure you want to permanently delete %d products? This cannot be undone.', 'brikpanel'),
                 'confirm_bulk_delete_perm_2' => __('FINAL WARNING: This will permanently delete the selected products. Are you absolutely sure?', 'brikpanel'),
                 'click_to_toggle'     => __('Click to toggle status', 'brikpanel'),
+                'product_id'          => __('Product ID', 'brikpanel'),
                 'mark_featured'       => __('Mark as featured', 'brikpanel'),
                 'unmark_featured'     => __('Featured — click to remove', 'brikpanel'),
                 'showing'             => __('Showing %1$d of %2$d products', 'brikpanel'),
