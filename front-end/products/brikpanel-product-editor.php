@@ -1910,6 +1910,88 @@ class Brikpanel_Product_Editor {
     }
 
     /**
+     * Replace every <script>…</script> block with a unique HTML-comment
+     * placeholder before the markup is handed to DOMDocument, and restore them
+     * verbatim afterwards (see brikpanel_pe_restore_scripts()).
+     *
+     * libxml's HTML parser mishandles inline scripts inside a product-data
+     * panel: it reads <script type="text/html"> templates as raw text, gets
+     * confused by the `</…>` and moustache markup they contain, and silently
+     * eats the script *and every sibling that follows it* — including the
+     * executable `jQuery('#…').someWidget(config)` call that wires the panel
+     * up. The fields then render but every control is dead ("click but nothing
+     * happens"). Shielding the scripts lets DOMDocument parse only inert markup,
+     * so ids/visibility can be processed without destroying the JavaScript.
+     *
+     * @param string $html
+     * @param array  $store Receives [placeholder => original script HTML].
+     * @return string
+     */
+    private static function shield_scripts($html, &$store) {
+        $store = [];
+        $out = preg_replace_callback('#<script\b[^>]*>.*?</script\s*>#is', function ($m) use (&$store) {
+            $token = '<!--brikpanel-script-' . count($store) . '-->';
+            $store[$token] = $m[0];
+            return $token;
+        }, $html);
+        return $out === null ? $html : $out;
+    }
+
+    /** Restore scripts shielded by brikpanel_pe_shield_scripts(). */
+    private static function restore_scripts($html, $store) {
+        return empty($store) ? $html : strtr($html, $store);
+    }
+
+    /**
+     * Re-instantiate third-party product-data tab controllers that only
+     * register their `woocommerce_process_product_meta` save handler on a
+     * NON-ajax admin request.
+     *
+     * Pektsekye's "Product Options" / "Dependent Custom Options" family wires
+     * the option <fields> in the browser and persists them from an admin
+     * controller they boot only when `!DOING_AJAX` (their is_request() treats
+     * every ajax call as a front-end request). BrikPanel saves over
+     * admin-ajax, so that controller never loads and the options the merchant
+     * just edited are silently discarded. We detect the controller by this
+     * author's fixed file + class convention and instantiate it so its save
+     * hook is attached before we fire the meta hooks. Idempotent per request.
+     */
+    private static function boot_thirdparty_ajax_save_handlers() {
+        static $done = false;
+        if ($done) return;
+        $done = true;
+
+        // Collect active plugin entry files (single-site + network) so we can
+        // find this author's controller without hard-coding a plugin slug.
+        $plugin_files = [];
+        if (function_exists('wp_get_active_and_valid_plugins')) {
+            $plugin_files = array_merge($plugin_files, wp_get_active_and_valid_plugins());
+        }
+        if (is_multisite() && function_exists('wp_get_active_network_plugins')) {
+            $plugin_files = array_merge($plugin_files, wp_get_active_network_plugins());
+        }
+
+        $rel = 'Block/Adminhtml/Product/Edit/Tab/CustomOptions.php';
+        foreach (array_unique($plugin_files) as $plugin_file) {
+            $candidate = dirname($plugin_file) . '/' . $rel;
+            if (is_readable($candidate)) {
+                include_once $candidate;
+            }
+        }
+
+        // Instantiate any controller that exposes a save_options() handler.
+        // During an ajax save it was never booted, so a single fresh instance
+        // simply (re)attaches the hook — no risk of double-saving.
+        $suffix = '_Block_Adminhtml_Product_Edit_Tab_CustomOptions';
+        foreach (get_declared_classes() as $cls) {
+            if (substr($cls, -strlen($suffix)) === $suffix
+                && method_exists($cls, 'save_options')) {
+                try { new $cls(); } catch (\Throwable $e) { /* ignore */ }
+            }
+        }
+    }
+
+    /**
      * Enumerate available "Additional product data" sections without emitting
      * their HTML — used by the settings page to populate the multiselect.
      *
@@ -2001,6 +2083,10 @@ class Brikpanel_Product_Editor {
             if ($panels_html !== '') {
                 $core_targets = self::core_panel_targets();
                 $skip_ids = ['marketplace_suggestions'];
+                // Shield <script> blocks so libxml does not eat panels that
+                // follow a script-heavy panel while we enumerate ids.
+                $shield = [];
+                $panels_html = self::shield_scripts($panels_html, $shield);
                 $dom = new \DOMDocument();
                 $loaded = @$dom->loadHTML('<?xml encoding="UTF-8"><div id="bpe-wrap">' . $panels_html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
                 if ($loaded) {
@@ -2012,7 +2098,11 @@ class Brikpanel_Product_Editor {
                             $id = $node->getAttribute('id');
                             if ($id === '' || in_array($id, $core_targets, true) || in_array($id, $skip_ids, true)) continue;
                             $has_controls = false;
-                            foreach (['input', 'select', 'textarea'] as $tag) {
+                            // Keep this list in sync with capture_wc_product_data_fields():
+                            // include `button` so JS-driven builders that render only a
+                            // trigger button server-side (e.g. Pektsekye "Add Option")
+                            // are still offered in the settings selector.
+                            foreach (['input', 'select', 'textarea', 'button'] as $tag) {
                                 if ($node->getElementsByTagName($tag)->length > 0) { $has_controls = true; break; }
                             }
                             if (!$has_controls) continue;
@@ -2218,12 +2308,19 @@ class Brikpanel_Product_Editor {
             if ($panels_html !== '') {
                 $tabs_meta = apply_filters('woocommerce_product_data_tabs', []);
                 $target_to_label = [];
+                $target_to_key   = [];
                 if (is_array($tabs_meta)) {
                     foreach ($tabs_meta as $key => $tab) {
                         $target = isset($tab['target']) ? (string) $tab['target'] : (string) $key;
                         $target_to_label[$target] = isset($tab['label']) ? (string) $tab['label'] : ucfirst((string) $key);
+                        $target_to_key[$target]   = (string) $key;
                     }
                 }
+
+                // Shield <script> blocks (inline init + JS templates) so libxml
+                // does not corrupt or drop them; restored on the output below.
+                $script_store = [];
+                $panels_html  = self::shield_scripts($panels_html, $script_store);
 
                 $dom = new \DOMDocument();
                 $loaded = @$dom->loadHTML('<?xml encoding="UTF-8"><div id="bpe-wrap">' . $panels_html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
@@ -2248,16 +2345,52 @@ class Brikpanel_Product_Editor {
                             }
                             if (!$has_controls) continue;
 
-                            $inner = '';
-                            foreach ($node->childNodes as $child) {
-                                $inner .= $dom->saveHTML($child);
+                            // Preserve the panel wrapper itself (its id, classes and
+                            // data-* attributes) rather than unwrapping it. Many custom
+                            // option plugins mount their builder / bind their click
+                            // handlers / init sortables onto the panel root by id
+                            // (`#<panel_id>`) or by the `.woocommerce_options_panel`
+                            // class. Dropping that wrapper let the fields render but
+                            // left every control inert ("click but nothing happens").
+                            //
+                            // WooCommerce hides inactive panels with an inline
+                            // `display:none`; strip it (and tag the node) so the panel
+                            // is visible inside our card.
+                            $style = $node->getAttribute('style');
+                            if ($style !== '') {
+                                $style = trim(preg_replace('/display\s*:\s*none\s*;?/i', '', $style));
+                                if ($style === '') {
+                                    $node->removeAttribute('style');
+                                } else {
+                                    $node->setAttribute('style', $style);
+                                }
                             }
-                            if (trim($inner) === '') continue;
+                            $node->setAttribute('class', trim($node->getAttribute('class') . ' brikpanel-pe-wc-panel'));
+
+                            $panel_html = self::restore_scripts(trim($dom->saveHTML($node)), $script_store);
+                            if ($panel_html === '') continue;
 
                             $label = $target_to_label[$id] ?? ucfirst(str_replace('_', ' ', $id));
+
+                            // Some plugins lazy-render a panel's saved content only
+                            // when their WooCommerce tab link is clicked (e.g.
+                            // Pektsekye binds `.{key}_tab` click -> loadOptions).
+                            // BrikPanel has no WC tab nav, so those plugins would
+                            // show an empty builder even when options exist. Emit a
+                            // hidden, WC-shaped tab-nav node carrying the same
+                            // classes the plugin listens on; the editor JS clicks it
+                            // on load to trigger the lazy render. (Our panel stays
+                            // visible via .brikpanel-pe-wc-panel regardless.)
+                            $panel_tab_key = $target_to_key[$id] ?? $id;
+                            $tab_nav = '<ul class="product_data_tabs brikpanel-pe-wc-tabsim" aria-hidden="true">'
+                                . '<li class="' . esc_attr($panel_tab_key) . '_options ' . esc_attr($panel_tab_key) . '_tab">'
+                                . '<a href="#' . esc_attr($id) . '" tabindex="-1"><span>' . esc_html($label) . '</span></a>'
+                                . '</li></ul>';
+
                             $output .= '<div class="brikpanel-pe-wc-tab-group" data-tab="' . esc_attr($label) . '">'
                                 . '<h4 class="brikpanel-pe-wc-tab-title">' . esc_html($label) . '</h4>'
-                                . $inner
+                                . $tab_nav
+                                . $panel_html
                                 . '</div>';
                         }
                     }
@@ -3391,6 +3524,9 @@ class Brikpanel_Product_Editor {
             'data'   => remove_action('woocommerce_process_product_meta', $_wc_data_save, 10),
             'images' => remove_action('woocommerce_process_product_meta', $_wc_img_save, 20),
         ];
+        // Attach save handlers that third-party tab plugins only register on
+        // non-ajax admin requests (e.g. Pektsekye Product Options).
+        self::boot_thirdparty_ajax_save_handlers();
         do_action('woocommerce_process_product_meta', $saved_id, $post_obj);
         if ($_removed['data'])   add_action('woocommerce_process_product_meta', $_wc_data_save, 10, 2);
         if ($_removed['images']) add_action('woocommerce_process_product_meta', $_wc_img_save, 20, 2);

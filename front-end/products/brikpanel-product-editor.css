@@ -404,7 +404,9 @@
 .brikpanel-pe-wc-tab-title{font-size:.8125rem!important;font-weight:600!important;color:var(--pe-text-secondary)!important;margin:0 0 .75rem!important;text-transform:uppercase;letter-spacing:.03em}
 /* Force-show third-party panel wrappers — WC hides them by default because
    they are normally behind a tab. Inside BrikPanel they must always be visible. */
-.brikpanel-pe-wc-fields-content .panel{display:block!important;padding:0!important}
+.brikpanel-pe-wc-fields-content .panel,.brikpanel-pe-wc-fields-content .woocommerce_options_panel,.brikpanel-pe-wc-fields-content .brikpanel-pe-wc-panel{display:block!important;padding:0!important}
+/* Hidden WC-shaped tab-nav used only to fire lazy-load handlers (see capture_wc_product_data_fields). */
+.brikpanel-pe-wc-tabsim{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(1px,1px,1px,1px);margin:0!important;padding:0!important;border:0!important}
 
 /* ============================================================
    Third-party metabox chrome reset

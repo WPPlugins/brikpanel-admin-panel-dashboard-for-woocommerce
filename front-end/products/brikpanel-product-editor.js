@@ -33,7 +33,26 @@
         initManageStock();
         initBackorderNotify();
         initLinkedProducts();
+        initThirdPartyTabLazyLoad();
         loadExistingData();
+    }
+
+    /* Some 3rd-party WooCommerce product-data tabs only render their saved
+       content when their tab link is clicked (they bind the lazy loader to a
+       `.{key}_tab` click). BrikPanel shows the panel directly with no WC tab
+       nav, so those plugins would display an empty builder. We emit a hidden,
+       WC-shaped tab-nav node per panel (.brikpanel-pe-wc-tabsim) carrying the
+       classes the plugin listens on; firing a click here triggers the lazy
+       render. The panel itself stays visible via CSS regardless. */
+    function initThirdPartyTabLazyLoad() {
+        var $sims = $('.brikpanel-pe-wc-tabsim');
+        if (!$sims.length) return;
+        $sims.each(function () {
+            // Trigger handlers bound to the <li> (WC's `.{key}_tab`) and the
+            // <ul>. We avoid triggering the <a> so jQuery does not follow its
+            // href and scroll the page to the anchor.
+            $(this).find('li').addBack().trigger('click');
+        });
     }
 
     /* Linked products (upsells & cross-sells) — opt-in card. Lightweight
