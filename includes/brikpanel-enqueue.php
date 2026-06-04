@@ -509,6 +509,99 @@ function brikpanel_enqueue_global_assets() {
 }
 add_action('admin_enqueue_scripts', 'brikpanel_enqueue_global_assets');
 
+/**
+ * Detect whether an admin_enqueue_scripts callback would raise an uncatchable
+ * "Cannot redeclare" fatal on a second invocation because its body declares a
+ * named (non-anonymous) function in the global/function scope.
+ *
+ * Some plugins declare a global helper *inside* their enqueue method, e.g.
+ * WooCommerce Bookings-adjacent product designers ship
+ * `function getRandomDate() {...}` inside `admin_scripts()`. That is legal on
+ * the first call but fatals on the second. BrikPanel's product editor re-fires
+ * admin_enqueue_scripts (so screen-gated SEO/metabox plugins enqueue with the
+ * post.php hook suffix), which would trip that fatal and white-screen the whole
+ * editor. We read the callback's source body and detach such callbacks before
+ * the re-fire; their assets were already registered by the natural fire, so
+ * skipping the second run is safe.
+ *
+ * Handles every callback shape WordPress stores: Closure, [object, method],
+ * [class, method], "Class::method", and plain "function_name". The callback's
+ * own signature line is excluded from the scan so a normal method/function name
+ * never counts as a nested declaration; only genuinely nested named functions
+ * (the redeclare hazard) match. Anonymous functions and arrow functions carry
+ * no name and are always treated as safe.
+ *
+ * @param mixed $function Hook callback as stored in $wp_filter.
+ * @return bool True when re-firing the callback risks a redeclare fatal.
+ */
+function brikpanel_aes_callback_redeclares_function($function) {
+    static $cache = [];
+
+    try {
+        $ref = null;
+
+        if ($function instanceof Closure) {
+            $ref = new ReflectionFunction($function);
+        } elseif (is_string($function)) {
+            if (strpos($function, '::') !== false) {
+                list($cls, $method) = explode('::', $function, 2);
+                if (class_exists($cls) && method_exists($cls, $method)) {
+                    $ref = new ReflectionMethod($cls, $method);
+                }
+            } elseif (function_exists($function)) {
+                $ref = new ReflectionFunction($function);
+            }
+        } elseif (is_array($function) && count($function) === 2) {
+            list($obj, $method) = array_values($function);
+            $cls = is_object($obj) ? get_class($obj) : (string) $obj;
+            if ($cls !== '' && is_string($method) && method_exists($cls, $method)) {
+                $ref = new ReflectionMethod($cls, $method);
+            }
+        } elseif (is_object($function) && method_exists($function, '__invoke')) {
+            $ref = new ReflectionMethod($function, '__invoke');
+        }
+
+        if (!$ref) {
+            return false;
+        }
+
+        $file  = $ref->getFileName();
+        $start = $ref->getStartLine();
+        $end   = $ref->getEndLine();
+        // Internal (PHP-defined) callbacks have no file/lines: never a hazard.
+        if (!$file || !$start || !$end || $end <= $start) {
+            return false;
+        }
+
+        $key = $file . ':' . $start . '-' . $end;
+        if (isset($cache[$key])) {
+            return $cache[$key];
+        }
+
+        $lines = @file($file, FILE_IGNORE_NEW_LINES);
+        if (!is_array($lines)) {
+            return $cache[$key] = false;
+        }
+
+        // Skip the first line (the callback's own signature) so its own name is
+        // never matched — only the body lines are scanned for nested function
+        // declarations.
+        $body = implode("\n", array_slice($lines, $start, $end - $start));
+
+        // A named function declaration -> redeclare risk on a second call.
+        // Anonymous `function (`/`function(` and arrow `fn(` carry no name.
+        $has = (bool) preg_match(
+            '/\bfunction\s+[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*\s*\(/',
+            $body
+        );
+
+        return $cache[$key] = $has;
+    } catch (\Throwable $e) {
+        // Reflection or file read failed — assume safe, leave callback in place.
+        return false;
+    }
+}
+
 // =============================================================================
 // WOOCOMMERCE PAGE SPECIFIC ASSETS (PREMIUM)
 // =============================================================================
@@ -956,12 +1049,20 @@ function brikpanel_enqueue_woo_assets($hook) {
             // Re-fire admin_enqueue_scripts with the post.php hook suffix so
             // listeners that guard on hook/screen will now register their
             // assets. wp_enqueue_script dedupes, so double-fires are safe
-            // for plugins that use core's enqueue API. A handful of plugins
-            // (e.g. Google Listings & Ads) ship their own asset registry
-            // that throws InvalidAsset on duplicate handles — temporarily
-            // detach those callbacks before re-firing so they don't fatal
-            // the page. Their assets were already registered by the natural
-            // admin_enqueue_scripts fire, so skipping the re-fire is safe.
+            // for plugins that use core's enqueue API. Two classes of plugin
+            // do NOT tolerate a second invocation and must be temporarily
+            // detached before re-firing (their assets are already registered
+            // by the natural admin_enqueue_scripts fire, so skipping is safe):
+            //
+            //   (a) Plugins shipping their own asset registry that throws
+            //       InvalidAsset on duplicate handles (e.g. Google Listings &
+            //       Ads) — matched by namespace on Closure callbacks.
+            //   (b) Plugins that declare a named function *inside* their
+            //       enqueue callback (e.g. some WooCommerce product-designer
+            //       add-ons). A second call raises an uncatchable "Cannot
+            //       redeclare" fatal that try/catch cannot stop, white-screening
+            //       the editor — matched by scanning the callback body, for any
+            //       callback shape (Closure, [object, method], string).
             global $wp_filter;
             $brikpanel_detached_aes = [];
             $brikpanel_unsafe_namespaces = [
@@ -974,25 +1075,41 @@ function brikpanel_enqueue_woo_assets($hook) {
                         continue;
                     }
                     foreach ($aes_callbacks as $aes_key => $aes_cb) {
-                        if (empty($aes_cb['function']) || !($aes_cb['function'] instanceof Closure)) {
+                        if (empty($aes_cb['function'])) {
                             continue;
                         }
-                        try {
-                            $aes_ref = new ReflectionFunction($aes_cb['function']);
-                            $aes_scope = $aes_ref->getClosureScopeClass();
-                            if (!$aes_scope) {
-                                continue;
-                            }
-                            $aes_class = $aes_scope->getName();
-                            foreach ($brikpanel_unsafe_namespaces as $aes_ns) {
-                                if (strpos($aes_class, $aes_ns) !== false) {
-                                    $brikpanel_detached_aes[] = [$aes_priority, $aes_key, $aes_cb];
-                                    unset($aes_hook->callbacks[$aes_priority][$aes_key]);
-                                    break;
+                        $aes_fn     = $aes_cb['function'];
+                        $aes_detach = false;
+
+                        // (a) Closure in an asset-registry namespace that
+                        //     rejects duplicate handles.
+                        if ($aes_fn instanceof Closure) {
+                            try {
+                                $aes_ref   = new ReflectionFunction($aes_fn);
+                                $aes_scope = $aes_ref->getClosureScopeClass();
+                                if ($aes_scope) {
+                                    $aes_class = $aes_scope->getName();
+                                    foreach ($brikpanel_unsafe_namespaces as $aes_ns) {
+                                        if (strpos($aes_class, $aes_ns) !== false) {
+                                            $aes_detach = true;
+                                            break;
+                                        }
+                                    }
                                 }
+                            } catch (\Throwable $aes_e) {
+                                // Reflection failed — leave callback in place.
                             }
-                        } catch (\Throwable $aes_e) {
-                            // Reflection failed — leave callback in place.
+                        }
+
+                        // (b) Any callback whose body declares a named function
+                        //     would fatal on the re-fire.
+                        if (!$aes_detach && brikpanel_aes_callback_redeclares_function($aes_fn)) {
+                            $aes_detach = true;
+                        }
+
+                        if ($aes_detach) {
+                            $brikpanel_detached_aes[] = [$aes_priority, $aes_key, $aes_cb];
+                            unset($aes_hook->callbacks[$aes_priority][$aes_key]);
                         }
                     }
                     if (isset($aes_hook->callbacks[$aes_priority]) && empty($aes_hook->callbacks[$aes_priority])) {
