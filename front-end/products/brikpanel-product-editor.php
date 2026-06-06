@@ -214,6 +214,50 @@ class Brikpanel_Product_Editor {
     // RENDER EDITOR PAGE
     // =========================================================================
 
+    /**
+     * Resolve the "Back to products" target.
+     *
+     * When the user opened this editor from a filtered/searched products list,
+     * that list URL is passed along as `bpl_return`. To avoid any open-redirect
+     * surface the raw value is never trusted: only the whitelisted bpl_ filter
+     * params are extracted and re-attached to a fixed, locally-rebuilt list URL.
+     * With no return value (or no recognizable filters) it falls back to the
+     * plain product list.
+     */
+    private function get_back_url() {
+        $default = admin_url('edit.php?post_type=product');
+
+        if (empty($_GET['bpl_return'])) {
+            return $default;
+        }
+
+        $parts = wp_parse_url(wp_unslash($_GET['bpl_return']));
+        if (empty($parts['query'])) {
+            return $default;
+        }
+
+        parse_str($parts['query'], $q);
+
+        $clean = [];
+        if (isset($q['bpl_s']))        { $clean['bpl_s']        = sanitize_text_field($q['bpl_s']); }
+        if (isset($q['bpl_status']))   { $clean['bpl_status']   = sanitize_key($q['bpl_status']); }
+        if (isset($q['bpl_cat']))      { $clean['bpl_cat']      = absint($q['bpl_cat']); }
+        if (isset($q['bpl_stock']))    { $clean['bpl_stock']    = sanitize_key($q['bpl_stock']); }
+        if (isset($q['bpl_type']))     { $clean['bpl_type']     = sanitize_key($q['bpl_type']); }
+        if (isset($q['bpl_featured'])) { $clean['bpl_featured'] = sanitize_key($q['bpl_featured']); }
+        if (isset($q['bpl_sort']))     { $clean['bpl_sort']     = sanitize_key($q['bpl_sort']); }
+        if (isset($q['bpl_paged']))    { $clean['bpl_paged']    = absint($q['bpl_paged']); }
+
+        if (empty($clean)) {
+            return $default;
+        }
+
+        // Always rebuild onto the canonical list page; edit.php?post_type=product
+        // would strip these params via redirect_default_list().
+        $clean['page'] = 'brikpanel-products';
+        return add_query_arg($clean, admin_url('admin.php'));
+    }
+
     public function render_page() {
         $product_id = isset($_GET['product_id']) ? intval($_GET['product_id']) : 0;
         $product    = $product_id ? wc_get_product($product_id) : null;
@@ -229,6 +273,7 @@ class Brikpanel_Product_Editor {
         $weight_unit = get_option('woocommerce_weight_unit', 'kg');
         $visible     = $this->get_visible_sections();
         $dim_unit    = get_option('woocommerce_dimension_unit', 'cm');
+        $back_url    = $this->get_back_url();
 
         // Rich-text toolbar — built once and reused by the Short description
         // and Product description editors (JS scopes commands to the closest
@@ -482,7 +527,7 @@ class Brikpanel_Product_Editor {
             <!-- Header -->
             <div class="brikpanel-pe-header">
                 <div class="brikpanel-pe-header-left">
-                    <a href="<?php echo esc_url(admin_url('edit.php?post_type=product')); ?>" class="brikpanel-pe-back">
+                    <a href="<?php echo esc_url($back_url); ?>" class="brikpanel-pe-back">
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M12.5 15L7.5 10L12.5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         <?php esc_html_e('Products', 'brikpanel'); ?>
                     </a>
@@ -797,7 +842,7 @@ class Brikpanel_Product_Editor {
                                                 <th><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                                 <th><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                                 <?php if ($cogs_enabled) : ?><th><?php esc_html_e('COGS', 'brikpanel'); ?></th><?php endif; ?>
-                                                <?php if ($bp_vendor_field_on) : ?><th class="bpe-var-vendor-th"><?php esc_html_e('Vendor', 'brikpanel'); ?></th><?php endif; ?>
+                                                <?php if ($bp_vendor_field_on) : ?><th class="bpe-var-vendor-th"><?php esc_html_e('Supplier', 'brikpanel'); ?></th><?php endif; ?>
                                                 <th><?php esc_html_e('SKU', 'brikpanel'); ?></th>
                                                 <?php if (in_array('gtin', $visible, true)) : ?><th><?php esc_html_e('GTIN', 'brikpanel'); ?></th><?php endif; ?>
                                                 <?php if (in_array('tax', $visible, true)) : ?><th><?php esc_html_e('Tax class', 'brikpanel'); ?></th><?php endif; ?>
@@ -873,7 +918,7 @@ class Brikpanel_Product_Editor {
                         <?php if ($bp_vendor_field_on) : ?>
                         <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
                             <label for="bpe-vendor">
-                                <?php esc_html_e('Vendor', 'brikpanel'); ?>
+                                <?php esc_html_e('Supplier', 'brikpanel'); ?>
                             </label>
                             <select id="bpe-vendor" class="brikpanel-pe-select brikpanel-pe-vendor-select" name="bp_vendor_id" data-vendor-current="<?php echo esc_attr((string) $bp_current_vendor); ?>">
                                 <option value="0"><?php esc_html_e('— None —', 'brikpanel'); ?></option>
@@ -889,7 +934,7 @@ class Brikpanel_Product_Editor {
                         <div class="brikpanel-pe-field"><!-- spacer to keep alignment with COGS column --></div>
                         <div class="brikpanel-pe-field brikpanel-pe-field-vendor">
                             <label for="bpe-vendor-sku">
-                                <?php esc_html_e('Vendor SKU', 'brikpanel'); ?>
+                                <?php esc_html_e('Supplier SKU', 'brikpanel'); ?>
                                 <span class="brikpanel-pe-tooltip" data-tip="<?php esc_attr_e('The supplier\'s product code. Optional — used by stock orders to match this product on incoming POs.', 'brikpanel'); ?>">?</span>
                             </label>
                             <input type="text" id="bpe-vendor-sku" name="bp_vendor_sku" value="<?php echo esc_attr($bp_current_v_sku); ?>" placeholder="<?php esc_attr_e('Optional', 'brikpanel'); ?>">

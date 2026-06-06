@@ -137,11 +137,11 @@ class Brikpanel_Vendor_Product_Editor {
 		foreach ( $columns as $key => $label ) {
 			$out[ $key ] = $label;
 			if ( $key === 'sku' ) {
-				$out['brikpanel_vendor'] = __( 'Vendor', 'brikpanel' );
+				$out['brikpanel_vendor'] = __( 'Supplier', 'brikpanel' );
 			}
 		}
 		if ( ! isset( $out['brikpanel_vendor'] ) ) {
-			$out['brikpanel_vendor'] = __( 'Vendor', 'brikpanel' );
+			$out['brikpanel_vendor'] = __( 'Supplier', 'brikpanel' );
 		}
 		return $out;
 	}

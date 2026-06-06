@@ -220,7 +220,7 @@ class Brikpanel_Sheets_Reports_Sync {
 			__( 'COGS %',          'brikpanel' ),
 			__( 'Ad spend',        'brikpanel' ),
 			__( 'Tax',             'brikpanel' ),
-			__( 'Vendor / stock',  'brikpanel' ),
+			__( 'Supplier / stock',  'brikpanel' ),
 			__( 'Other expenses',  'brikpanel' ),
 			__( 'Total expenses',  'brikpanel' ),
 			__( 'Expenses %',      'brikpanel' ),

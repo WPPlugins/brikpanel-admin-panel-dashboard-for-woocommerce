@@ -140,10 +140,10 @@ class Brikpanel_Stock_Orders {
 			<div class="brikpanel-so-header">
 				<div class="brikpanel-so-header-left">
 					<h1><?php esc_html_e( 'Stock Orders', 'brikpanel' ); ?></h1>
-					<p class="brikpanel-so-subtitle"><?php esc_html_e( 'Track purchase orders sent to vendors. Mark them received to update stock, costs, and expenses automatically.', 'brikpanel' ); ?></p>
+					<p class="brikpanel-so-subtitle"><?php esc_html_e( 'Track purchase orders sent to suppliers. Mark them received to update stock, costs, and expenses automatically.', 'brikpanel' ); ?></p>
 				</div>
 				<div class="brikpanel-so-header-right">
-					<a class="brikpanel-so-btn brikpanel-so-btn-secondary" href="<?php echo esc_url( $ven_url ); ?>"><?php esc_html_e( 'Vendors', 'brikpanel' ); ?></a>
+					<a class="brikpanel-so-btn brikpanel-so-btn-secondary" href="<?php echo esc_url( $ven_url ); ?>"><?php esc_html_e( 'Suppliers', 'brikpanel' ); ?></a>
 					<a class="brikpanel-so-btn brikpanel-so-btn-primary" href="<?php echo esc_url( $new_url ); ?>">+ <?php esc_html_e( 'New stock order', 'brikpanel' ); ?></a>
 				</div>
 			</div>
@@ -169,7 +169,7 @@ class Brikpanel_Stock_Orders {
 				<div class="brikpanel-so-filter-row">
 					<div class="brikpanel-so-field brikpanel-so-field-grow">
 						<label for="brikpanel-so-search"><?php esc_html_e( 'Search', 'brikpanel' ); ?></label>
-						<input type="search" id="brikpanel-so-search" placeholder="<?php esc_attr_e( 'Reference or vendor…', 'brikpanel' ); ?>" autocomplete="off" />
+						<input type="search" id="brikpanel-so-search" placeholder="<?php esc_attr_e( 'Reference or supplier…', 'brikpanel' ); ?>" autocomplete="off" />
 					</div>
 					<div class="brikpanel-so-field">
 						<label for="brikpanel-so-status-filter"><?php esc_html_e( 'Status', 'brikpanel' ); ?></label>
@@ -200,7 +200,7 @@ class Brikpanel_Stock_Orders {
 						<thead>
 							<tr>
 								<th><?php esc_html_e( 'Reference', 'brikpanel' ); ?></th>
-								<th><?php esc_html_e( 'Vendor', 'brikpanel' ); ?></th>
+								<th><?php esc_html_e( 'Supplier', 'brikpanel' ); ?></th>
 								<th><?php esc_html_e( 'Status', 'brikpanel' ); ?></th>
 								<th><?php esc_html_e( 'Ordered', 'brikpanel' ); ?></th>
 								<th><?php esc_html_e( 'Expected', 'brikpanel' ); ?></th>
@@ -327,9 +327,9 @@ class Brikpanel_Stock_Orders {
 					<div class="brikpanel-so-card__body">
 						<div class="brikpanel-so-grid">
 							<div class="brikpanel-so-field">
-								<label for="brikpanel-so-vendor"><?php esc_html_e( 'Vendor', 'brikpanel' ); ?> <span class="brikpanel-so-req">*</span></label>
+								<label for="brikpanel-so-vendor"><?php esc_html_e( 'Supplier', 'brikpanel' ); ?> <span class="brikpanel-so-req">*</span></label>
 								<select id="brikpanel-so-vendor" required>
-									<option value="0"><?php esc_html_e( '— Select vendor —', 'brikpanel' ); ?></option>
+									<option value="0"><?php esc_html_e( '— Select supplier —', 'brikpanel' ); ?></option>
 									<?php
 									$current_vendor_id = $po ? (int) $po->vendor_id : (int) $preselect_vendor_id;
 									foreach ( $vendors as $vid => $vname ) :
@@ -434,14 +434,14 @@ class Brikpanel_Stock_Orders {
 			locked:         <?php echo wp_json_encode( (bool) $is_locked ); ?>,
 			i18n: {
 				saved:           <?php echo wp_json_encode( __( 'Saved.', 'brikpanel' ) ); ?>,
-				vendor_required: <?php echo wp_json_encode( __( 'Pick a vendor before saving.', 'brikpanel' ) ); ?>,
+				vendor_required: <?php echo wp_json_encode( __( 'Pick a supplier before saving.', 'brikpanel' ) ); ?>,
 				items_required:  <?php echo wp_json_encode( __( 'Add at least one product before marking ordered.', 'brikpanel' ) ); ?>,
 				confirm_receive: <?php echo wp_json_encode( __( 'Mark this PO as received? Stock, costs and expenses will be updated based on your settings.', 'brikpanel' ) ); ?>,
 				confirm_cancel:  <?php echo wp_json_encode( __( 'Cancel this PO? It will be locked and excluded from reports.', 'brikpanel' ) ); ?>,
 				error:           <?php echo wp_json_encode( __( 'Something went wrong.', 'brikpanel' ) ); ?>,
 				no_results:      <?php echo wp_json_encode( __( 'No products found.', 'brikpanel' ) ); ?>,
 				remove:          <?php echo wp_json_encode( __( 'Remove', 'brikpanel' ) ); ?>,
-				prefilled:       <?php echo wp_json_encode( __( 'Defaults applied from vendor profile.', 'brikpanel' ) ); ?>,
+				prefilled:       <?php echo wp_json_encode( __( 'Defaults applied from supplier profile.', 'brikpanel' ) ); ?>,
 				empty_items:     <?php echo wp_json_encode( __( 'No items yet — search above to add a product.', 'brikpanel' ) ); ?>,
 				variation_label: <?php echo wp_json_encode( _x( 'Variation #', 'prefix before a variation id, e.g. "Variation #12"', 'brikpanel' ) ); ?>,
 			}

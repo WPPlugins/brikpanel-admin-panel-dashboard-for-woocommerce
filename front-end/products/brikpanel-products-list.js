@@ -78,6 +78,96 @@
     }
 
     // =========================================================================
+    // FILTER STATE <-> URL
+    // =========================================================================
+    // Persist the active search/filter/sort/page in the page URL so the view
+    // survives a reload and, crucially, can be returned to from the product
+    // editor's "Back to products" link. Each product link carries the current
+    // list URL as `bpl_return`; the editor rebuilds its back button from it.
+    // Values are re-sanitized server side in ajax_list(), so here they are just
+    // plain strings — and they only ever reach the DOM through jQuery .val()
+    // (not innerHTML), so there is no injection surface.
+    var URL_PARAM_MAP = {
+        search:       'bpl_s',
+        status:       'bpl_status',
+        category:     'bpl_cat',
+        stock_filter: 'bpl_stock',
+        product_type: 'bpl_type',
+        featured:     'bpl_featured',
+        sort:         'bpl_sort'
+    };
+    var URL_DEFAULTS = {
+        search: '', status: 'any', category: '', stock_filter: '',
+        product_type: '', featured: '', sort: 'date-desc'
+    };
+
+    function hasActiveFilters() {
+        var keyed = Object.keys(URL_PARAM_MAP).some(function (key) {
+            return state[key] !== URL_DEFAULTS[key] && state[key] !== '';
+        });
+        return keyed || state.page > 1;
+    }
+
+    // Read filter params from the current URL into state and reflect them in
+    // the filter controls. Runs once on boot, before the first fetch.
+    function readStateFromUrl() {
+        var params;
+        try { params = new URLSearchParams(window.location.search); }
+        catch (e) { return; }
+
+        Object.keys(URL_PARAM_MAP).forEach(function (key) {
+            var val = params.get(URL_PARAM_MAP[key]);
+            if (val !== null) { state[key] = val; }
+        });
+
+        var paged = parseInt(params.get('bpl_paged'), 10);
+        if (paged > 0) { state.page = paged; }
+
+        $('#bpl-search').val(state.search);
+        $('#bpl-cat-filter').val(state.category);
+        $('#bpl-stock-filter').val(state.stock_filter);
+        $('#bpl-type-filter').val(state.product_type);
+        $('#bpl-featured-filter').val(state.featured);
+        $('#bpl-sort').val(state.sort);
+
+        $('.brikpanel-pl-tab').removeClass('active');
+        var $tab = $('.brikpanel-pl-tab[data-status="' + state.status + '"]');
+        ($tab.length ? $tab : $('.brikpanel-pl-tab[data-status="any"]')).addClass('active');
+    }
+
+    // Mirror the active (non-default) filters into the URL via replaceState so
+    // a reload or the editor's back link reproduces this exact view. Non-bpl
+    // params (e.g. page=brikpanel-products) are preserved untouched.
+    function syncStateToUrl() {
+        var params;
+        try { params = new URLSearchParams(window.location.search); }
+        catch (e) { return; }
+
+        Object.keys(URL_PARAM_MAP).forEach(function (key) {
+            var param = URL_PARAM_MAP[key];
+            if (state[key] !== URL_DEFAULTS[key] && state[key] !== '' && state[key] != null) {
+                params.set(param, state[key]);
+            } else {
+                params.delete(param);
+            }
+        });
+
+        if (state.page > 1) { params.set('bpl_paged', state.page); }
+        else { params.delete('bpl_paged'); }
+
+        var qs = params.toString();
+        var newUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+        try { window.history.replaceState(null, '', newUrl); } catch (e) {}
+    }
+
+    // The list URL to hand the editor as a return target — only when a filter
+    // is actually active, so unfiltered views keep clean editor URLs and fall
+    // back to the plain product list.
+    function currentReturnUrl() {
+        return hasActiveFilters() ? window.location.href : '';
+    }
+
+    // =========================================================================
     // INIT
     // =========================================================================
 
@@ -666,6 +756,10 @@
             currentFetchXhr = null;
         }
 
+        // Keep the URL in step with what we are about to render, so a reload
+        // or the editor back link reproduces this exact view.
+        syncStateToUrl();
+
         state.loading = true;
         showProgress();
 
@@ -1097,11 +1191,18 @@
                 '</span>' +
             '</td>';
 
-        return '<tr class="brikpanel-pl-row" data-id="' + p.id + '" data-edit-url="' + escAttr(p.edit_url) + '">' +
+        // Carry the active filtered list URL into the editor so its "Back to
+        // products" link returns to this exact view instead of the full list.
+        var ret = currentReturnUrl();
+        var editHref = ret
+            ? p.edit_url + (p.edit_url.indexOf('?') > -1 ? '&' : '?') + 'bpl_return=' + encodeURIComponent(ret)
+            : p.edit_url;
+
+        return '<tr class="brikpanel-pl-row" data-id="' + p.id + '" data-edit-url="' + escAttr(editHref) + '">' +
             handleCell +
             '<td class="brikpanel-pl-cell-check"><input type="checkbox" class="brikpanel-pl-row-check brikpanel-pl-checkbox" value="' + p.id + '"' + checked + '></td>' +
             '<td class="brikpanel-pl-cell-image brikpanel-pl-col brikpanel-pl-col-image"><img src="' + escAttr(p.image) + '" alt="" class="brikpanel-pl-thumb" loading="lazy"></td>' +
-            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><span class="brikpanel-pl-name-id" title="' + escAttr(PL.i18n.product_id || '') + '">#' + p.id + '</span>' + featuredStarHtml + '<a href="' + escAttr(p.edit_url) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
+            '<td class="brikpanel-pl-cell-name brikpanel-pl-col brikpanel-pl-col-name"><span class="brikpanel-pl-name-id" title="' + escAttr(PL.i18n.product_id || '') + '">#' + p.id + '</span>' + featuredStarHtml + '<a href="' + escAttr(editHref) + '" class="brikpanel-pl-product-name-link"' + (PL.open_in_new_tab ? ' target="_blank" rel="noopener"' : '') + '><span class="brikpanel-pl-product-name-text">' + escHtml(p.name) + '</span></a>' + typeLabel + aseActionsHtml + '</td>' +
             '<td class="brikpanel-pl-cell-sku brikpanel-pl-col brikpanel-pl-col-sku"><span class="brikpanel-pl-editable brikpanel-pl-sku-cell" data-field="sku" data-value="' + escAttr(p.sku || '') + '">' + (p.sku ? escHtml(p.sku) : '<span class="brikpanel-pl-text-muted">—</span>') + '</span></td>' +
             '<td class="brikpanel-pl-cell-guid brikpanel-pl-col brikpanel-pl-col-global_unique_id">' + gidInner + '</td>' +
             '<td class="brikpanel-pl-cell-price brikpanel-pl-col brikpanel-pl-col-price">' + priceEditable + '</td>' +
@@ -3104,6 +3205,7 @@
     function init() {
         bindEvents();
         initBulkModal();
+        readStateFromUrl();
         fetchProducts();
     }
 

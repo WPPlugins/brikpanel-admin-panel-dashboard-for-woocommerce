@@ -5475,7 +5475,7 @@ msgstr "Reklamlar"
 
 #: front-end/dashboard/brikpanel-dashboard.php:1129
 #: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:223
-msgid "Vendor / stock"
+msgid "Supplier / stock"
 msgstr "Tedarikçi / stok"
 
 #: front-end/dashboard/brikpanel-dashboard.php:1130
@@ -6572,7 +6572,7 @@ msgstr "İlet"
 #: front-end/vendors/class-brikpanel-vendor-product-editor.php:140
 #: front-end/vendors/class-brikpanel-vendor-product-editor.php:144
 #: front-end/vendors/class-brikpanel-vendors.php:184
-msgid "Vendor"
+msgid "Supplier"
 msgstr "Tedarikçi"
 
 #: front-end/products/brikpanel-product-editor.php:782
@@ -6592,7 +6592,7 @@ msgid "— None —"
 msgstr "— Yok —"
 
 #: front-end/products/brikpanel-product-editor.php:872
-msgid "Vendor SKU"
+msgid "Supplier SKU"
 msgstr "Tedarikçi SKU"
 
 #: front-end/products/brikpanel-product-editor.php:873
@@ -6873,7 +6873,7 @@ msgid "Stock Orders"
 msgstr "Stok Siparişleri"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:143
-msgid "Track purchase orders sent to vendors. Mark them received to update stock, costs, and expenses automatically."
+msgid "Track purchase orders sent to suppliers. Mark them received to update stock, costs, and expenses automatically."
 msgstr "Tedarikçilere gönderilen satın alma siparişlerini takip edin. Stok, maliyet ve giderleri otomatik olarak güncellemek için alındı olarak işaretleyin."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:146
@@ -6885,7 +6885,7 @@ msgstr "Tedarikçilere gönderilen satın alma siparişlerini takip edin. Stok, 
 #: front-end/vendors/class-brikpanel-vendors.php:62
 #: front-end/vendors/class-brikpanel-vendors.php:134
 #: front-end/vendors/class-brikpanel-vendors.php:351
-msgid "Vendors"
+msgid "Suppliers"
 msgstr "Tedarikçiler"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:147
@@ -6910,7 +6910,7 @@ msgid "Received (90d)"
 msgstr "Alındı (90g)"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:172
-msgid "Reference or vendor…"
+msgid "Reference or supplier…"
 msgstr "Referans veya tedarikçi…"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:179
@@ -6981,7 +6981,7 @@ msgid "Order details"
 msgstr "Sipariş ayrıntıları"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:332
-msgid "— Select vendor —"
+msgid "— Select supplier —"
 msgstr "— Tedarikçi seçin —"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:350
@@ -7029,7 +7029,7 @@ msgid "No items yet — search above to add a product."
 msgstr "Henüz öğe yok — ürün eklemek için yukarıda arayın."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:437
-msgid "Pick a vendor before saving."
+msgid "Pick a supplier before saving."
 msgstr "Kaydetmeden önce bir tedarikçi seçin."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:438
@@ -7045,7 +7045,7 @@ msgid "Cancel this PO? It will be locked and excluded from reports."
 msgstr "Bu satın alma siparişi iptal edilsin mi? Kilitlenecek ve raporlardan hariç tutulacak."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:444
-msgid "Defaults applied from vendor profile."
+msgid "Defaults applied from supplier profile."
 msgstr "Tedarikçi profilinden varsayılanlar uygulandı."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:551
@@ -7079,35 +7079,35 @@ msgid "Stock order"
 msgstr "Stok siparişi"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:80
-msgid "Vendor management"
+msgid "Supplier management"
 msgstr "Tedarikçi yönetimi"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:83
-msgid "Track suppliers, purchase orders, and per-vendor sourcing. When off, the Vendors and Stock Orders pages are hidden and no vendor data is collected."
+msgid "Track suppliers, purchase orders, and per-supplier sourcing. When off, the Suppliers and Stock Orders pages are hidden and no supplier data is collected."
 msgstr "Tedarikçileri, satın alma siparişlerini ve tedarikçi bazlı tedariki takip edin. Kapalıyken Tedarikçiler ve Stok Siparişleri sayfaları gizlenir ve tedarikçi verisi toplanmaz."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:86
-msgid "Enable vendor management"
+msgid "Enable supplier management"
 msgstr "Tedarikçi yönetimini etkinleştir"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:89
-msgid "Master switch — turns the entire vendors / procurement feature on or off. Off by default; enable it to see the Vendors menu in the WordPress sidebar."
+msgid "Master switch — turns the entire suppliers / procurement feature on or off. Off by default; enable it to see the Suppliers menu in the WordPress sidebar."
 msgstr "Ana anahtar — tüm tedarikçiler / tedarik özelliğini açar veya kapatır. Varsayılan olarak kapalı; WordPress kenar çubuğunda Tedarikçiler menüsünü görmek için etkinleştirin."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:93
-msgid "Show vendor field in product editor"
+msgid "Show supplier field in product editor"
 msgstr "Ürün düzenleyicide tedarikçi alanını göster"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:96
-msgid "Adds a \"Sourcing\" card to the BrikPanel product editor where you can pick the vendor and per-product vendor SKU. Variations inherit the parent vendor unless overridden."
+msgid "Adds a \"Sourcing\" card to the BrikPanel product editor where you can pick the supplier and per-product supplier SKU. Variations inherit the parent supplier unless overridden."
 msgstr "BrikPanel ürün düzenleyicisine tedarikçiyi ve ürün başına tedarikçi SKU'sunu seçebileceğiniz bir \"Tedarik\" kartı ekler. Varyasyonlar, geçersiz kılınmadıkça üst tedarikçiyi devralır."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:100
-msgid "Show vendor column on products list"
+msgid "Show supplier column on products list"
 msgstr "Ürün listesinde tedarikçi sütununu göster"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:103
-msgid "Adds a Vendor column to the WooCommerce products list table."
+msgid "Adds a Supplier column to the WooCommerce products list table."
 msgstr "WooCommerce ürün listesi tablosuna Tedarikçi sütunu ekler."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:113
@@ -7115,7 +7115,7 @@ msgid "Stock orders (purchase orders)"
 msgstr "Stok siparişleri (satın alma siparişleri)"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:116
-msgid "Place orders to vendors, track expected vs. received dates, and let BrikPanel calculate average lead time per supplier."
+msgid "Place orders to suppliers, track expected vs. received dates, and let BrikPanel calculate average lead time per supplier."
 msgstr "Tedarikçilere sipariş verin, beklenen ve alınan tarihleri takip edin ve BrikPanel'in tedarikçi başına ortalama teslim süresini hesaplamasına izin verin."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:119
@@ -7123,7 +7123,7 @@ msgid "Enable stock orders"
 msgstr "Stok siparişlerini etkinleştir"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:122
-msgid "Adds the Stock Orders page where you can record purchase orders sent to your vendors."
+msgid "Adds the Stock Orders page where you can record purchase orders sent to your suppliers."
 msgstr "Tedarikçilerinize gönderilen satın alma siparişlerini kaydedeceğiniz Stok Siparişleri sayfasını ekler."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:126
@@ -7191,21 +7191,21 @@ msgid "Category used when an automatic expense is created on receive."
 msgstr "Alımda otomatik gider oluşturulduğunda kullanılan kategori."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:244
-msgid "Vendor settings"
+msgid "Supplier settings"
 msgstr "Tedarikçi ayarları"
 
 #: front-end/vendors/class-brikpanel-vendors.php:135
-msgid "Manage your suppliers and track per-vendor spend and lead time."
+msgid "Manage your suppliers and track per-supplier spend and lead time."
 msgstr "Tedarikçilerinizi yönetin ve tedarikçi başına harcama ve teslim süresini takip edin."
 
 #: front-end/vendors/class-brikpanel-vendors.php:139
 #: front-end/vendors/class-brikpanel-vendors.php:208
 #: front-end/vendors/class-brikpanel-vendors.php:292
-msgid "Add vendor"
+msgid "Add supplier"
 msgstr "Tedarikçi ekle"
 
 #: front-end/vendors/class-brikpanel-vendors.php:147
-msgid "Active vendors"
+msgid "Active suppliers"
 msgstr "Aktif tedarikçiler"
 
 #: front-end/vendors/class-brikpanel-vendors.php:151
@@ -7238,7 +7238,7 @@ msgstr "Ort. teslim süresi"
 
 #: front-end/vendors/class-brikpanel-vendors.php:216
 #: front-end/vendors/class-brikpanel-vendors.php:490
-msgid "Vendor name"
+msgid "Supplier name"
 msgstr "Tedarikçi adı"
 
 #: front-end/vendors/class-brikpanel-vendors.php:217
@@ -7291,37 +7291,37 @@ msgstr "Dahili notlar — ödeme koşulları, ambalaj tercihleri…"
 
 #: front-end/vendors/class-brikpanel-vendors.php:261
 #: front-end/vendors/class-brikpanel-vendors.php:535
-msgid "Active vendor (uncheck to archive without deleting)"
+msgid "Active supplier (uncheck to archive without deleting)"
 msgstr "Aktif tedarikçi (silmeden arşivlemek için işareti kaldırın)"
 
 #: front-end/vendors/class-brikpanel-vendors.php:288
-msgid "Delete this vendor? Linked products and POs will keep working but will be unassigned."
+msgid "Delete this supplier? Linked products and POs will keep working but will be unassigned."
 msgstr "Bu tedarikçi silinsin mi? Bağlantılı ürünler ve satın alma siparişleri çalışmaya devam eder ancak atanmamış olur."
 
 #: front-end/vendors/class-brikpanel-vendors.php:290
-msgid "No vendors yet — click \"Add vendor\" to create your first."
+msgid "No suppliers yet — click \"Add supplier\" to create your first."
 msgstr "Henüz tedarikçi yok — ilkini oluşturmak için \"Tedarikçi ekle\"ye tıklayın."
 
 #: front-end/vendors/class-brikpanel-vendors.php:291
 #: front-end/vendors/class-brikpanel-vendors.php:366
 #: front-end/vendors/class-brikpanel-vendors.php:482
 #: front-end/vendors/class-brikpanel-vendors.php:565
-msgid "Edit vendor"
+msgid "Edit supplier"
 msgstr "Tedarikçiyi düzenle"
 
 #: front-end/vendors/class-brikpanel-vendors.php:293
 #: front-end/vendors/class-brikpanel-vendors.php:564
 #: front-end/vendors/class-brikpanel-vendors.php:750
-msgid "Vendor name is required."
+msgid "Supplier name is required."
 msgstr "Tedarikçi adı zorunludur."
 
 #: front-end/vendors/class-brikpanel-vendors.php:294
 #: front-end/vendors/class-brikpanel-vendors.php:563
-msgid "Vendor saved."
+msgid "Supplier saved."
 msgstr "Tedarikçi kaydedildi."
 
 #: front-end/vendors/class-brikpanel-vendors.php:295
-msgid "Vendor deleted."
+msgid "Supplier deleted."
 msgstr "Tedarikçi silindi."
 
 #: front-end/vendors/class-brikpanel-vendors.php:296
@@ -7337,11 +7337,11 @@ msgstr "—"
 #: front-end/vendors/class-brikpanel-vendors.php:709
 #: front-end/vendors/class-brikpanel-vendors.php:866
 #: front-end/vendors/class-brikpanel-vendors.php:893
-msgid "Vendor not found."
+msgid "Supplier not found."
 msgstr "Tedarikçi bulunamadı."
 
 #: front-end/vendors/class-brikpanel-vendors.php:323
-msgid "Back to vendors"
+msgid "Back to suppliers"
 msgstr "Tedarikçilere geri dön"
 
 #: front-end/vendors/class-brikpanel-vendors.php:372
@@ -7353,7 +7353,7 @@ msgid "Products sourced"
 msgstr "Tedarik edilen ürünler"
 
 #: front-end/vendors/class-brikpanel-vendors.php:384
-msgid "Vendor info"
+msgid "Supplier info"
 msgstr "Tedarikçi bilgisi"
 
 #: front-end/vendors/class-brikpanel-vendors.php:400
@@ -7399,11 +7399,11 @@ msgid "Lead"
 msgstr "Teslim"
 
 #: front-end/vendors/class-brikpanel-vendors.php:457
-msgid "Products sourced from this vendor"
+msgid "Products sourced from this supplier"
 msgstr "Bu tedarikçiden tedarik edilen ürünler"
 
 #: front-end/vendors/class-brikpanel-vendors.php:458
-msgid "Products and variations whose vendor is set to this supplier."
+msgid "Products and variations whose supplier is set to this supplier."
 msgstr "Tedarikçisi bu tedarikçi olarak ayarlanmış ürünler ve varyasyonlar."
 
 #: front-end/products/brikpanel-products-list.php:71
@@ -7431,11 +7431,11 @@ msgid "faster"
 msgstr "daha hızlı"
 
 #: front-end/vendors/class-brikpanel-vendors.php:571
-msgid "No stock orders yet for this vendor."
+msgid "No stock orders yet for this supplier."
 msgstr "Bu tedarikçi için henüz stok siparişi yok."
 
 #: front-end/vendors/class-brikpanel-vendors.php:572
-msgid "No products are sourced from this vendor yet."
+msgid "No products are sourced from this supplier yet."
 msgstr "Bu tedarikçiden henüz ürün tedarik edilmiyor."
 
 #: includes/brikpanel-cache-clear.php:345

@@ -2466,7 +2466,7 @@ msgstr "Taxe"
 
 #: front-end/dashboard/brikpanel-dashboard.php:1129
 #: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:223
-msgid "Vendor / stock"
+msgid "Supplier / stock"
 msgstr "Fournisseur / stock"
 
 #: front-end/dashboard/brikpanel-dashboard.php:1130
@@ -4899,7 +4899,7 @@ msgstr "COGS"
 #: front-end/vendors/class-brikpanel-vendor-product-editor.php:140
 #: front-end/vendors/class-brikpanel-vendor-product-editor.php:144
 #: front-end/vendors/class-brikpanel-vendors.php:184
-msgid "Vendor"
+msgid "Supplier"
 msgstr "Fournisseur"
 
 #: front-end/products/brikpanel-product-editor.php:782
@@ -4948,7 +4948,7 @@ msgid "— None —"
 msgstr "— Aucun —"
 
 #: front-end/products/brikpanel-product-editor.php:872
-msgid "Vendor SKU"
+msgid "Supplier SKU"
 msgstr "UGS fournisseur"
 
 #: front-end/products/brikpanel-product-editor.php:873
@@ -6087,7 +6087,7 @@ msgid "Stock Orders"
 msgstr "Commandes de stock"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:143
-msgid "Track purchase orders sent to vendors. Mark them received to update stock, costs, and expenses automatically."
+msgid "Track purchase orders sent to suppliers. Mark them received to update stock, costs, and expenses automatically."
 msgstr "Suivez les bons de commande envoyés aux fournisseurs. Marquez-les comme reçus pour mettre à jour le stock, les coûts et les dépenses automatiquement."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:146
@@ -6099,7 +6099,7 @@ msgstr "Suivez les bons de commande envoyés aux fournisseurs. Marquez-les comme
 #: front-end/vendors/class-brikpanel-vendors.php:62
 #: front-end/vendors/class-brikpanel-vendors.php:134
 #: front-end/vendors/class-brikpanel-vendors.php:351
-msgid "Vendors"
+msgid "Suppliers"
 msgstr "Fournisseurs"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:147
@@ -6124,7 +6124,7 @@ msgid "Received (90d)"
 msgstr "Reçus (90j)"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:172
-msgid "Reference or vendor…"
+msgid "Reference or supplier…"
 msgstr "Référence ou fournisseur…"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:179
@@ -6195,7 +6195,7 @@ msgid "Order details"
 msgstr "Détails de la commande"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:332
-msgid "— Select vendor —"
+msgid "— Select supplier —"
 msgstr "— Sélectionner un fournisseur —"
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:350
@@ -6243,7 +6243,7 @@ msgid "No items yet — search above to add a product."
 msgstr "Aucun article pour le moment, recherchez ci-dessus pour ajouter un produit."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:437
-msgid "Pick a vendor before saving."
+msgid "Pick a supplier before saving."
 msgstr "Choisissez un fournisseur avant d'enregistrer."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:438
@@ -6259,7 +6259,7 @@ msgid "Cancel this PO? It will be locked and excluded from reports."
 msgstr "Annuler ce bon de commande ? Il sera verrouillé et exclu des rapports."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:444
-msgid "Defaults applied from vendor profile."
+msgid "Defaults applied from supplier profile."
 msgstr "Valeurs par défaut appliquées depuis le profil fournisseur."
 
 #: front-end/vendors/class-brikpanel-stock-orders.php:446
@@ -6298,35 +6298,35 @@ msgid "Stock order"
 msgstr "Commande de stock"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:80
-msgid "Vendor management"
+msgid "Supplier management"
 msgstr "Gestion des fournisseurs"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:83
-msgid "Track suppliers, purchase orders, and per-vendor sourcing. When off, the Vendors and Stock Orders pages are hidden and no vendor data is collected."
+msgid "Track suppliers, purchase orders, and per-supplier sourcing. When off, the Suppliers and Stock Orders pages are hidden and no supplier data is collected."
 msgstr "Suivez les fournisseurs, les bons de commande et l'approvisionnement par fournisseur. Lorsque désactivé, les pages Fournisseurs et Commandes de stock sont masquées et aucune donnée fournisseur n'est collectée."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:86
-msgid "Enable vendor management"
+msgid "Enable supplier management"
 msgstr "Activer la gestion des fournisseurs"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:89
-msgid "Master switch — turns the entire vendors / procurement feature on or off. Off by default; enable it to see the Vendors menu in the WordPress sidebar."
+msgid "Master switch — turns the entire suppliers / procurement feature on or off. Off by default; enable it to see the Suppliers menu in the WordPress sidebar."
 msgstr "Interrupteur principal : active ou désactive l'ensemble de la fonctionnalité fournisseurs / approvisionnement. Désactivé par défaut ; activez-le pour voir le menu Fournisseurs dans la barre latérale WordPress."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:93
-msgid "Show vendor field in product editor"
+msgid "Show supplier field in product editor"
 msgstr "Afficher le champ fournisseur dans l'éditeur de produit"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:96
-msgid "Adds a \"Sourcing\" card to the BrikPanel product editor where you can pick the vendor and per-product vendor SKU. Variations inherit the parent vendor unless overridden."
+msgid "Adds a \"Sourcing\" card to the BrikPanel product editor where you can pick the supplier and per-product supplier SKU. Variations inherit the parent supplier unless overridden."
 msgstr "Ajoute une carte « Approvisionnement » à l'éditeur de produit BrikPanel où vous pouvez choisir le fournisseur et l'UGS fournisseur par produit. Les variations héritent du fournisseur parent sauf remplacement."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:100
-msgid "Show vendor column on products list"
+msgid "Show supplier column on products list"
 msgstr "Afficher la colonne fournisseur dans la liste de produits"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:103
-msgid "Adds a Vendor column to the WooCommerce products list table."
+msgid "Adds a Supplier column to the WooCommerce products list table."
 msgstr "Ajoute une colonne Fournisseur au tableau de liste des produits WooCommerce."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:113
@@ -6334,7 +6334,7 @@ msgid "Stock orders (purchase orders)"
 msgstr "Commandes de stock (bons de commande)"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:116
-msgid "Place orders to vendors, track expected vs. received dates, and let BrikPanel calculate average lead time per supplier."
+msgid "Place orders to suppliers, track expected vs. received dates, and let BrikPanel calculate average lead time per supplier."
 msgstr "Passez des commandes aux fournisseurs, suivez les dates prévues vs reçues, et laissez BrikPanel calculer le délai moyen par fournisseur."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:119
@@ -6342,7 +6342,7 @@ msgid "Enable stock orders"
 msgstr "Activer les commandes de stock"
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:122
-msgid "Adds the Stock Orders page where you can record purchase orders sent to your vendors."
+msgid "Adds the Stock Orders page where you can record purchase orders sent to your suppliers."
 msgstr "Ajoute la page Commandes de stock où vous pouvez enregistrer les bons de commande envoyés à vos fournisseurs."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:126
@@ -6410,21 +6410,21 @@ msgid "Category used when an automatic expense is created on receive."
 msgstr "Catégorie utilisée lorsqu'une dépense automatique est créée à la réception."
 
 #: front-end/vendors/class-brikpanel-vendor-settings.php:244
-msgid "Vendor settings"
+msgid "Supplier settings"
 msgstr "Réglages des fournisseurs"
 
 #: front-end/vendors/class-brikpanel-vendors.php:135
-msgid "Manage your suppliers and track per-vendor spend and lead time."
+msgid "Manage your suppliers and track per-supplier spend and lead time."
 msgstr "Gérez vos fournisseurs et suivez les dépenses et délais par fournisseur."
 
 #: front-end/vendors/class-brikpanel-vendors.php:139
 #: front-end/vendors/class-brikpanel-vendors.php:208
 #: front-end/vendors/class-brikpanel-vendors.php:292
-msgid "Add vendor"
+msgid "Add supplier"
 msgstr "Ajouter un fournisseur"
 
 #: front-end/vendors/class-brikpanel-vendors.php:147
-msgid "Active vendors"
+msgid "Active suppliers"
 msgstr "Fournisseurs actifs"
 
 #: front-end/vendors/class-brikpanel-vendors.php:151
@@ -6457,7 +6457,7 @@ msgstr "Délai moyen"
 
 #: front-end/vendors/class-brikpanel-vendors.php:216
 #: front-end/vendors/class-brikpanel-vendors.php:490
-msgid "Vendor name"
+msgid "Supplier name"
 msgstr "Nom du fournisseur"
 
 #: front-end/vendors/class-brikpanel-vendors.php:217
@@ -6503,37 +6503,37 @@ msgstr "Notes internes — conditions de paiement, préférences d'emballage…"
 
 #: front-end/vendors/class-brikpanel-vendors.php:261
 #: front-end/vendors/class-brikpanel-vendors.php:535
-msgid "Active vendor (uncheck to archive without deleting)"
+msgid "Active supplier (uncheck to archive without deleting)"
 msgstr "Fournisseur actif (décochez pour archiver sans supprimer)"
 
 #: front-end/vendors/class-brikpanel-vendors.php:288
-msgid "Delete this vendor? Linked products and POs will keep working but will be unassigned."
+msgid "Delete this supplier? Linked products and POs will keep working but will be unassigned."
 msgstr "Supprimer ce fournisseur ? Les produits et bons de commande liés continueront de fonctionner mais seront désassignés."
 
 #: front-end/vendors/class-brikpanel-vendors.php:290
-msgid "No vendors yet — click \"Add vendor\" to create your first."
+msgid "No suppliers yet — click \"Add supplier\" to create your first."
 msgstr "Aucun fournisseur pour le moment, cliquez sur « Ajouter un fournisseur » pour créer le premier."
 
 #: front-end/vendors/class-brikpanel-vendors.php:291
 #: front-end/vendors/class-brikpanel-vendors.php:366
 #: front-end/vendors/class-brikpanel-vendors.php:482
 #: front-end/vendors/class-brikpanel-vendors.php:565
-msgid "Edit vendor"
+msgid "Edit supplier"
 msgstr "Modifier le fournisseur"
 
 #: front-end/vendors/class-brikpanel-vendors.php:293
 #: front-end/vendors/class-brikpanel-vendors.php:564
 #: front-end/vendors/class-brikpanel-vendors.php:750
-msgid "Vendor name is required."
+msgid "Supplier name is required."
 msgstr "Le nom du fournisseur est requis."
 
 #: front-end/vendors/class-brikpanel-vendors.php:294
 #: front-end/vendors/class-brikpanel-vendors.php:563
-msgid "Vendor saved."
+msgid "Supplier saved."
 msgstr "Fournisseur enregistré."
 
 #: front-end/vendors/class-brikpanel-vendors.php:295
-msgid "Vendor deleted."
+msgid "Supplier deleted."
 msgstr "Fournisseur supprimé."
 
 #: front-end/vendors/class-brikpanel-vendors.php:296
@@ -6558,11 +6558,11 @@ msgstr "Livraison par défaut :"
 #: front-end/vendors/class-brikpanel-vendors.php:709
 #: front-end/vendors/class-brikpanel-vendors.php:866
 #: front-end/vendors/class-brikpanel-vendors.php:893
-msgid "Vendor not found."
+msgid "Supplier not found."
 msgstr "Fournisseur introuvable."
 
 #: front-end/vendors/class-brikpanel-vendors.php:323
-msgid "Back to vendors"
+msgid "Back to suppliers"
 msgstr "Retour aux fournisseurs"
 
 #: front-end/vendors/class-brikpanel-vendors.php:372
@@ -6574,7 +6574,7 @@ msgid "Products sourced"
 msgstr "Produits sourcés"
 
 #: front-end/vendors/class-brikpanel-vendors.php:384
-msgid "Vendor info"
+msgid "Supplier info"
 msgstr "Infos du fournisseur"
 
 #: front-end/vendors/class-brikpanel-vendors.php:400
@@ -6610,11 +6610,11 @@ msgid "Lead"
 msgstr "Délai"
 
 #: front-end/vendors/class-brikpanel-vendors.php:457
-msgid "Products sourced from this vendor"
+msgid "Products sourced from this supplier"
 msgstr "Produits sourcés auprès de ce fournisseur"
 
 #: front-end/vendors/class-brikpanel-vendors.php:458
-msgid "Products and variations whose vendor is set to this supplier."
+msgid "Products and variations whose supplier is set to this supplier."
 msgstr "Produits et variations dont le fournisseur est défini sur ce fournisseur."
 
 #: front-end/vendors/class-brikpanel-vendors.php:567
@@ -6635,11 +6635,11 @@ msgid "faster"
 msgstr "plus rapide"
 
 #: front-end/vendors/class-brikpanel-vendors.php:571
-msgid "No stock orders yet for this vendor."
+msgid "No stock orders yet for this supplier."
 msgstr "Aucune commande de stock pour le moment pour ce fournisseur."
 
 #: front-end/vendors/class-brikpanel-vendors.php:572
-msgid "No products are sourced from this vendor yet."
+msgid "No products are sourced from this supplier yet."
 msgstr "Aucun produit n'est encore sourcé auprès de ce fournisseur."
 
 #: front-end/vendors/class-brikpanel-vendors.php:573

@@ -207,14 +207,14 @@ add_action( 'admin_footer', function () {
             'title'      => __( 'Stock & operations', 'brikpanel' ),
             'sub'        => __( 'Keep stock, suppliers, and costs under control from one place.', 'brikpanel' ),
             'highlights' => [
-                __( 'Manage vendors and suppliers with full contact details', 'brikpanel' ),
+                __( 'Manage suppliers and suppliers with full contact details', 'brikpanel' ),
                 __( 'Create purchase orders and track received stock', 'brikpanel' ),
-                __( 'Assign a vendor per product and per variation', 'brikpanel' ),
+                __( 'Assign a supplier per product and per variation', 'brikpanel' ),
                 __( 'Log operating expenses for accurate profit', 'brikpanel' ),
                 __( 'BrikControl health checks keep your store in shape', 'brikpanel' ),
             ],
             'tags'       => [
-                [ 'text' => __( 'Vendors work per variation', 'brikpanel' ), 'pos' => true ],
+                [ 'text' => __( 'Suppliers work per variation', 'brikpanel' ), 'pos' => true ],
             ],
         ],
         // 7 — Make it yours

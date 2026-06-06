@@ -42,7 +42,7 @@
  * the gate is a single `function_exists()` check.
  *
  * @package BrikPanel
- * @since   3.1.11
+ * @since   3.1.12
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -61,7 +61,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * The result is cached per-request: the underlying Desktop Mode helpers read
  * user meta and request flags that do not change within a single page load.
  *
- * @since 3.1.11
+ * @since 3.1.12
  *
  * @return bool
  */
@@ -93,7 +93,7 @@ function brikpanel_is_desktop_mode() {
  * (as opposed to the shell host page). Used to scope the content-layout
  * override stylesheet, which only matters inside windows.
  *
- * @since 3.1.11
+ * @since 3.1.12
  *
  * @return bool
  */
@@ -119,7 +119,7 @@ function brikpanel_is_desktop_mode_chromeless() {
  * includes/render/assets.php), which is the documented extension point for
  * exactly this kind of override.
  *
- * @since 3.1.11
+ * @since 3.1.12
  *
  * @return void
  */

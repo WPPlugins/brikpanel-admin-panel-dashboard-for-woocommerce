@@ -1127,7 +1127,7 @@ class Brikpanel_Dashboard {
             'google_ads' => __( 'Google Ads', 'brikpanel' ),
             'meta_ads'   => __( 'Meta Ads', 'brikpanel' ),
             'tax'        => __( 'Tax', 'brikpanel' ),
-            'inventory'  => __( 'Vendor / stock', 'brikpanel' ),
+            'inventory'  => __( 'Supplier / stock', 'brikpanel' ),
             'other'      => __( 'Other', 'brikpanel' ),
         ];
         $breakdown = [];

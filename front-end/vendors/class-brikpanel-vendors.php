@@ -45,8 +45,8 @@ class Brikpanel_Vendors {
 		// Top-level "Vendors" menu in the WP admin sidebar. The whole feature
 		// has its own home so admins don't have to dig into WooCommerce.
 		add_menu_page(
-			__( 'Vendors', 'brikpanel' ),
-			__( 'Vendors', 'brikpanel' ),
+			__( 'Suppliers', 'brikpanel' ),
+			__( 'Suppliers', 'brikpanel' ),
 			'manage_woocommerce',
 			self::PAGE_SLUG,
 			[ $this, 'render_page' ],
@@ -58,8 +58,8 @@ class Brikpanel_Vendors {
 		// hooks itself onto this same parent slug, see Brikpanel_Stock_Orders.
 		add_submenu_page(
 			self::PAGE_SLUG,
-			__( 'Vendors', 'brikpanel' ),
-			__( 'Vendors', 'brikpanel' ),
+			__( 'Suppliers', 'brikpanel' ),
+			__( 'Suppliers', 'brikpanel' ),
 			'manage_woocommerce',
 			self::PAGE_SLUG,
 			[ $this, 'render_page' ]
@@ -131,12 +131,12 @@ class Brikpanel_Vendors {
 		<div class="wrap brikpanel-ven-wrap" id="brikpanel-vendors">
 			<div class="brikpanel-ven-header">
 				<div class="brikpanel-ven-header-left">
-					<h1><?php esc_html_e( 'Vendors', 'brikpanel' ); ?></h1>
-					<p class="brikpanel-ven-subtitle"><?php esc_html_e( 'Manage your suppliers and track per-vendor spend and lead time.', 'brikpanel' ); ?></p>
+					<h1><?php esc_html_e( 'Suppliers', 'brikpanel' ); ?></h1>
+					<p class="brikpanel-ven-subtitle"><?php esc_html_e( 'Manage your suppliers and track per-supplier spend and lead time.', 'brikpanel' ); ?></p>
 				</div>
 				<div class="brikpanel-ven-header-right">
 					<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-primary" id="brikpanel-ven-add-btn">
-						+ <?php esc_html_e( 'Add vendor', 'brikpanel' ); ?>
+						+ <?php esc_html_e( 'Add supplier', 'brikpanel' ); ?>
 					</button>
 				</div>
 			</div>
@@ -144,7 +144,7 @@ class Brikpanel_Vendors {
 			<!-- Summary bar -->
 			<div class="brikpanel-ven-summary" id="brikpanel-ven-summary">
 				<div class="brikpanel-ven-summary-card">
-					<div class="brikpanel-ven-summary-label"><?php esc_html_e( 'Active vendors', 'brikpanel' ); ?></div>
+					<div class="brikpanel-ven-summary-label"><?php esc_html_e( 'Active suppliers', 'brikpanel' ); ?></div>
 					<div class="brikpanel-ven-summary-value" id="brikpanel-ven-active-count">—</div>
 				</div>
 				<div class="brikpanel-ven-summary-card">
@@ -181,7 +181,7 @@ class Brikpanel_Vendors {
 					<table class="brikpanel-ven-table" id="brikpanel-ven-table">
 						<thead>
 							<tr>
-								<th><?php esc_html_e( 'Vendor', 'brikpanel' ); ?></th>
+								<th><?php esc_html_e( 'Supplier', 'brikpanel' ); ?></th>
 								<th><?php esc_html_e( 'Contact', 'brikpanel' ); ?></th>
 								<th class="brikpanel-ven-num"><?php esc_html_e( 'Spend (90d)', 'brikpanel' ); ?></th>
 								<th class="brikpanel-ven-num"><?php esc_html_e( 'Avg. lead time', 'brikpanel' ); ?></th>
@@ -205,7 +205,7 @@ class Brikpanel_Vendors {
 			<div class="brikpanel-ven-overlay" id="brikpanel-ven-overlay" hidden>
 				<div class="brikpanel-ven-modal" role="dialog" aria-modal="true" aria-labelledby="brikpanel-ven-modal-title">
 					<div class="brikpanel-ven-modal-header">
-						<h2 id="brikpanel-ven-modal-title"><?php esc_html_e( 'Add vendor', 'brikpanel' ); ?></h2>
+						<h2 id="brikpanel-ven-modal-title"><?php esc_html_e( 'Add supplier', 'brikpanel' ); ?></h2>
 						<button type="button" class="brikpanel-ven-modal-close" id="brikpanel-ven-modal-close" aria-label="<?php esc_attr_e( 'Close', 'brikpanel' ); ?>">&times;</button>
 					</div>
 					<form id="brikpanel-ven-form" autocomplete="off">
@@ -213,7 +213,7 @@ class Brikpanel_Vendors {
 						<div class="brikpanel-ven-modal-body">
 							<div class="brikpanel-ven-modal-grid">
 								<div class="brikpanel-ven-field brikpanel-ven-field-full">
-									<label for="brikpanel-ven-name"><?php esc_html_e( 'Vendor name', 'brikpanel' ); ?> <span class="brikpanel-ven-req">*</span></label>
+									<label for="brikpanel-ven-name"><?php esc_html_e( 'Supplier name', 'brikpanel' ); ?> <span class="brikpanel-ven-req">*</span></label>
 									<input type="text" id="brikpanel-ven-name" required maxlength="190" placeholder="<?php esc_attr_e( 'e.g. Acme Wholesale Co.', 'brikpanel' ); ?>" />
 								</div>
 								<div class="brikpanel-ven-field">
@@ -258,7 +258,7 @@ class Brikpanel_Vendors {
 								<div class="brikpanel-ven-field brikpanel-ven-field-full">
 									<label class="brikpanel-ven-checkbox-label">
 										<input type="checkbox" id="brikpanel-ven-active" checked />
-										<span><?php esc_html_e( 'Active vendor (uncheck to archive without deleting)', 'brikpanel' ); ?></span>
+										<span><?php esc_html_e( 'Active supplier (uncheck to archive without deleting)', 'brikpanel' ); ?></span>
 									</label>
 								</div>
 							</div>
@@ -285,14 +285,14 @@ class Brikpanel_Vendors {
 			so_url:     <?php echo wp_json_encode( esc_url_raw( $so_url ) ); ?>,
 			detail_url: <?php echo wp_json_encode( esc_url_raw( $detail_url ) ); ?>,
 			i18n: {
-				confirm_delete:   <?php echo wp_json_encode( __( 'Delete this vendor? Linked products and POs will keep working but will be unassigned.', 'brikpanel' ) ); ?>,
+				confirm_delete:   <?php echo wp_json_encode( __( 'Delete this supplier? Linked products and POs will keep working but will be unassigned.', 'brikpanel' ) ); ?>,
 				error:            <?php echo wp_json_encode( __( 'Something went wrong.', 'brikpanel' ) ); ?>,
-				no_vendors:       <?php echo wp_json_encode( __( 'No vendors yet — click "Add vendor" to create your first.', 'brikpanel' ) ); ?>,
-				edit_title:       <?php echo wp_json_encode( __( 'Edit vendor', 'brikpanel' ) ); ?>,
-				add_title:        <?php echo wp_json_encode( __( 'Add vendor', 'brikpanel' ) ); ?>,
-				name_required:    <?php echo wp_json_encode( __( 'Vendor name is required.', 'brikpanel' ) ); ?>,
-				saved:            <?php echo wp_json_encode( __( 'Vendor saved.', 'brikpanel' ) ); ?>,
-				deleted:          <?php echo wp_json_encode( __( 'Vendor deleted.', 'brikpanel' ) ); ?>,
+				no_vendors:       <?php echo wp_json_encode( __( 'No suppliers yet — click "Add supplier" to create your first.', 'brikpanel' ) ); ?>,
+				edit_title:       <?php echo wp_json_encode( __( 'Edit supplier', 'brikpanel' ) ); ?>,
+				add_title:        <?php echo wp_json_encode( __( 'Add supplier', 'brikpanel' ) ); ?>,
+				name_required:    <?php echo wp_json_encode( __( 'Supplier name is required.', 'brikpanel' ) ); ?>,
+				saved:            <?php echo wp_json_encode( __( 'Supplier saved.', 'brikpanel' ) ); ?>,
+				deleted:          <?php echo wp_json_encode( __( 'Supplier deleted.', 'brikpanel' ) ); ?>,
 				days_short:       <?php echo wp_json_encode( __( 'd', 'brikpanel' ) ); ?>,
 				not_enough_data:  <?php echo wp_json_encode( __( '—', 'brikpanel' ) ); ?>,
 				active:           <?php echo wp_json_encode( __( 'Active', 'brikpanel' ) ); ?>,
@@ -319,8 +319,8 @@ class Brikpanel_Vendors {
 		$vendor = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) ); // phpcs:ignore
 		if ( ! $vendor ) {
 			echo '<div class="wrap brikpanel-ven-wrap"><div class="brikpanel-ven-card" style="padding:1.5rem;">';
-			echo esc_html__( 'Vendor not found.', 'brikpanel' );
-			echo ' <a href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">' . esc_html__( 'Back to vendors', 'brikpanel' ) . '</a>';
+			echo esc_html__( 'Supplier not found.', 'brikpanel' );
+			echo ' <a href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ) . '">' . esc_html__( 'Back to suppliers', 'brikpanel' ) . '</a>';
 			echo '</div></div>';
 			return;
 		}
@@ -348,7 +348,7 @@ class Brikpanel_Vendors {
 		?>
 		<div class="wrap brikpanel-ven-wrap brikpanel-ven-detail-wrap" id="brikpanel-vendors">
 			<div class="brikpanel-ven-detail-topbar">
-				<a class="brikpanel-ven-back" href="<?php echo esc_url( $back_url ); ?>">&larr; <?php esc_html_e( 'Vendors', 'brikpanel' ); ?></a>
+				<a class="brikpanel-ven-back" href="<?php echo esc_url( $back_url ); ?>">&larr; <?php esc_html_e( 'Suppliers', 'brikpanel' ); ?></a>
 			</div>
 
 			<div class="brikpanel-ven-detail-header">
@@ -363,7 +363,7 @@ class Brikpanel_Vendors {
 				</div>
 				<div class="brikpanel-ven-detail-header-right">
 					<a class="brikpanel-ven-btn brikpanel-ven-btn-secondary" href="<?php echo esc_url( $so_new_url ); ?>"><?php esc_html_e( 'New stock order', 'brikpanel' ); ?></a>
-					<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-secondary" id="brikpanel-ven-detail-edit-btn"><?php esc_html_e( 'Edit vendor', 'brikpanel' ); ?></button>
+					<button type="button" class="brikpanel-ven-btn brikpanel-ven-btn-secondary" id="brikpanel-ven-detail-edit-btn"><?php esc_html_e( 'Edit supplier', 'brikpanel' ); ?></button>
 				</div>
 			</div>
 
@@ -381,7 +381,7 @@ class Brikpanel_Vendors {
 				<!-- Left column: vendor info -->
 				<div class="brikpanel-ven-card brikpanel-ven-detail-info">
 					<header class="brikpanel-ven-card__header">
-						<h2><?php esc_html_e( 'Vendor info', 'brikpanel' ); ?></h2>
+						<h2><?php esc_html_e( 'Supplier info', 'brikpanel' ); ?></h2>
 					</header>
 					<div class="brikpanel-ven-card__body">
 						<dl class="brikpanel-ven-info-list">
@@ -454,8 +454,8 @@ class Brikpanel_Vendors {
 			<!-- Sourced products -->
 			<div class="brikpanel-ven-card">
 				<header class="brikpanel-ven-card__header">
-					<h2><?php esc_html_e( 'Products sourced from this vendor', 'brikpanel' ); ?></h2>
-					<p class="brikpanel-ven-card__desc"><?php esc_html_e( 'Products and variations whose vendor is set to this supplier.', 'brikpanel' ); ?></p>
+					<h2><?php esc_html_e( 'Products sourced from this supplier', 'brikpanel' ); ?></h2>
+					<p class="brikpanel-ven-card__desc"><?php esc_html_e( 'Products and variations whose supplier is set to this supplier.', 'brikpanel' ); ?></p>
 				</header>
 				<div class="brikpanel-ven-table-wrap">
 					<table class="brikpanel-ven-table" id="brikpanel-ven-detail-products">
@@ -479,7 +479,7 @@ class Brikpanel_Vendors {
 			<div class="brikpanel-ven-overlay" id="brikpanel-ven-overlay" hidden>
 				<div class="brikpanel-ven-modal" role="dialog" aria-modal="true" aria-labelledby="brikpanel-ven-modal-title">
 					<div class="brikpanel-ven-modal-header">
-						<h2 id="brikpanel-ven-modal-title"><?php esc_html_e( 'Edit vendor', 'brikpanel' ); ?></h2>
+						<h2 id="brikpanel-ven-modal-title"><?php esc_html_e( 'Edit supplier', 'brikpanel' ); ?></h2>
 						<button type="button" class="brikpanel-ven-modal-close" id="brikpanel-ven-modal-close" aria-label="<?php esc_attr_e( 'Close', 'brikpanel' ); ?>">&times;</button>
 					</div>
 					<form id="brikpanel-ven-form" autocomplete="off">
@@ -487,7 +487,7 @@ class Brikpanel_Vendors {
 						<div class="brikpanel-ven-modal-body">
 							<div class="brikpanel-ven-modal-grid">
 								<div class="brikpanel-ven-field brikpanel-ven-field-full">
-									<label for="brikpanel-ven-name"><?php esc_html_e( 'Vendor name', 'brikpanel' ); ?> <span class="brikpanel-ven-req">*</span></label>
+									<label for="brikpanel-ven-name"><?php esc_html_e( 'Supplier name', 'brikpanel' ); ?> <span class="brikpanel-ven-req">*</span></label>
 									<input type="text" id="brikpanel-ven-name" required maxlength="190" />
 								</div>
 								<div class="brikpanel-ven-field">
@@ -532,7 +532,7 @@ class Brikpanel_Vendors {
 								<div class="brikpanel-ven-field brikpanel-ven-field-full">
 									<label class="brikpanel-ven-checkbox-label">
 										<input type="checkbox" id="brikpanel-ven-active" checked />
-										<span><?php esc_html_e( 'Active vendor (uncheck to archive without deleting)', 'brikpanel' ); ?></span>
+										<span><?php esc_html_e( 'Active supplier (uncheck to archive without deleting)', 'brikpanel' ); ?></span>
 									</label>
 								</div>
 							</div>
@@ -560,16 +560,16 @@ class Brikpanel_Vendors {
 			so_edit_url: <?php echo wp_json_encode( esc_url_raw( $so_edit_url ) ); ?>,
 			i18n: {
 				error:           <?php echo wp_json_encode( __( 'Something went wrong.', 'brikpanel' ) ); ?>,
-				saved:           <?php echo wp_json_encode( __( 'Vendor saved.', 'brikpanel' ) ); ?>,
-				name_required:   <?php echo wp_json_encode( __( 'Vendor name is required.', 'brikpanel' ) ); ?>,
-				edit_title:      <?php echo wp_json_encode( __( 'Edit vendor', 'brikpanel' ) ); ?>,
+				saved:           <?php echo wp_json_encode( __( 'Supplier saved.', 'brikpanel' ) ); ?>,
+				name_required:   <?php echo wp_json_encode( __( 'Supplier name is required.', 'brikpanel' ) ); ?>,
+				edit_title:      <?php echo wp_json_encode( __( 'Edit supplier', 'brikpanel' ) ); ?>,
 				days_short:      <?php echo wp_json_encode( __( 'd', 'brikpanel' ) ); ?>,
 				vs_default:      <?php echo wp_json_encode( __( 'vs %s default', 'brikpanel' ) ); ?>,
 				on_target:       <?php echo wp_json_encode( __( 'on target', 'brikpanel' ) ); ?>,
 				slower:          <?php echo wp_json_encode( __( 'slower', 'brikpanel' ) ); ?>,
 				faster:          <?php echo wp_json_encode( __( 'faster', 'brikpanel' ) ); ?>,
-				no_pos:          <?php echo wp_json_encode( __( 'No stock orders yet for this vendor.', 'brikpanel' ) ); ?>,
-				no_products:     <?php echo wp_json_encode( __( 'No products are sourced from this vendor yet.', 'brikpanel' ) ); ?>,
+				no_pos:          <?php echo wp_json_encode( __( 'No stock orders yet for this supplier.', 'brikpanel' ) ); ?>,
+				no_products:     <?php echo wp_json_encode( __( 'No products are sourced from this supplier yet.', 'brikpanel' ) ); ?>,
 				default_no_pos:  <?php echo wp_json_encode( __( 'default — no received POs yet', 'brikpanel' ) ); ?>,
 				open_value:      <?php echo wp_json_encode( _x( 'open value', 'sub-label under "open purchase orders" stat — total monetary value of open POs', 'brikpanel' ) ); ?>,
 			}
@@ -706,7 +706,7 @@ class Brikpanel_Vendors {
 		$table = $wpdb->prefix . self::TABLE;
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) ); // phpcs:ignore
 		if ( ! $row ) {
-			wp_send_json_error( [ 'message' => __( 'Vendor not found.', 'brikpanel' ) ] );
+			wp_send_json_error( [ 'message' => __( 'Supplier not found.', 'brikpanel' ) ] );
 		}
 		wp_send_json_success( [
 			'id'                     => (int) $row->id,
@@ -747,7 +747,7 @@ class Brikpanel_Vendors {
 		$is_active     = ! empty( $_POST['is_active'] ) ? 1 : 0;
 
 		if ( $name === '' ) {
-			wp_send_json_error( [ 'message' => __( 'Vendor name is required.', 'brikpanel' ) ] );
+			wp_send_json_error( [ 'message' => __( 'Supplier name is required.', 'brikpanel' ) ] );
 		}
 
 		$table = $wpdb->prefix . self::TABLE;
@@ -863,7 +863,7 @@ class Brikpanel_Vendors {
 			$id
 		) ); // phpcs:ignore
 		if ( ! $row ) {
-			wp_send_json_error( [ 'message' => __( 'Vendor not found.', 'brikpanel' ) ] );
+			wp_send_json_error( [ 'message' => __( 'Supplier not found.', 'brikpanel' ) ] );
 		}
 		wp_send_json_success( [
 			'id'                     => (int) $row->id,
@@ -890,7 +890,7 @@ class Brikpanel_Vendors {
 
 		$vendor = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$v_t} WHERE id = %d", $id ) ); // phpcs:ignore
 		if ( ! $vendor ) {
-			wp_send_json_error( [ 'message' => __( 'Vendor not found.', 'brikpanel' ) ] );
+			wp_send_json_error( [ 'message' => __( 'Supplier not found.', 'brikpanel' ) ] );
 		}
 
 		$cutoff_90d = gmdate( 'Y-m-d', strtotime( '-90 days' ) );
