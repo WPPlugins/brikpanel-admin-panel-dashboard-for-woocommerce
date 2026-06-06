@@ -664,3 +664,118 @@ function brikpanel_is_variable_product_type( $type ) {
     }
     return strpos( $type, 'variable-' ) === 0 || strpos( $type, 'variable_' ) === 0;
 }
+
+/**
+ * Option keys for the customer-analytics exclusion list. A store owner who
+ * also rings up in-person sales through one or two staff/POS accounts can
+ * exclude those accounts so their hundreds of orders don't distort
+ * per-customer analytics (LTV averages, RFM segments, cohort retention,
+ * the Segments "Customers" tab). Shop-wide revenue and order-count totals
+ * are NOT affected — those still read every order.
+ */
+const BRIKPANEL_EXCLUDED_USERS_OPTION = 'brikpanel_excluded_user_ids';
+const BRIKPANEL_EXCLUDED_ROLES_OPTION = 'brikpanel_excluded_roles';
+
+/**
+ * Translated display label for a role slug (e.g. 'shop_manager' →
+ * "Shop manager"). Falls back to a humanised slug if the role is unknown.
+ *
+ * @param string $slug
+ * @return string
+ */
+function brikpanel_role_display_name( $slug ) {
+    $slug  = (string) $slug;
+    $roles = wp_roles()->roles;
+    if ( isset( $roles[ $slug ]['name'] ) ) {
+        return translate_user_role( $roles[ $slug ]['name'] );
+    }
+    return ucwords( str_replace( [ '_', '-' ], ' ', $slug ) );
+}
+
+/**
+ * Role slugs explicitly chosen for exclusion from customer-level analytics.
+ *
+ * @return string[]
+ */
+function brikpanel_excluded_roles() {
+    $roles = get_option( BRIKPANEL_EXCLUDED_ROLES_OPTION, [] );
+    if ( ! is_array( $roles ) ) {
+        return [];
+    }
+    return array_values( array_unique( array_filter( array_map( 'sanitize_key', $roles ) ) ) );
+}
+
+/**
+ * User IDs explicitly chosen for exclusion (independent of any role).
+ *
+ * @return int[]
+ */
+function brikpanel_excluded_user_ids_raw() {
+    $ids = get_option( BRIKPANEL_EXCLUDED_USERS_OPTION, [] );
+    if ( ! is_array( $ids ) ) {
+        return [];
+    }
+    return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+}
+
+/**
+ * Resolved set of user IDs to exclude from customer-level analytics:
+ * the explicitly chosen IDs plus every user holding an excluded role.
+ *
+ * Memoised per request. Role resolution is the only potentially expensive
+ * part, so it's skipped entirely when no roles are selected.
+ *
+ * @return int[] Sorted, unique, positive user IDs.
+ */
+function brikpanel_excluded_customer_ids() {
+    static $resolved = null;
+    if ( $resolved !== null ) {
+        return $resolved;
+    }
+
+    $ids   = brikpanel_excluded_user_ids_raw();
+    $roles = brikpanel_excluded_roles();
+
+    if ( ! empty( $roles ) ) {
+        $role_user_ids = get_users( [
+            'role__in' => $roles,
+            'fields'   => 'ID',
+            'number'   => -1,
+        ] );
+        $ids = array_merge( $ids, array_map( 'absint', (array) $role_user_ids ) );
+    }
+
+    $ids = array_values( array_unique( array_filter( $ids ) ) );
+    sort( $ids, SORT_NUMERIC );
+
+    /**
+     * Filter the final list of user IDs excluded from customer-level analytics.
+     *
+     * @param int[] $ids Resolved excluded user IDs.
+     */
+    $resolved = array_map( 'absint', (array) apply_filters( 'brikpanel_excluded_customer_ids', $ids ) );
+    return $resolved;
+}
+
+/**
+ * Build a SQL fragment that removes excluded customers from an order-level
+ * query. Returns '' when nothing is excluded, so call sites can append it
+ * unconditionally.
+ *
+ * The list is a vetted set of integers (absint'd), so direct interpolation
+ * is safe and avoids dragging an ever-growing placeholder list through
+ * every $wpdb->prepare() call site.
+ *
+ * @param string $customer_id_expr SQL expression evaluating to the order's
+ *                                  customer user ID (0 for guests), e.g.
+ *                                  'o.customer_id' on HPOS.
+ * @return string Leading-space ' AND (<expr>) NOT IN (1,2,3)' or ''.
+ */
+function brikpanel_excluded_customer_sql( $customer_id_expr ) {
+    $ids = brikpanel_excluded_customer_ids();
+    if ( empty( $ids ) ) {
+        return '';
+    }
+    $list = implode( ',', array_map( 'absint', $ids ) );
+    return " AND ( {$customer_id_expr} ) NOT IN ({$list})";
+}

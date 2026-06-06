@@ -151,7 +151,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
 
         $result = $this->make_result_skeleton();
         $result['status']      = 'unknown';
-        $result['summary']     = sprintf(
+        $result['summary']     = $this->safe_sprintf(
             /* translators: 1: scanned products, 2: total products */
             __( 'Scanning… %1$s / %2$s products', 'brikpanel' ),
             number_format_i18n( $partial['products_scanned'] ),
@@ -568,7 +568,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
         if ( $attachments === 0 ) {
             $summary = __( 'No product images found yet.', 'brikpanel' );
         } else {
-            $summary = sprintf(
+            $summary = $this->safe_sprintf(
                 /* translators: 1: oversize percent, 2: oversize count, 3: total attachments, 4: modern format percent */
                 __( '%1$s%% oversized (%2$s of %3$s) · %4$s%% modern format', 'brikpanel' ),
                 number_format_i18n( $oversized_pct, 1 ),
@@ -596,7 +596,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
 
         $message = $attachments === 0
             ? __( 'Add product images to start the health check.', 'brikpanel' )
-            : sprintf(
+            : $this->safe_sprintf(
                 /* translators: 1: oversized count, 2: modern format percent, 3: missing files */
                 __( '%1$s product images are larger than 1 MB. Modern formats (WebP / AVIF) cover %2$s%% of your library. Missing files: %3$s.', 'brikpanel' ),
                 number_format_i18n( $oversized ),
@@ -702,7 +702,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
             // capable viewers.
             foreach ( $recommended_plugins as $plugin ) {
                 $out[] = [
-                    'text'     => sprintf(
+                    'text'     => $this->safe_sprintf(
                         /* translators: %s: plugin name */
                         __( 'Install %s to compress images and convert to WebP/AVIF automatically.', 'brikpanel' ),
                         $plugin['label']
@@ -719,7 +719,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
 
         if ( $oversized > 0 ) {
             $out[] = [
-                'text'     => sprintf(
+                'text'     => $this->safe_sprintf(
                     /* translators: 1: count, 2: percent */
                     __( '%1$s product images (%2$s%%) are larger than 1 MB. These slow down your product pages and hurt SEO. Compress them to under 200 KB where possible.', 'brikpanel' ),
                     number_format_i18n( $oversized ),
@@ -731,7 +731,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
 
         if ( $modern_pct < 60 ) {
             $out[] = [
-                'text'     => sprintf(
+                'text'     => $this->safe_sprintf(
                     /* translators: %s: modern format percent */
                     __( 'Only %s%% of your product images use WebP / AVIF. Modern formats are 30–50%% smaller than JPEG/PNG with no visible quality loss.', 'brikpanel' ),
                     number_format_i18n( $modern_pct, 1 )
@@ -742,7 +742,7 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
 
         if ( $missing > 0 ) {
             $out[] = [
-                'text'     => sprintf(
+                'text'     => $this->safe_sprintf(
                     /* translators: %s: missing file count */
                     __( '%s product images point to files that no longer exist on disk. Re-upload them or detach the missing media references.', 'brikpanel' ),
                     number_format_i18n( $missing )
@@ -759,5 +759,42 @@ class Brikpanel_BrikControl_Image_Health_Check extends Brikpanel_BrikControl_Che
         }
 
         return $out;
+    }
+
+    /**
+     * Translation-safe sprintf.
+     *
+     * Every recommendation / summary line runs its copy through __() before
+     * formatting. Translations ship in community-editable .po files (wp.org /
+     * GlotPress), and a translator who adds, drops, or mis-escapes a printf
+     * placeholder makes PHP 8's sprintf() throw ArgumentCountError /
+     * ValueError. Because this code runs inside an Action Scheduler scan
+     * worker, an uncaught throw aborts the entire Store Health sweep — a
+     * single localized typo would silently break the feature for every user
+     * in that locale (exactly the tr_TR "%30" → unescaped "%" bug that
+     * surfaced here). A localized mistake must degrade, never crash, so we
+     * catch the throw and fall back to a placeholder-stripped rendering of
+     * the same translated sentence.
+     *
+     * @param string $format Translated, already-localized format string.
+     * @param mixed  ...$args printf arguments.
+     * @return string
+     */
+    private function safe_sprintf( $format, ...$args ) {
+        $format = (string) $format;
+        try {
+            return vsprintf( $format, $args );
+        } catch ( \Throwable $e ) {
+            // Degrade, don't die: drop every printf conversion from the
+            // translated copy so the sentence still reads (minus the
+            // numbers) and collapse escaped %% to a literal %.
+            $stripped = preg_replace(
+                '/%(?:\d+\$)?[-+ 0#\']*\d*(?:\.\d+)?[bcdeEfFgGosuxX]/',
+                '',
+                $format
+            );
+            $stripped = str_replace( '%%', '%', (string) $stripped );
+            return trim( (string) $stripped );
+        }
     }
 }

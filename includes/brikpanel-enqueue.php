@@ -440,6 +440,23 @@ function brikpanel_enqueue_customer_analytics_assets($hook) {
             'rfm_recency'       => __('Recency', 'brikpanel'),
             'rfm_frequency'     => __('Frequency', 'brikpanel'),
             'rfm_monetary'      => __('Monetary', 'brikpanel'),
+            'excl_title'        => __('Exclude customers from analytics', 'brikpanel'),
+            'excl_intro'        => __('Pick the accounts you do not want counted as customers, for example a point-of-sale or staff login that places many orders. Their orders still count toward your shop revenue and order totals, but they are left out of customer averages, segments, and retention so the numbers reflect your real customers.', 'brikpanel'),
+            'excl_people'       => __('People', 'brikpanel'),
+            'excl_search_ph'    => __('Search by name or email…', 'brikpanel'),
+            'excl_no_results'   => __('No matching users.', 'brikpanel'),
+            'excl_none_people'  => __('No people excluded yet.', 'brikpanel'),
+            'excl_roles'        => __('Roles', 'brikpanel'),
+            'excl_roles_hint'   => __('Everyone with a checked role is excluded too.', 'brikpanel'),
+            'excl_remove'       => __('Remove', 'brikpanel'),
+            'excl_save'         => __('Save changes', 'brikpanel'),
+            'excl_saving'       => __('Saving…', 'brikpanel'),
+            'excl_cancel'       => __('Cancel', 'brikpanel'),
+            'excl_saved'        => __('Exclusions saved', 'brikpanel'),
+            'excl_button'       => __('Exclude customers', 'brikpanel'),
+            /* translators: %d: number of excluded accounts */
+            'excl_count'        => __('%d account(s) excluded', 'brikpanel'),
+            'members'           => __('members', 'brikpanel'),
         ],
     ]);
 }
