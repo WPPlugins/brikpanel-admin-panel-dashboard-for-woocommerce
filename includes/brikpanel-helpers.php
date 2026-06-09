@@ -91,6 +91,65 @@ add_action( 'updated_post_meta', 'brikpanel_bust_data_caches_on_cogs_meta', 10, 
 add_action( 'deleted_post_meta', 'brikpanel_bust_data_caches_on_cogs_meta', 10, 3 );
 
 /**
+ * Keep BrikPanel's own cost meta in lockstep with WooCommerce's native
+ * Cost of Goods Sold field (WooCommerce 9.5+).
+ *
+ * BrikPanel reads product cost from its own `_brikpanel_cogs` meta on every
+ * surface: the dashboard Profit math, the product-list Cost column, Quick
+ * Edit and the Google Sheets export. The product editor already mirrors
+ * BrikPanel -> WC native on save, but a merchant can instead fill the cost
+ * from WooCommerce's own product screen, which writes only `_cogs_total_value`.
+ * Without the reverse mirror that cost stays invisible to BrikPanel, so the
+ * dashboard COGS reads as empty even though the value is clearly set on the
+ * product. This hook closes the gap live for BOTH simple products and
+ * variations: WooCommerce stores the per-object value in `_cogs_total_value`
+ * and deletes the row when a variation inherits its parent, which is exactly
+ * the present/absent semantics `_brikpanel_cogs` already uses, so a straight
+ * value copy keeps the two perfectly in step (existing data is backfilled once
+ * on upgrade by brikpanel_backfill_native_cogs()).
+ *
+ * Only products and variations are mirrored: WooCommerce also stores
+ * `_cogs_total_value` on orders, which must never bleed into product cost meta.
+ *
+ * @param int    $meta_id    Unused (an array of ids on the delete hook).
+ * @param int    $object_id  Product or variation ID whose meta changed.
+ * @param string $meta_key   Meta key that changed.
+ * @param mixed  $meta_value New value ('' on delete / clear).
+ */
+function brikpanel_mirror_wc_native_cogs( $meta_id, $object_id, $meta_key, $meta_value = '' ) {
+    if ( '_cogs_total_value' !== $meta_key ) {
+        return;
+    }
+    if ( ! in_array( get_post_type( $object_id ), array( 'product', 'product_variation' ), true ) ) {
+        return;
+    }
+
+    $native  = (string) $meta_value;
+    $current = (string) get_post_meta( $object_id, '_brikpanel_cogs', true );
+
+    // Cleared on the native side (variation now inherits its parent, or the
+    // merchant emptied the field) -> drop BrikPanel's mirrored copy so the
+    // variation->parent fallback kicks back in instead of a stale cost.
+    if ( '' === $native ) {
+        if ( '' !== $current ) {
+            delete_post_meta( $object_id, '_brikpanel_cogs' );
+        }
+        return;
+    }
+
+    // Normalise both sides through wc_format_decimal so 12.5 and 12.50 do not
+    // ping-pong, and only write on a real change (a no-op update_post_meta
+    // would not fire, but guarding also skips the cache bust for free).
+    $formatted = wc_format_decimal( $native );
+    if ( '' === $current || (float) $current !== (float) $formatted ) {
+        update_post_meta( $object_id, '_brikpanel_cogs', $formatted );
+    }
+}
+add_action( 'added_post_meta',   'brikpanel_mirror_wc_native_cogs', 10, 4 );
+add_action( 'updated_post_meta', 'brikpanel_mirror_wc_native_cogs', 10, 4 );
+add_action( 'deleted_post_meta', 'brikpanel_mirror_wc_native_cogs', 10, 4 );
+
+/**
  * Option name storing the order statuses a merchant counts as valid,
  * realised sales (revenue, order count, AOV, profit, lifetime value).
  */

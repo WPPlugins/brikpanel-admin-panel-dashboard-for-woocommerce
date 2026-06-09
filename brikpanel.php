@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 3.1.14
+ * Version: 3.1.15
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '3.1.14');
+define('BRIKPANEL_VERSION', '3.1.15');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -928,6 +928,7 @@ function brikpanel_maybe_upgrade_db() {
         return;
     }
     brikpanel_create_table();
+    brikpanel_backfill_native_cogs();
     update_option('brikpanel_db_version', BRIKPANEL_VERSION);
 
     // Trigger an immediate first computation of customer metrics + cohort
@@ -944,6 +945,78 @@ function brikpanel_maybe_upgrade_db() {
     }
 }
 add_action('plugins_loaded', 'brikpanel_maybe_upgrade_db', 5);
+
+/**
+ * One-time backfill: copy WooCommerce's native Cost of Goods Sold values into
+ * BrikPanel's own `_brikpanel_cogs` meta for products and variations that have
+ * a native cost on file but were never saved through BrikPanel.
+ *
+ * BrikPanel reads cost exclusively from `_brikpanel_cogs` on the dashboard,
+ * the product list and Quick Edit; the live mirror in
+ * brikpanel_mirror_wc_native_cogs() keeps future native edits in step, but
+ * costs entered before this release (or via WooCommerce's own product screen
+ * while running an older BrikPanel) need a single catch-up pass so historical
+ * data shows up immediately instead of only after the next product save.
+ *
+ * Runs once, guarded by its own option so a manual re-edit is never undone:
+ * the WHERE clause only touches rows that have NO `_brikpanel_cogs` yet, and
+ * the post_type join keeps order-level `_cogs_total_value` out of product meta.
+ */
+function brikpanel_backfill_native_cogs() {
+    if ( get_option( 'brikpanel_native_cogs_backfilled' ) === 'yes' ) {
+        return;
+    }
+
+    global $wpdb;
+
+    // Capture the rows we are about to backfill so their per-post meta cache
+    // can be invalidated afterwards (a raw INSERT bypasses WordPress's own
+    // cache busting that update_post_meta() would have triggered).
+    $target_ids = $wpdb->get_col(
+        "SELECT wc.post_id
+         FROM {$wpdb->postmeta} wc
+         INNER JOIN {$wpdb->posts} p
+                 ON p.ID = wc.post_id
+                AND p.post_type IN ('product', 'product_variation')
+         LEFT JOIN {$wpdb->postmeta} bp
+                ON bp.post_id = wc.post_id
+               AND bp.meta_key = '_brikpanel_cogs'
+         WHERE wc.meta_key = '_cogs_total_value'
+           AND wc.meta_value <> ''
+           AND bp.meta_id IS NULL"
+    );
+
+    if ( empty( $target_ids ) ) {
+        update_option( 'brikpanel_native_cogs_backfilled', 'yes', false );
+        return;
+    }
+
+    $wpdb->query(
+        "INSERT INTO {$wpdb->postmeta} (post_id, meta_key, meta_value)
+         SELECT wc.post_id, '_brikpanel_cogs', wc.meta_value
+         FROM {$wpdb->postmeta} wc
+         INNER JOIN {$wpdb->posts} p
+                 ON p.ID = wc.post_id
+                AND p.post_type IN ('product', 'product_variation')
+         LEFT JOIN {$wpdb->postmeta} bp
+                ON bp.post_id = wc.post_id
+               AND bp.meta_key = '_brikpanel_cogs'
+         WHERE wc.meta_key = '_cogs_total_value'
+           AND wc.meta_value <> ''
+           AND bp.meta_id IS NULL"
+    );
+
+    // Drop the stale per-post meta cache for each backfilled product and bump
+    // the shared data cache version so the dashboard recomputes COGS at once.
+    foreach ( $target_ids as $pid ) {
+        wp_cache_delete( (int) $pid, 'post_meta' );
+    }
+    if ( function_exists( 'brikpanel_bust_data_caches' ) ) {
+        brikpanel_bust_data_caches();
+    }
+
+    update_option( 'brikpanel_native_cogs_backfilled', 'yes', false );
+}
 
 
 // =============================================================================
