@@ -293,6 +293,24 @@ WooCommerce submenu which we move out of a submenu visually. */
 	height: 15px;
 	margin-right: 0.1rem;
 }
+/* Keep the menu-item icon painted ABOVE the full-row click overlay
+   (`#brikpanel-navigation a::after`, an absolutely-positioned box that
+   spans the whole row so the entire item is clickable). That overlay sits
+   on top of the in-flow icon; it is transparent today, but if any state
+   (focus / current / a future tweak) gives it a background the icon would
+   be hidden behind it — which reads as "the icon disappears when the item
+   is clicked". Lifting the icon onto its own layer makes that impossible.
+   `pointer-events: none` lets clicks fall through the (decorative,
+   aria-hidden) icon to the overlay below, so row navigation still works.
+   Applies to every icon type: built-in SVG <img>, dashicon glyph and
+   third-party data-URI icon, on simple and submenu (variation-style)
+   items alike. */
+#brikpanel-navigation .brikpanel-menu-icon-title-container > img,
+#brikpanel-navigation .brikpanel-menu-icon-title-container > .wp-menu-image {
+	position: relative;
+	z-index: 1;
+	pointer-events: none;
+}
 
 /* Compatibility: Rank Math */
 
@@ -327,43 +345,199 @@ li#toplevel_page_woocommerce .wp-menu-image {
 }
 
 /* ── Classic Navigation Mode ────────────────────────────────────────────
-   When the user disables modern navigation, restore the default
-   WordPress admin menu while keeping BrikPanel's layout overrides. */
-.brikpanel-classic-nav #adminmenu {
-	display: block !important;
-}
-.brikpanel-classic-nav #adminmenuback {
-	background-color: #23282d;
-	width: 160px;
-}
-.brikpanel-classic-nav #adminmenuwrap {
-	background-color: #23282d;
-	width: 160px;
-}
-.brikpanel-classic-nav #wpcontent {
-	margin-left: 160px;
-}
+   When the user disables modern navigation, BrikPanel keeps the *native*
+   WordPress admin menu — so menu-organising plugins (Admin Menu Editor and
+   the like) keep working — but re-skins it to match BrikPanel's light,
+   rounded look instead of the default dark sidebar.
+
+   Width, content offset, the responsive collapse and the block-editor
+   skeleton offset are all inherited from the unscoped rules higher up in
+   this file (they use --brikpanel-sidebar-width and the shared media
+   queries), so classic mode lines up pixel-for-pixel with modern mode.
+   This block therefore only swaps the native menu's colours, spacing and
+   submenu chrome. */
 .brikpanel-classic-nav #brikpanel-navigation {
 	display: none !important;
 }
-@media (min-width: 783px) {
-	.brikpanel-classic-nav.auto-fold .interface-interface-skeleton {
-		left: 36px;
-	}
+.brikpanel-classic-nav #adminmenu {
+	display: block !important;
+	padding: 8px 10px;
+	box-sizing: border-box;
+}
+/* Sidebar surfaces -> light */
+.brikpanel-classic-nav #adminmenuback,
+.brikpanel-classic-nav #adminmenuwrap,
+.brikpanel-classic-nav #adminmenu,
+.brikpanel-classic-nav #adminmenu .wp-submenu {
+	background-color: var(--brikpanel-bg-sidebar);
+}
+.brikpanel-classic-nav #adminmenu li.menu-top {
+	margin: 1px 0;
+}
+/* Top-level items */
+.brikpanel-classic-nav #adminmenu a.menu-top,
+.brikpanel-classic-nav #adminmenu .wp-menu-name {
+	color: var(--brikpanel-text) !important;
+}
+.brikpanel-classic-nav #adminmenu a.menu-top {
+	border-radius: 0.5rem;
+	min-height: 0;
+	transition: background-color 0.15s ease;
+}
+.brikpanel-classic-nav #adminmenu .wp-menu-name {
+	padding: 7px 8px;
+	font-weight: 500;
+	font-size: 0.85rem;
+}
+.brikpanel-classic-nav #adminmenu .wp-menu-image {
+	width: 30px;
+	height: 34px;
+}
+.brikpanel-classic-nav #adminmenu div.wp-menu-image:before {
+	color: var(--brikpanel-text) !important;
+	font-size: 18px;
+}
+/* Monochrome-darken plugin (data-URI SVG / <img>) icons so they read on the
+   light sidebar and match BrikPanel's monochrome icon language. */
+.brikpanel-classic-nav #adminmenu li.menu-top div.wp-menu-image.svg,
+.brikpanel-classic-nav #adminmenu li.menu-top div.wp-menu-image img {
+	filter: grayscale(1) brightness(0.35) !important;
+	opacity: 1 !important;
+}
+/* WooCommerce paints its icon via mask + background-color (set above); leave it. */
+.brikpanel-classic-nav #adminmenu li#toplevel_page_woocommerce div.wp-menu-image {
+	filter: none !important;
+}
+/* Hover / open */
+.brikpanel-classic-nav #adminmenu li.menu-top:hover > a.menu-top,
+.brikpanel-classic-nav #adminmenu li.menu-top > a.menu-top:focus,
+.brikpanel-classic-nav #adminmenu li.opensub > a.menu-top {
+	background-color: var(--brikpanel-bg-hover) !important;
+	color: var(--brikpanel-text) !important;
+	box-shadow: none !important;
+}
+.brikpanel-classic-nav #adminmenu li.menu-top:hover div.wp-menu-image:before,
+.brikpanel-classic-nav #adminmenu li.opensub div.wp-menu-image:before {
+	color: var(--brikpanel-text) !important;
+}
+/* Current item */
+.brikpanel-classic-nav #adminmenu li.current > a.menu-top,
+.brikpanel-classic-nav #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu,
+.brikpanel-classic-nav #adminmenu li.wp-menu-open.wp-has-current-submenu > a.menu-top {
+	background-color: var(--brikpanel-bg-active) !important;
+	color: var(--brikpanel-text) !important;
+	font-weight: 600 !important;
+	text-shadow: none !important;
+	box-shadow: inset 0 0 0 1px var(--brikpanel-border);
+}
+.brikpanel-classic-nav #adminmenu li.current div.wp-menu-image:before,
+.brikpanel-classic-nav #adminmenu .wp-has-current-submenu div.wp-menu-image:before {
+	color: var(--brikpanel-text) !important;
+}
+/* Inline submenu (shown under the current top-level item) */
+.brikpanel-classic-nav #adminmenu .wp-submenu {
+	padding: 4px 0 6px;
+	box-shadow: none !important;
+}
+.brikpanel-classic-nav #adminmenu .wp-submenu a {
+	color: #616161 !important;
+	padding: 6px 8px 6px 36px;
+	border-radius: 0.375rem;
+}
+.brikpanel-classic-nav #adminmenu .wp-submenu a:hover,
+.brikpanel-classic-nav #adminmenu .wp-submenu a:focus {
+	color: var(--brikpanel-text) !important;
+	background-color: var(--brikpanel-bg-hover) !important;
+}
+.brikpanel-classic-nav #adminmenu .wp-submenu li.current a,
+.brikpanel-classic-nav #adminmenu .wp-submenu a.current {
+	color: var(--brikpanel-text) !important;
+	font-weight: 600 !important;
+	background-color: transparent !important;
+}
+.brikpanel-classic-nav #adminmenu .wp-submenu .wp-submenu-head {
+	color: var(--brikpanel-text) !important;
+}
+/* Flyout submenu (non-current items, expanded sidebar) -> light card */
+.brikpanel-classic-nav #adminmenu .wp-not-current-submenu .wp-submenu {
+	background-color: #fff !important;
+	border: 1px solid var(--brikpanel-border);
+	border-radius: 0.625rem;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+	padding: 6px !important;
+	left: var(--brikpanel-sidebar-width) !important;
+}
+.brikpanel-classic-nav #adminmenu .wp-not-current-submenu .wp-submenu a {
+	padding-left: 10px !important;
+}
+.brikpanel-classic-nav #adminmenu .wp-not-current-submenu .wp-submenu .wp-submenu-head {
+	padding: 6px 10px;
+	font-weight: 600;
+}
+/* Separators, count bubbles, collapse control */
+.brikpanel-classic-nav #adminmenu li.wp-menu-separator {
+	background: transparent !important;
+	margin: 6px 8px;
+}
+.brikpanel-classic-nav #adminmenu div.separator {
+	border-color: var(--brikpanel-border) !important;
+}
+.brikpanel-classic-nav #adminmenu .awaiting-mod,
+.brikpanel-classic-nav #adminmenu .update-plugins {
+	background-color: #d72c0d !important;
+	color: #fff !important;
+}
+.brikpanel-classic-nav #collapse-menu,
+.brikpanel-classic-nav #collapse-button .collapse-button-icon:before {
+	color: #616161 !important;
+}
+/* "Beta" badges (Google Sheets, Ads, …) ship a white-on-translucent variant
+   meant for the default dark menu; on our light sidebar that reads as blank,
+   so flip it back to the light pill. */
+.brikpanel-classic-nav #adminmenu .brikpanel-beta-badge {
+	background: #fff !important;
+	color: var(--brikpanel-text) !important;
+	border-color: var(--brikpanel-border) !important;
+}
+
+/* ── Original (untouched) WordPress menu mode ───────────────────────────
+   For users who prefer the standard WordPress admin menu exactly as it was
+   ("Style the default menu" turned off). We undo BrikPanel's menu chrome —
+   the unscoped rules near the top of this file hide #adminmenu and re-skin
+   the sidebar for the custom nav — and hand the native dark menu back at its
+   original 160px width. The menu's own colours, icons and submenus are never
+   touched by BrikPanel, so WordPress (and the active admin colour scheme)
+   paints them as usual. */
+.brikpanel-native-nav #brikpanel-navigation {
+	display: none !important;
+}
+.brikpanel-native-nav #adminmenu {
+	display: block !important;
+}
+.brikpanel-native-nav #adminmenuback,
+.brikpanel-native-nav #adminmenuwrap {
+	background-color: #1d2327;
+	width: 160px;
 }
 @media (min-width: 961px) {
-	.brikpanel-classic-nav.auto-fold .interface-interface-skeleton {
+	.brikpanel-native-nav #wpcontent {
+		margin-left: 160px;
+	}
+	.brikpanel-native-nav.auto-fold .interface-interface-skeleton {
 		left: 160px;
 	}
 }
-@media screen and (max-width: 782px) {
-	.brikpanel-classic-nav #wpcontent {
-		margin-left: 0;
+/* 783–960px: the shared mobile rules above hide the sidebar (hamburger mode),
+   so the content column and the block-editor canvas sit flush left. Leaving
+   the desktop 160px margin here is what produced the empty-gutter bug. */
+@media (min-width: 783px) and (max-width: 960px) {
+	.brikpanel-native-nav.auto-fold .interface-interface-skeleton {
+		left: 0;
 	}
 }
-.brikpanel-classic-nav .sb-customizer-sidebar {
+.brikpanel-native-nav .sb-customizer-sidebar {
 	left: 160px;
 }
-.brikpanel-classic-nav .sbi-csz-header-insider {
+.brikpanel-native-nav .sbi-csz-header-insider {
 	width: calc(100% - 160px);
 }

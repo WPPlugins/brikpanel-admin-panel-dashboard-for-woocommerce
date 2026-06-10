@@ -22,6 +22,17 @@
 	const roles = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.roles) || {};
 
 	/**
+	 * HTML-attribute escaper. Defined at the IIFE scope (not inside the
+	 * DOMContentLoaded callback) so the markup builders below — audienceSelectHTML
+	 * / audienceRolesHTML, which also run from inside the callback — can reach it.
+	 * Keeping it nested previously threw "escapeAttr is not defined" the moment a
+	 * custom link was added, silently aborting createCustomRow.
+	 */
+	function escapeAttr(s) {
+		return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	}
+
+	/**
 	 * Read the audience rule from a row owner. For a top-level item the owner is
 	 * the <li.brikpanel-navc-item>; for a submenu row it is the
 	 * <li.brikpanel-navc-submenu-item>. The audience <select> lives in the row
@@ -96,8 +107,10 @@
 			label: root.querySelector('[data-navc-field="label"]'),
 			url: root.querySelector('[data-navc-field="url"]'),
 			icon: root.querySelector('[data-navc-field="icon"]'),
+			icon_svg: root.querySelector('[data-navc-field="icon_svg"]'),
 			new_tab: root.querySelector('[data-navc-field="new_tab"]'),
 		};
+		const svgPreview = root.querySelector('.brikpanel-navc-svg-preview');
 		const dialogElement = root.querySelector('.brikpanel-navc-dialog');
 		const dialogSaveBtn = root.querySelector('[data-navc-action="dialog-save"]');
 		// dialogContext.mode: 'add' | 'edit' | 'change-icon'
@@ -121,6 +134,14 @@
 							hidden: hidden,
 						};
 						Object.assign(entry, readAudience(li, false));
+						const labelOverride = li.getAttribute('data-label-override') || '';
+						if (labelOverride) {
+							entry.label_override = labelOverride;
+						}
+						const iconSvg = li.getAttribute('data-icon-svg') || '';
+						if (iconSvg) {
+							entry.icon_svg = iconSvg;
+						}
 						const iconOverride = li.getAttribute('data-icon-override') || '';
 						if (iconOverride) {
 							entry.icon_override = iconOverride;
@@ -152,6 +173,10 @@
 							section: section,
 							hidden: hidden,
 						};
+						const customSvg = li.getAttribute('data-icon-svg') || '';
+						if (customSvg) {
+							entry.icon_svg = customSvg;
+						}
 						Object.assign(entry, readAudience(li, false));
 						items.push(entry);
 					}
@@ -257,10 +282,10 @@
 				}
 				return;
 			}
-			if (action === 'change-icon') {
+			if (action === 'edit-system' || action === 'change-icon') {
 				e.preventDefault();
 				const li = actionEl.closest('.brikpanel-navc-item');
-				openDialog({ mode: 'change-icon', element: li });
+				openDialog({ mode: 'edit-system', element: li });
 				return;
 			}
 			if (action === 'toggle-submenus') {
@@ -293,8 +318,9 @@
 			}
 			if (action === 'dialog-clear-icon') {
 				e.preventDefault();
-				if (!dialogContext || dialogContext.mode !== 'change-icon' || !dialogContext.element) return;
+				if (!dialogContext || dialogContext.mode !== 'edit-system' || !dialogContext.element) return;
 				dialogContext.element.setAttribute('data-icon-override', '');
+				dialogContext.element.setAttribute('data-icon-svg', '');
 				updateSystemRowIcon(dialogContext.element);
 				serialize();
 				closeDialog();
@@ -318,7 +344,10 @@
 					});
 					ul.querySelectorAll('.brikpanel-navc-item.is-system').forEach(function (li) {
 						li.setAttribute('data-icon-override', '');
+						li.setAttribute('data-icon-svg', '');
+						li.setAttribute('data-label-override', '');
 						updateSystemRowIcon(li);
+						updateSystemRowLabel(li);
 					});
 					ul.querySelectorAll('.brikpanel-navc-submenu-item.is-hidden').forEach(function (subLi) {
 						subLi.classList.remove('is-hidden');
@@ -344,13 +373,67 @@
 			if (!li) return;
 			const iconWrap = li.querySelector(':scope > .brikpanel-navc-row > .brikpanel-navc-icon');
 			if (!iconWrap) return;
+			const svg = li.getAttribute('data-icon-svg') || '';
 			const override = li.getAttribute('data-icon-override') || '';
-			if (override) {
+			if (svg) {
+				iconWrap.innerHTML = '<img src="' + escapeAttr(svg) + '" alt="" width="14" height="14">';
+			} else if (override) {
 				iconWrap.innerHTML = '<img src="' + escapeAttr(iconsBase + override + '.svg') + '" alt="" width="14" height="14">';
 			} else {
 				// Reset to neutral placeholder (matches the PHP-render fallback).
 				iconWrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>';
 			}
+		}
+
+		// Reflect a system item's label override (or its original title when the
+		// override is cleared) into the visible row label.
+		function updateSystemRowLabel(li) {
+			if (!li) return;
+			const textEl = li.querySelector(':scope > .brikpanel-navc-row .brikpanel-navc-label-text');
+			if (!textEl) return;
+			const override = li.getAttribute('data-label-override') || '';
+			textEl.textContent = override || (li.getAttribute('data-orig-title') || '');
+		}
+
+		// Normalize pasted icon input (raw SVG markup or a data URI) into a
+		// data:image/svg+xml;base64 URI usable as an <img> src. Returns '' when
+		// the input doesn't look like an SVG. The server re-sanitizes on save.
+		function normalizeSvgInput(value) {
+			value = (value || '').trim();
+			if (!value) return '';
+			if (/^data:image\/svg\+xml/i.test(value)) return value;
+			if (/<svg[\s\S]*<\/svg>/i.test(value)) {
+				try {
+					return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(value)));
+				} catch (err) {
+					return '';
+				}
+			}
+			return '';
+		}
+
+		// Live preview of the SVG textarea contents inside the dialog.
+		function updateSvgPreview() {
+			if (!svgPreview) return;
+			const uri = normalizeSvgInput(dialogFields.icon_svg ? dialogFields.icon_svg.value : '');
+			svgPreview.innerHTML = uri ? '<img src="' + escapeAttr(uri) + '" alt="" width="20" height="20">' : '';
+		}
+
+		// Picking a built-in icon from the dropdown clears any pasted SVG, so the
+		// chosen icon takes effect (last action wins). Pasting an SVG afterwards
+		// overrides the dropdown again.
+		function clearSvgOnIconPick() {
+			if (dialogFields.icon_svg) dialogFields.icon_svg.value = '';
+			if (svgPreview) svgPreview.innerHTML = '';
+		}
+
+		// Set the icon dropdown + SVG textarea from a stored icon slug and svg
+		// data URI. The SVG textarea is always visible; a non-empty value wins
+		// over the dropdown at save time.
+		function loadIconFields(iconSlug, iconSvg) {
+			dialogFields.icon.value = iconSlug || 'default';
+			if (dialogFields.icon_svg) dialogFields.icon_svg.value = iconSvg || '';
+			updateSvgPreview();
 		}
 
 		function openDialog(ctx) {
@@ -361,13 +444,16 @@
 			const newTabField = dialogFields.new_tab && dialogFields.new_tab.closest('.brikpanel-navc-field');
 			const clearBtn   = root.querySelector('[data-navc-action="dialog-clear-icon"]');
 
-			if (ctx.mode === 'change-icon' && ctx.element) {
-				dialogTitle.textContent = i18n.changeIcon || 'Change icon';
-				if (labelField) labelField.hidden = true;
+			if (ctx.mode === 'edit-system' && ctx.element) {
+				// Rename + icon for a built-in system item. URL / new-tab don't apply.
+				dialogTitle.textContent = i18n.editItem || 'Edit menu item';
+				if (labelField) labelField.hidden = false;
 				if (urlField) urlField.hidden = true;
 				if (newTabField) newTabField.hidden = true;
 				if (clearBtn) clearBtn.hidden = false;
-				dialogFields.icon.value = ctx.element.getAttribute('data-icon-override') || 'default';
+				const override = ctx.element.getAttribute('data-label-override') || '';
+				dialogFields.label.value = override || (ctx.element.getAttribute('data-orig-title') || '');
+				loadIconFields(ctx.element.getAttribute('data-icon-override') || 'default', ctx.element.getAttribute('data-icon-svg') || '');
 			} else if (ctx.mode === 'edit' && ctx.element) {
 				dialogTitle.textContent = i18n.editLink || 'Edit custom link';
 				if (labelField) labelField.hidden = false;
@@ -376,8 +462,8 @@
 				if (clearBtn) clearBtn.hidden = true;
 				dialogFields.label.value = ctx.element.getAttribute('data-label') || '';
 				dialogFields.url.value = ctx.element.getAttribute('data-url') || '';
-				dialogFields.icon.value = ctx.element.getAttribute('data-icon') || 'default';
 				dialogFields.new_tab.checked = ctx.element.getAttribute('data-new-tab') === '1';
+				loadIconFields(ctx.element.getAttribute('data-icon') || 'default', ctx.element.getAttribute('data-icon-svg') || '');
 			} else {
 				dialogTitle.textContent = i18n.addLink || 'Add custom link';
 				if (labelField) labelField.hidden = false;
@@ -386,16 +472,12 @@
 				if (clearBtn) clearBtn.hidden = true;
 				dialogFields.label.value = '';
 				dialogFields.url.value = '';
-				dialogFields.icon.value = 'default';
 				dialogFields.new_tab.checked = false;
+				loadIconFields('default', '');
 			}
 			dialogBackdrop.hidden = false;
 			setTimeout(function () {
-				if (ctx.mode === 'change-icon') {
-					dialogFields.icon.focus();
-				} else {
-					dialogFields.label.focus();
-				}
+				dialogFields.label.focus();
 			}, 30);
 		}
 
@@ -404,11 +486,46 @@
 			dialogContext = null;
 		}
 
+		// Resolve the icon picker into { icon, iconSvg }. Returns null (after
+		// alerting) when "Custom SVG…" is chosen but the input isn't a valid SVG.
+		function resolveDialogIcon() {
+			const rawSvg = dialogFields.icon_svg ? dialogFields.icon_svg.value.trim() : '';
+			const sel = dialogFields.icon.value || 'default';
+			// A non-empty SVG textarea always wins over the dropdown.
+			if (rawSvg !== '') {
+				const svg = normalizeSvgInput(rawSvg);
+				if (!svg) {
+					alert(i18n.invalidSvg || 'That SVG could not be read.');
+					if (dialogFields.icon_svg) dialogFields.icon_svg.focus();
+					return null;
+				}
+				return { icon: 'default', iconSvg: svg };
+			}
+			return { icon: sel, iconSvg: '' };
+		}
+
 		function saveDialog() {
-			if (dialogContext && dialogContext.mode === 'change-icon' && dialogContext.element) {
-				const icon = dialogFields.icon.value || '';
-				dialogContext.element.setAttribute('data-icon-override', icon);
-				updateSystemRowIcon(dialogContext.element);
+			// Rename / re-icon a built-in system item.
+			if (dialogContext && dialogContext.mode === 'edit-system' && dialogContext.element) {
+				const li = dialogContext.element;
+				const label = (dialogFields.label.value || '').trim();
+				if (!label) { alert(i18n.invalidLabel || 'Please enter a label.'); dialogFields.label.focus(); return; }
+				const resolved = resolveDialogIcon();
+				if (!resolved) return;
+				const origTitle = li.getAttribute('data-orig-title') || '';
+				// Store an override only when the label actually differs from the
+				// original — keeps the saved config minimal.
+				li.setAttribute('data-label-override', label === origTitle ? '' : label);
+				// A custom SVG wins; otherwise treat "Default link" as "use original".
+				if (resolved.iconSvg) {
+					li.setAttribute('data-icon-svg', resolved.iconSvg);
+					li.setAttribute('data-icon-override', '');
+				} else {
+					li.setAttribute('data-icon-svg', '');
+					li.setAttribute('data-icon-override', resolved.icon === 'default' ? '' : resolved.icon);
+				}
+				updateSystemRowLabel(li);
+				updateSystemRowIcon(li);
 				serialize();
 				closeDialog();
 				return;
@@ -416,24 +533,28 @@
 
 			const label = (dialogFields.label.value || '').trim();
 			const url = (dialogFields.url.value || '').trim();
-			const icon = dialogFields.icon.value || 'default';
 			const newTab = !!dialogFields.new_tab.checked;
 
 			if (!label) { alert(i18n.invalidLabel || 'Please enter a label.'); dialogFields.label.focus(); return; }
 			if (!url || !isValidUrl(url)) { alert(i18n.invalidUrl || 'Please enter a valid URL.'); dialogFields.url.focus(); return; }
+			const resolved = resolveDialogIcon();
+			if (!resolved) return;
+			const icon = resolved.icon;
+			const iconSvg = resolved.iconSvg;
 
 			if (dialogContext.mode === 'edit' && dialogContext.element) {
 				const li = dialogContext.element;
 				li.setAttribute('data-label', label);
 				li.setAttribute('data-url', url);
 				li.setAttribute('data-icon', icon);
+				li.setAttribute('data-icon-svg', iconSvg);
 				li.setAttribute('data-new-tab', newTab ? '1' : '0');
 				const labelText = li.querySelector('.brikpanel-navc-label-text');
 				if (labelText) labelText.textContent = label;
 				const labelMeta = li.querySelector('.brikpanel-navc-label-meta');
 				if (labelMeta) labelMeta.textContent = url;
 				const iconImg = li.querySelector('.brikpanel-navc-icon img');
-				if (iconImg) iconImg.src = iconsBase + icon + '.svg';
+				if (iconImg) iconImg.src = iconSvg ? iconSvg : iconsBase + icon + '.svg';
 			} else {
 				// Add a new custom row to the matching section.
 				const section = dialogContext.section || 'store';
@@ -445,6 +566,7 @@
 					label: label,
 					url: url,
 					icon: icon,
+					icon_svg: iconSvg,
 					new_tab: newTab,
 					hidden: false,
 				});
@@ -462,14 +584,16 @@
 			li.setAttribute('data-label', data.label);
 			li.setAttribute('data-url', data.url);
 			li.setAttribute('data-icon', data.icon || 'default');
+			li.setAttribute('data-icon-svg', data.icon_svg || '');
 			li.setAttribute('data-new-tab', data.new_tab ? '1' : '0');
+			const iconSrc = data.icon_svg ? data.icon_svg : iconsBase + (data.icon || 'default') + '.svg';
 			li.innerHTML =
 				'<div class="brikpanel-navc-row">' +
 					'<span class="brikpanel-navc-drag" aria-hidden="true">' +
 						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>' +
 					'</span>' +
 					'<span class="brikpanel-navc-icon">' +
-						'<img src="' + escapeAttr(iconsBase + (data.icon || 'default') + '.svg') + '" alt="" width="14" height="14">' +
+						'<img src="' + escapeAttr(iconSrc) + '" alt="" width="14" height="14">' +
 					'</span>' +
 					'<span class="brikpanel-navc-label">' +
 						'<span class="brikpanel-navc-label-text"></span>' +
@@ -501,8 +625,13 @@
 			return false;
 		}
 
-		function escapeAttr(s) {
-			return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+		// Choosing a built-in icon clears any pasted SVG so the icon wins.
+		if (dialogFields.icon) {
+			dialogFields.icon.addEventListener('change', clearSvgOnIconPick);
+		}
+		// Live-preview the pasted SVG.
+		if (dialogFields.icon_svg) {
+			dialogFields.icon_svg.addEventListener('input', updateSvgPreview);
 		}
 
 		// Close dialog on backdrop click + Escape.

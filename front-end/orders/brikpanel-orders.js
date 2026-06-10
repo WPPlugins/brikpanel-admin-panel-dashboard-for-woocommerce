@@ -143,7 +143,9 @@ function brikpanelOrdersOverviewSection() {
 		if (saved && RANGES.some(r => r.key === saved)) currentRange = saved;
 	} catch (e) { /* storage may be unavailable */ }
 
-	const $wrapper = makeElement('div', { class: 'brikpanel-overview' });
+	// Default to the "solo" (centered) layout; it switches to the left-aligned
+	// side-by-side layout only once a marketplace card is actually rendered.
+	const $wrapper = makeElement('div', { class: 'brikpanel-overview brikpanel-overview--solo' });
 	const $summaryCard = makeElement('div', { class: 'brikpanel-overview-summary is-loading' });
 
 	// Date-range picker (calendar pill + dropdown).
@@ -278,8 +280,12 @@ function brikpanelOrdersOverviewSection() {
 	let $mpCard = null;
 	function renderMarketplaces(marketplaces) {
 			if ($mpCard) { $mpCard.remove(); $mpCard = null; }
+			const hasMarketplaces = !!(marketplaces && marketplaces.length > 0);
+			// With a marketplace card alongside it the summary is left-aligned;
+			// on its own it is centered in the row.
+			$wrapper.classList.toggle('brikpanel-overview--solo', !hasMarketplaces);
 			// Marketplace section (only if data exists)
-			if (marketplaces && marketplaces.length > 0) {
+			if (hasMarketplaces) {
 				$mpCard = makeElement('div', { class: 'brikpanel-overview-marketplaces' });
 
 				const $mpTitle = makeElement('div', { class: 'brikpanel-overview-title' });
@@ -842,11 +848,24 @@ function brikpanelOrderNumberNamePreview() {
 		$preview.closest('.order_number').querySelector('.order-view')?.insertAdjacentElement('afterend', $preview);
 	});
 
-	// Rearrange order number table cell
+	// Lay out the order number cell. Only the order link and the preview button
+	// go into the flex row (link on the left, preview on the right). Any other
+	// content in the cell — e.g. meta that other plugins add to the order column
+	// such as an invoice number or a "Chat on WhatsApp" link — is left in normal
+	// flow below the row, so it stacks inside the column instead of being spread
+	// out by the row's space-between and mistaken for separate columns.
 	document.querySelectorAll('.wp-list-table tbody .column-order_number').forEach($cell => {
-		const $cellItems = makeElement('div', { class: 'brikpanel-order-number' }, { innerHTML: $cell.innerHTML });
-		$cell.innerHTML = '';
-		$cell.append($cellItems);
+		if ($cell.querySelector('.brikpanel-order-number')) return; // already laid out
+
+		const $view = $cell.querySelector('.order-view');
+		if (!$view) return;
+
+		const $row = makeElement('div', { class: 'brikpanel-order-number' });
+		$view.before($row);
+		$row.append($view);
+
+		const $preview = $cell.querySelector('.order-preview');
+		if ($preview) $row.append($preview);
 	});
 }
 

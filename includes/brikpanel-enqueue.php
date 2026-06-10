@@ -509,11 +509,14 @@ function brikpanel_enqueue_global_assets() {
         ],
     ]);
 
+    // filemtime version → CSS edits (e.g. the classic-nav re-skin) bust the
+    // browser cache immediately, matching the dashboard/segments assets above.
+    $nav_css_ver = @filemtime( BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.css' ) ?: BRIKPANEL_VERSION;
     wp_enqueue_style(
         'brikpanel_navigation_styles',
         BRIKPANEL_URL . 'front-end/navigation/brikpanel-navigation.css',
         [],
-        BRIKPANEL_VERSION
+        $nav_css_ver
     );
 
     wp_enqueue_style(
@@ -1495,7 +1498,13 @@ function brikpanel_admin_body_class( $classes ) {
     }
 
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) === 'no' ) {
-        $classes .= ' brikpanel-classic-nav';
+        // Modern nav off: keep the native WordPress menu either re-skinned to
+        // match BrikPanel (default) or left in its original WordPress look.
+        if ( get_option( 'brikpanel_native_menu_styled', 'yes' ) === 'no' ) {
+            $classes .= ' brikpanel-native-nav';
+        } else {
+            $classes .= ' brikpanel-classic-nav';
+        }
     }
 
     // Single shared hook for every styled product taxonomy term screen

@@ -108,6 +108,7 @@ function brikpanel_master_enabled() {
 function brikpanel_access_gated_options() {
 	return (array) apply_filters( 'brikpanel_access_gated_options', [
 		'brikpanel_modern_navigation',
+		'brikpanel_native_menu_styled',
 		'brikpanel_modern_dashboard',
 		'brikpanel_dashboard_topbar',
 		'brikpanel_orders_enhancements',

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 3.1.16
+ * Version: 3.1.17
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '3.1.16');
+define('BRIKPANEL_VERSION', '3.1.17');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -184,6 +184,14 @@ add_filter('wc_order_statuses', function ($statuses) {
 });
 
 // =============================================================================
+// USER-DEFINED CUSTOM ORDER STATUSES (settings UI + global registration)
+//
+// Loaded outside brikpanel_init_admin() so the statuses register on the front
+// end too (checkout/programmatic orders), not only inside wp-admin.
+// =============================================================================
+require_once BRIKPANEL_PATH . 'front-end/order-statuses/brikpanel-order-statuses.php';
+
+// =============================================================================
 // LOAD TEXT DOMAIN
 // =============================================================================
 function brikpanel_load_textdomain() {
@@ -209,6 +217,7 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard.php';
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard-section-order.php';
     require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-dashboard-topbar.php';
+    require_once BRIKPANEL_PATH . 'front-end/dashboard/brikpanel-topbar-items.php';
     require_once BRIKPANEL_PATH . 'front-end/master-switch/brikpanel-master-switch.php';
     if ( get_option( 'brikpanel_modern_navigation', 'yes' ) !== 'no' ) {
         require_once BRIKPANEL_PATH . 'front-end/navigation/brikpanel-navigation.php';
@@ -265,6 +274,12 @@ function brikpanel_suppress_foreign_notices() {
     if (get_option('brikpanel_hide_foreign_notices', 'yes') !== 'yes') {
         return;
     }
+
+    // Opt-in: also pull red error notices into the bell. Off by default — error
+    // notices usually mean something is broken, so they stay on screen unless
+    // the store owner deliberately turns this on.
+    $hide_errors = get_option('brikpanel_hide_error_notices', 'no') === 'yes';
+
     // Notices *are* suppressed on our own WC settings tab too. The tab
     // replaces WooCommerce's generic "Your settings have been saved" with
     // a branded `.brikpanel-notice` variant (registered below) so the
@@ -281,7 +296,7 @@ function brikpanel_suppress_foreign_notices() {
     $capture = function () {
         ob_start();
     };
-    $flush = function () use (&$collected, &$count) {
+    $flush = function () use (&$collected, &$count, $hide_errors) {
         $html = ob_get_clean();
         if (is_string($html) && $html !== '') {
             // Separate foreign notice blocks from BrikPanel's own while
@@ -344,7 +359,7 @@ function brikpanel_suppress_foreign_notices() {
                 // bell. Matched on the exact `notice-error` (modern) or legacy
                 // `error` class token, not a loose substring.
                 $is_error_notice = false;
-                if (preg_match('#\bclass=(["\'])([^"\']*)\1#i', $open_tag, $cm)) {
+                if (!$hide_errors && preg_match('#\bclass=(["\'])([^"\']*)\1#i', $open_tag, $cm)) {
                     $classes = preg_split('#\s+#', trim($cm[2]));
                     $is_error_notice = in_array('notice-error', $classes, true)
                         || in_array('error', $classes, true);
@@ -415,20 +430,28 @@ function brikpanel_suppress_foreign_notices() {
     // buffer (e.g. printed inside .wrap after the hook) is hidden via CSS.
     // Skip on Network Admin so core super-admin alerts stay visible.
     if ( ! is_network_admin() ) {
-        add_action('admin_head', function () {
+        add_action('admin_head', function () use ($hide_errors) {
             // Guards on this blanket hide:
             //  - `:not(.hidden)` / `:not(#lost-connection-notice)` /
             //    `:not(#local-storage-notice)` keep WordPress's JS-controlled
             //    control notices visible when core reveals them (e.g. the
             //    autosave/heartbeat "Connection lost" warning).
-            //  - error notices (the red ones) are deliberately NOT hidden — the
+            //  - error notices (the red ones) are NOT hidden by default — the
             //    `.error` selectors are gone and `.notice` carries
             //    `:not(.notice-error)` — so urgent "something is broken" messages
-            //    always stay on screen, mirroring the server-side skip above.
+            //    stay on screen, mirroring the server-side skip. When the store
+            //    owner opts in ($hide_errors), those guards are dropped and the
+            //    legacy `.error` direct-child selectors are added back so error
+            //    notices are hidden too (the matching `lost-connection-notice`
+            //    control banner is still spared).
+            $err_guard = $hide_errors ? '' : ':not(.notice-error)';
+            $err_lines = $hide_errors ? '
+                .wp-admin #wpbody-content > .error:not(.brikpanel-notice):not(.hidden):not(#lost-connection-notice),
+                .wp-admin .wrap > .error:not(.brikpanel-notice):not(.inline):not(.below-h2):not(.hidden):not(#lost-connection-notice),' : '';
             echo '<style>
-                .wp-admin #wpbody-content > .notice:not(.brikpanel-notice):not(.hidden):not(.notice-error):not(#lost-connection-notice):not(#local-storage-notice),
-                .wp-admin #wpbody-content > .updated:not(.brikpanel-notice):not(.hidden),
-                .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2):not(.hidden):not(.notice-error):not(#lost-connection-notice):not(#local-storage-notice),
+                .wp-admin #wpbody-content > .notice:not(.brikpanel-notice):not(.hidden)' . $err_guard . ':not(#lost-connection-notice):not(#local-storage-notice),
+                .wp-admin #wpbody-content > .updated:not(.brikpanel-notice):not(.hidden),' . $err_lines . '
+                .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2):not(.hidden)' . $err_guard . ':not(#lost-connection-notice):not(#local-storage-notice),
                 .wp-admin .wrap > .updated:not(.brikpanel-notice):not(.inline):not(.below-h2):not(.hidden) {
                     display: none !important;
                 }

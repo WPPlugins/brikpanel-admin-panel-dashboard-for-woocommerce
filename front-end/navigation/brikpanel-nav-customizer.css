@@ -519,6 +519,78 @@
 	color: var(--text-secondary);
 }
 
+/* The base .brikpanel-navc-field rule sets display:flex, which outranks the
+   browser's [hidden] { display:none }. Restore hiding for the dialog fields and
+   the custom-SVG block that JS toggles via the hidden attribute. */
+.brikpanel-navc-field[hidden],
+.brikpanel-navc-svg-field[hidden] {
+	display: none !important;
+}
+
+/* Custom SVG icon field */
+.brikpanel-navc-svg-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.brikpanel-navc-svg-field > span:first-child {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--text);
+}
+
+.brikpanel-navc-svg-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.625rem;
+}
+
+.brikpanel-navc-svg-preview {
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: 1px solid var(--border);
+	border-radius: 0.5rem;
+	background: #fafafa;
+	color: var(--text);
+	overflow: hidden;
+}
+
+.brikpanel-navc-svg-preview img {
+	display: block;
+}
+
+.brikpanel-navc-svg-row textarea {
+	flex: 1 1 auto;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.75rem;
+	padding: 0.5rem 0.625rem;
+	border: 1px solid var(--input-border);
+	border-radius: 0.5rem;
+	background: #fff;
+	color: var(--text);
+	resize: vertical;
+	min-height: 56px;
+	box-sizing: border-box;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.brikpanel-navc-svg-row textarea:focus {
+	outline: none;
+	border-color: var(--input-focus);
+	box-shadow: 0 0 0 1px var(--input-focus);
+}
+
+.brikpanel-navc-svg-hint {
+	font-size: 0.75rem;
+	color: var(--text-muted);
+	line-height: 1.4;
+}
+
 .brikpanel-navc-dialog-footer {
 	display: flex;
 	justify-content: flex-end;

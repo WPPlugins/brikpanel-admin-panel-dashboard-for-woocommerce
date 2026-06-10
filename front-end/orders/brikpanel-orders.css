@@ -731,6 +731,15 @@ html {
 	padding-right: 2rem !important;
 }
 
+/* Meta that other plugins append to the order column (invoice number, a
+   "Chat on WhatsApp" link, etc.) sits below the order link row and stacks
+   vertically inside the column instead of spreading across it. */
+.wp-list-table tbody .column-order_number > .brikpanel-order-number ~ *:not(.toggle-row):not(.small-screen-only) {
+	display: block;
+	margin-top: .25rem;
+	max-width: 40vw;
+}
+
 .wp-list-table .order-preview {
 	display: flex;
 	flex-shrink: 0;
@@ -1269,6 +1278,12 @@ status show in the order number area. This is not needed for Brikpanel’s mobil
 	align-items: flex-start;
 }
 
+/* No marketplace card: center the summary card in the row instead of pinning
+   it to the left. */
+.brikpanel-overview--solo {
+	justify-content: center;
+}
+
 .brikpanel-overview-marketplaces {
 	display: flex;
 	flex-direction: column;
@@ -1280,11 +1295,12 @@ status show in the order number area. This is not needed for Brikpanel’s mobil
 	flex-shrink: 0;
 }
 
-/* Summary card: date-range pill + metric cards in a single row. The card sits
-   at its natural height (align-items: flex-start on the wrapper) so it is not
-   stretched to match a taller marketplace card. */
+/* Summary card: date-range pill + metric cards in a single row. The card hugs
+   its content and stays left-aligned (flex: 0 1 auto) instead of stretching to
+   fill the row; align-items: flex-start on the wrapper keeps it at its natural
+   height rather than matching a taller marketplace card. */
 .brikpanel-overview-summary {
-	flex: 1;
+	flex: 0 1 auto;
 	min-width: 0;
 	display: flex;
 	align-items: center;
@@ -1423,7 +1439,7 @@ status show in the order number area. This is not needed for Brikpanel’s mobil
 }
 
 .brikpanel-metric {
-	flex: 1;
+	flex: 0 0 auto;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
@@ -1463,9 +1479,8 @@ status show in the order number area. This is not needed for Brikpanel’s mobil
 }
 
 .brikpanel-metric-spark {
-	flex: 1;
-	min-width: 36px;
-	max-width: 82px;
+	flex: 0 0 64px;
+	width: 64px;
 	height: 26px;
 	align-self: flex-end;
 }

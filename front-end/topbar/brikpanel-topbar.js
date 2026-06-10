@@ -202,10 +202,13 @@
 
     /**
      * Red "error" notices (modern `.notice-error` or the legacy `.error`
-     * container) flag something genuinely broken, so by design they are left on
-     * screen rather than tucked behind the bell.
+     * container) flag something genuinely broken, so by default they are left on
+     * screen rather than tucked behind the bell. The store owner can opt in
+     * (Settings → "Also hide error notices") to collect them like any other
+     * notice, in which case this stops treating them specially.
      */
     function isErrorNotice(n) {
+        if (window.brikpanelTopbar && window.brikpanelTopbar.hide_errors) return false;
         return n.classList.contains('notice-error') || n.classList.contains('error');
     }
 

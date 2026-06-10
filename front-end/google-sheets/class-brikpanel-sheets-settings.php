@@ -122,14 +122,7 @@ class Brikpanel_Sheets_Settings {
 	// =========================================================================
 
 	public function register_page() {
-		// Menu titles in WP core accept HTML (used by the core "update count"
-		// badge), and BrikPanel's custom sidebar renderer keeps it intact. We
-		// piggyback on that to ship a Beta badge next to "Google Sheets" in
-		// the sidebar without touching the navigation module.
-		$menu_title = __( 'Google Sheets', 'brikpanel' )
-			. ' <span class="brikpanel-beta-badge" aria-label="'
-			. esc_attr__( 'Beta feature', 'brikpanel' )
-			. '">' . esc_html__( 'Beta', 'brikpanel' ) . '</span>';
+		$menu_title = __( 'Google Sheets', 'brikpanel' );
 
 		$hook = add_menu_page(
 			__( 'Google Sheets', 'brikpanel' ),

@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.16
+Stable tag: 3.1.17
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -396,7 +396,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 3.1.16 (2026-06-09) =
+= 3.1.17 (2026-06-09) =
 * New: **The orders overview is now a set of trend cards with a date-range filter**. The strip above the orders list has been reworked into separate cards for Total orders, Completed, Refunded and Revenue, each with its own mini sparkline showing the shape of the period, and a date picker (Today, Last 24 hours, Last 7 days, Last 30 days) that updates every card and the marketplace panel at once. Hourly detail is used for the day views and daily detail for the week and month views, all in your store's time zone. Your chosen range is remembered between visits, and the role-based "Hide orders analytics" control still applies. Counts use the same valid-sale and refund statuses as the rest of BrikPanel, on both simple and variable products
 * New: **Export your custom checkout fields to Google Sheets**. Any extra checkout or order fields on your store (added through WooCommerce's own checkout fields, a checkout-field plugin, or a code snippet) are now detected automatically and offered in the Orders "Columns to export" picker, alongside the built-in columns. Pick the ones you want and their values are written to your sheet on every sync. Works for both simple and variable products
 * New: **Filter the Google Sheets order export by shipping method**. A "Shipping methods to export" picker on the Orders tab lets you push only the orders that used the methods you choose (for example only Local pickup, or only Flat rate). Leave every box unchecked to export every order as before

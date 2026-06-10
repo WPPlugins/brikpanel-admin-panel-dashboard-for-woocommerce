@@ -62,9 +62,11 @@ body.brikpanel-has-topbar #adminmenuwrap {
    pinning above would trap the native #adminmenu inside a fixed, overflow:hidden
    wrap — long admin menus get clipped and lower items become unreachable. Restore
    WordPress's default flow positioning so the menu scrolls with the page and its
-   hover flyout submenus aren't clipped. The dark #adminmenuback stays pinned as
-   the full-height background strip. */
-body.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap {
+   hover flyout submenus aren't clipped. #adminmenuback stays pinned as the
+   full-height background strip (now BrikPanel light, re-skinned in
+   brikpanel-navigation.css). */
+body.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap,
+body.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap {
     position: relative;
     float: left;
     top: auto;
