@@ -1895,7 +1895,14 @@ class Brikpanel_Products_List {
         if (isset($_POST['status'])) {
             $status = sanitize_key($_POST['status']);
             if (in_array($status, ['publish', 'draft', 'private'], true)) {
-                wp_update_post(['ID' => $product_id, 'post_status' => $status]);
+                // Set the status on the product object so the single
+                // $product->save() below persists it. A standalone
+                // wp_update_post() here would be silently clobbered: when any
+                // other post field also changed (name, slug, …) WC's save()
+                // rewrites the whole post row and pulls post_status from the
+                // in-memory product, which still holds the pre-edit status —
+                // reverting e.g. a just-published duplicate back to draft.
+                $product->set_status($status);
             }
         }
 

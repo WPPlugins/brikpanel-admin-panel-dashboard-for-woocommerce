@@ -7,9 +7,8 @@
 .brikpanel-product-editor-page #wpcontent{padding-left:0}
 .brikpanel-product-editor-page #wpbody-content{padding-bottom:0;margin-top:0!important}
 .brikpanel-product-editor-page #wpbody-content>.wrap{margin:0;padding:0}
-.brikpanel-product-editor-page .notice:not(.brikpanel-pe-notice),
+.brikpanel-product-editor-page .notice:not(.brikpanel-pe-notice):not(.notice-error),
 .brikpanel-product-editor-page .updated:not(.brikpanel-pe-notice),
-.brikpanel-product-editor-page .error:not(.brikpanel-pe-notice),
 .brikpanel-product-editor-page .update-nag{display:none!important;margin:0!important;padding:0!important;height:0!important;border:0!important}
 .brikpanel-pe{max-width:100%;min-height:100vh;background:var(--pe-bg)}
 

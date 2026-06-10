@@ -625,8 +625,21 @@ class Brikpanel_Sheets_Products_Sync {
 			// Snapshot check first — if nothing in the row differs from what
 			// we last pushed, there's nothing to do; bail out before paying
 			// for the conflict-detection meta reads.
+			//
+			// Pad the pulled row back to the full column count before hashing:
+			// the Sheets API omits trailing empty cells, so a row whose last
+			// column(s) are blank (e.g. a product with no COGS, when COGS is the
+			// rightmost column) comes back shorter than the snapshot we hashed at
+			// push time. Without this, every such row hashes differently on every
+			// pull and gets needlessly re-queued for push — constant churn on a
+			// catalogue with many blank trailing cells.
 			$snapshot_hash = (string) $this->get_product_meta( $product, self::META_SNAPSHOT_HASH );
-			$row_hash      = self::hash_row( array_values( $row ) );
+			$row_values    = array_values( $row );
+			$col_count     = count( $columns );
+			if ( count( $row_values ) < $col_count ) {
+				$row_values = array_pad( $row_values, $col_count, '' );
+			}
+			$row_hash      = self::hash_row( $row_values );
 			if ( $snapshot_hash !== '' && $snapshot_hash === $row_hash ) {
 				continue;
 			}
@@ -932,6 +945,15 @@ class Brikpanel_Sheets_Products_Sync {
 			case 'price':         return $product->get_price() === '' ? '' : (float) $product->get_price();
 			case 'regular_price': return $product->get_regular_price() === '' ? '' : (float) $product->get_regular_price();
 			case 'sale_price':    return $product->get_sale_price() === '' ? '' : (float) $product->get_sale_price();
+			case 'cogs':
+				// Per-unit cost. Variations fall back to the parent's cost when
+				// they have none of their own; an unset cost shows as blank so
+				// the merchant can tell "no cost configured" from "free / cost 0".
+				$cogs = $product->get_meta( '_brikpanel_cogs', true );
+				if ( ( $cogs === '' || $cogs === null ) && $product->is_type( 'variation' ) ) {
+					$cogs = get_post_meta( (int) $product->get_parent_id(), '_brikpanel_cogs', true );
+				}
+				return ( $cogs === '' || $cogs === null ) ? '' : (float) $cogs;
 			case 'stock':
 				if ( ! $product->get_manage_stock() ) { return ''; }
 				$q = $product->get_stock_quantity();

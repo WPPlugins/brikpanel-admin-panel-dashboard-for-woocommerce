@@ -750,7 +750,12 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'hide_overview' => function_exists( 'brikpanel_orders_overview_hidden_for_user' )
                     && brikpanel_orders_overview_hidden_for_user(),
                 'i18n'     => [
+                    'today'             => __( 'Today', 'brikpanel' ),
+                    'last_24_hours'     => __( 'Last 24 hours', 'brikpanel' ),
+                    'last_7_days'       => __( 'Last 7 days', 'brikpanel' ),
                     'last_30_days'      => __( 'Last 30 days', 'brikpanel' ),
+                    'date_range'        => __( 'Date range', 'brikpanel' ),
+                    'total_orders'      => __( 'Total orders', 'brikpanel' ),
                     'orders'            => __( 'Orders', 'brikpanel' ),
                     'completed'         => __( 'Completed', 'brikpanel' ),
                     'refunded'          => __( 'Refunded', 'brikpanel' ),

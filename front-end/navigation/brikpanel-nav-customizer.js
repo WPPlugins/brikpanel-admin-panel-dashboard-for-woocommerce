@@ -19,6 +19,66 @@
 	const i18n = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.i18n) || {};
 	const iconOptions = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.iconOptions) || {};
 	const iconsBase = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.iconsBase) || '';
+	const roles = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.roles) || {};
+
+	/**
+	 * Read the audience rule from a row owner. For a top-level item the owner is
+	 * the <li.brikpanel-navc-item>; for a submenu row it is the
+	 * <li.brikpanel-navc-submenu-item>. The audience <select> lives in the row
+	 * and the role checklist is a sibling `.brikpanel-navc-roles` block. Returns
+	 * an object to merge into the serialized entry:
+	 *   {} (everyone) | { audience:'admins' } | { audience:'roles', hide_roles:[…] }
+	 */
+	function readAudience(owner, isSub) {
+		if (!owner) return {};
+		const sel = isSub
+			? owner.querySelector('[data-navc-audience]')
+			: owner.querySelector(':scope > .brikpanel-navc-row [data-navc-audience]'); // i18n-ignore: CSS selector
+		if (!sel) return {};
+		const audience = sel.value || 'all';
+		if (audience === 'admins') return { audience: 'admins' };
+		if (audience === 'roles') {
+			const panel = owner.querySelector(':scope > .brikpanel-navc-roles'); // i18n-ignore: CSS selector
+			const hideRoles = [];
+			if (panel) {
+				panel.querySelectorAll('[data-navc-role]').forEach(function (cb) {
+					if (cb.checked) hideRoles.push(cb.value);
+				});
+			}
+			if (hideRoles.length) return { audience: 'roles', hide_roles: hideRoles };
+			return {};
+		}
+		return {};
+	}
+
+	/** Inline audience <select> markup for client-created rows. */
+	function audienceSelectHTML() {
+		return (
+			'<select class="brikpanel-navc-audience" data-navc-audience aria-label="' + escapeAttr(i18n.audienceLabel || 'Who can see this item') + '">' +
+				'<option value="all">' + escapeAttr(i18n.audienceAll || 'Everyone') + '</option>' +
+				'<option value="admins">' + escapeAttr(i18n.audienceAdmins || 'Admins only') + '</option>' +
+				'<option value="roles">' + escapeAttr(i18n.audienceRoles || 'Specific roles') + '</option>' +
+			'</select>'
+		);
+	}
+
+	/** Role checklist block markup for client-created rows (hidden by default). */
+	function audienceRolesHTML() {
+		let rolesHtml = '';
+		Object.keys(roles).forEach(function (slug) {
+			rolesHtml +=
+				'<label class="brikpanel-navc-role">' +
+					'<input type="checkbox" data-navc-role value="' + escapeAttr(slug) + '">' +
+					'<span>' + escapeAttr(roles[slug]) + '</span>' +
+				'</label>';
+		});
+		return (
+			'<div class="brikpanel-navc-roles" data-navc-roles hidden>' +
+				'<span class="brikpanel-navc-roles-title">' + escapeAttr(i18n.hideFromRoles || 'Hide from these roles') + '</span>' +
+				'<div class="brikpanel-navc-roles-grid">' + rolesHtml + '</div>' +
+			'</div>'
+		);
+	}
 
 	function ready(fn) {
 		if (document.readyState !== 'loading') { fn(); return; }
@@ -60,6 +120,7 @@
 							section: section,
 							hidden: hidden,
 						};
+						Object.assign(entry, readAudience(li, false));
 						const iconOverride = li.getAttribute('data-icon-override') || '';
 						if (iconOverride) {
 							entry.icon_override = iconOverride;
@@ -70,16 +131,18 @@
 							submenuItems.forEach(function (subLi) {
 								const subSlug = subLi.getAttribute('data-sub-slug') || '';
 								if (!subSlug) return;
-								subs.push({
+								const sub = {
 									slug: subSlug,
 									hidden: subLi.classList.contains('is-hidden'),
-								});
+								};
+								Object.assign(sub, readAudience(subLi, true));
+								subs.push(sub);
 							});
 							if (subs.length) entry.submenus = subs;
 						}
 						items.push(entry);
 					} else if (type === 'custom') {
-						items.push({
+						const entry = {
 							type: 'custom',
 							id: li.getAttribute('data-id') || '',
 							label: li.getAttribute('data-label') || '',
@@ -88,7 +151,9 @@
 							new_tab: li.getAttribute('data-new-tab') === '1',
 							section: section,
 							hidden: hidden,
-						});
+						};
+						Object.assign(entry, readAudience(li, false));
+						items.push(entry);
 					}
 				});
 			});
@@ -117,6 +182,26 @@
 		// Top-level visibility toggle (system + custom row main switch).
 		// ---------------------------------------------------------------------
 		root.addEventListener('change', function (e) {
+			const audienceSel = e.target.closest('[data-navc-audience]');
+			if (audienceSel) {
+				const owner = audienceSel.closest('.brikpanel-navc-submenu-item')
+					|| audienceSel.closest('.brikpanel-navc-item');
+				const panel = owner ? owner.querySelector(':scope > .brikpanel-navc-roles') : null; // i18n-ignore: CSS selector
+				if (panel) {
+					if (audienceSel.value === 'roles') {
+						panel.removeAttribute('hidden');
+					} else {
+						panel.setAttribute('hidden', '');
+					}
+				}
+				serialize();
+				return;
+			}
+			const roleCb = e.target.closest('[data-navc-role]');
+			if (roleCb) {
+				serialize();
+				return;
+			}
 			const subToggle = e.target.closest('[data-navc-sub-toggle]');
 			if (subToggle) {
 				const subLi = subToggle.closest('.brikpanel-navc-submenu-item');
@@ -239,6 +324,16 @@
 						subLi.classList.remove('is-hidden');
 						const cb = subLi.querySelector('[data-navc-sub-toggle]');
 						if (cb) cb.checked = true;
+					});
+					// Reset every audience rule back to "Everyone".
+					ul.querySelectorAll('[data-navc-audience]').forEach(function (sel) {
+						sel.value = 'all';
+					});
+					ul.querySelectorAll('[data-navc-role]').forEach(function (cb) {
+						cb.checked = false;
+					});
+					ul.querySelectorAll('[data-navc-roles]').forEach(function (panel) {
+						panel.setAttribute('hidden', '');
 					});
 				});
 				return;
@@ -384,13 +479,15 @@
 						'<input type="checkbox" data-navc-toggle' + (data.hidden ? '' : ' checked') + '>' +
 						'<span class="brikpanel-navc-toggle-track" aria-hidden="true"><span class="brikpanel-navc-toggle-thumb"></span></span>' +
 					'</label>' +
+					audienceSelectHTML() +
 					'<button type="button" class="brikpanel-navc-iconbtn" data-navc-action="edit" aria-label="' + escapeAttr(i18n.edit || 'Edit') + '">' +
 						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>' +
 					'</button>' +
 					'<button type="button" class="brikpanel-navc-iconbtn brikpanel-navc-iconbtn-danger" data-navc-action="delete" aria-label="' + escapeAttr(i18n.delete || 'Delete') + '">' +
 						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>' +
 					'</button>' +
-				'</div>';
+				'</div>' +
+				audienceRolesHTML();
 			li.querySelector('.brikpanel-navc-label-text').textContent = data.label;
 			li.querySelector('.brikpanel-navc-label-meta').textContent = data.url;
 			return li;

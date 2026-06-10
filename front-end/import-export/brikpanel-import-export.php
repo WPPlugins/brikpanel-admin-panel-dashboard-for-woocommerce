@@ -79,6 +79,12 @@ function brikpanel_import_export_get_option_map() {
 		'brikpanel_pe_section_order'     => [ 'type' => 'json_string' ],
 		'brikpanel_pe_visible_sections'  => [ 'type' => 'multiselect' ],
 		'brikpanel_dashboard_section_order' => [ 'type' => 'json_string' ],
+		// Quick-edit drawer field visibility. The companion order option
+		// (brikpanel_qe_field_order) already travels as a WC settings field,
+		// but without this list the target site can't tell which drawer
+		// fields the source admin enabled, so the drawer config arrives half
+		// applied. Stored as a flat array of visible slugs → multiselect.
+		'brikpanel_qe_visible_fields'    => [ 'type' => 'multiselect' ],
 	];
 	foreach ( $extras as $key => $meta ) {
 		if ( ! isset( $map[ $key ] ) ) {

@@ -20,13 +20,37 @@ function brikpanel_navigation_skip_super_admin_chrome() {
 	return is_network_admin() || is_user_admin();
 }
 
-// Hide WordPress admin footer (only on per-site admin)
+// Clear only WordPress's *own* default admin footer for a cleaner look. We run
+// late (priority 999) and leave the text untouched the moment anyone else has
+// customised it — white-label / branding plugins such as MainWP Child set their
+// own footer copyright here, and eating it would clobber their branding.
+//
+// WordPress wraps its default "Thank you for creating with WordPress" text in a
+// `<span id="footer-thankyou">` marker. Any plugin that customises the footer
+// replaces that string (dropping the marker), so its presence is a reliable,
+// locale-proof signal that the footer is still the untouched core default.
 add_filter('admin_footer_text', function ( $text ) {
-	return brikpanel_navigation_skip_super_admin_chrome() ? $text : '';
-});
+	if ( brikpanel_navigation_skip_super_admin_chrome() ) {
+		return $text;
+	}
+	if ( is_string( $text ) && strpos( $text, 'footer-thankyou' ) !== false ) {
+		return '';
+	}
+	return $text;
+}, 999);
 add_filter('update_footer', function ( $text ) {
-	return brikpanel_navigation_skip_super_admin_chrome() ? $text : '';
-}, 11);
+	if ( brikpanel_navigation_skip_super_admin_chrome() ) {
+		return $text;
+	}
+	// The right-side string is the core version display by default. Only blank
+	// it while it still shows the WordPress version number; if a branding
+	// plugin replaced it with custom text, leave that alone.
+	$version = function_exists( 'get_bloginfo' ) ? get_bloginfo( 'version' ) : '';
+	if ( $version !== '' && is_string( $text ) && strpos( $text, $version ) !== false ) {
+		return '';
+	}
+	return $text;
+}, 999);
 
 // If HPOS (High-Performance Order Storage) is not active, add CSS to customize WooCommerce menu
 add_action('admin_head', function() {

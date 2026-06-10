@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 3.1.15
+ * Version: 3.1.16
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '3.1.15');
+define('BRIKPANEL_VERSION', '3.1.16');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -220,6 +220,7 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/search/brikpanel-search.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
+    require_once BRIKPANEL_PATH . 'front-end/order/brikpanel-order-fields.php';
     require_once BRIKPANEL_PATH . 'front-end/import-export/brikpanel-import-export.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-section-order.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-qe-order.php';
@@ -321,10 +322,52 @@ function brikpanel_suppress_foreign_notices() {
                     }
                 }
                 // $pos is now right after the matching </div>.
-                $block = substr($html, $start, $pos - $start);
+                $block    = substr($html, $start, $pos - $start);
+                $open_tag = $m[0][0];
 
-                // BrikPanel's own notices stay inline and always visible.
-                if (strpos($block, 'brikpanel-notice') !== false) {
+                // WordPress prints JS-controlled "control" notices on the
+                // admin_notices hook that are not real messages: the
+                // autosave/heartbeat "Connection lost. Saving has been
+                // disabled…" banner (#lost-connection-notice) and the
+                // local-storage warning (#local-storage-notice). They ship
+                // hidden and core JS shows or re-hides them exactly when
+                // relevant. Any notice still carrying the `hidden` class is in
+                // the same boat. Leave them untouched and in place — collecting
+                // or restyling them would either bury a genuine "saving is
+                // disabled" warning or surface it when nothing is wrong.
+                $is_control_notice =
+                    preg_match('#\bid=(["\'])(?:lost-connection-notice|local-storage-notice)\1#i', $open_tag)
+                    || preg_match('#\bclass=(["\'])[^"\']*\bhidden\b[^"\']*\1#i', $open_tag);
+
+                // Error notices (the red ones) flag something genuinely broken,
+                // so they stay on screen instead of being tucked behind the
+                // bell. Matched on the exact `notice-error` (modern) or legacy
+                // `error` class token, not a loose substring.
+                $is_error_notice = false;
+                if (preg_match('#\bclass=(["\'])([^"\']*)\1#i', $open_tag, $cm)) {
+                    $classes = preg_split('#\s+#', trim($cm[2]));
+                    $is_error_notice = in_array('notice-error', $classes, true)
+                        || in_array('error', $classes, true);
+                }
+
+                // Empty notice shells (no text and no media/controls) carry
+                // nothing to show — collecting them would render a blank row in
+                // the bell or the non-topbar reveal box. WordPress adds the
+                // dismiss button client-side, so server markup is genuinely
+                // empty here. Leave them in place for whatever script may fill
+                // them, exactly like control notices.
+                $is_empty_notice = false;
+                if (!$is_control_notice && !$is_error_notice
+                    && function_exists('wp_strip_all_tags')) {
+                    $is_empty_notice = trim(wp_strip_all_tags($block)) === ''
+                        && !preg_match('#<(?:img|svg|input|select|textarea|button)\b#i', $block)
+                        && !preg_match('#<a\b[^>]*\shref=#i', $block);
+                }
+
+                if ($is_control_notice || $is_error_notice || $is_empty_notice
+                    || strpos($block, 'brikpanel-notice') !== false) {
+                    // Error/control/empty notices and BrikPanel's own notices
+                    // stay inline and exactly where WordPress put them.
                     $out .= $block;
                 } else {
                     // Everything else is stashed behind the reveal toggle.
@@ -335,7 +378,6 @@ function brikpanel_suppress_foreign_notices() {
                     // `inline` so core leaves it nested where we put it. The
                     // `notice` class itself is kept intact, so dismiss buttons
                     // and the plugin's own scripts keep working.
-                    $open_tag = $m[0][0];
                     $marked   = preg_replace('#\bclass=(["\'])([^"\']*)\1#i', 'class=$1$2 inline$1', $open_tag, 1);
                     $collected .= $marked . substr($block, strlen($open_tag));
                     $count++;
@@ -374,13 +416,20 @@ function brikpanel_suppress_foreign_notices() {
     // Skip on Network Admin so core super-admin alerts stay visible.
     if ( ! is_network_admin() ) {
         add_action('admin_head', function () {
+            // Guards on this blanket hide:
+            //  - `:not(.hidden)` / `:not(#lost-connection-notice)` /
+            //    `:not(#local-storage-notice)` keep WordPress's JS-controlled
+            //    control notices visible when core reveals them (e.g. the
+            //    autosave/heartbeat "Connection lost" warning).
+            //  - error notices (the red ones) are deliberately NOT hidden — the
+            //    `.error` selectors are gone and `.notice` carries
+            //    `:not(.notice-error)` — so urgent "something is broken" messages
+            //    always stay on screen, mirroring the server-side skip above.
             echo '<style>
-                .wp-admin #wpbody-content > .notice:not(.brikpanel-notice),
-                .wp-admin #wpbody-content > .updated:not(.brikpanel-notice),
-                .wp-admin #wpbody-content > .error:not(.brikpanel-notice),
-                .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2),
-                .wp-admin .wrap > .updated:not(.brikpanel-notice):not(.inline):not(.below-h2),
-                .wp-admin .wrap > .error:not(.brikpanel-notice):not(.inline):not(.below-h2) {
+                .wp-admin #wpbody-content > .notice:not(.brikpanel-notice):not(.hidden):not(.notice-error):not(#lost-connection-notice):not(#local-storage-notice),
+                .wp-admin #wpbody-content > .updated:not(.brikpanel-notice):not(.hidden),
+                .wp-admin .wrap > .notice:not(.brikpanel-notice):not(.inline):not(.below-h2):not(.hidden):not(.notice-error):not(#lost-connection-notice):not(#local-storage-notice),
+                .wp-admin .wrap > .updated:not(.brikpanel-notice):not(.inline):not(.below-h2):not(.hidden) {
                     display: none !important;
                 }
             </style>';

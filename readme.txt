@@ -3,7 +3,7 @@ Contributors: brksoft
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.15
+Stable tag: 3.1.16
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -395,6 +395,13 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.16 (2026-06-09) =
+* New: **The orders overview is now a set of trend cards with a date-range filter**. The strip above the orders list has been reworked into separate cards for Total orders, Completed, Refunded and Revenue, each with its own mini sparkline showing the shape of the period, and a date picker (Today, Last 24 hours, Last 7 days, Last 30 days) that updates every card and the marketplace panel at once. Hourly detail is used for the day views and daily detail for the week and month views, all in your store's time zone. Your chosen range is remembered between visits, and the role-based "Hide orders analytics" control still applies. Counts use the same valid-sale and refund statuses as the rest of BrikPanel, on both simple and variable products
+* New: **Export your custom checkout fields to Google Sheets**. Any extra checkout or order fields on your store (added through WooCommerce's own checkout fields, a checkout-field plugin, or a code snippet) are now detected automatically and offered in the Orders "Columns to export" picker, alongside the built-in columns. Pick the ones you want and their values are written to your sheet on every sync. Works for both simple and variable products
+* New: **Filter the Google Sheets order export by shipping method**. A "Shipping methods to export" picker on the Orders tab lets you push only the orders that used the methods you choose (for example only Local pickup, or only Flat rate). Leave every box unchecked to export every order as before
+* New: **Cost of Goods (COGS) in the Google Sheets export**. Three new optional columns are available: "Order COGS total" (the whole order's cost of goods) and "Line COGS (cost × qty)" on the Orders tab, and "Cost (COGS)" on the Products tab. Costs use the same per-unit values as BrikPanel's Profit reports, with variations falling back to their parent's cost when they have none of their own. They are off by default; add them from the relevant "Columns to export" picker
+* Fix: **Two-way product sync no longer re-pushes rows that did not change** when the rightmost exported column is blank for some products (for example a "Cost (COGS)" column with no cost set). Google Sheets drops trailing empty cells when read back, which made those rows look different from what was pushed and triggered a needless re-push on every poll. Rows are now compared at their full width, so only genuine edits flow back. Two-way status sync for orders and stock sync for products are both verified working, including when the new optional columns shift the position of the Order status or Stock column
 
 = 3.1.15 (2026-06-09) =
 * Fix: **Costs entered in WooCommerce's own Cost of Goods Sold field now show up in BrikPanel**. If you set a product's cost from WooCommerce's native Cost of Goods Sold field (rather than BrikPanel's editor), that cost was previously invisible to BrikPanel: the dashboard Profit/COGS read as empty and the Cost column and Quick Edit on the product list showed nothing, even though the value was clearly saved on the product. BrikPanel now reads WooCommerce's native cost everywhere and keeps it in step automatically, so the figure appears at once. Existing products are caught up in a one-time pass on update; works for both simple products and variations

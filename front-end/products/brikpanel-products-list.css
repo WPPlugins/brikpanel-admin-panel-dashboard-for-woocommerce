@@ -1492,9 +1492,8 @@ html:has(body.admin_page_brikpanel-products) {
    and zero out the 10px .wrap margin WP leaves as a notice slot — together
    this removes any visible gap above the page header. */
 body.admin_page_brikpanel-products .screen-meta-links,
-body.admin_page_brikpanel-products .notice:not(.brikpanel-notice),
+body.admin_page_brikpanel-products .notice:not(.brikpanel-notice):not(.notice-error),
 body.admin_page_brikpanel-products .updated:not(.brikpanel-notice),
-body.admin_page_brikpanel-products .error:not(.brikpanel-notice),
 body.admin_page_brikpanel-products .update-nag,
 body.admin_page_brikpanel-products #screen-meta {
     display: none !important;

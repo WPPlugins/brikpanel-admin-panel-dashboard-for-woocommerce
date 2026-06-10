@@ -151,6 +151,11 @@ class Brikpanel_Sheets_Settings {
 
 	public function render_page() {
 		$conn = Brikpanel_Sheets_Tokens::describe();
+
+		// Refresh the discovered custom-order-field list so the column picker
+		// reflects this store's checkout fields. Cheap; safe to run every render.
+		Brikpanel_Sheets_Mapping::refresh_order_custom_fields();
+
 		$config = [
 			'spreadsheet_id'   => (string) get_option( 'brikpanel_gs_spreadsheet_id', '' ),
 			'spreadsheet_url'  => (string) get_option( 'brikpanel_gs_spreadsheet_url', '' ),
@@ -162,6 +167,8 @@ class Brikpanel_Sheets_Settings {
 			'orders_bulk_interval' => (string) get_option( Brikpanel_Sheets_Order_Sync::OPT_BULK_INTERVAL, 'off' ),
 			'orders_bulk_since' => (string) get_option( Brikpanel_Sheets_Order_Sync::OPT_BULK_SINCE, gmdate( 'Y-m-d', strtotime( '-90 days' ) ) ),
 			'orders_bulk_statuses' => Brikpanel_Sheets_Order_Sync::bulk_statuses(),
+			'orders_shipping_methods' => Brikpanel_Sheets_Order_Sync::shipping_method_filter(),
+			'orders_shipping_methods_catalogue' => self::shipping_methods_catalogue(),
 			'orders_last_sync' => (array) get_option( Brikpanel_Sheets_Order_Sync::OPT_LAST_SYNC, [] ),
 			'orders_pull_enabled'  => get_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_ENABLED, 'no' ),
 			'orders_pull_interval' => (string) get_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_INTERVAL, '5' ),
@@ -672,6 +679,16 @@ class Brikpanel_Sheets_Settings {
 				if ( ! empty( $statuses ) ) {
 					update_option( Brikpanel_Sheets_Order_Sync::OPT_BULK_STATUSES, $statuses, false );
 				}
+
+				// Shipping-method filter. Empty (no boxes checked) = export every
+				// order regardless of method. Keep only ids that are real
+				// registered shipping methods so a stale value can't break the
+				// query later.
+				$ship = isset( $_POST['shipping_methods'] ) ? (array) wp_unslash( $_POST['shipping_methods'] ) : [];
+				$ship = array_values( array_unique( array_filter( array_map( 'sanitize_text_field', $ship ) ) ) );
+				$valid_methods = array_keys( self::shipping_methods_catalogue() );
+				$ship = array_values( array_intersect( $ship, $valid_methods ) );
+				update_option( Brikpanel_Sheets_Order_Sync::OPT_SHIPPING_METHODS, $ship, false );
 				update_option( Brikpanel_Sheets_Order_Sync::OPT_PULL_ENABLED, $this->yes_no( $_POST['pull_enabled'] ?? '' ), false );
 				$pull_int = sanitize_key( $_POST['pull_interval'] ?? '5' );
 				if ( ! in_array( $pull_int, [ '2', '5', '15' ], true ) ) {
@@ -750,6 +767,30 @@ class Brikpanel_Sheets_Settings {
 			'order'      => 'ASC',
 		] );
 		return ( is_array( $terms ) ) ? $terms : [];
+	}
+
+	/**
+	 * Registered WooCommerce shipping methods offered in the order-sync shipping
+	 * filter UI, as [ method_id => title ]. These base method ids (flat_rate,
+	 * local_pickup, …) are what each order's shipping line reports, so they match
+	 * cleanly against stored orders. Returns [] if WooCommerce shipping is
+	 * unavailable so the template can degrade gracefully.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function shipping_methods_catalogue() {
+		if ( ! function_exists( 'WC' ) || ! WC()->shipping() ) {
+			return [];
+		}
+		$out = [];
+		foreach ( WC()->shipping()->get_shipping_methods() as $id => $method ) {
+			$title = method_exists( $method, 'get_method_title' ) ? $method->get_method_title() : '';
+			if ( $title === '' ) {
+				$title = isset( $method->method_title ) ? $method->method_title : (string) $id;
+			}
+			$out[ (string) $id ] = (string) $title;
+		}
+		return $out;
 	}
 
 	// =========================================================================
@@ -1100,11 +1141,20 @@ class Brikpanel_Sheets_Settings {
 			<details class="bp-gs-column-extras">
 				<summary><?php esc_html_e( 'Show more columns', 'brikpanel' ); ?></summary>
 				<ul class="bp-gs-column-list" data-role="available">
-					<?php foreach ( $catalogue as $key => $meta ) :
+					<?php
+					$custom_heading_done = false;
+					foreach ( $catalogue as $key => $meta ) :
 						if ( isset( $rendered[ $key ] ) ) {
 							continue;
 						}
-					?>
+						// Set off the auto-discovered custom checkout/order fields
+						// from the built-in columns with a single heading so the
+						// list reads as intentional, not a data dump.
+						if ( ! $custom_heading_done && isset( $meta['group'] ) && $meta['group'] === 'custom' ) :
+							$custom_heading_done = true;
+						?>
+							<li class="bp-gs-column-grouplabel" aria-hidden="true"><?php esc_html_e( 'Custom checkout / order fields', 'brikpanel' ); ?></li>
+						<?php endif; ?>
 						<li class="bp-gs-column-item" data-key="<?php echo esc_attr( $key ); ?>">
 							<label class="bp-gs-checkbox">
 								<input type="checkbox">

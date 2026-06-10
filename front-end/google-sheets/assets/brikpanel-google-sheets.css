@@ -385,6 +385,18 @@
 }
 .bp-gs-column-item:last-child { border-bottom: 0; }
 .bp-gs-column-item.is-mandatory .bp-gs-checkbox { color: #616161; }
+.bp-gs-column-grouplabel {
+	padding: 0.5rem 0.75rem 0.375rem;
+	margin-top: 0.25rem;
+	border-top: 1px solid #e3e3e3;
+	border-bottom: 1px solid #efefef;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: #8a8a8a;
+	background: #fafafa;
+}
 .bp-gs-column-actions { display: flex; gap: 0.25rem; }
 .bp-gs-icon-btn {
 	appearance: none;

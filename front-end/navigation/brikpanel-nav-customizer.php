@@ -61,6 +61,130 @@ function brikpanel_nav_config_get() {
 	return $decoded;
 }
 
+// =============================================================================
+// PER-AUDIENCE VISIBILITY (role / admin gating)
+// =============================================================================
+//
+// Each item and submenu carries an optional audience rule on top of the binary
+// "hidden" flag:
+//   - hidden:true          → hidden from everyone (the original behaviour).
+//   - audience 'all'        → visible to everyone (default).
+//   - audience 'admins'     → visible to administrators only (hidden from every
+//                             non-administrator).
+//   - audience 'roles'      → hidden from any user holding one of `hide_roles`.
+//
+// Resolution is per current user, evaluated at sidebar render time. The settings
+// page itself stays administrator-gated, so an administrator can always reach it
+// to change a rule back even after hiding an item from their own role.
+
+/**
+ * Whether the current user counts as an administrator for audience rules.
+ * Uses `manage_options`, which also covers multisite super admins.
+ *
+ * @return bool
+ */
+function brikpanel_nav_current_user_is_admin() {
+	return current_user_can( 'manage_options' );
+}
+
+/**
+ * Current user's role slugs (lower-cased strings). Empty for logged-out.
+ *
+ * @return string[]
+ */
+function brikpanel_nav_current_user_roles() {
+	if ( ! function_exists( 'wp_get_current_user' ) ) {
+		return [];
+	}
+	$user = wp_get_current_user();
+	return ( $user instanceof WP_User ) ? array_map( 'strval', (array) $user->roles ) : [];
+}
+
+/**
+ * Validate a list of role slugs against the registered roles. Caps the list and
+ * drops duplicates / unknown slugs.
+ *
+ * @param mixed $roles Raw role list.
+ * @return string[]
+ */
+function brikpanel_nav_sanitize_roles( $roles ) {
+	if ( ! is_array( $roles ) ) {
+		return [];
+	}
+	$valid = function_exists( 'wp_roles' ) ? array_keys( wp_roles()->roles ) : [];
+	$out   = [];
+	foreach ( $roles as $role ) {
+		$role = sanitize_key( (string) $role );
+		if ( $role !== '' && in_array( $role, $valid, true ) && ! in_array( $role, $out, true ) ) {
+			$out[] = $role;
+		}
+		if ( count( $out ) >= 30 ) {
+			break;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Whether a config entry (item or submenu) must be hidden from the current
+ * user, taking both the binary `hidden` flag and the audience rule into account.
+ *
+ * @param array $cfg Item/submenu config row.
+ * @return bool
+ */
+function brikpanel_nav_cfg_hidden_for_current_user( $cfg ) {
+	if ( ! empty( $cfg['hidden'] ) ) {
+		return true;
+	}
+	$audience = isset( $cfg['audience'] ) ? (string) $cfg['audience'] : 'all';
+
+	if ( $audience === 'admins' ) {
+		// Visible to administrators only.
+		return ! brikpanel_nav_current_user_is_admin();
+	}
+
+	if ( $audience === 'roles' ) {
+		$hide_roles = isset( $cfg['hide_roles'] ) && is_array( $cfg['hide_roles'] )
+			? array_map( 'strval', $cfg['hide_roles'] )
+			: [];
+		if ( empty( $hide_roles ) ) {
+			return false;
+		}
+		return (bool) array_intersect( brikpanel_nav_current_user_roles(), $hide_roles );
+	}
+
+	return false;
+}
+
+/**
+ * Normalize the audience fields of a raw config row into a clean target array.
+ * Writes `audience` (+ `hide_roles` when applicable) onto $row only when the
+ * rule is non-default, keeping saved configs small and backward compatible.
+ *
+ * @param array $raw Raw decoded item/submenu.
+ * @param array $row Target row to enrich (passed by reference).
+ */
+function brikpanel_nav_apply_audience_to_row( $raw, &$row ) {
+	$audience = isset( $raw['audience'] ) ? sanitize_key( (string) $raw['audience'] ) : 'all';
+	if ( ! in_array( $audience, [ 'all', 'admins', 'roles' ], true ) ) {
+		$audience = 'all';
+	}
+	if ( $audience === 'all' ) {
+		return;
+	}
+	if ( $audience === 'roles' ) {
+		$roles = brikpanel_nav_sanitize_roles( isset( $raw['hide_roles'] ) ? $raw['hide_roles'] : [] );
+		if ( empty( $roles ) ) {
+			// "Specific roles" with no roles chosen is a no-op — drop it.
+			return;
+		}
+		$row['audience']   = 'roles';
+		$row['hide_roles'] = $roles;
+		return;
+	}
+	$row['audience'] = 'admins';
+}
+
 /**
  * Sanitize and persist the navigation config.
  *
@@ -107,6 +231,9 @@ function brikpanel_nav_config_save( $config ) {
 				'hidden'  => $hidden,
 			];
 
+			// Optional audience rule (visible to admins only / hidden from roles).
+			brikpanel_nav_apply_audience_to_row( $item, $row );
+
 			// Optional icon override — must be one of the picker's known slugs.
 			if ( isset( $item['icon_override'] ) ) {
 				$icon_override = sanitize_key( (string) $item['icon_override'] );
@@ -129,10 +256,12 @@ function brikpanel_nav_config_save( $config ) {
 					if ( $sub_slug === '' ) {
 						continue;
 					}
-					$subs[] = [
+					$sub_row = [
 						'slug'   => $sub_slug,
 						'hidden' => ! empty( $sub['hidden'] ),
 					];
+					brikpanel_nav_apply_audience_to_row( $sub, $sub_row );
+					$subs[] = $sub_row;
 					$count++;
 				}
 				if ( ! empty( $subs ) ) {
@@ -157,7 +286,7 @@ function brikpanel_nav_config_save( $config ) {
 			if ( $label === '' || $url === '' ) {
 				continue;
 			}
-			$cleaned[] = [
+			$custom_row = [
 				'type'    => 'custom',
 				'id'      => $id,
 				'label'   => $label,
@@ -167,6 +296,8 @@ function brikpanel_nav_config_save( $config ) {
 				'hidden'  => $hidden,
 				'new_tab' => $new_tab,
 			];
+			brikpanel_nav_apply_audience_to_row( $item, $custom_row );
+			$cleaned[] = $custom_row;
 			continue;
 		}
 	}
@@ -576,7 +707,7 @@ function brikpanel_nav_customizer_apply( &$menu, &$submenu = null ) {
 				continue;
 			}
 			$consumed[ $slug ] = true;
-			if ( ! empty( $cfg['hidden'] ) ) {
+			if ( brikpanel_nav_cfg_hidden_for_current_user( $cfg ) ) {
 				continue;
 			}
 
@@ -589,7 +720,7 @@ function brikpanel_nav_customizer_apply( &$menu, &$submenu = null ) {
 			if ( ! empty( $cfg['submenus'] ) && is_array( $cfg['submenus'] ) ) {
 				$hide_list = [];
 				foreach ( $cfg['submenus'] as $sub_cfg ) {
-					if ( ! is_array( $sub_cfg ) || empty( $sub_cfg['hidden'] ) ) {
+					if ( ! is_array( $sub_cfg ) || ! brikpanel_nav_cfg_hidden_for_current_user( $sub_cfg ) ) {
 						continue;
 					}
 					$sub_slug = isset( $sub_cfg['slug'] ) ? (string) $sub_cfg['slug'] : '';
@@ -624,7 +755,7 @@ function brikpanel_nav_customizer_apply( &$menu, &$submenu = null ) {
 		}
 
 		if ( $cfg['type'] === 'custom' ) {
-			if ( ! empty( $cfg['hidden'] ) ) {
+			if ( brikpanel_nav_cfg_hidden_for_current_user( $cfg ) ) {
 				continue;
 			}
 			$id      = isset( $cfg['id'] ) ? (string) $cfg['id'] : '';
@@ -786,15 +917,18 @@ function brikpanel_render_nav_customizer_field( $value ) {
 				if ( ! is_array( $row ) || empty( $row['slug'] ) ) {
 					continue;
 				}
-				$saved_lookup[ (string) $row['slug'] ] = ! empty( $row['hidden'] );
+				$saved_lookup[ (string) $row['slug'] ] = $row;
 			}
 		}
 		$out = [];
 		foreach ( $live_subs as $sub ) {
+			$saved = isset( $saved_lookup[ $sub['slug'] ] ) ? $saved_lookup[ $sub['slug'] ] : [];
 			$out[] = [
-				'slug'   => $sub['slug'],
-				'title'  => $sub['title'],
-				'hidden' => isset( $saved_lookup[ $sub['slug'] ] ) ? $saved_lookup[ $sub['slug'] ] : false,
+				'slug'       => $sub['slug'],
+				'title'      => $sub['title'],
+				'hidden'     => ! empty( $saved['hidden'] ),
+				'audience'   => isset( $saved['audience'] ) ? (string) $saved['audience'] : 'all',
+				'hide_roles' => isset( $saved['hide_roles'] ) && is_array( $saved['hide_roles'] ) ? array_map( 'strval', $saved['hide_roles'] ) : [],
 			];
 		}
 		return $out;
@@ -826,20 +960,24 @@ function brikpanel_render_nav_customizer_field( $value ) {
 				'title'         => $title,
 				'section'       => isset( $cfg['section'] ) ? $cfg['section'] : 'store',
 				'hidden'        => ! empty( $cfg['hidden'] ),
+				'audience'      => isset( $cfg['audience'] ) ? (string) $cfg['audience'] : 'all',
+				'hide_roles'    => isset( $cfg['hide_roles'] ) && is_array( $cfg['hide_roles'] ) ? array_map( 'strval', $cfg['hide_roles'] ) : [],
 				'icon_override' => ! empty( $cfg['icon_override'] ) ? (string) $cfg['icon_override'] : '',
 				'submenus'      => $merge_submenus( $live_subs, $saved_subs ),
 				'available'     => $live !== null,
 			];
 		} elseif ( $cfg['type'] === 'custom' ) {
 			$rows[] = [
-				'type'    => 'custom',
-				'id'      => isset( $cfg['id'] ) ? (string) $cfg['id'] : '',
-				'label'   => isset( $cfg['label'] ) ? (string) $cfg['label'] : '',
-				'url'     => isset( $cfg['url'] ) ? (string) $cfg['url'] : '',
-				'icon'    => isset( $cfg['icon'] ) ? (string) $cfg['icon'] : 'default',
-				'section' => isset( $cfg['section'] ) ? $cfg['section'] : 'store',
-				'hidden'  => ! empty( $cfg['hidden'] ),
-				'new_tab' => ! empty( $cfg['new_tab'] ),
+				'type'       => 'custom',
+				'id'         => isset( $cfg['id'] ) ? (string) $cfg['id'] : '',
+				'label'      => isset( $cfg['label'] ) ? (string) $cfg['label'] : '',
+				'url'        => isset( $cfg['url'] ) ? (string) $cfg['url'] : '',
+				'icon'       => isset( $cfg['icon'] ) ? (string) $cfg['icon'] : 'default',
+				'section'    => isset( $cfg['section'] ) ? $cfg['section'] : 'store',
+				'hidden'     => ! empty( $cfg['hidden'] ),
+				'audience'   => isset( $cfg['audience'] ) ? (string) $cfg['audience'] : 'all',
+				'hide_roles' => isset( $cfg['hide_roles'] ) && is_array( $cfg['hide_roles'] ) ? array_map( 'strval', $cfg['hide_roles'] ) : [],
+				'new_tab'    => ! empty( $cfg['new_tab'] ),
 			];
 		}
 	}
@@ -854,6 +992,8 @@ function brikpanel_render_nav_customizer_field( $value ) {
 			'title'         => $ci['title'],
 			'section'       => brikpanel_nav_customizer_is_store_slug( $ci['slug'] ) ? 'store' : 'site_management',
 			'hidden'        => false,
+			'audience'      => 'all',
+			'hide_roles'    => [],
 			'icon_override' => '',
 			'submenus'      => $merge_submenus( isset( $ci['submenus'] ) ? $ci['submenus'] : [], [] ),
 			'available'     => true,
@@ -897,7 +1037,43 @@ function brikpanel_render_nav_customizer_field( $value ) {
 					</div>
 
 					<?php
-					$render_section = function( $section_key, $heading_text, $hint_text, $items ) use ( $icons_url_base, $icon_options ) {
+					$roles_list = brikpanel_access_collect_roles();
+
+					// Audience selector ("Everyone / Admins only / Specific roles")
+					// rendered inline inside a row.
+					$render_audience_select = function ( $audience ) {
+						$audience = in_array( $audience, [ 'all', 'admins', 'roles' ], true ) ? $audience : 'all';
+						?>
+						<select class="brikpanel-navc-audience" data-navc-audience aria-label="<?php esc_attr_e( 'Who can see this item', 'brikpanel' ); ?>">
+							<option value="all" <?php selected( $audience, 'all' ); ?>><?php esc_html_e( 'Everyone', 'brikpanel' ); ?></option>
+							<option value="admins" <?php selected( $audience, 'admins' ); ?>><?php esc_html_e( 'Admins only', 'brikpanel' ); ?></option>
+							<option value="roles" <?php selected( $audience, 'roles' ); ?>><?php esc_html_e( 'Specific roles', 'brikpanel' ); ?></option>
+						</select>
+						<?php
+					};
+
+					// Role checklist block, rendered as a full-width strip right
+					// after the row it belongs to. Revealed only when the matching
+					// selector is set to "Specific roles".
+					$render_audience_roles = function ( $audience, $hide_roles ) use ( $roles_list ) {
+						$audience   = in_array( $audience, [ 'all', 'admins', 'roles' ], true ) ? $audience : 'all';
+						$hide_roles = is_array( $hide_roles ) ? array_map( 'strval', $hide_roles ) : [];
+						?>
+						<div class="brikpanel-navc-roles" data-navc-roles <?php echo $audience === 'roles' ? '' : 'hidden'; ?>>
+							<span class="brikpanel-navc-roles-title"><?php esc_html_e( 'Hide from these roles', 'brikpanel' ); ?></span>
+							<div class="brikpanel-navc-roles-grid">
+								<?php foreach ( $roles_list as $role_slug => $role_name ) : ?>
+									<label class="brikpanel-navc-role">
+										<input type="checkbox" data-navc-role value="<?php echo esc_attr( $role_slug ); ?>" <?php checked( in_array( (string) $role_slug, $hide_roles, true ) ); ?>>
+										<span><?php echo esc_html( $role_name ); ?></span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</div>
+						<?php
+					};
+
+					$render_section = function( $section_key, $heading_text, $hint_text, $items ) use ( $icons_url_base, $icon_options, $render_audience_select, $render_audience_roles ) {
 						?>
 						<div class="brikpanel-navc-section" data-section="<?php echo esc_attr( $section_key ); ?>">
 							<div class="brikpanel-navc-section-header">
@@ -951,6 +1127,7 @@ function brikpanel_render_nav_customizer_field( $value ) {
 													<span class="brikpanel-navc-toggle-thumb"></span>
 												</span>
 											</label>
+											<?php $render_audience_select( isset( $row['audience'] ) ? $row['audience'] : 'all' ); ?>
 											<?php if ( $is_custom ) : ?>
 												<button type="button" class="brikpanel-navc-iconbtn" data-navc-action="edit" title="<?php esc_attr_e( 'Edit link', 'brikpanel' ); ?>" aria-label="<?php esc_attr_e( 'Edit link', 'brikpanel' ); ?>">
 													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -969,6 +1146,7 @@ function brikpanel_render_nav_customizer_field( $value ) {
 												<?php endif; ?>
 											<?php endif; ?>
 										</div>
+										<?php $render_audience_roles( isset( $row['audience'] ) ? $row['audience'] : 'all', isset( $row['hide_roles'] ) ? $row['hide_roles'] : [] ); ?>
 										<?php if ( $has_submenus ) : ?>
 											<div class="brikpanel-navc-submenus" hidden>
 												<div class="brikpanel-navc-submenus-inner">
@@ -983,6 +1161,8 @@ function brikpanel_render_nav_customizer_field( $value ) {
 																		<span class="brikpanel-navc-toggle-thumb"></span>
 																	</span>
 																</label>
+																<?php $render_audience_select( isset( $sub['audience'] ) ? $sub['audience'] : 'all' ); ?>
+																<?php $render_audience_roles( isset( $sub['audience'] ) ? $sub['audience'] : 'all', isset( $sub['hide_roles'] ) ? $sub['hide_roles'] : [] ); ?>
 															</li>
 														<?php endforeach; ?>
 													</ul>
@@ -1106,6 +1286,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
 	wp_localize_script( 'brikpanel-nav-customizer', 'brikpanelNavCustomizer', [
 		'iconOptions' => brikpanel_nav_customizer_icon_options(),
 		'iconsBase'   => plugins_url( 'icons/', __FILE__ ),
+		'roles'       => brikpanel_access_collect_roles(),
 		'i18n'        => [
 			'editLink'      => __( 'Edit custom link', 'brikpanel' ),
 			'addLink'       => __( 'Add custom link', 'brikpanel' ),
@@ -1116,6 +1297,11 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
 			'invalidLabel'  => __( 'Please enter a label.', 'brikpanel' ),
 			'edit'          => __( 'Edit', 'brikpanel' ),
 			'delete'        => __( 'Delete', 'brikpanel' ),
+			'audienceLabel' => __( 'Who can see this item', 'brikpanel' ),
+			'audienceAll'   => __( 'Everyone', 'brikpanel' ),
+			'audienceAdmins'=> __( 'Admins only', 'brikpanel' ),
+			'audienceRoles' => __( 'Specific roles', 'brikpanel' ),
+			'hideFromRoles' => __( 'Hide from these roles', 'brikpanel' ),
 		],
 	] );
 } );
