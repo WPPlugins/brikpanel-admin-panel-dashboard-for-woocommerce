@@ -25,6 +25,11 @@ class Brikpanel_Sheets_Mapping {
 	const OPT_CUSTOMERS = 'brikpanel_gs_columns_customers';
 	const OPT_PRODUCTS  = 'brikpanel_gs_columns_products';
 
+	// Trailing glyph appended to writable column headers in the sheet so a
+	// merchant can tell two-way (Sheets -> Woo) columns from display-only ones.
+	// Cosmetic: matching/writeback always key off column keys, not header text.
+	const WRITABLE_GLYPH = '⇅';
+
 	// Discovered custom order/checkout fields the merchant can opt into. Stored
 	// as a list of { syn, label, keys[] } so the catalogue can offer them as
 	// selectable columns and the row builder can resolve their value from order
@@ -105,16 +110,21 @@ class Brikpanel_Sheets_Mapping {
 				'sku'           => [ 'label' => __( 'SKU',            'brikpanel' ), 'default' => true ],
 				'name'          => [ 'label' => __( 'Name',           'brikpanel' ), 'default' => true ],
 				'variation_attributes' => [ 'label' => __( 'Variation attributes', 'brikpanel' ), 'default' => true ],
+				'short_description' => [ 'label' => __( 'Short description', 'brikpanel' ) ],
+				'description'       => [ 'label' => __( 'Description',       'brikpanel' ) ],
+				// 'price' is the derived active price (read-only); merchants edit
+				// regular/sale instead, which are writable back to Woo.
 				'price'         => [ 'label' => __( 'Price',          'brikpanel' ), 'default' => true ],
-				'regular_price' => [ 'label' => __( 'Regular price',  'brikpanel' ), 'default' => true ],
-				'sale_price'    => [ 'label' => __( 'Sale price',     'brikpanel' ), 'default' => true ],
-				'cogs'          => [ 'label' => __( 'Cost (COGS)',    'brikpanel' ) ],
-				// Stock is the only writable column on the reverse direction.
-				// Header is marked with a trailing arrow in headers_for() so the
-				// merchant sees at a glance which column edits flow back to Woo.
+				'regular_price' => [ 'label' => __( 'Regular price',  'brikpanel' ), 'default' => true, 'writable' => true ],
+				'sale_price'    => [ 'label' => __( 'Sale price',     'brikpanel' ), 'default' => true, 'writable' => true ],
+				'cogs'          => [ 'label' => __( 'Cost (COGS)',    'brikpanel' ), 'writable' => true ],
+				// Writable columns flow Sheets -> Woo on the reverse pull. They are
+				// marked with a trailing two-way glyph in headers_for() and badged
+				// in the settings column picker so the merchant sees at a glance
+				// which edits reach the store. Everything else is display-only.
 				'stock'         => [ 'label' => __( 'Stock',          'brikpanel' ), 'default' => true, 'writable' => true ],
 				'stock_status'  => [ 'label' => __( 'Stock status',   'brikpanel' ), 'default' => true, 'writable' => true ],
-				'status'        => [ 'label' => __( 'Status',         'brikpanel' ), 'default' => true ],
+				'status'        => [ 'label' => __( 'Status',         'brikpanel' ), 'default' => true, 'writable' => true ],
 				'permalink'     => [ 'label' => __( 'Permalink',      'brikpanel' ) ],
 			],
 
@@ -268,7 +278,15 @@ class Brikpanel_Sheets_Mapping {
 		$cat = self::available_columns_for( $flow );
 		$out = [];
 		foreach ( $columns as $key ) {
-			$out[] = isset( $cat[ $key ]['label'] ) ? (string) $cat[ $key ]['label'] : (string) $key;
+			$label = isset( $cat[ $key ]['label'] ) ? (string) $cat[ $key ]['label'] : (string) $key;
+			// Writable columns sync Sheets -> Woo; flag them in the header so the
+			// merchant can tell editable columns from display-only ones right in
+			// the sheet. The glyph is cosmetic only: row matching and writeback
+			// key off the saved column keys, never the header text.
+			if ( ! empty( $cat[ $key ]['writable'] ) ) {
+				$label .= ' ' . self::WRITABLE_GLYPH;
+			}
+			$out[] = $label;
 		}
 		return $out;
 	}

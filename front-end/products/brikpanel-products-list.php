@@ -1680,6 +1680,25 @@ class Brikpanel_Products_List {
             $author_id   = (int) $post->post_author;
             $author_name = $author_id ? get_the_author_meta('display_name', $author_id) : '';
 
+            // Robust sale-price display. WooCommerce's get_price_html() can be
+            // overridden by 3rd-party `woocommerce_get_price_html` filters that
+            // on some stores collapse the struck regular + sale price into a
+            // single figure, hiding the current (sale) price from the list.
+            // For simple products we therefore build the sale display ourselves
+            // from the raw regular/active price so an active WooCommerce sale is
+            // always visible. Tax handling mirrors WooCommerce via
+            // wc_get_price_to_display(); variable/grouped products keep
+            // get_price_html() because their display is a min–max range.
+            $sale_display_html = '';
+            if ($product->is_type('simple') && $product->is_on_sale()) {
+                $regular_raw = $product->get_regular_price();
+                if ($regular_raw !== '' && $regular_raw !== null) {
+                    $reg_disp  = wc_price(wc_get_price_to_display($product, ['price' => $regular_raw]));
+                    $sale_disp = wc_price(wc_get_price_to_display($product, ['price' => $product->get_price()]));
+                    $sale_display_html = '<del aria-hidden="true">' . $reg_disp . '</del> <ins>' . $sale_disp . '</ins>';
+                }
+            }
+
             $products[] = [
                 'id'             => $post->ID,
                 'name'           => $product->get_name() ?? '',
@@ -1688,6 +1707,7 @@ class Brikpanel_Products_List {
                 'regular_price'  => $product->get_regular_price(),
                 'sale_price'     => $product->get_sale_price(),
                 'price_html'     => $product->get_price_html(),
+                'sale_display'   => $sale_display_html,
                 'cogs'           => $cogs_payload,
                 'cogs_value'     => (string) get_post_meta($post->ID, '_brikpanel_cogs', true),
                 'stock'          => $stock_qty,

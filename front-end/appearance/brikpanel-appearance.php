@@ -847,6 +847,15 @@ add_action( 'admin_enqueue_scripts', function () {
 	if ( sanitize_key( $_GET['page'] ) !== 'wc-settings' || sanitize_key( $_GET['tab'] ) !== 'brikpanel' ) {
 		return;
 	}
+	// The Custom CSS textarea only renders on the Appearance section. Loading
+	// the code editor (and running its initializer) on any other section both
+	// wastes assets and throws an uncaught CodeMirror error against a textarea
+	// that isn't on the page — which can abort later jQuery ready callbacks and
+	// visibly break the settings screen. Scope strictly to the Appearance tab.
+	if ( function_exists( 'brikpanel_settings_get_current_section' )
+		&& brikpanel_settings_get_current_section() !== 'appearance' ) {
+		return;
+	}
 
 	$css = '
 		.brikpanel-custom-css { max-width:720px; }
@@ -874,7 +883,7 @@ add_action( 'admin_enqueue_scripts', function () {
 	wp_add_inline_script(
 		'code-editor',
 		sprintf(
-			'jQuery(function($){ if(window.wp && wp.codeEditor){ wp.codeEditor.initialize("brikpanel_custom_css", %s); } });',
+			'jQuery(function($){ if(window.wp && wp.codeEditor && document.getElementById("brikpanel_custom_css")){ wp.codeEditor.initialize("brikpanel_custom_css", %s); } });',
 			wp_json_encode( $settings )
 		)
 	);

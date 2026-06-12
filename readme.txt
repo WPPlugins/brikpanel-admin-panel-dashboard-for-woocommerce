@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.19
+Stable tag: 3.1.21
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -396,6 +396,14 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.21 (2026-06-12) =
+* New: **Two-way Google Sheets sync now covers price, cost and status**. Until now only Stock and Stock status could be edited in the sheet and written back to your store; the reverse sync now also writes back Regular price, Sale price, Cost (COGS) and Status. Edit those cells in your sheet, and the next sync applies them to the matching product. Every value is validated (prices and cost must be a number, status must be one of publish/draft/pending/private), an empty cell means "leave unchanged", and a built-in conflict guard keeps the store version if the same product was changed in WooCommerce after the last sync, so a sheet edit never silently overwrites a newer store change. Works on both simple products and variations, with each variation carrying its own price, cost and status. Requested by a user on serel.bg
+* New: **It is now obvious which columns sync back**. Columns that write to your store are marked with a two-way glyph in the sheet header and a "two-way" badge in the settings column picker, and the Products tab shows a clear note listing exactly which columns are two-way and warning that every other column is display-only and will be overwritten on the next sync. The Status column also gets a helpful drop-down in the sheet
+* New: **Short description and Description columns for the product sync**. You can now add the product short description and full description as columns in the Google Sheets product export. Both are off by default and can be switched on from the column picker; HTML is flattened to clean readable text, and a variation with no description of its own falls back to its parent's, so the column is never needlessly blank
+
+= 3.1.20 (2026-06-12) =
+* Fix: **JavaScript error when opening WooCommerce > Settings > BrikPanel**. The Custom CSS field's code editor was being started on every settings section even though that field only renders on the Appearance section, which threw an uncaught "Cannot read properties of undefined" error against a textarea that was not on the page. On some sites that error could interrupt other scripts and leave the settings screen looking visibly broken. The code editor now loads only on the Appearance section (also saving its assets everywhere else) and guards against a missing field. Reported by a user on serel.bg
 
 = 3.1.19 (2026-06-11) =
 * New: **Customer phone numbers in Segments and Customer Analytics**. The phone number now appears alongside the email everywhere you view or download a list of customers or orders: the Segments screen (both the Orders and Customers tabs) gains a Phone column, and the Customer Analytics screen shows the phone under the email in the Lifetime Value and RFM analysis customer lists. Every CSV export from those screens now includes a Phone column too, so you can use the data for SMS or WhatsApp marketing the same way you already use email. Phone is read from the order's billing details and falls back to the customer's saved billing phone, covering guests and registered customers alike, on both simple and variable products

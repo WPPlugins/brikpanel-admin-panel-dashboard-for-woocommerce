@@ -1089,7 +1089,11 @@
         var stockCellHtml =
             '<div class="brikpanel-pl-stock-wrap">' + stockHtml + stockStatusHtml + '</div>';
 
-        var priceDisplay = p.price_html || '—';
+        // Prefer the explicit struck-regular + sale markup built server-side
+        // for on-sale simple products (immune to 3rd-party get_price_html
+        // filters that can hide the sale price); fall back to WooCommerce's
+        // price_html for everything else (variable ranges, non-sale, etc.).
+        var priceDisplay = p.sale_display ? p.sale_display : (p.price_html || '—');
         var isVariable = p.type === 'variable';
 
         var priceEditable = isVariable ?

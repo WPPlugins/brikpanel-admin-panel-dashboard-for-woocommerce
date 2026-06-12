@@ -999,8 +999,8 @@ class Brikpanel_Sheets_Settings {
 					$sync   = new Brikpanel_Sheets_Products_Sync();
 					$result = $sync->handle_pull();
 					$message = sprintf(
-						/* translators: 1: rows checked, 2: stock changes applied, 3: conflicts */
-						__( 'Checked %1$d product rows. Applied %2$d stock changes from Sheets, %3$d conflicts skipped.', 'brikpanel' ),
+						/* translators: 1: rows checked, 2: changes applied, 3: conflicts */
+						__( 'Checked %1$d product rows. Applied %2$d changes from Sheets, %3$d conflicts skipped.', 'brikpanel' ),
 						(int) ( $result['checked'] ?? 0 ),
 						(int) ( $result['applied'] ?? 0 ),
 						(int) ( $result['conflicts'] ?? 0 )
@@ -1110,6 +1110,36 @@ class Brikpanel_Sheets_Settings {
 		$rendered = [];
 		?>
 		<div class="bp-gs-column-mapper" data-flow="<?php echo esc_attr( $flow ); ?>">
+			<?php
+			// Two-way notice: list exactly which columns sync Sheets -> Woo so a
+			// merchant never assumes an edit to a display-only column (name,
+			// description, price, ...) will reach the store. Only the products
+			// flow has writable columns, so this renders there and nowhere else.
+			$writable_labels = [];
+			foreach ( $catalogue as $ck => $cmeta ) {
+				if ( ! empty( $cmeta['writable'] ) && isset( $cmeta['label'] ) ) {
+					$writable_labels[] = (string) $cmeta['label'];
+				}
+			}
+			if ( $writable_labels ) :
+			?>
+				<div class="bp-gs-twoway-note">
+					<span class="bp-gs-twoway-note-title">
+						<span class="bp-gs-col-badge"><?php echo esc_html( Brikpanel_Sheets_Mapping::WRITABLE_GLYPH ); ?></span>
+						<?php esc_html_e( 'Two-way columns', 'brikpanel' ); ?>
+					</span>
+					<p>
+						<?php
+						printf(
+							/* translators: %s: comma-separated list of column names that sync back to the store. */
+							esc_html__( 'Edits you make in the sheet are written back to your store for these columns only: %s.', 'brikpanel' ),
+							'<strong>' . esc_html( implode( ', ', $writable_labels ) ) . '</strong>'
+						);
+						?>
+					</p>
+					<p><?php esc_html_e( 'Every other column is one-way (store to sheet). Anything you type into those cells is display-only and will be overwritten on the next sync. Columns that sync back are marked with this glyph in the sheet header.', 'brikpanel' ); ?></p>
+				</div>
+			<?php endif; ?>
 			<ul class="bp-gs-column-list" data-role="selected">
 				<?php foreach ( $selected as $key ) :
 					if ( ! isset( $catalogue[ $key ] ) ) {
@@ -1124,6 +1154,9 @@ class Brikpanel_Sheets_Settings {
 							<input type="checkbox" checked <?php disabled( $mandatory ); ?>>
 							<span><?php echo esc_html( $meta['label'] ); ?></span>
 						</label>
+						<?php if ( Brikpanel_Sheets_Mapping::is_writable( $flow, $key ) ) : ?>
+							<span class="bp-gs-col-badge" title="<?php esc_attr_e( 'Edits to this column sync back to your store', 'brikpanel' ); ?>"><?php echo esc_html( Brikpanel_Sheets_Mapping::WRITABLE_GLYPH ); ?> <?php esc_html_e( 'two-way', 'brikpanel' ); ?></span>
+						<?php endif; ?>
 						<span class="bp-gs-column-actions">
 							<button type="button" class="bp-gs-icon-btn" data-act="up" aria-label="<?php esc_attr_e( 'Move up', 'brikpanel' ); ?>">↑</button>
 							<button type="button" class="bp-gs-icon-btn" data-act="down" aria-label="<?php esc_attr_e( 'Move down', 'brikpanel' ); ?>">↓</button>
@@ -1153,6 +1186,9 @@ class Brikpanel_Sheets_Settings {
 								<input type="checkbox">
 								<span><?php echo esc_html( $meta['label'] ); ?></span>
 							</label>
+							<?php if ( Brikpanel_Sheets_Mapping::is_writable( $flow, $key ) ) : ?>
+								<span class="bp-gs-col-badge" title="<?php esc_attr_e( 'Edits to this column sync back to your store', 'brikpanel' ); ?>"><?php echo esc_html( Brikpanel_Sheets_Mapping::WRITABLE_GLYPH ); ?> <?php esc_html_e( 'two-way', 'brikpanel' ); ?></span>
+							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
 				</ul>
