@@ -1,9 +1,10 @@
 === BrikPanel — WooCommerce Dashboard, Sales Report, Google Sheets Sync, Inventory Management & Bulk Editor ===
 Contributors: brksoft
+Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.17
+Stable tag: 3.1.19
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -384,7 +385,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 9. **WooCommerce Customer Analytics — RFM Segmentation** — every customer scored on Recency, Frequency and Monetary and grouped into Champions, Loyal, At Risk, Hibernating, About to Sleep and Lost, with revenue per segment
 10. **WooCommerce Customer Analytics — Cohort Retention** — a month-by-month cohort retention grid plus an average retention by month-offset trend
 11. **Geographic Analytics — WooCommerce Sales by Country** — a 3D globe of order locations with Top Countries and Top Cities by orders and revenue
-12. **Live Visitors & Conversion Funnel** — real-time WooCommerce live visitors with cart status, plus the Visitors → Add to Cart → Checkout → Orders conversion funnel and order-status breakdown
+12. **Live Visitors & Conversion Funnel** — real-time WooCommerce live visitors with cart status, plus the Visitors > Add to Cart > Checkout > Orders conversion funnel and order-status breakdown
 13. **Lightning-Fast Order Search (Cmd/Ctrl + K)** — an instant order search overlay across order ID, customer name, email, phone and product SKU from anywhere in wp-admin
 14. **Segments — Orders Explorer** — saved segments and quick filters with totals (orders, revenue, AOV) and a clean order list with location, payment method and status
 15. **Segments — Customers Explorer** — a segmentable customer list (new, repeat, VIP, dormant, high value) with total spent, AOV and first/last order
@@ -395,6 +396,14 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.19 (2026-06-11) =
+* New: **Customer phone numbers in Segments and Customer Analytics**. The phone number now appears alongside the email everywhere you view or download a list of customers or orders: the Segments screen (both the Orders and Customers tabs) gains a Phone column, and the Customer Analytics screen shows the phone under the email in the Lifetime Value and RFM analysis customer lists. Every CSV export from those screens now includes a Phone column too, so you can use the data for SMS or WhatsApp marketing the same way you already use email. Phone is read from the order's billing details and falls back to the customer's saved billing phone, covering guests and registered customers alike, on both simple and variable products
+* New: **Shipping class and Author columns on the product list**. The modern Products screen can now show a Shipping class column and an Author column, both toggled from the "Columns" menu and off by default, with your choice saved per user. The Author column is handy on multi-vendor setups such as Dokan, where it shows the product's seller. Works on both simple and variable products
+* Improvement: **The master interface switch now lands you on the matching native screen**. Turning BrikPanel off from inside a panel screen no longer always drops you on the WordPress dashboard: it now takes you to the closest stock WordPress / WooCommerce equivalent of the screen you were on (the products list to the native product table, the product editor to that product's classic editor, coupons to the coupon list, customer analytics to WC Analytics customers, and so on). Screens with no native counterpart still fall back to the dashboard, and screens that are only skinned in place reload where they are. Developers can extend the mapping with the `brikpanel_master_off_landing_map` filter
+* Improvement: **Top bar visual polish**. The 10px gap that appeared between the top bar and the "Screen Options / Help" row on WooCommerce list screens (orders, products, ...) was removed, the notification bell and "visit site" icon buttons were brought down to the same height as the Create button, and the user profile button was resized and given the same corner radius as the rest of the bar, so every control in the right-hand cluster now lines up in one consistent height and shape
+* Fix: **Selecting a large global attribute no longer freezes the product editor**. Picking an existing global attribute that has thousands of terms (for example an `author` attribute with several thousand values) used to stamp every single term into the row as a selected tag, flooding the page with DOM nodes and locking the browser. The row now opens empty and you add only the terms you want through the existing type-ahead search, on both the Product attributes card and the variation wizard's Custom template. The full term list that was also being embedded into each option as JSON has been dropped (it was already sent in the save payload), trimming roughly 250kb off the editor page on stores with large taxonomies. Deliberate defaults (the Size + Color template's preset sizes, a product's already-saved values) are preserved. Works on both simple and variable products
+* Fix: **Exported phone numbers are protected against spreadsheet formula injection**. A phone number that starts with "+" is written safely so spreadsheet apps treat it as text, not a formula
 
 = 3.1.17 (2026-06-09) =
 * New: **The orders overview is now a set of trend cards with a date-range filter**. The strip above the orders list has been reworked into separate cards for Total orders, Completed, Refunded and Revenue, each with its own mini sparkline showing the shape of the period, and a date picker (Today, Last 24 hours, Last 7 days, Last 30 days) that updates every card and the marketplace panel at once. Hourly detail is used for the day views and daily detail for the week and month views, all in your store's time zone. Your chosen range is remembered between visits, and the role-based "Hide orders analytics" control still applies. Counts use the same valid-sale and refund statuses as the rest of BrikPanel, on both simple and variable products

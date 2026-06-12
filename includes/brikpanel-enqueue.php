@@ -333,6 +333,7 @@ function brikpanel_enqueue_segments_assets($hook) {
             'col_status'         => __('Status', 'brikpanel'),
             'col_customer'       => __('Customer', 'brikpanel'),
             'col_email'          => __('Email', 'brikpanel'),
+            'col_phone'          => __('Phone', 'brikpanel'),
             'col_location'       => __('Location', 'brikpanel'),
             'col_payment'        => __('Payment', 'brikpanel'),
             'col_total'          => __('Total', 'brikpanel'),

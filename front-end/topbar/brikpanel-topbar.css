@@ -97,6 +97,18 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     top: var(--bp-topbar-height) !important;
 }
 
+/* On embedded wc-admin screens (orders/products/coupons list tables, settings)
+   WooCommerce injects a `.woocommerce-layout` notice-list wrapper before the
+   page `.wrap`. Its core 10px top padding leaves a visible gap between our
+   topbar and the Screen Options/Help row. Custom BrikPanel screens (e.g. the
+   product editor) have no such wrapper, hence no gap there. Collapse the
+   padding only on these embedded screens so the row sits flush under the bar.
+   Scoped to .woocommerce-embed-page so full wc-admin SPA pages (Analytics,
+   Home), where `.woocommerce-layout` is the app root, are untouched. */
+body.brikpanel-has-topbar.woocommerce-embed-page .woocommerce-layout {
+    padding-top: 0 !important;
+}
+
 /* On mobile WP collapses the sidebar; keep our offsets sensible. */
 @media screen and (max-width: 960px) {
     body.brikpanel-has-topbar.auto-fold #adminmenuwrap,
@@ -318,13 +330,15 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     color: #fff;
 }
 
-/* Icon buttons (bell, external) — larger now for visibility. */
+/* Icon buttons (bell, external) — sized to match the Create button height so
+   every item in the right cluster shares one consistent height. */
 .brikpanel-topbar-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
     border: 1px solid var(--bp-topbar-border);
     background: #ffffff;
     color: var(--bp-topbar-text);
@@ -567,10 +581,12 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 0 0.5rem 0 0.25rem;
     border: 1px solid var(--bp-topbar-border);
     background: #fff;
-    border-radius: 999px;
+    border-radius: 0.5rem;
     cursor: pointer;
     color: var(--bp-topbar-text);
     font-size: 0.8125rem;
@@ -584,8 +600,8 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 }
 
 .brikpanel-topbar-user-btn img {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     object-fit: cover;
     display: block;
@@ -913,9 +929,9 @@ body.brikpanel-mobile-nav-open .brikpanel-topbar-mobile-backdrop {
     .brikpanel-fn-panel { width: auto; }
 }
 
-/* Very small phones: shrink icon buttons a touch so everything still fits. */
+/* Very small phones: keep the hamburger a comfortable tap target; the icon
+   buttons already match the compact 32px desktop size. */
 @media (max-width: 380px) {
-    .brikpanel-topbar-icon-btn,
     .brikpanel-topbar-menu-btn { width: 36px; height: 36px; }
     .brikpanel-topbar-icon-btn svg { width: 18px; height: 18px; }
     .brikpanel-topbar-brand-mark { width: 28px; height: 28px; }

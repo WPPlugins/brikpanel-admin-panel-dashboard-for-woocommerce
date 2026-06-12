@@ -1245,19 +1245,18 @@
             var $selectWrap = $('<div class="brikpanel-pe-attr-select-wrap">');
             var $select = $('<select class="brikpanel-pe-attr-select"><option value="">' + (PE.i18n.select_attribute || 'Select existing attribute...') + '</option></select>');
             globalAttrs.forEach(function (a) {
-                $select.append('<option value="' + esc(a.name) + '" data-taxonomy="' + esc(a.taxonomy || '') + '" data-terms=\'' + JSON.stringify(a.terms) + '\'>' + esc(a.name) + '</option>');
+                $select.append('<option value="' + esc(a.name) + '" data-taxonomy="' + esc(a.taxonomy || '') + '">' + esc(a.name) + '</option>');
             });
             $select.on('change', function () {
                 var name = this.value;
                 if (!name) return;
                 var $opt = $(this).find(':selected');
                 var taxonomy = $opt.data('taxonomy') || '';
-                var rawTerms = $opt.data('terms');
-                var terms = Array.isArray(rawTerms) ? rawTerms : [];
-                if (typeof rawTerms === 'string') { try { terms = JSON.parse(rawTerms); } catch (e) { terms = []; } }
                 // Prevent duplicate
                 if ($('#bpe-custom-attrs-list .brikpanel-pe-tag-group[data-attr-name="' + name + '"]').length) { this.value = ''; return; }
-                $('#bpe-custom-attrs-list').append(createTagGroup(name, terms, taxonomy));
+                // Empty value list — terms are added via the tag-input typeahead,
+                // not pre-populated (large taxonomies would otherwise hang the UI).
+                $('#bpe-custom-attrs-list').append(createTagGroup(name, [], taxonomy));
                 this.value = '';
             });
             $selectWrap.append($select);
@@ -1377,11 +1376,12 @@
             if (!name) return;
             var $opt = $(this).find(':selected');
             var taxonomy = $opt.attr('data-taxonomy') || '';
-            var rawTerms = $opt.attr('data-terms');
-            var terms = [];
-            if (rawTerms) { try { terms = JSON.parse(rawTerms) || []; } catch (e) { terms = []; } }
             if (attributeExistsInList(name)) { this.value = ''; return; }
-            $list.append(createAttributeRow(name, terms, taxonomy));
+            // Start with an empty value list: the typeahead inside the tag input
+            // lets the user pick the terms they actually want. Pre-populating
+            // every available term locks up the browser on large taxonomies
+            // (e.g. a 6k-term `author` attribute).
+            $list.append(createAttributeRow(name, [], taxonomy));
             this.value = '';
             state.dirty = true;
         });

@@ -71,6 +71,8 @@ class Brikpanel_Products_List {
             'cogs'     => ['label' => __('Cost', 'brikpanel'),     'default' => false],
             'stock'    => ['label' => __('Stock', 'brikpanel'),    'default' => true],
             'category' => ['label' => __('Category', 'brikpanel'), 'default' => true],
+            'shipping_class' => ['label' => __('Shipping class', 'brikpanel'), 'default' => false],
+            'author'   => ['label' => __('Author', 'brikpanel'),   'default' => false],
             'status'   => ['label' => __('Status', 'brikpanel'),   'default' => true],
         ];
 
@@ -1079,13 +1081,15 @@ class Brikpanel_Products_List {
                                 <th class="brikpanel-pl-th-cogs brikpanel-pl-col brikpanel-pl-col-cogs"><?php esc_html_e('Cost', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-stock brikpanel-pl-col brikpanel-pl-col-stock"><?php esc_html_e('Stock', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-cat brikpanel-pl-col brikpanel-pl-col-category"><?php esc_html_e('Category', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-shipclass brikpanel-pl-col brikpanel-pl-col-shipping_class"><?php esc_html_e('Shipping class', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-author brikpanel-pl-col brikpanel-pl-col-author"><?php esc_html_e('Author', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-status brikpanel-pl-col brikpanel-pl-col-status"><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-actions"></th>
                             </tr>
                         </thead>
                         <tbody id="bpl-table-body">
                             <tr class="brikpanel-pl-loading-row">
-                                <td colspan="12">
+                                <td colspan="14">
                                     <div class="brikpanel-pl-spinner"></div>
                                 </td>
                             </tr>
@@ -1660,6 +1664,22 @@ class Brikpanel_Products_List {
             // toggling the column on instantly populated without a refetch.
             $cogs_payload = self::compute_cogs_display($product);
 
+            // Shipping class (taxonomy term name) and product author. Both are
+            // opt-in columns (default off) but always resolved so toggling them
+            // on populates instantly without a refetch. Author doubles as the
+            // marketplace vendor column under Dokan-style setups where the
+            // product author is the seller.
+            $ship_class_id   = $product->get_shipping_class_id();
+            $ship_class_name = '';
+            if ($ship_class_id) {
+                $ship_term = get_term($ship_class_id, 'product_shipping_class');
+                if ($ship_term && !is_wp_error($ship_term)) {
+                    $ship_class_name = html_entity_decode($ship_term->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                }
+            }
+            $author_id   = (int) $post->post_author;
+            $author_name = $author_id ? get_the_author_meta('display_name', $author_id) : '';
+
             $products[] = [
                 'id'             => $post->ID,
                 'name'           => $product->get_name() ?? '',
@@ -1678,6 +1698,8 @@ class Brikpanel_Products_List {
                 'image'          => $image_url,
                 'categories'     => $cat_names,
                 'category_ids'   => $cat_ids,
+                'shipping_class' => $ship_class_name,
+                'author'         => $author_name,
                 'tag_ids'        => $tag_ids,
                 'custom_taxonomies' => (object) $custom_taxonomy_ids,
                 'type'           => $product->get_type(),

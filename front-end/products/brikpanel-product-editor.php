@@ -1519,7 +1519,7 @@ class Brikpanel_Product_Editor {
                         <select class="brikpanel-pe-attr-select" id="bpe-attr-select">
                             <option value=""><?php esc_html_e('Select existing attribute…', 'brikpanel'); ?></option>
                             <?php foreach ($global_attributes as $ga) : ?>
-                                <option value="<?php echo esc_attr($ga['name']); ?>" data-taxonomy="<?php echo esc_attr($ga['taxonomy']); ?>" data-terms="<?php echo esc_attr(wp_json_encode($ga['terms'])); ?>"><?php echo esc_html($ga['name']); ?></option>
+                                <option value="<?php echo esc_attr($ga['name']); ?>" data-taxonomy="<?php echo esc_attr($ga['taxonomy']); ?>"><?php echo esc_html($ga['name']); ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
