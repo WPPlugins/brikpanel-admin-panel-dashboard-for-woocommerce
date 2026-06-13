@@ -358,20 +358,20 @@ body.brikpanel-has-topbar.woocommerce-embed-page .woocommerce-layout {
 
 .brikpanel-topbar-badge {
     position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
+    top: -5px;
+    right: -5px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
     background: var(--bp-topbar-error);
     color: #fff;
-    font-size: 0.6875rem;
+    font-size: 0.5625rem;
     font-weight: 700;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid var(--bp-topbar-bg);
+    border: 1.5px solid var(--bp-topbar-bg);
     line-height: 1;
     white-space: nowrap;
 }

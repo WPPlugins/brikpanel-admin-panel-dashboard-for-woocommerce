@@ -65,15 +65,28 @@ class Brikpanel_Product_Editor {
         add_action('wp_ajax_brikpanel_add_category', [$this, 'ajax_add_category']);
         add_action('wp_ajax_brikpanel_upload_image', [$this, 'ajax_upload_image']);
         add_action('wp_ajax_brikpanel_pe_search_products', [$this, 'ajax_search_products']);
-        add_action('wp_ajax_brikpanel_pe_surerank_analyze', [$this, 'ajax_surerank_analyze']);
+        // SEO analysis re-run. The legacy `…_surerank_analyze` action name is
+        // kept for back-compat (the client still posts it); the handler now
+        // renders whichever unified analyzer is active (SureRank or SmartCrawl).
+        add_action('wp_ajax_brikpanel_pe_surerank_analyze', [$this, 'ajax_seo_analyze']);
+        add_action('wp_ajax_brikpanel_pe_seo_analyze', [$this, 'ajax_seo_analyze']);
     }
 
     /**
-     * Re-run SureRank's SEO analysis for a product and return the refreshed
-     * panel HTML. Fired by the "Re-analyze" button and right after a save so
-     * the checks reflect the latest saved title/description/keyword/content.
+     * Re-run the active unified SEO analyzer (SureRank or SmartCrawl) for a
+     * product and return the refreshed panel HTML. Fired by the "Re-analyze"
+     * button and right after a save so the checks reflect the latest
+     * title/description/keyword/content.
+     *
+     * The client always sends the current (possibly unsaved) SEO field values
+     * + description so the checks track what the user is typing without a save:
+     *  - SureRank reads them through its own filters (surerank_prep_post_meta /
+     *    surerank_post_analyzer_content), wired up here and torn down right
+     *    after the render.
+     *  - SmartCrawl receives them as an $overrides array that
+     *    render_smartcrawl_analysis() applies through its own filters.
      */
-    public function ajax_surerank_analyze() {
+    public function ajax_seo_analyze() {
         check_ajax_referer('brikpanel_product_editor_nonce', 'security');
         if (!current_user_can('edit_products')) {
             wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
@@ -83,29 +96,40 @@ class Brikpanel_Product_Editor {
             wp_send_json_error(['message' => __('Invalid product.', 'brikpanel')]);
         }
 
-        // Live preview. The client sends the current (possibly unsaved) SEO
-        // field values + description so the checks track what the user is
-        // typing without needing a save — mirroring SureRank's own live
-        // analysis. We feed them to SureRank's analyzer through its public
-        // filters (surerank_prep_post_meta for the meta fields,
-        // surerank_post_analyzer_content for the body) and tear the filters
-        // down right after. Only non-empty fields override: an empty field
-        // keeps SureRank's default/template behaviour, exactly as an empty
-        // field is saved.
-        $field_map = [
-            'seo_title'       => 'page_title',
-            'seo_description' => 'page_description',
-            'seo_focus_kw'    => 'focus_keyword',
-            'seo_canonical'   => 'canonical_url',
+        $analyzer = self::get_unified_seo_analyzer();
+        if ($analyzer === null) {
+            wp_send_json_success(['html' => '']);
+        }
+
+        // Sanitize the shared field values once.
+        $seo_title    = isset($_POST['seo_title'])       ? sanitize_text_field(wp_unslash($_POST['seo_title']))       : null;
+        $seo_desc     = isset($_POST['seo_description'])  ? sanitize_textarea_field(wp_unslash($_POST['seo_description'])) : null;
+        $seo_focus_kw = isset($_POST['seo_focus_kw'])     ? sanitize_text_field(wp_unslash($_POST['seo_focus_kw']))     : null;
+        $seo_canon    = isset($_POST['seo_canonical'])    ? esc_url_raw(wp_unslash($_POST['seo_canonical']))           : null;
+        $content      = isset($_POST['content'])          ? wp_kses_post(wp_unslash($_POST['content']))               : null;
+
+        if ($analyzer['slug'] === 'smartcrawl') {
+            $overrides = [];
+            if ($seo_title !== null)    { $overrides['title']         = $seo_title; }
+            if ($seo_desc !== null)     { $overrides['description']   = $seo_desc; }
+            if ($seo_canon !== null)    { $overrides['canonical']     = $seo_canon; }
+            if ($seo_focus_kw !== null) { $overrides['focus_keyword'] = $seo_focus_kw; }
+            if ($content !== null)      { $overrides['content']       = $content; }
+            wp_send_json_success(['html' => self::render_smartcrawl_analysis($pid, $overrides)]);
+        }
+
+        // SureRank: feed live values through its public filters. Only non-empty
+        // fields override; an empty field keeps SureRank's default/template
+        // behaviour, exactly as an empty field is saved.
+        $sr_map = [
+            'page_title'      => $seo_title,
+            'page_description' => $seo_desc,
+            'focus_keyword'   => $seo_focus_kw,
+            'canonical_url'   => $seo_canon,
         ];
         $overrides = [];
-        foreach ($field_map as $post_key => $meta_key) {
-            if (!isset($_POST[$post_key])) {
-                continue;
-            }
-            $raw = wp_unslash($_POST[$post_key]);
-            $val = ($post_key === 'seo_canonical') ? esc_url_raw($raw) : sanitize_text_field($raw);
-            if ($val !== '') {
+        foreach ($sr_map as $meta_key => $val) {
+            if ($val !== null && $val !== '') {
                 $overrides[$meta_key] = $val;
             }
         }
@@ -124,8 +148,7 @@ class Brikpanel_Product_Editor {
         }
 
         $content_filter = null;
-        if (isset($_POST['content'])) {
-            $content = wp_kses_post(wp_unslash($_POST['content']));
+        if ($content !== null) {
             $content_filter = static function () use ($content) {
                 return $content;
             };
@@ -819,7 +842,7 @@ class Brikpanel_Product_Editor {
 
                 <?php if (in_array('variations', $visible, true)) : ob_start(); ?>
                 <!-- Variations -->
-                <div class="brikpanel-pe-card" id="bpe-var-card">
+                <div class="brikpanel-pe-card" id="bpe-var-card"<?php echo ($product_type_selector_enabled && !$data['is_variable']) ? ' style="display:none"' : ''; ?>>
                     <div class="brikpanel-pe-toggle-row" id="bpe-var-toggle-row"<?php echo $product_type_selector_enabled ? ' style="display:none"' : ''; ?>>
                         <span><?php esc_html_e('Does this product have sizes/colors?', 'brikpanel'); ?></span>
                         <label class="brikpanel-pe-switch">
@@ -1430,15 +1453,17 @@ class Brikpanel_Product_Editor {
                 </div>
                     <?php else : ?>
                 <!-- SEO — unified fields that save to Yoast, Rank Math, All in
-                     One SEO, SEOPress and SureRank meta keys at once. Shown
-                     when none of the four inline-metabox plugins is active.
-                     SureRank also lands here (its React popup has no inline
-                     metabox) and, when active, reads/writes its own keys. -->
+                     One SEO, SEOPress, SureRank and SmartCrawl meta keys at
+                     once. Shown when none of the four inline-metabox plugins is
+                     active. SureRank and SmartCrawl also land here (their
+                     editors are React popups with no inline metabox) and, when
+                     active, drive the read path + the live analysis panel. -->
+                <?php $unified_analyzer = self::get_unified_seo_analyzer(); ?>
                 <div class="brikpanel-pe-card brikpanel-pe-seo-card">
                     <label>
                         <?php esc_html_e('SEO', 'brikpanel'); ?>
-                        <?php if (defined('SURERANK_VERSION')) : ?>
-                        <span class="brikpanel-pe-seo-plugin-badge"><?php esc_html_e('SureRank SEO', 'brikpanel'); ?></span>
+                        <?php if ($unified_analyzer !== null) : ?>
+                        <span class="brikpanel-pe-seo-plugin-badge"><?php echo esc_html($unified_analyzer['label']); ?></span>
                         <?php endif; ?>
                     </label>
                     <div class="brikpanel-pe-seo-preview" id="bpe-seo-preview">
@@ -1477,20 +1502,21 @@ class Brikpanel_Product_Editor {
                         </label>
                     </div>
                     <p class="brikpanel-pe-help-text">
-                        <?php if (defined('SURERANK_VERSION')) : ?>
-                        <?php esc_html_e('These fields are saved to SureRank, plus Yoast SEO, Rank Math, All in One SEO and SEOPress, so switching SEO plugins never loses your work.', 'brikpanel'); ?>
-                        <?php else : ?>
+                        <?php if ($unified_analyzer !== null) :
+                            /* translators: %s: active SEO plugin name (SureRank or SmartCrawl) */
+                            printf(esc_html__('These fields are saved to %s, plus Yoast SEO, Rank Math, All in One SEO and SEOPress, so switching SEO plugins never loses your work.', 'brikpanel'), esc_html($unified_analyzer['label']));
+                        else : ?>
                         <?php esc_html_e('These fields are saved to Yoast SEO, Rank Math, All in One SEO and SEOPress simultaneously, so switching SEO plugins never loses your work.', 'brikpanel'); ?>
                         <?php endif; ?>
                     </p>
-                    <?php if (defined('SURERANK_VERSION')) :
-                        $sr_analysis_html = self::render_surerank_analysis((int) $product_id);
+                    <?php if ($unified_analyzer !== null) :
+                        $sr_analysis_html = self::render_unified_seo_analysis((int) $product_id);
                         if ($sr_analysis_html !== '') : ?>
                     <div class="brikpanel-pe-sr-analysis" id="bpe-surerank-analysis">
                         <div class="brikpanel-pe-sr-head">
                             <span class="brikpanel-pe-sr-head-title">
                                 <?php esc_html_e('SEO analysis', 'brikpanel'); ?>
-                                <span class="brikpanel-pe-seo-plugin-badge"><?php esc_html_e('SureRank', 'brikpanel'); ?></span>
+                                <span class="brikpanel-pe-seo-plugin-badge"><?php echo esc_html($unified_analyzer['label']); ?></span>
                             </span>
                             <button type="button" class="brikpanel-pe-btn secondary brikpanel-pe-sr-rerun" id="bpe-surerank-rerun"><?php esc_html_e('Re-analyze', 'brikpanel'); ?></button>
                         </div>
@@ -1843,6 +1869,52 @@ class Brikpanel_Product_Editor {
     }
 
     /**
+     * Detect a SEO plugin whose editor UI cannot be rendered inline (it lives
+     * in a React popup / JS-mounted container), so BrikPanel routes it through
+     * its own unified SEO fields and renders a native-equivalent analysis
+     * panel instead. Currently SureRank and SmartCrawl (WPMU DEV SEO).
+     *
+     * Only meaningful when get_active_seo_plugin() returned null — if one of
+     * the four inline-metabox plugins is active it owns the SEO card and these
+     * are not consulted. When both are somehow active, SureRank wins (it is
+     * the stricter source of truth for the unified fields' read path).
+     *
+     * @return array{slug:string,label:string}|null
+     */
+    public static function get_unified_seo_analyzer() {
+        $detected = null;
+        if (defined('SURERANK_VERSION')) {
+            $detected = ['slug' => 'surerank', 'label' => __('SureRank', 'brikpanel')];
+        } elseif (defined('SMARTCRAWL_VERSION')) {
+            $detected = ['slug' => 'smartcrawl', 'label' => __('SmartCrawl', 'brikpanel')];
+        }
+        return apply_filters('brikpanel_pe_unified_seo_analyzer', $detected);
+    }
+
+    /**
+     * Render whichever unified-analyzer panel is active (SureRank or
+     * SmartCrawl) for the given product, in BrikPanel's design. Returns '' when
+     * none is active or there's nothing to show. Single entry point shared by
+     * the initial SEO-card render and the AJAX re-analyze handler.
+     *
+     * @param int   $pid
+     * @param array $overrides Live field values (see the per-analyzer methods).
+     * @return string
+     */
+    public static function render_unified_seo_analysis($pid, array $overrides = []) {
+        $analyzer = self::get_unified_seo_analyzer();
+        if ($analyzer === null) {
+            return '';
+        }
+        if ($analyzer['slug'] === 'smartcrawl') {
+            return self::render_smartcrawl_analysis($pid, $overrides);
+        }
+        // SureRank: its analyzer reads live values through its own filters,
+        // wired up in ajax_seo_analyze(); the initial render needs no overrides.
+        return self::render_surerank_analysis($pid);
+    }
+
+    /**
      * Run SureRank's SEO analysis ("Analyze" panel) for a product and return
      * its checks grouped for display — Page checks + Keyword checks, each
      * bucketed by status. Returns null when SureRank isn't active, exposes no
@@ -1948,7 +2020,7 @@ class Brikpanel_Product_Editor {
      * Build the HTML for the SureRank analysis panel shown inside the SEO
      * card. Returns '' when there's nothing to show. Rendered server-side so
      * markup + i18n live in one place; the "Re-analyze" button re-fetches this
-     * same HTML over AJAX (see ajax_surerank_analyze()).
+     * same HTML over AJAX (see ajax_seo_analyze()).
      *
      * @param int $pid
      * @return string
@@ -2010,6 +2082,318 @@ class Brikpanel_Product_Editor {
         <?php
         echo $render_group(__('Page checks', 'brikpanel'), $analysis['page']);
         echo $render_group(__('Keyword checks', 'brikpanel'), $analysis['keyword']);
+        return ob_get_clean();
+    }
+
+    /**
+     * Human-readable label + grouping for each SmartCrawl (WPMU DEV SEO) post
+     * check id. Keys are SmartCrawl's internal check ids (see
+     * SmartCrawl\Checks::$checks); `kw` flags a check that only makes sense
+     * once a focus keyword is set, so those collapse into a single
+     * "add a focus keyword" suggestion when none is present — mirroring how
+     * SmartCrawl's own analyzer reads. Unknown/extra check ids fall back to a
+     * generic label so a future SmartCrawl release never renders blank rows.
+     *
+     * @return array<string,array{group:string,label:string,kw:bool}>
+     */
+    private static function smartcrawl_check_map() {
+        return [
+            // Title / meta-description / slug — derived from the post + meta.
+            'title_length'             => ['group' => 'page', 'label' => __('SEO title length is within the recommended range', 'brikpanel'), 'kw' => false],
+            'metadesc_length'          => ['group' => 'page', 'label' => __('Meta description length is within the recommended range', 'brikpanel'), 'kw' => false],
+            'metadesc_handcraft'       => ['group' => 'page', 'label' => __('Meta description is hand-written, not auto-generated', 'brikpanel'), 'kw' => false],
+            'slug_underscores'         => ['group' => 'page', 'label' => __('URL slug uses hyphens instead of underscores', 'brikpanel'), 'kw' => false],
+            'title_keywords'           => ['group' => 'page', 'label' => __('Focus keyword appears in the SEO title', 'brikpanel'), 'kw' => true],
+            'metadesc_keywords'        => ['group' => 'page', 'label' => __('Focus keyword appears in the meta description', 'brikpanel'), 'kw' => true],
+            'slug_keywords'            => ['group' => 'page', 'label' => __('Focus keyword appears in the URL slug', 'brikpanel'), 'kw' => true],
+            'focus_stopwords'          => ['group' => 'page', 'label' => __('Focus keyword does not consist only of stop words', 'brikpanel'), 'kw' => true],
+            'keywords_used'            => ['group' => 'page', 'label' => __('Focus keyword has not been used on another product', 'brikpanel'), 'kw' => true],
+            'title_secondary_keywords' => ['group' => 'page', 'label' => __('Secondary keyword appears in the SEO title', 'brikpanel'), 'kw' => true],
+            // Rendered-content checks.
+            'content_length'           => ['group' => 'content', 'label' => __('Content is long enough', 'brikpanel'), 'kw' => false],
+            'links_count'              => ['group' => 'content', 'label' => __('Content contains at least one link', 'brikpanel'), 'kw' => false],
+            'nofollow_links'           => ['group' => 'content', 'label' => __('Outbound links are followed where appropriate', 'brikpanel'), 'kw' => false],
+            'keyword_density'          => ['group' => 'content', 'label' => __('Focus keyword density is within the recommended range', 'brikpanel'), 'kw' => true],
+            'para_keywords'            => ['group' => 'content', 'label' => __('Focus keyword appears in the first paragraph', 'brikpanel'), 'kw' => true],
+            'subheadings_keywords'     => ['group' => 'content', 'label' => __('Focus keyword appears in a subheading', 'brikpanel'), 'kw' => true],
+            'imgalts_keywords'         => ['group' => 'content', 'label' => __('Focus keyword appears in an image alt text', 'brikpanel'), 'kw' => true],
+            'bolded_keyword'           => ['group' => 'content', 'label' => __('Focus keyword is emphasized somewhere in the content', 'brikpanel'), 'kw' => true],
+        ];
+    }
+
+    /**
+     * Run SmartCrawl's (WPMU DEV SEO) own SEO analyzer for a product and
+     * return its checks grouped for display plus the percentage score
+     * SmartCrawl itself shows. Returns null when SmartCrawl isn't active or
+     * the analyzer is unavailable.
+     *
+     * SmartCrawl's editor metabox is a React app mounted into an empty
+     * container (#wds-metabox-container) and its scripts only load on the
+     * native post-edit screen, so it can't be rendered inline inside the
+     * BrikPanel editor. Instead BrikPanel surfaces SmartCrawl through its own
+     * unified SEO fields and calls SmartCrawl's analyzer
+     * (\SmartCrawl\Checks::apply) directly so the merchant still gets the same
+     * dynamic score and check list, rendered in BrikPanel's design.
+     *
+     * For live analysis (the merchant is typing, nothing saved yet) the caller
+     * passes the current field values + content as $overrides; we feed the
+     * content through SmartCrawl's `wds-checks-subject-endpoint` filter (which
+     * also avoids an HTTP self-request to render the post) and the meta fields
+     * through a scoped `get_post_metadata` read-filter. Everything is torn
+     * down before returning so nothing leaks to other requests.
+     *
+     * @param int   $pid
+     * @param array $overrides Optional: focus_keyword, title, description,
+     *                         canonical, content (rendered HTML).
+     * @return array{score:int,page:array,content:array,summary:array}|null
+     */
+    public static function get_smartcrawl_analysis($pid, array $overrides = []) {
+        if (!defined('SMARTCRAWL_VERSION') || !class_exists('\\SmartCrawl\\Checks')) {
+            return null;
+        }
+        $post = get_post($pid);
+        if (!$post) {
+            return null;
+        }
+
+        // Focus keyword: live value if supplied, otherwise the saved primary
+        // keyword (SmartCrawl stores focus keywords comma-separated; the first
+        // is primary).
+        if (array_key_exists('focus_keyword', $overrides)) {
+            $keyword = trim((string) $overrides['focus_keyword']);
+        } else {
+            $saved_kw = (string) get_post_meta($pid, '_wds_focus-keywords', true);
+            $parts    = array_filter(array_map('trim', explode(',', $saved_kw)));
+            $keyword  = $parts ? reset($parts) : '';
+        }
+        $has_kw = ($keyword !== '');
+
+        // Content for the rendered-content checks. Always inject it through
+        // SmartCrawl's endpoint-subject filter so the analyzer never fires an
+        // HTTP request back to the site (slow, and unavailable for unsaved
+        // edits). When the caller did not supply live content, fall back to
+        // the saved product description run through the_content so the initial
+        // page-load analysis still reflects what will be published.
+        if (array_key_exists('content', $overrides)) {
+            $content = (string) $overrides['content'];
+        } else {
+            $content = apply_filters('the_content', (string) $post->post_content);
+        }
+
+        // Scoped meta read-filter for the live title / description / canonical
+        // overrides. Returns a single-element array because get_post_metadata
+        // expects the pre-filtered meta shape ($single is applied downstream).
+        $meta_overrides = [];
+        if (array_key_exists('title', $overrides) && $overrides['title'] !== '') {
+            $meta_overrides['_wds_title'] = (string) $overrides['title'];
+        }
+        if (array_key_exists('description', $overrides) && $overrides['description'] !== '') {
+            $meta_overrides['_wds_metadesc'] = (string) $overrides['description'];
+        }
+        if (array_key_exists('canonical', $overrides) && $overrides['canonical'] !== '') {
+            $meta_overrides['_wds_canonical'] = (string) $overrides['canonical'];
+        }
+        if ($has_kw) {
+            // Keep the entity's primary-keyword lookups consistent with the
+            // keyword we hand to apply().
+            $meta_overrides['_wds_focus-keywords'] = $keyword;
+        }
+
+        $content_filter = static function () use ($content) {
+            return $content;
+        };
+        add_filter('wds-checks-subject-endpoint', $content_filter, 99);
+
+        $meta_filter = null;
+        if (!empty($meta_overrides)) {
+            $meta_filter = static function ($value, $object_id, $meta_key) use ($pid, $meta_overrides) {
+                if ((int) $object_id === (int) $pid && isset($meta_overrides[$meta_key])) {
+                    return [$meta_overrides[$meta_key]];
+                }
+                return $value;
+            };
+            add_filter('get_post_metadata', $meta_filter, 99, 3);
+        }
+
+        // SmartCrawl caches resolved post entities; clear so our overrides are
+        // picked up rather than a stale entity from earlier this request.
+        if (class_exists('\\SmartCrawl\\Cache\\Post_Cache') && method_exists('\\SmartCrawl\\Cache\\Post_Cache', 'get')) {
+            try {
+                $cache = \SmartCrawl\Cache\Post_Cache::get();
+                if (method_exists($cache, 'purge')) {
+                    $cache->purge();
+                }
+            } catch (\Throwable $e) { /* non-fatal */ }
+        }
+
+        $score   = 0;
+        $applied = [];
+        try {
+            $checks  = \SmartCrawl\Checks::apply($pid, false, $keyword, true);
+            $score   = (int) $checks->get_percentage();
+            $applied = (array) $checks->get_applied_checks();
+        } catch (\Throwable $e) {
+            $applied = [];
+        }
+
+        remove_filter('wds-checks-subject-endpoint', $content_filter, 99);
+        if ($meta_filter) {
+            remove_filter('get_post_metadata', $meta_filter, 99);
+        }
+
+        if (empty($applied)) {
+            return null;
+        }
+
+        $map     = self::smartcrawl_check_map();
+        $groups  = ['page' => [], 'content' => []];
+        $summary = ['warning' => 0, 'suggestion' => 0, 'success' => 0];
+
+        foreach ($applied as $id => $info) {
+            // 'focus' is SmartCrawl's "is a focus keyword set" check — it is
+            // redundant with BrikPanel's own focus-keyword field and the
+            // "no focus keyword" suggestion below, so never list it.
+            if ($id === 'focus') {
+                continue;
+            }
+            if (!isset($map[$id])) {
+                // Unknown check id from a newer SmartCrawl build: show it with
+                // a generic label so the panel never silently drops results.
+                $map[$id] = ['group' => 'content', 'label' => ucwords(str_replace('_', ' ', (string) $id)), 'kw' => false];
+            }
+            $def = $map[$id];
+            if (!empty($info['ignored'])) {
+                continue; // Respect checks the merchant ignored in SmartCrawl.
+            }
+            // Collapse every keyword-dependent check into one suggestion when
+            // no focus keyword is set — they would all "fail" for the same
+            // reason and just add noise otherwise.
+            if (!$has_kw && $def['kw']) {
+                continue;
+            }
+            $passed = !empty($info['status']);
+            $status = $passed ? 'success' : 'warning';
+            $groups[$def['group']][] = [
+                'status'  => $status,
+                'message' => $def['label'],
+            ];
+            $summary[$status]++;
+        }
+
+        if (!$has_kw) {
+            $groups['page'][] = [
+                'status'  => 'suggestion',
+                'message' => __('No focus keyword set. Add one to check the title, description, URL and content against it.', 'brikpanel'),
+            ];
+            $summary['suggestion']++;
+        }
+
+        if (empty($groups['page']) && empty($groups['content'])) {
+            return null;
+        }
+
+        // Fail/suggest first within each group, passed last.
+        $order  = ['warning' => 0, 'suggestion' => 1, 'success' => 2];
+        $sorter = static function ($a, $b) use ($order) {
+            return ($order[$a['status']] ?? 9) <=> ($order[$b['status']] ?? 9);
+        };
+        usort($groups['page'], $sorter);
+        usort($groups['content'], $sorter);
+
+        return [
+            'score'   => max(0, min(100, $score)),
+            'page'    => $groups['page'],
+            'content' => $groups['content'],
+            'summary' => $summary,
+        ];
+    }
+
+    /**
+     * Build the HTML for the SmartCrawl analysis panel shown inside the SEO
+     * card: a circular score gauge plus the grouped check list, all in
+     * BrikPanel's design. Returns '' when there's nothing to show. The
+     * "Re-analyze" button and post-save refresh re-fetch this same markup over
+     * AJAX (see ajax_seo_analyze()).
+     *
+     * @param int   $pid
+     * @param array $overrides See get_smartcrawl_analysis().
+     * @return string
+     */
+    public static function render_smartcrawl_analysis($pid, array $overrides = []) {
+        $analysis = self::get_smartcrawl_analysis($pid, $overrides);
+        if ($analysis === null) {
+            return '';
+        }
+
+        $status_meta = [
+            'warning'    => ['label' => __('Needs work', 'brikpanel'),  'cls' => 'warning'],
+            'suggestion' => ['label' => __('Suggestion', 'brikpanel'),  'cls' => 'suggestion'],
+            'success'    => ['label' => __('Passed', 'brikpanel'),      'cls' => 'success'],
+        ];
+
+        $render_group = static function ($title, $items) use ($status_meta) {
+            if (empty($items)) {
+                return '';
+            }
+            $html  = '<div class="brikpanel-pe-sr-group">';
+            $html .= '<div class="brikpanel-pe-sr-group-title">' . esc_html($title) . '</div>';
+            foreach ($items as $item) {
+                $meta = $status_meta[$item['status']] ?? $status_meta['suggestion'];
+                $html .= '<div class="brikpanel-pe-sr-check brikpanel-pe-sr-check--' . esc_attr($meta['cls']) . '">';
+                $html .= '<span class="brikpanel-pe-sr-dot" aria-hidden="true"></span>';
+                $html .= '<span class="brikpanel-pe-sr-msg">' . esc_html($item['message']) . '</span>';
+                $html .= '<span class="brikpanel-pe-sr-tag">' . esc_html($meta['label']) . '</span>';
+                $html .= '</div>';
+            }
+            $html .= '</div>';
+            return $html;
+        };
+
+        $score = (int) $analysis['score'];
+        // Gauge colour band — red < 50, amber < 80, green otherwise. Uses the
+        // monochrome-plus-status palette (no bright accents).
+        if ($score < 50) {
+            $score_cls = 'low';
+        } elseif ($score < 80) {
+            $score_cls = 'mid';
+        } else {
+            $score_cls = 'high';
+        }
+        $s = $analysis['summary'];
+
+        ob_start();
+        ?>
+        <div class="brikpanel-pe-sr-score brikpanel-pe-sr-score--<?php echo esc_attr($score_cls); ?>" style="--bpe-score: <?php echo esc_attr($score); ?>;">
+            <div class="brikpanel-pe-sr-score-ring" role="img" aria-label="<?php
+                /* translators: %d: SEO score out of 100 */
+                echo esc_attr(sprintf(__('SEO score: %d out of 100', 'brikpanel'), $score)); ?>">
+                <span class="brikpanel-pe-sr-score-num"><?php echo esc_html($score); ?></span>
+            </div>
+            <div class="brikpanel-pe-sr-score-text">
+                <strong><?php esc_html_e('SEO score', 'brikpanel'); ?></strong>
+                <span><?php
+                    /* translators: %d: number of passed SEO checks */
+                    echo esc_html(sprintf(_n('%d check passed', '%d checks passed', $s['success'], 'brikpanel'), $s['success'])); ?></span>
+            </div>
+        </div>
+        <div class="brikpanel-pe-sr-summary">
+            <?php if ($s['warning'] > 0) : ?>
+                <span class="brikpanel-pe-sr-pill warning"><?php
+                    /* translators: %d: number of SEO checks that need work */
+                    echo esc_html(sprintf(_n('%d to improve', '%d to improve', $s['warning'], 'brikpanel'), $s['warning'])); ?></span>
+            <?php endif; ?>
+            <?php if ($s['suggestion'] > 0) : ?>
+                <span class="brikpanel-pe-sr-pill suggestion"><?php
+                    /* translators: %d: number of SEO suggestions */
+                    echo esc_html(sprintf(_n('%d suggestion', '%d suggestions', $s['suggestion'], 'brikpanel'), $s['suggestion'])); ?></span>
+            <?php endif; ?>
+            <span class="brikpanel-pe-sr-pill success"><?php
+                /* translators: %d: number of passed SEO checks */
+                echo esc_html(sprintf(_n('%d passed', '%d passed', $s['success'], 'brikpanel'), $s['success'])); ?></span>
+        </div>
+        <?php
+        echo $render_group(__('Page checks', 'brikpanel'), $analysis['page']);
+        echo $render_group(__('Content checks', 'brikpanel'), $analysis['content']);
         return ob_get_clean();
     }
 
@@ -3101,7 +3485,28 @@ class Brikpanel_Product_Editor {
             $seo_noindex = ((string) get_post_meta($pid, 'surerank_settings_post_no_index', true) === 'yes');
         }
 
-        if (!$surerank_active) foreach ($seo_sources as $src) {
+        // SmartCrawl (WPMU DEV SEO) stores its per-post SEO in `_wds_*` meta
+        // keys. Like SureRank its editor is a React popup with no inline
+        // metabox, so BrikPanel surfaces it through the unified fields. When
+        // SmartCrawl is the active analyzer (and SureRank is not) it is the
+        // source of truth: read it exclusively so stale meta a previously used
+        // plugin left behind can't shadow it. Focus keywords are stored
+        // comma-separated; show the primary (first) one. (See the matching
+        // precedence in get_unified_seo_analyzer().)
+        $smartcrawl_active = !$surerank_active && defined('SMARTCRAWL_VERSION');
+        if ($smartcrawl_active) {
+            $seo_title     = (string) get_post_meta($pid, '_wds_title', true);
+            $seo_desc      = (string) get_post_meta($pid, '_wds_metadesc', true);
+            $seo_canonical = (string) get_post_meta($pid, '_wds_canonical', true);
+            $raw_kw        = (string) get_post_meta($pid, '_wds_focus-keywords', true);
+            $kw_parts      = array_filter(array_map('trim', explode(',', $raw_kw)));
+            $seo_focus_kw  = $kw_parts ? (string) reset($kw_parts) : '';
+            $seo_noindex   = (bool) get_post_meta($pid, '_wds_meta-robots-noindex', true);
+        }
+
+        $unified_owns_seo = $surerank_active || $smartcrawl_active;
+
+        if (!$unified_owns_seo) foreach ($seo_sources as $src) {
             if ($seo_title === '')     $seo_title     = (string) get_post_meta($pid, $src['title'], true);
             if ($seo_desc === '')      $seo_desc      = (string) get_post_meta($pid, $src['desc'], true);
             if ($seo_focus_kw === '')  $seo_focus_kw  = (string) get_post_meta($pid, $src['focus_kw'], true);
@@ -3117,7 +3522,7 @@ class Brikpanel_Product_Editor {
         }
 
         // AIOSEO stores data in its own custom table, not post meta.
-        if (!$surerank_active && function_exists('aioseo') && class_exists('\\AIOSEO\\Plugin\\Common\\Models\\Post')) {
+        if (!$unified_owns_seo && function_exists('aioseo') && class_exists('\\AIOSEO\\Plugin\\Common\\Models\\Post')) {
             try {
                 $aio_post = \AIOSEO\Plugin\Common\Models\Post::getPost($pid);
                 if ($aio_post && !empty($aio_post->id)) {
@@ -3788,6 +4193,22 @@ class Brikpanel_Product_Editor {
             $sr_general['focus_keyword']    = $seo_focus_kw;
             update_post_meta($saved_id, 'surerank_settings_general', $sr_general);
             update_post_meta($saved_id, 'surerank_settings_post_no_index', $seo_noindex ? 'yes' : 'no');
+
+            // SmartCrawl (WPMU DEV SEO) — flat `_wds_*` meta keys. Focus
+            // keywords are stored comma-separated; we write the single primary
+            // keyword. The noindex flag is a scalar '1' = noindex (the key is
+            // simply absent/empty when the product should be indexed, matching
+            // SmartCrawl's own save). An empty title/description is written
+            // through so SmartCrawl falls back to its site-wide template.
+            update_post_meta($saved_id, '_wds_title', $seo_title);
+            update_post_meta($saved_id, '_wds_metadesc', $seo_desc);
+            update_post_meta($saved_id, '_wds_canonical', $seo_canonical);
+            update_post_meta($saved_id, '_wds_focus-keywords', $seo_focus_kw);
+            if ($seo_noindex) {
+                update_post_meta($saved_id, '_wds_meta-robots-noindex', '1');
+            } else {
+                delete_post_meta($saved_id, '_wds_meta-robots-noindex');
+            }
         }
 
         // Tags

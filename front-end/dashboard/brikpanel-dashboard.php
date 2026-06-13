@@ -1967,12 +1967,13 @@ class Brikpanel_Dashboard {
 
         if ( $is_hpos ) {
             $admin_sql  = $exclusion['sql'];
+            $fx         = brikpanel_base_total_sql( true, "{$wpdb->prefix}wc_orders.id", 'total_amount' );
             $query_args = array_merge( $include_statuses, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
             $query = $wpdb->prepare(
                 "SELECT DATE(date_created_gmt) AS order_date,
-                        SUM(total_amount) AS revenue,
-                        COUNT(id) AS orders
-                 FROM {$wpdb->prefix}wc_orders
+                        SUM({$fx['expr']}) AS revenue,
+                        COUNT({$wpdb->prefix}wc_orders.id) AS orders
+                 FROM {$wpdb->prefix}wc_orders{$fx['join']}
                  WHERE type = 'shop_order'
                  AND status IN ({$status_placeholders}){$admin_sql}{$mp_excl['sql']}
                  AND date_created_gmt >= %s AND date_created_gmt <= %s
@@ -1981,13 +1982,14 @@ class Brikpanel_Dashboard {
                 $query_args
             );
         } else {
+            $fx         = brikpanel_base_total_sql( false, 'p.ID', 'pm.meta_value' );
             $query_args = array_merge( $include_statuses, $exclusion['args'], $mp_excl['args'], [ $start_gmt, $end_gmt ] );
             $query = $wpdb->prepare(
                 "SELECT DATE(p.post_date_gmt) AS order_date,
-                        SUM(pm.meta_value) AS revenue,
+                        SUM({$fx['expr']}) AS revenue,
                         COUNT(p.ID) AS orders
                  FROM {$wpdb->posts} AS p
-                 LEFT JOIN {$wpdb->postmeta} AS pm ON p.ID = pm.post_id
+                 LEFT JOIN {$wpdb->postmeta} AS pm ON p.ID = pm.post_id{$fx['join']}
                  WHERE p.post_type = 'shop_order'
                  AND pm.meta_key = '_order_total'
                  AND p.post_status IN ({$status_placeholders}){$exclusion['sql']}{$mp_excl['sql']}
@@ -2042,13 +2044,14 @@ class Brikpanel_Dashboard {
                         CONCAT('o-', o.id))))";
 
             // Countries: small dataset — fetch all, sort/slice on client per active metric.
+            $fx_loc = brikpanel_base_total_sql( true, 'o.id', 'o.total_amount', 'bpfxloc' );
             $country_query = $wpdb->prepare(
                 "SELECT ba.country AS code,
                         COUNT(DISTINCT o.id) AS order_count,
                         {$customer_count_expr} AS customer_count,
-                        COALESCE(SUM(o.total_amount), 0) AS total_sales
+                        COALESCE(SUM({$fx_loc['expr']}), 0) AS total_sales
                  FROM {$wpdb->prefix}wc_orders o
-                 LEFT JOIN {$wpdb->prefix}wc_order_addresses ba ON o.id = ba.order_id AND ba.address_type = 'billing'
+                 LEFT JOIN {$wpdb->prefix}wc_order_addresses ba ON o.id = ba.order_id AND ba.address_type = 'billing'{$fx_loc['join']}
                  WHERE o.type = 'shop_order'
                  AND o.status IN ({$status_placeholders}){$admin_sql}{$mp_excl['sql']}
                  AND o.date_created_gmt >= %s AND o.date_created_gmt <= %s
@@ -2586,14 +2589,29 @@ class Brikpanel_Dashboard {
 
             $source = $this->detect_order_source( $order );
 
+            // Show each order in the currency it was actually placed in, not
+            // the store base currency. When the order is in a foreign currency
+            // and we can resolve a base-currency value, expose it as a small
+            // secondary figure (~ base) so the merchant can still compare.
+            $order_currency = $order->get_currency();
+            $base_currency  = brikpanel_base_currency();
+            $total_base     = null;
+            if ( strtoupper( (string) $order_currency ) !== strtoupper( (string) $base_currency ) ) {
+                $resolved = brikpanel_resolve_order_base_total( $order );
+                if ( null !== $resolved['base_total'] ) {
+                    $total_base = wc_price( $resolved['base_total'] );
+                }
+            }
+
             $data[] = [
-                'id'       => $order->get_id(),
-                'customer' => $customer,
-                'status'   => $order->get_status(),
-                'total'    => wc_price( $order->get_total() ),
-                'date'     => wp_date( get_option( 'date_format' ), $order->get_date_created()->getTimestamp() ),
-                'source'   => $source,
-                'edit_url' => $order->get_edit_order_url(),
+                'id'         => $order->get_id(),
+                'customer'   => $customer,
+                'status'     => $order->get_status(),
+                'total'      => wc_price( $order->get_total(), [ 'currency' => $order_currency ] ),
+                'total_base' => $total_base,
+                'date'       => wp_date( get_option( 'date_format' ), $order->get_date_created()->getTimestamp() ),
+                'source'     => $source,
+                'edit_url'   => $order->get_edit_order_url(),
             ];
         }
         return $data;

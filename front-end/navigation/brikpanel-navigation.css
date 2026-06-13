@@ -211,6 +211,22 @@
 }
 #brikpanel-navigation a:focus {
 	box-shadow: none;
+	/* Suppress the browser/OS native focus outline on nav links. Because the
+	   modern nav is a separate element from #adminmenu, WordPress core's own
+	   outline reset does not reach it, so without this the browser draws its
+	   own focus ring (an off-brand, often colored hard box) around the link. */
+	outline: none;
+}
+/* Keyboard navigation still gets a clear, on-brand rounded focus ring that
+   wraps the menu row and matches the active/hover styling. Mouse clicks do not
+   trigger :focus-visible, so clicking a menu item stays clean. The ring sits on
+   the row wrapper (never the whole <li>) so it never encloses an open submenu:
+   - top-level items WITH a submenu use the icon/title/chevron container;
+   - plain top-level items and submenu items use the icon/title container. */
+#brikpanel-navigation .brikpanel-menu-icon-title-chevron-container:has(> .brikpanel-menu-icon-title-container > a:focus-visible),
+#brikpanel-navigation li > .brikpanel-menu-icon-title-container:has(> a:focus-visible) {
+	box-shadow: inset 0 0 0 2px var(--brikpanel-text);
+	border-radius: 0.5rem;
 }
 #brikpanel-navigation a:focus::after {
 	background-color: var(--brikpanel-bg-hover);
@@ -336,7 +352,15 @@ a[href^="https://rankmath.com/kb/"] i {
 li#toplevel_page_woocommerce .wp-menu-image {
 	background-image: none !important;
 	mask-image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPjxwYXRoIGZpbGw9IiNhMmFhYjIiIGQ9Ik02MTIuMTkyIDQyNi4zMzZjMC02Ljg5Ni0zLjEzNi01MS42LTI4LTUxLjYtMzcuMzYgMC00Ni43MDQgNzIuMjU2LTQ2LjcwNCA4Mi42MjQgMCAzLjQwOCAzLjE1MiA1OC40OTYgMjguMDMyIDU4LjQ5NiAzNC4xOTItLjAzMiA0Ni42NzItNzIuMjg4IDQ2LjY3Mi04OS41MnptMjAyLjE5MiAwYzAtNi44OTYtMy4xNTItNTEuNi0yOC4wMzItNTEuNi0zNy4yOCAwLTQ2LjYwOCA3Mi4yNTYtNDYuNjA4IDgyLjYyNCAwIDMuNDA4IDMuMDcyIDU4LjQ5NiAyNy45NTIgNTguNDk2IDM0LjE5Mi0uMDMyIDQ2LjY4OC03Mi4yODggNDYuNjg4LTg5LjUyek0xNDEuMjk2Ljc2OGMtNjguMjI0IDAtMTIzLjUwNCA1NS40ODgtMTIzLjUwNCAxMjMuOTJ2NjUwLjcyYzAgNjguNDMyIDU1LjI5NiAxMjMuOTIgMTIzLjUwNCAxMjMuOTJoMzM5LjgwOGwxMjMuNTA0IDEyMy45MzZWODk5LjMyOGgyNzguMDQ4YzY4LjIyNCAwIDEyMy41Mi01NS40NzIgMTIzLjUyLTEyMy45MnYtNjUwLjcyYzAtNjguNDMyLTU1LjI5Ni0xMjMuOTItMTIzLjUyLTEyMy45MmgtNzQxLjM2em01MjYuODY0IDQyMi4xNmMwIDU1LjA4OC0zMS4wODggMTU0Ljg4LTEwMi42NCAxNTQuODgtNi4yMDggMC0xOC40OTYtMy42MTYtMjUuNDI0LTYuMDE2LTMyLjUxMi0xMS4xNjgtNTAuMTkyLTQ5LjY5Ni01Mi4zNTItNjYuMjU2IDAgMC0zLjA3Mi0xNy43OTItMy4wNzItNDAuNzUyIDAtMjIuOTkyIDMuMDcyLTQ1LjMyOCAzLjA3Mi00NS4zMjggMTUuNTUyLTc1LjcyOCA0My41NTItMTA2LjczNiA5Ni40NDgtMTA2LjczNiA1OS4wNzItLjAzMiA4My45NjggNTguNTI4IDgzLjk2OCAxMTAuMjA4ek00ODYuNDk2IDMwMi40YzAgMy4zOTItNDMuNTUyIDE0MS4xNjgtNDMuNTUyIDIxMy40MjR2NzUuNzEyYy0yLjU5MiAxMi4wOC00LjE2IDI0LjE0NC0yMS44MjQgMjQuMTQ0LTQ2LjYwOCAwLTg4Ljg4LTE1MS40NzItOTIuMDE2LTE2MS44NC02LjIwOCA2Ljg5Ni02Mi4yNCAxNjEuODQtOTYuNDQ4IDE2MS44NC0yNC44NjQgMC00My41NTItMTEzLjY0OC00Ni42MDgtMTIzLjkzNkMxNzYuNzA0IDQzNi42NzIgMTYwIDMzNC4yMjQgMTYwIDMyNy4zMjhjMC0yMC42NzIgMS4xNTItMzguNzM2IDI2LjA0OC0zOC43MzYgNi4yMDggMCAyMS42IDYuMDY0IDIzLjcxMiAxNy4xNjggMTEuNjQ4IDYyLjAzMiAxNi42ODggMTIwLjUxMiAyOS4xNjggMTg1Ljk2OCAxLjg1NiAyLjkyOCAxLjUwNCA3LjAwOCA0LjU2IDEwLjQzMiAzLjE1Mi0xMC4yODggNjYuOTI4LTE2OC43ODQgOTQuOTYtMTY4Ljc4NCAyMi41NDQgMCAzMC40IDQ0LjU5MiAzMy41MzYgNjEuODI0IDYuMjA4IDIwLjY1NiAxMy4wODggNTUuMjE2IDIyLjQxNiA4Mi43NTIgMC0xMy43NzYgMTIuNDgtMjAzLjEyIDY1LjM5Mi0yMDMuMTIgMTguNTkyLjAzMiAyNi43MDQgNi45MjggMjYuNzA0IDI3LjU2OHpNODcwLjMyIDQyMi45MjhjMCA1NS4wODgtMzEuMDg4IDE1NC44OC0xMDIuNjQgMTU0Ljg4LTYuMTkyIDAtMTguNDQ4LTMuNjE2LTI1LjQyNC02LjAxNi0zMi40MzItMTEuMTY4LTUwLjE3Ni00OS42OTYtNTIuMjg4LTY2LjI1NiAwIDAtMy44ODgtMTcuOTItMy44ODgtNDAuODk2czMuODg4LTQ1LjE4NCAzLjg4OC00NS4xODRjMTUuNTUyLTc1LjcyOCA0My40ODgtMTA2LjczNiA5Ni4zODQtMTA2LjczNiA1OS4xMDQtLjAzMiA4My45NjggNTguNTI4IDgzLjk2OCAxMTAuMjA4eiIvPjwvc3ZnPg==);
-	background-color: #000000;
+	-webkit-mask-size: 20px;
+	mask-size: 20px;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	/* Match the monochrome brand text colour so the Woo mark sits at the same
+	   visual weight as the dashicon glyphs instead of reading as pure black. */
+	background-color: var(--brikpanel-text);
 }
 
 /* Compatibility: WPFactory */
@@ -370,6 +394,15 @@ li#toplevel_page_woocommerce .wp-menu-image {
 .brikpanel-classic-nav #adminmenu,
 .brikpanel-classic-nav #adminmenu .wp-submenu {
 	background-color: var(--brikpanel-bg-sidebar);
+}
+/* A clean 1px divider between the grey menu and the white content panel, so the
+   two surfaces read as clearly separated instead of bleeding into each other.
+   border-box keeps the sidebar exactly --brikpanel-sidebar-width wide so the
+   content column does not shift. */
+.brikpanel-classic-nav #adminmenuback,
+.brikpanel-classic-nav #adminmenuwrap {
+	border-right: 1px solid var(--brikpanel-border);
+	box-sizing: border-box;
 }
 .brikpanel-classic-nav #adminmenu li.menu-top {
 	margin: 1px 0;
@@ -408,7 +441,9 @@ li#toplevel_page_woocommerce .wp-menu-image {
 .brikpanel-classic-nav #adminmenu li#toplevel_page_woocommerce div.wp-menu-image {
 	filter: none !important;
 }
-/* Hover / open */
+/* Hover / open — mirror the modern nav exactly: a soft grey tint, no border,
+   no shadow. Keeping these identical to modern means the two nav modes feel the
+   same when the user toggles between them. */
 .brikpanel-classic-nav #adminmenu li.menu-top:hover > a.menu-top,
 .brikpanel-classic-nav #adminmenu li.menu-top > a.menu-top:focus,
 .brikpanel-classic-nav #adminmenu li.opensub > a.menu-top {
@@ -420,7 +455,21 @@ li#toplevel_page_woocommerce .wp-menu-image {
 .brikpanel-classic-nav #adminmenu li.opensub div.wp-menu-image:before {
 	color: var(--brikpanel-text) !important;
 }
-/* Current item */
+/* Dark-menu leftovers on hovered / open submenu parents. WordPress fills the
+   <li> itself with the old dark menu colour (#1d2327) — it peeks past the
+   rounded pill at the corners — and draws a dark flyout pointer arrow via the
+   li ::after. Neither belongs on the light reskin, so neutralise both. */
+.brikpanel-classic-nav #adminmenu li.menu-top:hover,
+.brikpanel-classic-nav #adminmenu li.opensub {
+	background: transparent !important;
+}
+.brikpanel-classic-nav #adminmenu li.menu-top::after {
+	display: none !important;
+}
+/* Current item — same soft active tint + bold label as the modern nav's
+   .brikpanel-current (no hairline border, no shadow). The old inset border read
+   as a faint outlined box; a clean filled tint with the bold weight is the
+   modern look the user prefers. */
 .brikpanel-classic-nav #adminmenu li.current > a.menu-top,
 .brikpanel-classic-nav #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu,
 .brikpanel-classic-nav #adminmenu li.wp-menu-open.wp-has-current-submenu > a.menu-top {
@@ -428,7 +477,7 @@ li#toplevel_page_woocommerce .wp-menu-image {
 	color: var(--brikpanel-text) !important;
 	font-weight: 600 !important;
 	text-shadow: none !important;
-	box-shadow: inset 0 0 0 1px var(--brikpanel-border);
+	box-shadow: none !important;
 }
 .brikpanel-classic-nav #adminmenu li.current div.wp-menu-image:before,
 .brikpanel-classic-nav #adminmenu .wp-has-current-submenu div.wp-menu-image:before {
@@ -465,7 +514,11 @@ li#toplevel_page_woocommerce .wp-menu-image {
 	border-radius: 0.625rem;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
 	padding: 6px !important;
-	left: var(--brikpanel-sidebar-width) !important;
+	/* The flyout is positioned relative to its <li>, which already sits at the
+	   menu's 10px left padding; without subtracting it the card floats ~10px
+	   into the content area and looks detached. Pull it back so it meets the
+	   sidebar's right edge / divider and reads as connected. */
+	left: calc(var(--brikpanel-sidebar-width) - 10px) !important;
 }
 .brikpanel-classic-nav #adminmenu .wp-not-current-submenu .wp-submenu a {
 	padding-left: 10px !important;
@@ -477,7 +530,7 @@ li#toplevel_page_woocommerce .wp-menu-image {
 /* Separators, count bubbles, collapse control */
 .brikpanel-classic-nav #adminmenu li.wp-menu-separator {
 	background: transparent !important;
-	margin: 6px 8px;
+	margin: 3px 8px;
 }
 .brikpanel-classic-nav #adminmenu div.separator {
 	border-color: var(--brikpanel-border) !important;

@@ -73,6 +73,7 @@ class Brikpanel_Products_List {
             'category' => ['label' => __('Category', 'brikpanel'), 'default' => true],
             'shipping_class' => ['label' => __('Shipping class', 'brikpanel'), 'default' => false],
             'author'   => ['label' => __('Author', 'brikpanel'),   'default' => false],
+            'menu_order' => ['label' => __('Sort order', 'brikpanel'), 'default' => false],
             'status'   => ['label' => __('Status', 'brikpanel'),   'default' => true],
         ];
 
@@ -1083,6 +1084,7 @@ class Brikpanel_Products_List {
                                 <th class="brikpanel-pl-th-cat brikpanel-pl-col brikpanel-pl-col-category"><?php esc_html_e('Category', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-shipclass brikpanel-pl-col brikpanel-pl-col-shipping_class"><?php esc_html_e('Shipping class', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-author brikpanel-pl-col brikpanel-pl-col-author"><?php esc_html_e('Author', 'brikpanel'); ?></th>
+                                <th class="brikpanel-pl-th-menu_order brikpanel-pl-col brikpanel-pl-col-menu_order" title="<?php esc_attr_e('Position on the storefront when Custom ordering is active. Click a value to edit.', 'brikpanel'); ?>"><?php esc_html_e('Sort order', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-status brikpanel-pl-col brikpanel-pl-col-status"><?php esc_html_e('Status', 'brikpanel'); ?></th>
                                 <th class="brikpanel-pl-th-actions"></th>
                             </tr>
@@ -1720,6 +1722,7 @@ class Brikpanel_Products_List {
                 'category_ids'   => $cat_ids,
                 'shipping_class' => $ship_class_name,
                 'author'         => $author_name,
+                'menu_order'     => (int) $post->menu_order,
                 'tag_ids'        => $tag_ids,
                 'custom_taxonomies' => (object) $custom_taxonomy_ids,
                 'type'           => $product->get_type(),
@@ -1932,6 +1935,13 @@ class Brikpanel_Products_List {
             } catch (\Exception $e) {
                 wp_send_json_error(['message' => $e->getMessage()]);
             }
+        }
+
+        // Sort order (menu_order) — controls the product's position on the
+        // storefront when "Custom ordering" sort is active. Works for both
+        // simple and variable products (it is a parent-post property).
+        if (isset($_POST['menu_order']) && $_POST['menu_order'] !== '') {
+            $product->set_menu_order(intval($_POST['menu_order']));
         }
 
         if (isset($_POST['status'])) {
@@ -2161,6 +2171,7 @@ class Brikpanel_Products_List {
                 'category_ids'    => $cat_ids,
                 'tag_ids'         => $tag_ids_qe,
                 'custom_taxonomies' => (object) $custom_taxonomy_ids_qe,
+                'menu_order'      => (int) $product->get_menu_order(),
                 'type'            => $product->get_type(),
                 'is_downloadable' => $product->is_downloadable(),
                 'is_virtual'      => $product->is_virtual(),

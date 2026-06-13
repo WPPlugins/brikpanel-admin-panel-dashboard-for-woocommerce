@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.21
+Stable tag: 3.1.23
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -396,6 +396,16 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.23 (2026-06-13) =
+* New: **Full SmartCrawl (WPMU DEV SEO) support in the product editor**. If you use SmartCrawl as your SEO plugin, the product editor's SEO card now reads and writes SmartCrawl's own fields (SEO title, meta description, focus keyword, canonical URL and "hide from search engines"), and shows a live SmartCrawl SEO analysis right inside the card: a score out of 100 plus a checklist of page and content checks that updates as you type, the same way SmartCrawl's own editor does. Works on both simple and variable products. Requested by a user on wordpress.org
+* Fix: **Products screen could fail to load with some SEO and column plugins active**. If a third-party plugin (for example SmartCrawl Pro) added a column or row action to the Products list and its code raised an error when run outside the standard WordPress products screen, that error could break the whole BrikPanel Products list so it showed a "page could not load" message instead of your products. BrikPanel now isolates every third-party column, cell and filter-bar contribution: if one misbehaves it is quietly skipped and the rest of the screen keeps working. Reported by a user on wordpress.org
+
+= 3.1.22 (2026-06-13) =
+* New: **Multi-currency stores now report in a single currency**. If your store takes orders in more than one currency, the dashboard used to add every order's raw total together regardless of its currency, so a 100 TRY order and a 100 USD order were summed as "200" and shown in your store currency. BrikPanel now converts every order to your store currency before adding it up, so Revenue, Average Order Value, the sales-over-time chart and the per-country sales on the globe are all reported in one comparable currency. When you use a multi-currency plugin such as CURCY (Currency Switcher for WooCommerce), the exact exchange rate from the day of each sale is read automatically from the order, so historical figures use the rate that actually applied at the time, not today's rate. For currencies that arrive without a saved rate, you can enter a flat fallback rate under WooCommerce > Settings > BrikPanel > Currency. Requested by a user on wordpress.org
+* New: **Recent Orders shows each order in its real currency**. The dashboard's Recent Orders list used to print every total with your store currency symbol even when the order was placed in another currency. Each order now shows its own currency, with a small converted figure in your store currency underneath when the two differ
+* New: **Editable "Sort order" column on the Products list**. The modern Products screen can now show a Sort order column (toggle it from the "Columns" menu, off by default). Type a number directly into the cell to set a product's position on the storefront when "Custom ordering" is active, the same value WooCommerce uses for menu order. Works on both simple and variable products
+* Note: A product attribute that is NOT used for variations (for example an "Occasion" attribute used only as a descriptive tag) is already supported, in the product editor's "Product attributes" card, separately from the Variations section, on both simple and variable products
 
 = 3.1.21 (2026-06-12) =
 * New: **Two-way Google Sheets sync now covers price, cost and status**. Until now only Stock and Stock status could be edited in the sheet and written back to your store; the reverse sync now also writes back Regular price, Sale price, Cost (COGS) and Status. Edit those cells in your sheet, and the next sync applies them to the matching product. Every value is validated (prices and cost must be a number, status must be one of publish/draft/pending/private), an empty cell means "leave unchanged", and a built-in conflict guard keeps the store version if the same product was changed in WooCommerce after the last sync, so a sheet edit never silently overwrites a newer store change. Works on both simple products and variations, with each variation carrying its own price, cost and status. Requested by a user on serel.bg

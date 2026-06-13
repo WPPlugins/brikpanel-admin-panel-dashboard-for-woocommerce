@@ -2,7 +2,7 @@
 /**
  * Plugin Name: BrikPanel: WooCommerce Admin Dashboard Theme
  * Description: Beautiful and modern Shopify-style WooCommerce admin panel & dashboard, fully free, forever.
- * Version: 3.1.21
+ * Version: 3.1.23
  * Author: Brksoft
  * Author URI: https://brksoft.com/
  * Text Domain: brikpanel
@@ -23,7 +23,7 @@ if (!defined('ABSPATH')) {
 // =============================================================================
 // CONSTANTS
 // =============================================================================
-define('BRIKPANEL_VERSION', '3.1.21');
+define('BRIKPANEL_VERSION', '3.1.23');
 define('BRIKPANEL_PATH', plugin_dir_path(__FILE__));
 define('BRIKPANEL_URL', plugin_dir_url(__FILE__));
 define('BRIKPANEL_BASENAME', plugin_basename(__FILE__));
@@ -229,6 +229,7 @@ function brikpanel_init_admin() {
     require_once BRIKPANEL_PATH . 'front-end/search/brikpanel-search.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders.php';
     require_once BRIKPANEL_PATH . 'front-end/orders/brikpanel-orders-stats.php';
+    require_once BRIKPANEL_PATH . 'front-end/currency/brikpanel-currency-settings.php';
     require_once BRIKPANEL_PATH . 'front-end/order/brikpanel-order-fields.php';
     require_once BRIKPANEL_PATH . 'front-end/import-export/brikpanel-import-export.php';
     require_once BRIKPANEL_PATH . 'front-end/products/brikpanel-section-order.php';
@@ -576,6 +577,7 @@ require_once BRIKPANEL_PATH . 'front-end/welcome/brikpanel-welcome.php';
 // HELPER FUNCTIONS
 // =============================================================================
 require_once BRIKPANEL_PATH . 'includes/brikpanel-helpers.php';
+require_once BRIKPANEL_PATH . 'includes/brikpanel-currency.php';
 require_once BRIKPANEL_PATH . 'includes/brikpanel-profit.php';
 
 // =============================================================================

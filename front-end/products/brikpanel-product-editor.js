@@ -441,6 +441,14 @@
         function syncVariableMode() {
             var isVar = $('#bpe-var-toggle').is(':checked');
             $('#bpe-pricing-card, #bpe-inventory-card, #bpe-gtin-card, #bpe-attr-card').toggle(!isVar);
+            // When the product-type dropdown is the source of truth, the inline
+            // "does this product have sizes/colors?" toggle row inside the
+            // variations card is hidden. For a simple product that would leave
+            // the whole card visually empty, so hide it unless variable mode is
+            // active. When the inline toggle row is visible (selector disabled)
+            // the card must always stay shown — it holds that toggle.
+            var toggleRowHidden = $('#bpe-var-toggle-row').css('display') === 'none';
+            $('#bpe-var-card').toggle(isVar || !toggleRowHidden);
         }
         $('#bpe-var-toggle').on('change', syncVariableMode);
         syncVariableMode();

@@ -2467,6 +2467,7 @@ body.brikpanel-pl-drawer-open {
 .brikpanel-pl-table[data-hide-category] .brikpanel-pl-col-category,
 .brikpanel-pl-table[data-hide-shipping_class] .brikpanel-pl-col-shipping_class,
 .brikpanel-pl-table[data-hide-author] .brikpanel-pl-col-author,
+.brikpanel-pl-table[data-hide-menu_order] .brikpanel-pl-col-menu_order,
 .brikpanel-pl-table[data-hide-status] .brikpanel-pl-col-status {
     display: none;
 }
