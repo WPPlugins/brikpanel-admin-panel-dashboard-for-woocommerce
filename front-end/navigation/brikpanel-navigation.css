@@ -483,6 +483,24 @@ li#toplevel_page_woocommerce .wp-menu-image {
 .brikpanel-classic-nav #adminmenu .wp-has-current-submenu div.wp-menu-image:before {
 	color: var(--brikpanel-text) !important;
 }
+/* Focus ring — make classic mode self-sufficient instead of leaning on
+   WordPress core's own `#adminmenu a:focus { outline: transparent }` reset.
+   That core reset is absent on older WordPress, and some OS/browser combos draw
+   their own focus ring regardless, which surfaced as an off-brand coloured box
+   (red on the reporter's system) hugging the selected/clicked menu item — the
+   same bug the modern nav already fixes for #brikpanel-navigation. We suppress
+   the native outline ourselves and, exactly like the modern nav, give keyboard
+   users an on-brand rounded ring that matches the active tint. Mouse clicks do
+   not trigger :focus-visible, so clicking a menu item stays clean. The inset
+   box-shadow follows each link's own radius (top-level 0.5rem, submenu
+   0.375rem), so the ring is rounded to match. */
+.brikpanel-classic-nav #adminmenu a:focus {
+	outline: none !important;
+}
+.brikpanel-classic-nav #adminmenu li.menu-top > a.menu-top:focus-visible,
+.brikpanel-classic-nav #adminmenu .wp-submenu li > a:focus-visible {
+	box-shadow: inset 0 0 0 2px var(--brikpanel-text) !important;
+}
 /* Inline submenu (shown under the current top-level item) */
 .brikpanel-classic-nav #adminmenu .wp-submenu {
 	padding: 4px 0 6px;

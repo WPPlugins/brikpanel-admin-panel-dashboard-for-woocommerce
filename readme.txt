@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.23
+Stable tag: 3.1.24
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -396,6 +396,11 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.24 (2026-06-14) =
+* Improvement: **The modern Products screen loads faster on large catalogs**. The screen reads each product's categories, tags and other taxonomies as it builds the list, and it was doing so with a function that ignores the data WooCommerce had already loaded for the page, firing a fresh database query for every product and every taxonomy (roughly seven extra queries per row). It now reads from the data already in memory, cutting about 140 database queries off a single page of 20 products with no change to what you see. Works on both simple and variable products
+* Fix: **No more off-brand focus box around the selected item in the classic menu**. When the modern navigation is turned off and the classic (re-skinned) WordPress menu is used, the selected or clicked menu item could show a harsh coloured outline (red on some systems) around its text, drawn by the browser or operating system. The classic menu now suppresses that native outline and, for keyboard users, draws the same clean on-brand rounded focus ring the modern menu uses, so clicking with the mouse stays clean while keyboard navigation still shows a clear, accessible highlight
+* Improvement: **Welcome tour polish and Ad Platforms stays idle until connected**. The feature slides in the welcome tour were simplified from a two-column card grid to a clean single-column checklist, and the "Open your dashboard" button no longer turns blue on hover. The Ad Platforms daily sync job is now only scheduled while at least one platform (Google or Meta) is connected, and any leftover scheduled job is cleared when the module is off or disconnected, so nothing runs in the background until you actually connect an ad account. Google Sheets sync is unaffected and keeps running as before
 
 = 3.1.23 (2026-06-13) =
 * New: **Full SmartCrawl (WPMU DEV SEO) support in the product editor**. If you use SmartCrawl as your SEO plugin, the product editor's SEO card now reads and writes SmartCrawl's own fields (SEO title, meta description, focus keyword, canonical URL and "hide from search engines"), and shows a live SmartCrawl SEO analysis right inside the card: a score out of 100 plus a checklist of page and content checks that updates as you type, the same way SmartCrawl's own editor does. Works on both simple and variable products. Requested by a user on wordpress.org

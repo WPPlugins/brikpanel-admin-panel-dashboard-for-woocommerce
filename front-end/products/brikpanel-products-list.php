@@ -1616,21 +1616,26 @@ class Brikpanel_Products_List {
             $stock_info = self::compute_stock_info($product);
             $stock_qty  = $stock_info['qty'];
 
-            $cats = wp_get_post_terms($post->ID, 'product_cat', ['fields' => 'all']);
+            // get_the_terms() reads the object-term cache primed once by the
+            // WP_Query above (update_post_term_cache), so the per-product term
+            // lookups below resolve from cache instead of issuing a fresh
+            // WP_Term_Query (one DB hit per taxonomy per product). On a 20-row
+            // page that turns ~140 term queries into a handful.
+            $cats = get_the_terms($post->ID, 'product_cat');
             $cat_names = [];
             $cat_ids   = [];
-            if (!is_wp_error($cats)) {
+            if (is_array($cats)) {
                 foreach ($cats as $cat) {
                     // $cat->name is already HTML-encoded by WP's sanitize_term_field()
                     // (display context). Decode here so JS escHtml() doesn't double-encode it.
                     $cat_names[] = html_entity_decode($cat->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    $cat_ids[]   = $cat->term_id;
+                    $cat_ids[]   = (int) $cat->term_id;
                 }
             }
 
-            $tag_terms = wp_get_post_terms($post->ID, 'product_tag', ['fields' => 'all']);
+            $tag_terms = get_the_terms($post->ID, 'product_tag');
             $tag_ids   = [];
-            if (!is_wp_error($tag_terms)) {
+            if (is_array($tag_terms)) {
                 foreach ($tag_terms as $tg) {
                     $tag_ids[] = (int) $tg->term_id;
                 }
@@ -1642,10 +1647,10 @@ class Brikpanel_Products_List {
             $custom_taxonomy_ids = [];
             if (!empty($qe_custom_taxonomies)) {
                 foreach ($qe_custom_taxonomies as $tax_slug) {
-                    $tax_term_ids = wp_get_post_terms($post->ID, $tax_slug, ['fields' => 'ids']);
-                    $custom_taxonomy_ids[$tax_slug] = is_wp_error($tax_term_ids)
-                        ? []
-                        : array_map('intval', $tax_term_ids);
+                    $tax_terms = get_the_terms($post->ID, $tax_slug);
+                    $custom_taxonomy_ids[$tax_slug] = is_array($tax_terms)
+                        ? array_values(array_map(static function ($t) { return (int) $t->term_id; }, $tax_terms))
+                        : [];
                 }
             }
 
