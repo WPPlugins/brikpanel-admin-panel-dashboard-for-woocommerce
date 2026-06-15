@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.24
+Stable tag: 3.1.25
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -396,6 +396,11 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.25 (2026-06-15) =
+* Fix: **The modern Products screen now respects brand, tag and other taxonomy filters from the product count links**. On a product taxonomy screen (such as Brands or Tags), clicking the product count next to a term opens a filtered product view. The modern Products screen was ignoring that filter and showing every product instead. It now opens already filtered to that term, shows a removable filter chip (for example "Brand: Aurora") so it is clear which filter is active, and clearing the chip restores the full list. Works for brands, tags, attributes and any custom product taxonomy, on both simple and variable products. Reported by a user
+* Improvement: **Multi-currency conversion now also covers the Segments and Orders screens**. Version 3.1.22 converted the main dashboard to your store currency; this release extends the same day-of-sale conversion to the Segments screen (the Orders tab's Total Revenue and Average Order Value, and the Customers tab's per-customer spend) and to the revenue summary above the Orders list. As before, each order is converted using the exact rate from a multi-currency plugin such as CURCY (Currency Switcher for WooCommerce) on the day of sale, falling back to the manual rate under WooCommerce > Settings > BrikPanel > Currency. Individual order rows still display in the currency the order was placed in. Requested by a user on wordpress.org
+* Fix: **Variable products can now have descriptive (non-variation) attributes in the editor**. The "Product attributes" card, used for tag/spec attributes such as "Occasion" or "Material" that appear on the product page but do not create variations, was hidden whenever a product was variable, so those attributes could only be managed for simple products. The card now shows for variable products too, right alongside the Variations section: variation attributes (Size, Color) are still managed by the variations wizard, while descriptive attributes are added in the card. Both are saved together, and existing variations are untouched. Requested by a user on wordpress.org
 
 = 3.1.24 (2026-06-14) =
 * Improvement: **The modern Products screen loads faster on large catalogs**. The screen reads each product's categories, tags and other taxonomies as it builds the list, and it was doing so with a function that ignores the data WooCommerce had already loaded for the page, firing a fresh database query for every product and every taxonomy (roughly seven extra queries per row). It now reads from the data already in memory, cutting about 140 database queries off a single page of 20 products with no change to what you see. Works on both simple and variable products

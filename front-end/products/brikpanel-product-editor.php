@@ -63,6 +63,7 @@ class Brikpanel_Product_Editor {
         // AJAX
         add_action('wp_ajax_brikpanel_save_product', [$this, 'ajax_save_product']);
         add_action('wp_ajax_brikpanel_add_category', [$this, 'ajax_add_category']);
+        add_action('wp_ajax_brikpanel_add_brand', [$this, 'ajax_add_brand']);
         add_action('wp_ajax_brikpanel_upload_image', [$this, 'ajax_upload_image']);
         add_action('wp_ajax_brikpanel_pe_search_products', [$this, 'ajax_search_products']);
         // SEO analysis re-run. The legacy `…_surerank_analyze` action name is
@@ -457,6 +458,20 @@ class Brikpanel_Product_Editor {
         $categories  = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false]);
         if (is_wp_error($categories)) {
             $categories = [];
+        }
+
+        // Brand taxonomy — native WC `product_brand` (9.6+) or a third-party
+        // brand plugin. Resolved once here and reused by the brand card render
+        // + the "add new brand" inline form. Empty string when the install has
+        // no brand taxonomy, in which case the brand section never renders.
+        $brand_taxonomy   = brikpanel_pe_brand_taxonomy();
+        $brand_hierarchical = $brand_taxonomy !== '' && is_taxonomy_hierarchical($brand_taxonomy);
+        $brands = [];
+        if ($brand_taxonomy !== '') {
+            $brands = get_terms(['taxonomy' => $brand_taxonomy, 'hide_empty' => false]);
+            if (is_wp_error($brands)) {
+                $brands = [];
+            }
         }
 
         // Treat auto-drafts as "new" in the UI — WP creates the row on first
@@ -1267,6 +1282,36 @@ class Brikpanel_Product_Editor {
                     </div>
                 </div>
                 <?php $section_html['category'] = ob_get_clean(); endif; ?>
+
+                <?php if ($brand_taxonomy !== '' && in_array('brand', $visible, true)) : ob_start(); ?>
+                <!-- Brand -->
+                <div class="brikpanel-pe-card">
+                    <label><?php esc_html_e('Brand', 'brikpanel'); ?></label>
+                    <div class="brikpanel-pe-cat-wrap">
+                        <input type="text" class="brikpanel-pe-cat-search" id="bpe-brand-search" placeholder="<?php esc_attr_e('Search brands...', 'brikpanel'); ?>">
+                        <div class="brikpanel-pe-cat-list" id="bpe-brand-list">
+                            <?php $this->render_category_checklist($brands, $data['brand_ids'], 0, 0, 'brand_ids[]'); ?>
+                        </div>
+                    </div>
+                    <?php if (current_user_can('manage_product_terms')) : ?>
+                    <a href="#" id="bpe-add-brand-toggle" class="brikpanel-pe-link"><?php esc_html_e('+ Add new brand', 'brikpanel'); ?></a>
+                    <div class="brikpanel-pe-collapse" id="bpe-new-brand-section">
+                        <div>
+                            <div class="brikpanel-pe-inline-form">
+                                <input type="text" id="bpe-new-brand-name" placeholder="<?php esc_attr_e('Brand name', 'brikpanel'); ?>">
+                                <?php if ($brand_hierarchical) : ?>
+                                <select id="bpe-new-brand-parent">
+                                    <option value="0"><?php esc_html_e('— No parent —', 'brikpanel'); ?></option>
+                                    <?php $this->render_category_parent_options($brands); ?>
+                                </select>
+                                <?php endif; ?>
+                                <button type="button" class="brikpanel-pe-btn secondary small" id="bpe-add-brand-btn"><?php esc_html_e('Add', 'brikpanel'); ?></button>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <?php $section_html['brand'] = ob_get_clean(); endif; ?>
 
                 <?php if (in_array('tags', $visible, true)) : ob_start(); ?>
                 <!-- Tags -->
@@ -3176,6 +3221,7 @@ class Brikpanel_Product_Editor {
             'width'             => '',
             'height'            => '',
             'category_ids'      => [],
+            'brand_ids'         => [],
             'status'            => 'publish',
             'is_variable'       => false,
             'product_type'      => 'simple',
@@ -3579,6 +3625,7 @@ class Brikpanel_Product_Editor {
             'width'             => $product->get_width() ?? '',
             'height'            => $product->get_height() ?? '',
             'category_ids'      => $product->get_category_ids(),
+            'brand_ids'         => $this->get_product_brand_ids($product),
             // Auto-drafts are an internal transition state — surface them as
             // "publish" so the dropdown defaults to Published for brand-new
             // products. The hidden input still submits a real WP status that
@@ -3654,7 +3701,59 @@ class Brikpanel_Product_Editor {
         return true;
     }
 
-    private function render_category_checklist($categories, $selected_ids, $parent = 0, $depth = 0) {
+    /**
+     * Resolve the brand term IDs assigned to a product, across whichever brand
+     * taxonomy this install uses. Returns an empty array when no brand
+     * taxonomy is registered or the product has no brand assigned.
+     *
+     * @param WC_Product $product
+     * @return int[]
+     */
+    private function get_product_brand_ids($product) {
+        $brand_taxonomy = brikpanel_pe_brand_taxonomy();
+        if ($brand_taxonomy === '' || !$product) {
+            return [];
+        }
+        $ids = wp_get_object_terms($product->get_id(), $brand_taxonomy, ['fields' => 'ids']);
+        if (is_wp_error($ids)) {
+            return [];
+        }
+        return array_map('intval', $ids);
+    }
+
+    /**
+     * Copy custom taxonomy term relationships (brand, manufacturer, and any
+     * third-party product taxonomy) from one product to another.
+     *
+     * WC_Product::save() already restores the taxonomies it stores on the
+     * object itself — product_cat, product_tag, product_shipping_class, and
+     * attribute (pa_*) taxonomies — so a PHP `clone` + save() carries those.
+     * It does NOT carry raw term relationships like product_brand, which live
+     * only as object-term links on the post. Without this, duplicating a
+     * product silently drops its brand. We skip the WC-managed set to avoid
+     * redundant writes and copy everything else verbatim.
+     *
+     * @param int $from_id Source product ID.
+     * @param int $to_id   Destination product ID.
+     */
+    private function copy_product_taxonomies($from_id, $to_id) {
+        $managed = ['product_cat', 'product_tag', 'product_shipping_class'];
+        if (function_exists('wc_get_attribute_taxonomy_names')) {
+            $managed = array_merge($managed, wc_get_attribute_taxonomy_names());
+        }
+        foreach (get_object_taxonomies('product') as $taxonomy) {
+            if (in_array($taxonomy, $managed, true)) {
+                continue;
+            }
+            $terms = wp_get_object_terms($from_id, $taxonomy, ['fields' => 'ids']);
+            if (is_wp_error($terms) || empty($terms)) {
+                continue;
+            }
+            wp_set_object_terms($to_id, array_map('intval', $terms), $taxonomy);
+        }
+    }
+
+    private function render_category_checklist($categories, $selected_ids, $parent = 0, $depth = 0, $input_name = 'category_ids[]') {
         $children = [];
         foreach ($categories as $cat) {
             if ($cat->parent === $parent) {
@@ -3670,8 +3769,8 @@ class Brikpanel_Product_Editor {
         foreach ($children as $cat) {
             $checked = in_array($cat->term_id, $selected_ids, true) ? ' checked' : '';
             echo '<li data-name="' . esc_attr(mb_strtolower($cat->name)) . '" class="brikpanel-pe-cat-depth-' . esc_attr($depth) . '">';
-            echo '<label><input type="checkbox" name="category_ids[]" value="' . esc_attr($cat->term_id) . '"' . $checked . '> ' . esc_html($cat->name) . '</label>';
-            $this->render_category_checklist($categories, $selected_ids, $cat->term_id, $depth + 1);
+            echo '<label><input type="checkbox" name="' . esc_attr($input_name) . '" value="' . esc_attr($cat->term_id) . '"' . $checked . '> ' . esc_html($cat->name) . '</label>';
+            $this->render_category_checklist($categories, $selected_ids, $cat->term_id, $depth + 1, $input_name);
             echo '</li>';
         }
 
@@ -3981,6 +4080,21 @@ class Brikpanel_Product_Editor {
         $cat_ids = $cat_ids_raw ? array_map('intval', explode(',', $cat_ids_raw)) : [];
         $product->set_category_ids($cat_ids);
 
+        // Brand — assigned after WC_Product::save() further down, since
+        // wp_set_object_terms() needs the (possibly newly-created) product ID.
+        // We only stage the parsed IDs here; the actual write happens alongside
+        // the tag assignment below. The `brand_ids` field is only posted when
+        // the brand section is visible, so an omitted field means "leave brand
+        // untouched" rather than "clear all brands".
+        $brand_taxonomy = brikpanel_pe_brand_taxonomy();
+        $brand_ids      = null;
+        if ($brand_taxonomy !== '' && isset($_POST['brand_ids'])) {
+            $brand_ids_raw = sanitize_text_field(wp_unslash($_POST['brand_ids']));
+            $brand_ids = $brand_ids_raw
+                ? array_values(array_unique(array_filter(array_map('intval', explode(',', $brand_ids_raw)))))
+                : [];
+        }
+
         // Product type flags — Virtual and Downloadable are independent.
         // A downloadable physical product (book + bonus PDF) needs Digital=on, Virtual=off.
         // A service/yoga session needs Virtual=on, Digital=off.
@@ -4220,6 +4334,18 @@ class Brikpanel_Product_Editor {
             wp_set_object_terms($saved_id, [], 'product_tag');
         }
 
+        // Brand assignment (staged above). Capability-checked against the brand
+        // taxonomy's own assign_terms cap so we never write terms the user is
+        // not allowed to. Works identically for simple and variable products —
+        // brand lives on the parent post for both.
+        if ($brand_taxonomy !== '' && $brand_ids !== null) {
+            $brand_tax_obj = get_taxonomy($brand_taxonomy);
+            $brand_cap     = $brand_tax_obj ? ($brand_tax_obj->cap->assign_terms ?? 'edit_products') : 'edit_products';
+            if (current_user_can($brand_cap)) {
+                wp_set_object_terms($saved_id, $brand_ids, $brand_taxonomy);
+            }
+        }
+
         // Process custom-taxonomy assignments posted from third-party metaboxes
         // (e.g. Orderable's Product Labels). WP core normally handles this in
         // edit_post() / wp_insert_post() based on $_POST['tax_input'], but
@@ -4227,9 +4353,10 @@ class Brikpanel_Product_Editor {
         if (!empty($_POST['tax_input']) && is_array($_POST['tax_input'])) {
             foreach ($_POST['tax_input'] as $raw_tax => $raw_terms) {
                 $tax = sanitize_key($raw_tax);
-                if ($tax === '' || in_array($tax, ['product_cat', 'product_tag'], true)) {
-                    // product_cat + product_tag are saved explicitly above;
-                    // skip to avoid double-writes.
+                if ($tax === '' || in_array($tax, ['product_cat', 'product_tag'], true) || ($brand_taxonomy !== '' && $tax === $brand_taxonomy)) {
+                    // product_cat + product_tag + brand are saved explicitly
+                    // above; skip to avoid double-writes (a third-party brand
+                    // metabox could otherwise re-post the same taxonomy).
                     continue;
                 }
                 $taxonomy_obj = get_taxonomy($tax);
@@ -5125,6 +5252,71 @@ class Brikpanel_Product_Editor {
     }
 
     // =========================================================================
+    // AJAX: ADD BRAND
+    // =========================================================================
+
+    public function ajax_add_brand() {
+        check_ajax_referer('brikpanel_product_editor_nonce', 'security');
+
+        $brand_taxonomy = brikpanel_pe_brand_taxonomy();
+        if ($brand_taxonomy === '') {
+            wp_send_json_error(['message' => __('Brands are not available on this site.', 'brikpanel')]);
+        }
+
+        $tax_obj    = get_taxonomy($brand_taxonomy);
+        $manage_cap = $tax_obj ? ($tax_obj->cap->manage_terms ?? 'manage_product_terms') : 'manage_product_terms';
+        if (!current_user_can($manage_cap)) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
+        }
+
+        $name   = sanitize_text_field(wp_unslash($_POST['name'] ?? ''));
+        $parent = is_taxonomy_hierarchical($brand_taxonomy) ? intval($_POST['parent'] ?? 0) : 0;
+
+        if (empty($name)) {
+            wp_send_json_error(['message' => __('Brand name is required.', 'brikpanel')]);
+        }
+
+        $result = wp_insert_term($name, $brand_taxonomy, ['parent' => $parent]);
+
+        if (is_wp_error($result)) {
+            wp_send_json_error(['message' => $result->get_error_message()]);
+        }
+
+        $term_id = intval($result['term_id']);
+
+        // Re-render the full checklist + parent dropdown so the client DOM
+        // mirrors the server render exactly. The new term is auto-checked and
+        // the client's current selection is preserved across the swap.
+        $selected_ids_raw = isset($_POST['selected_ids']) ? (array) $_POST['selected_ids'] : [];
+        $selected_ids = array_values(array_unique(array_filter(array_map('intval', $selected_ids_raw))));
+        $selected_ids[] = $term_id;
+
+        $brands = get_terms(['taxonomy' => $brand_taxonomy, 'hide_empty' => false]);
+        if (is_wp_error($brands)) {
+            $brands = [];
+        }
+
+        ob_start();
+        $this->render_category_checklist($brands, $selected_ids, 0, 0, 'brand_ids[]');
+        $checklist_html = ob_get_clean();
+
+        $options_html = '';
+        if (is_taxonomy_hierarchical($brand_taxonomy)) {
+            ob_start();
+            $this->render_category_parent_options($brands);
+            $options_html = ob_get_clean();
+        }
+
+        wp_send_json_success([
+            'term_id'        => $term_id,
+            'name'           => $name,
+            'parent'         => $parent,
+            'checklist_html' => $checklist_html,
+            'options_html'   => $options_html,
+        ]);
+    }
+
+    // =========================================================================
     // AJAX: UPLOAD IMAGE
     // =========================================================================
 
@@ -5181,6 +5373,10 @@ class Brikpanel_Product_Editor {
             $duplicate->set_sku('');
         } catch (\Exception $e) {}
         $duplicate->save();
+
+        // Carry over brand + any other custom taxonomy term relationships that
+        // the WC_Product object does not store (and therefore clone+save drops).
+        $this->copy_product_taxonomies($product_id, $duplicate->get_id());
 
         // Copy SEO meta
         foreach (['_yoast_wpseo_title', '_yoast_wpseo_metadesc', 'rank_math_title', 'rank_math_description'] as $key) {

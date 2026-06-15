@@ -607,11 +607,18 @@ class Brikpanel_Segments {
 		$count_sql_raw = "SELECT COUNT(*) FROM {$from} WHERE {$where_sql}";
 		$total         = (int) $wpdb->get_var( $params ? $wpdb->prepare( $count_sql_raw, $params ) : $count_sql_raw ); // phpcs:ignore
 
-		// Aggregates (revenue, aov)
+		// Aggregates (revenue, aov) — converted to the store base currency so a
+		// multi-currency store's Total Revenue and AOV are never a raw mix of
+		// currencies. Each order uses its stored base-total snapshot (CURCY
+		// day-of-sale rate, or the manual fallback); COALESCE falls back to the
+		// raw total for base-currency orders. Per-order rows below still show
+		// their own currency.
 		if ( $hpos ) {
-			$agg_sql_raw = "SELECT COALESCE(SUM(o.total_amount),0) AS revenue FROM {$from} WHERE {$where_sql}";
+			$fx_agg      = brikpanel_base_total_sql( true, 'o.id', 'o.total_amount', 'bpfxseg' );
+			$agg_sql_raw = "SELECT COALESCE(SUM({$fx_agg['expr']}),0) AS revenue FROM {$from}{$fx_agg['join']} WHERE {$where_sql}";
 		} else {
-			$agg_sql_raw = "SELECT COALESCE(SUM(CAST(pm_agg.meta_value AS DECIMAL(20,4))),0) AS revenue FROM {$from} LEFT JOIN {$wpdb->postmeta} pm_agg ON pm_agg.post_id = o.ID AND pm_agg.meta_key = '_order_total' WHERE {$where_sql}";
+			$fx_agg      = brikpanel_base_total_sql( false, 'o.ID', 'CAST(pm_agg.meta_value AS DECIMAL(20,4))', 'bpfxseg' );
+			$agg_sql_raw = "SELECT COALESCE(SUM({$fx_agg['expr']}),0) AS revenue FROM {$from} LEFT JOIN {$wpdb->postmeta} pm_agg ON pm_agg.post_id = o.ID AND pm_agg.meta_key = '_order_total'{$fx_agg['join']} WHERE {$where_sql}";
 		}
 		$revenue = (float) $wpdb->get_var( $params ? $wpdb->prepare( $agg_sql_raw, $params ) : $agg_sql_raw ); // phpcs:ignore
 
@@ -802,7 +809,11 @@ class Brikpanel_Segments {
 			$user_id_expr   = 'MAX(o.customer_id)';
 			$email_expr     = "MAX(o.billing_email)";
 			$phone_expr     = "MAX((SELECT oas.phone FROM {$wpdb->prefix}wc_order_addresses oas WHERE oas.order_id = o.id AND oas.address_type='billing' LIMIT 1))";
-			$total_expr     = 'COALESCE(SUM(o.total_amount), 0)';
+			// Convert each order to the store base currency before summing the
+			// customer's spend (multi-currency safe). The join is added to
+			// $order_from below.
+			$fx_cust        = brikpanel_base_total_sql( true, 'o.id', 'o.total_amount', 'bpfxcust' );
+			$total_expr     = "COALESCE(SUM({$fx_cust['expr']}), 0)";
 			$last_expr      = 'MAX(o.date_created_gmt)';
 			$first_expr     = 'MIN(o.date_created_gmt)';
 		} else {
@@ -810,10 +821,14 @@ class Brikpanel_Segments {
 			$user_id_expr   = "MAX((SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=o.ID AND meta_key='_customer_user' LIMIT 1))";
 			$email_expr     = "MAX((SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=o.ID AND meta_key='_billing_email' LIMIT 1))";
 			$phone_expr     = "MAX((SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=o.ID AND meta_key='_billing_phone' LIMIT 1))";
-			$total_expr     = "COALESCE(SUM((SELECT CAST(meta_value AS DECIMAL(20,4)) FROM {$wpdb->postmeta} WHERE post_id=o.ID AND meta_key='_order_total' LIMIT 1)), 0)";
+			$raw_total_sub  = "(SELECT CAST(meta_value AS DECIMAL(20,4)) FROM {$wpdb->postmeta} WHERE post_id=o.ID AND meta_key='_order_total' LIMIT 1)";
+			$fx_cust        = brikpanel_base_total_sql( false, 'o.ID', $raw_total_sub, 'bpfxcust' );
+			$total_expr     = "COALESCE(SUM({$fx_cust['expr']}), 0)";
 			$last_expr      = 'MAX(o.post_date_gmt)';
 			$first_expr     = 'MIN(o.post_date_gmt)';
 		}
+		// Add the base-total snapshot join to the per-customer aggregate source.
+		$order_from .= $fx_cust['join'];
 
 		// HAVING clauses for post-aggregation filters (spent, count, last order, registered)
 		$having = [];

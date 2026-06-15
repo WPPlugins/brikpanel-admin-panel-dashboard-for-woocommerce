@@ -52,6 +52,7 @@ function brikpanel_collect_dashboard_widgets() {
     }
 
     $original_screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
     set_current_screen( 'dashboard' );
 
     global $wp_meta_boxes;
@@ -131,6 +132,11 @@ function brikpanel_register_product_taxonomy_metaboxes($post) {
             continue;
         }
         if (in_array($tax_name, ['product_cat', 'product_tag'], true)) {
+            continue;
+        }
+        // Brand has its own first-class editor section; skip its auto-metabox
+        // so the admin never sees a duplicate "Brands" box in the picker.
+        if (function_exists('brikpanel_pe_brand_taxonomy') && $tax_name === brikpanel_pe_brand_taxonomy() && brikpanel_pe_brand_taxonomy() !== '') {
             continue;
         }
         $label = isset($taxonomy->labels->name) ? $taxonomy->labels->name : $tax_name;

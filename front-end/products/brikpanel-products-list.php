@@ -180,6 +180,64 @@ class Brikpanel_Products_List {
         }
     }
 
+    /**
+     * Collect active product-taxonomy filters from a request array.
+     *
+     * The native taxonomy admin screens (Brands, Tags and any custom product
+     * taxonomy) link their "product count" column to
+     * `edit.php?<query_var>=<term_slug>&post_type=product`. Because the modern
+     * list lives on a different screen, that filter is otherwise lost. Here we
+     * detect those query vars and translate them into a normalized map keyed by
+     * taxonomy slug, so both the redirect and the AJAX query can honour them.
+     *
+     * Internal/never-user-facing taxonomies (`product_type`,
+     * `product_visibility`) are skipped — those have their own dedicated
+     * filters. Only terms that actually exist are returned, so a hand-crafted
+     * URL can't smuggle in an arbitrary clause.
+     *
+     * @param array|null $source Request array (defaults to $_GET).
+     * @return array<string,string> taxonomy slug => term slug
+     */
+    public static function get_request_tax_filters($source = null) {
+        if ($source === null) {
+            $source = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        }
+        if (!is_array($source)) {
+            return [];
+        }
+
+        $skip       = ['product_type', 'product_visibility'];
+        $filters    = [];
+        $taxonomies = get_object_taxonomies('product', 'objects');
+
+        foreach ($taxonomies as $slug => $tax) {
+            if (in_array($slug, $skip, true)) {
+                continue;
+            }
+
+            // A taxonomy is reachable either via its registered query_var or by
+            // its raw slug, depending on how it was registered. Check both.
+            $keys = [];
+            if (is_object($tax) && !empty($tax->query_var) && is_string($tax->query_var)) {
+                $keys[] = $tax->query_var;
+            }
+            $keys[] = $slug;
+
+            foreach (array_unique($keys) as $key) {
+                if (empty($source[$key]) || !is_string($source[$key])) {
+                    continue;
+                }
+                $term_slug = sanitize_title(wp_unslash($source[$key]));
+                if ($term_slug !== '' && get_term_by('slug', $term_slug, $slug)) {
+                    $filters[$slug] = $term_slug;
+                }
+                break;
+            }
+        }
+
+        return $filters;
+    }
+
     public function redirect_default_list() {
         global $pagenow;
 
@@ -192,7 +250,18 @@ class Brikpanel_Products_List {
             if (!empty($_GET['action']) || !empty($_GET['action2']) || !empty($_GET['page']) || !empty($_GET['taxonomy'])) {
                 return;
             }
-            wp_safe_redirect(admin_url('admin.php?page=brikpanel-products'));
+
+            $target = admin_url('admin.php?page=brikpanel-products');
+
+            // Carry over any taxonomy filter (Brand/Tag/custom) from the count
+            // link so the modern list opens already filtered instead of showing
+            // every product. Keyed by taxonomy slug for a stable, JS-friendly URL.
+            $tax_filters = self::get_request_tax_filters();
+            if (!empty($tax_filters)) {
+                $target = add_query_arg($tax_filters, $target);
+            }
+
+            wp_safe_redirect($target);
             exit;
         }
     }
@@ -867,6 +936,29 @@ class Brikpanel_Products_List {
             $custom_taxonomy_terms[$tax_slug] = is_wp_error($terms) ? [] : $terms;
         }
 
+        // Active taxonomy filter carried in from a Brand/Tag/custom taxonomy
+        // "product count" link. Each becomes a removable chip and a tax_query
+        // clause; the data is mirrored to JS via a container data attribute.
+        $active_tax_filters = self::get_request_tax_filters();
+        $tax_filter_chips   = [];
+        foreach ($active_tax_filters as $tax_slug => $term_slug) {
+            $term = get_term_by('slug', $term_slug, $tax_slug);
+            if (!$term || is_wp_error($term)) {
+                unset($active_tax_filters[$tax_slug]);
+                continue;
+            }
+            $tax_obj   = get_taxonomy($tax_slug);
+            $tax_label = ($tax_obj && isset($tax_obj->labels->singular_name))
+                ? $tax_obj->labels->singular_name
+                : $tax_slug;
+            $tax_filter_chips[] = [
+                'taxonomy'   => $tax_slug,
+                'term'       => $term_slug,
+                'tax_label'  => $tax_label,
+                'term_label' => $term->name,
+            ];
+        }
+
         $currency     = get_woocommerce_currency_symbol();
         $column_defs  = self::get_column_defs();
         $column_state = self::get_user_columns();
@@ -892,7 +984,7 @@ class Brikpanel_Products_List {
         $all_count = $total + $draft + $private_c;
         ?>
         <div class="wrap">
-        <div class="brikpanel-pl" id="brikpanel-products-list">
+        <div class="brikpanel-pl" id="brikpanel-products-list" data-tax-filters="<?php echo esc_attr(wp_json_encode((object) $active_tax_filters)); ?>">
 
             <!-- Header -->
             <div class="brikpanel-pl-header">
@@ -1033,6 +1125,21 @@ class Brikpanel_Products_List {
                             <?php endforeach; ?>
                         </div>
                     </div>
+                </div>
+                <!-- Active taxonomy filter chips (Brand/Tag/custom). Rendered
+                     server-side from the URL; JS removes them on click. -->
+                <div class="brikpanel-pl-filter-chips" id="bpl-filter-chips"<?php echo empty($tax_filter_chips) ? ' hidden' : ''; ?>>
+                    <?php foreach ($tax_filter_chips as $chip) : ?>
+                        <span class="brikpanel-pl-filter-chip" data-taxonomy="<?php echo esc_attr($chip['taxonomy']); ?>">
+                            <span class="brikpanel-pl-filter-chip-label"><?php
+                                /* translators: 1: taxonomy label (e.g. Brand), 2: term name (e.g. Aurora) */
+                                echo esc_html(sprintf(__('%1$s: %2$s', 'brikpanel'), $chip['tax_label'], $chip['term_label']));
+                            ?></span>
+                            <button type="button" class="brikpanel-pl-filter-chip-remove" aria-label="<?php esc_attr_e('Remove filter', 'brikpanel'); ?>">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                            </button>
+                        </span>
+                    <?php endforeach; ?>
                 </div>
             </div>
 
@@ -1543,6 +1650,37 @@ class Brikpanel_Products_List {
                 'terms'    => ['featured'],
                 'operator' => 'NOT IN',
             ];
+        }
+
+        // Generic product-taxonomy filters (Brand/Tag/custom) carried in from a
+        // taxonomy "product count" link. Each is validated against the product's
+        // registered taxonomies and matched by term slug, then ANDed in.
+        $raw_tax_filters = isset($_POST['tax_filters']) && is_array($_POST['tax_filters'])
+            ? wp_unslash($_POST['tax_filters'])
+            : [];
+        if (!empty($raw_tax_filters)) {
+            $allowed_taxonomies = get_object_taxonomies('product');
+            foreach ($raw_tax_filters as $tax_slug => $term_slug) {
+                $tax_slug  = sanitize_key($tax_slug);
+                $term_slug = sanitize_title($term_slug);
+                if ($tax_slug === '' || $term_slug === '') {
+                    continue;
+                }
+                if (in_array($tax_slug, ['product_type', 'product_visibility'], true)) {
+                    continue;
+                }
+                if (!in_array($tax_slug, $allowed_taxonomies, true)) {
+                    continue;
+                }
+                if (!get_term_by('slug', $term_slug, $tax_slug)) {
+                    continue;
+                }
+                $tax_query[] = [
+                    'taxonomy' => $tax_slug,
+                    'field'    => 'slug',
+                    'terms'    => [$term_slug],
+                ];
+            }
         }
 
         if (!empty($tax_query)) {

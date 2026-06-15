@@ -1374,6 +1374,7 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'attribute_name' => __('Attribute name (e.g.: Material)', 'brikpanel'),
                 'add_attribute'  => __('Add', 'brikpanel'),
                 'category_added'   => __('Category added', 'brikpanel'),
+                'brand_added'      => __('Brand added', 'brikpanel'),
                 'field_required'   => __('This field is required', 'brikpanel'),
                 'update'           => __('Update', 'brikpanel'),
                 'view_product'     => __('View product', 'brikpanel'),

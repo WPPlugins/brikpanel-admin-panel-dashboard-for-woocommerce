@@ -592,6 +592,16 @@ add_action( 'admin_enqueue_scripts', function () {
 	if ( sanitize_key( $_GET['page'] ) !== 'wc-settings' || sanitize_key( $_GET['tab'] ) !== 'brikpanel' ) {
 		return;
 	}
+	// The brand logo picker only renders on the Appearance section, so the
+	// media library is only needed there. Loading wp_enqueue_media() on every
+	// BrikPanel section pulled its whole dependency graph into the head of
+	// every section for nothing; the lighter the settings head, the less it can
+	// aggravate conflicts with other admin plugins. Scope strictly to
+	// Appearance, mirroring the code-editor block below.
+	if ( function_exists( 'brikpanel_settings_get_current_section' )
+		&& brikpanel_settings_get_current_section() !== 'appearance' ) {
+		return;
+	}
 	wp_enqueue_media();
 
 	$css = '

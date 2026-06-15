@@ -144,13 +144,18 @@ function brikpanel_get_range_summary( $config ) {
     $is_hpos = get_option( 'woocommerce_custom_orders_table_enabled' ) === 'yes';
 
     if ( $is_hpos ) {
+        // Revenue is converted to the store base currency per order (CURCY
+        // day-of-sale snapshot or manual fallback), so a multi-currency store's
+        // overview totals are not a raw mix of currencies. COALESCE falls back
+        // to the raw total for base-currency orders.
+        $fx = brikpanel_base_total_sql( true, "{$wpdb->prefix}wc_orders.id", 'total_amount', 'bpfxos' );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $results = $wpdb->get_results( $wpdb->prepare(
             "SELECT DATE_FORMAT(CONVERT_TZ(date_created_gmt, '+00:00', %s), %s) AS bucket,
                     status,
                     COUNT(*) AS cnt,
-                    COALESCE(SUM(total_amount), 0) AS revenue
-             FROM {$wpdb->prefix}wc_orders
+                    COALESCE(SUM({$fx['expr']}), 0) AS revenue
+             FROM {$wpdb->prefix}wc_orders{$fx['join']}
              WHERE date_created_gmt >= %s
                AND type = 'shop_order'
              GROUP BY bucket, status",
@@ -159,14 +164,15 @@ function brikpanel_get_range_summary( $config ) {
             $config['start_gmt']
         ) );
     } else {
+        $fx = brikpanel_base_total_sql( false, 'p.ID', 'CAST(pm.meta_value AS DECIMAL(10,2))', 'bpfxos' );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $results = $wpdb->get_results( $wpdb->prepare(
             "SELECT DATE_FORMAT(CONVERT_TZ(p.post_date_gmt, '+00:00', %s), %s) AS bucket,
                     p.post_status AS status,
                     COUNT(*) AS cnt,
-                    COALESCE(SUM(CAST(pm.meta_value AS DECIMAL(10,2))), 0) AS revenue
+                    COALESCE(SUM({$fx['expr']}), 0) AS revenue
              FROM {$wpdb->posts} p
-             LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_order_total'
+             LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_order_total'{$fx['join']}
              WHERE p.post_date_gmt >= %s
                AND p.post_type = 'shop_order'
              GROUP BY bucket, status",

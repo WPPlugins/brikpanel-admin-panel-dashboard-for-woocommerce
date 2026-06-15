@@ -211,6 +211,9 @@
         $('#bpe-add-cat-toggle').on('click', function (e) { e.preventDefault(); toggleSection($('#bpe-new-cat-section')); });
         $('#bpe-add-cat-btn').on('click', addCategory);
 
+        $('#bpe-add-brand-toggle').on('click', function (e) { e.preventDefault(); toggleSection($('#bpe-new-brand-section')); });
+        $('#bpe-add-brand-btn').on('click', addBrand);
+
         $('.brikpanel-pe-var-template').on('click', function () { selectTemplate($(this).data('template')); });
         $('#bpe-var-back').on('click', function () { showVarStep(1); });
         $('#bpe-var-back-2').on('click', function () { captureVarTableInputs(); showVarStep(2); });
@@ -435,12 +438,15 @@
         // toggle is on — each variation row already carries its own price,
         // sale schedule, stock qty, stock status and SKU, so the top-level
         // fields are dead inputs in that mode and must not block submit.
-        // Also hide the Product attributes (specs) card so users don't get
-        // confused between variation attributes and spec attributes — the
-        // variations wizard handles attribute editing in that mode.
+        // The Product attributes (specs) card stays visible for variable
+        // products too: a variable product commonly needs descriptive/tag
+        // attributes (e.g. "Occasion", "Material") that are NOT used for
+        // variations, alongside the variation attributes (Size, Color) the
+        // variations wizard manages. The two are independent (is_variation
+        // false vs true) and are merged on save.
         function syncVariableMode() {
             var isVar = $('#bpe-var-toggle').is(':checked');
-            $('#bpe-pricing-card, #bpe-inventory-card, #bpe-gtin-card, #bpe-attr-card').toggle(!isVar);
+            $('#bpe-pricing-card, #bpe-inventory-card, #bpe-gtin-card').toggle(!isVar);
             // When the product-type dropdown is the source of truth, the inline
             // "does this product have sizes/colors?" toggle row inside the
             // variations card is hidden. For a simple product that would leave
@@ -745,9 +751,13 @@
     }
 
     function initCategorySearch() {
-        $('#bpe-cat-search').on('input', function () {
+        // Scope each search box to its own wrapper so the Category search and
+        // the Brand search (which share .brikpanel-pe-cat-* classes) never
+        // filter each other's lists.
+        $('#bpe-cat-search, #bpe-brand-search').on('input', function () {
             var q = this.value.toLowerCase();
-            $('.brikpanel-pe-cat-tree li').each(function () {
+            var $wrap = $(this).closest('.brikpanel-pe-cat-wrap');
+            $wrap.find('.brikpanel-pe-cat-tree li').each(function () {
                 var name = $(this).data('name') || '';
                 var match = name.indexOf(q) !== -1 || q === '';
                 $(this).toggle(match);
@@ -814,6 +824,63 @@
         }).fail(function () {
             $btn.prop('disabled', false);
             showToast('Error', 'error');
+        });
+    }
+
+    function addBrand() {
+        var $btn = $('#bpe-add-brand-btn');
+        if ($btn.prop('disabled')) return;
+
+        var name = $.trim($('#bpe-new-brand-name').val());
+        // The parent select only exists for hierarchical brand taxonomies.
+        var parent = parseInt($('#bpe-new-brand-parent').val(), 10) || 0;
+        if (!name) return;
+
+        // Preserve the current client-side selection across the re-render.
+        var selected = $('input[name="brand_ids[]"]:checked').map(function () {
+            return this.value;
+        }).get();
+
+        $btn.prop('disabled', true);
+        $.post(PE.ajax_url, {
+            action: 'brikpanel_add_brand',
+            security: PE.nonce,
+            name: name,
+            parent: parent,
+            selected_ids: selected
+        }, function (r) {
+            $btn.prop('disabled', false);
+            if (!r.success) {
+                showToast((r.data && r.data.message) || (PE.i18n.error || 'Error'), 'error');
+                return;
+            }
+            var d = r.data;
+
+            $('#bpe-brand-list').html(d.checklist_html);
+
+            // Rebuild parent dropdown (hierarchical taxonomies only) while
+            // keeping the "— No parent —" sentinel and prior selection.
+            var $select = $('#bpe-new-brand-parent');
+            if ($select.length && d.options_html) {
+                var prevParent = $select.val();
+                $select.find('option').not('[value="0"]').remove();
+                $select.append(d.options_html);
+                if (prevParent && $select.find('option[value="' + prevParent + '"]').length) {
+                    $select.val(prevParent);
+                } else {
+                    $select.val('0');
+                }
+            }
+
+            $('#bpe-new-brand-name').val('').focus();
+
+            var $search = $('#bpe-brand-search');
+            if ($search.val()) $search.trigger('input');
+
+            showToast(PE.i18n.brand_added || 'Brand added', 'success');
+        }).fail(function () {
+            $btn.prop('disabled', false);
+            showToast(PE.i18n.error || 'Error', 'error');
         });
     }
 
@@ -2026,6 +2093,14 @@
         var cats = []; $('input[name="category_ids[]"]:checked').each(function () { cats.push($(this).val()); });
         data.category_ids = cats.join(',');
 
+        // Brand IDs — only sent when the brand section is rendered. Omitting
+        // the field tells the server to leave existing brand assignments
+        // untouched rather than clearing them.
+        if ($('#bpe-brand-list').length) {
+            var brands = []; $('input[name="brand_ids[]"]:checked').each(function () { brands.push($(this).val()); });
+            data.brand_ids = brands.join(',');
+        }
+
         // Tags
         data.tag_names = state.tags.join(',');
 
@@ -2179,12 +2254,13 @@
         });
         data.__flat_extra_pairs = flattened;
 
-        // Send the non-variation (spec) attributes only when the section is
-        // visible. We hide it when the variations toggle is on (specs are
-        // managed elsewhere in that mode), so omitting the key tells the
-        // server "section not posted — leave existing attributes alone" and
-        // toggling variations on/off does not wipe spec data.
-        if ($('#bpe-attr-card').length && !$('#bpe-var-toggle').is(':checked')) {
+        // Send the non-variation (spec) attributes whenever the card is on the
+        // page. It is shown for both simple and variable products now, so its
+        // contents (descriptive/tag attributes like "Occasion") are always
+        // posted; the server merges them with any variation attributes. If the
+        // card markup is absent entirely we omit the key, which tells the
+        // server "section not posted — leave existing attributes alone".
+        if ($('#bpe-attr-card').length) {
             data.non_variation_attributes = JSON.stringify(collectNonVariationAttributes());
         }
 
