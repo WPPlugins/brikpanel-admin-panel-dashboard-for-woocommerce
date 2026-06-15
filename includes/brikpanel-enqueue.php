@@ -13,6 +13,25 @@ if (!defined('ABSPATH')) {
 }
 
 
+/**
+ * Inline CSS that realigns the flatpickr calendar header (month dropdown +
+ * year input). WordPress admin applies global box-model rules to every
+ * <input>/<select> (min-height, line-height, padding, box-shadow), which pushes
+ * flatpickr's year number below the month label. We center both controls and
+ * neutralize that interference. Attached wherever flatpickr styles are enqueued.
+ *
+ * @return string
+ */
+function brikpanel_flatpickr_header_align_css() {
+    return <<<CSS
+.flatpickr-calendar .flatpickr-current-month{display:flex;align-items:center;justify-content:center;gap:.25ch;padding-top:0;height:34px;}
+.flatpickr-calendar .flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-calendar .flatpickr-current-month .numInputWrapper,
+.flatpickr-calendar .flatpickr-current-month input.cur-year{min-height:0;height:auto;line-height:1;margin:0;padding-top:0;padding-bottom:0;box-shadow:none;vertical-align:middle;}
+.flatpickr-calendar .flatpickr-current-month .numInputWrapper{display:inline-flex;align-items:center;}
+CSS;
+}
+
 // =============================================================================
 // CUSTOM DASHBOARD PAGE ASSETS
 // =============================================================================
@@ -97,6 +116,7 @@ function brikpanel_enqueue_custom_dashboard_assets($hook) {
         [],
         BRIKPANEL_VERSION
     );
+    wp_add_inline_style( 'brikpanel_flatpickr_styles', brikpanel_flatpickr_header_align_css() );
 
     wp_enqueue_script(
         'flatpickr-js',
@@ -1320,6 +1340,7 @@ function brikpanel_enqueue_woo_assets($hook) {
             [],
             BRIKPANEL_VERSION
         );
+        wp_add_inline_style( 'brikpanel_flatpickr_styles', brikpanel_flatpickr_header_align_css() );
 
         wp_enqueue_script(
             'flatpickr-js',

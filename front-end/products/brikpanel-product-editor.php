@@ -66,6 +66,11 @@ class Brikpanel_Product_Editor {
         add_action('wp_ajax_brikpanel_add_brand', [$this, 'ajax_add_brand']);
         add_action('wp_ajax_brikpanel_upload_image', [$this, 'ajax_upload_image']);
         add_action('wp_ajax_brikpanel_pe_search_products', [$this, 'ajax_search_products']);
+        // Renders the per-variation 3rd-party field structure for variations
+        // that do not exist in the DB yet, so the "More fields" expander works
+        // BEFORE the product's first save (empty values; they persist on save
+        // via the row-index loop mapping).
+        add_action('wp_ajax_brikpanel_pe_preview_variation_fields', [$this, 'ajax_preview_variation_fields']);
         // SEO analysis re-run. The legacy `…_surerank_analyze` action name is
         // kept for back-compat (the client still posts it); the handler now
         // renders whichever unified analyzer is active (SureRank or SmartCrawl).
@@ -2833,15 +2838,12 @@ class Brikpanel_Product_Editor {
         }
 
         // Custom panels registered on woocommerce_product_data_panels.
+        // Apply the tabs filter (inside collect_custom_tab_meta) FIRST so any
+        // plugin that lazily registers its panel action from within the tabs
+        // filter is wired up before the has_action() check below.
+        $tab_meta = self::collect_custom_tab_meta();
+        $target_to_label = $tab_meta['labels'];
         if (has_action('woocommerce_product_data_panels')) {
-            $tabs_meta = apply_filters('woocommerce_product_data_tabs', []);
-            $target_to_label = [];
-            if (is_array($tabs_meta)) {
-                foreach ($tabs_meta as $key => $tab) {
-                    $target = isset($tab['target']) ? (string) $tab['target'] : (string) $key;
-                    $target_to_label[$target] = isset($tab['label']) ? (string) $tab['label'] : ucfirst((string) $key);
-                }
-            }
             ob_start();
             try {
                 do_action('woocommerce_product_data_panels');
@@ -2906,6 +2908,65 @@ class Brikpanel_Product_Editor {
     }
 
     /**
+     * Harvest custom product-data tab metadata from BOTH tab-registration APIs.
+     *
+     * Modern plugins (Subscriptions, Bookings, swatches…) register their tab
+     * through the `woocommerce_product_data_tabs` filter, which carries an
+     * array with `label`/`target` we can read directly. Older plugins — e.g.
+     * "Estimated Delivery Date Per Product For WooCommerce" — still use the
+     * legacy `woocommerce_product_write_panel_tabs` ACTION, echoing raw
+     * `<li><a href="#panel_id">Label</a></li>` markup with no array metadata.
+     * Their panels were still detected (we scan the rendered panel HTML), but
+     * with no label source the section fell back to an ugly id-derived name
+     * ("Rpesp product data"). Parse that legacy markup too so the section
+     * reads with the plugin's real tab title ("Product Est Date").
+     *
+     * Must be called inside the product-context spoof (so plugins evaluate
+     * their tab hooks) and AFTER the tabs filter is needed — it applies the
+     * filter itself. The modern filter wins; legacy only fills gaps.
+     *
+     * @return array{labels: array<string,string>, keys: array<string,string>}
+     */
+    private static function collect_custom_tab_meta() {
+        $labels = [];
+        $keys   = [];
+
+        $tabs_meta = apply_filters('woocommerce_product_data_tabs', []);
+        if (is_array($tabs_meta)) {
+            foreach ($tabs_meta as $key => $tab) {
+                $target = isset($tab['target']) ? (string) $tab['target'] : (string) $key;
+                $labels[$target] = isset($tab['label']) ? (string) $tab['label'] : ucfirst((string) $key);
+                $keys[$target]   = (string) $key;
+            }
+        }
+
+        if (has_action('woocommerce_product_write_panel_tabs')) {
+            ob_start();
+            try {
+                do_action('woocommerce_product_write_panel_tabs');
+                $tabs_html = trim(ob_get_clean());
+            } catch (\Throwable $e) {
+                // A legacy tab callback that assumes a fully-saved product must
+                // not break enumeration — skip it, the panel scan still works.
+                ob_end_clean();
+                $tabs_html = '';
+            }
+            if ($tabs_html !== '' && preg_match_all('/<a\b[^>]*href\s*=\s*["\']#([^"\']+)["\'][^>]*>(.*?)<\/a>/is', $tabs_html, $matches, PREG_SET_ORDER)) {
+                foreach ($matches as $hit) {
+                    $target = trim($hit[1]);
+                    if ($target === '' || isset($labels[$target])) continue;
+                    $label = trim(html_entity_decode(wp_strip_all_tags($hit[2]), ENT_QUOTES));
+                    if ($label === '') continue;
+                    $labels[$target] = $label;
+                    $keys[$target]   = $target;
+                }
+            }
+        }
+
+        return ['labels' => $labels, 'keys' => $keys];
+    }
+
+    /**
      * WC-emitted hooks that render per-variation 3rd-party fields.
      * Each action receives ($loop_index, $variation_data, $variation_post).
      */
@@ -2919,6 +2980,52 @@ class Brikpanel_Product_Editor {
             'woocommerce_variation_options_tax'               => __('Tax', 'brikpanel'),
             'woocommerce_product_after_variable_attributes'   => __('After attributes', 'brikpanel'),
         ];
+    }
+
+    /**
+     * Auto-surface a multi-currency plugin's per-currency price fields in the
+     * editor when that plugin is in "fixed price" mode, even if the merchant
+     * has not ticked the Pricing section manually. Those fields are rendered
+     * by the plugin on WooCommerce's native price hooks, which BrikPanel's
+     * field-capture only fires for explicitly-selected sections — so without
+     * this a CURCY (fixed-price) user would see no place to enter per-currency
+     * prices. Purely additive: it never removes the merchant's own selections,
+     * and only acts when the plugin is active AND in fixed-price mode.
+     *
+     * @param string[] $selected Section keys already chosen in settings.
+     * @param string   $context  'variation' or 'product'.
+     * @return string[] Possibly-augmented section keys.
+     */
+    private static function augment_sections_for_multicurrency( array $selected, $context ) {
+        if ( ! class_exists( 'WOOMULTI_CURRENCY_Data' ) ) {
+            return $selected;
+        }
+        $data = WOOMULTI_CURRENCY_Data::get_ins();
+        if ( ! is_object( $data ) || ! method_exists( $data, 'check_fixed_price' ) || ! $data->check_fixed_price() ) {
+            return $selected;
+        }
+        /**
+         * Allow disabling the automatic surfacing of multi-currency per-currency
+         * price fields in the product editor.
+         *
+         * @param bool $enabled Default true.
+         */
+        if ( ! apply_filters( 'brikpanel_pe_auto_multicurrency_pricing', true ) ) {
+            return $selected;
+        }
+
+        if ( 'variation' === $context ) {
+            // Surgical: exactly the per-variation pricing hook CURCY uses.
+            $key = 'varhook:woocommerce_variation_options_pricing';
+        } else {
+            // Simple products: CURCY's per-currency price inputs render inside
+            // the native "General" product-data group (woocommerce_product_options_pricing).
+            $key = 'core:' . sanitize_key( __( 'General', 'brikpanel' ) );
+        }
+        if ( ! in_array( $key, $selected, true ) ) {
+            $selected[] = $key;
+        }
+        return $selected;
     }
 
     /**
@@ -2954,6 +3061,7 @@ class Brikpanel_Product_Editor {
      */
     private function capture_wc_variation_fields($product, $variations) {
         $selected = (array) get_option('brikpanel_pe_wc_variation_sections', []);
+        $selected = self::augment_sections_for_multicurrency($selected, 'variation');
         if (empty($selected) || empty($variations)) return [];
 
         if (!function_exists('woocommerce_wp_text_input')) {
@@ -3002,6 +3110,152 @@ class Brikpanel_Product_Editor {
         return $out;
     }
 
+    /**
+     * Render the per-variation 3rd-party field structure for variations that
+     * have NOT been persisted yet (a brand-new product, or rows just generated
+     * in the wizard). Returns `[ loop_index => html ]`.
+     *
+     * No database row exists for these variations, so we render against ONE
+     * real but temporary variation parented to the product, then delete it.
+     * A real (empty) variation is required because many plugins load the
+     * variation by ID and call methods on it — e.g. WooCommerce Multi Currency
+     * does `wc_get_product($variation->ID)->get_meta(...)`, which would fatal on
+     * a fake ID 0. Its meta is empty, so the fields render empty — exactly what
+     * a brand-new variation should show. Field names depend only on $loop, and
+     * $loop equals the variation's row position, which is the same index the
+     * save handler ($loop_index in save_variations) feeds to
+     * `woocommerce_save_product_variation`; so whatever the user types persists
+     * to the matching variation once the product is saved.
+     *
+     * Each hook fires inside try/catch (same guard the metabox enumeration
+     * uses) so one misbehaving plugin can never fatal the request — it just
+     * contributes no preview for that hook.
+     *
+     * @param WC_Product $product Parent variable product (the auto-draft).
+     * @param int[]      $loops   Zero-based row indices to render.
+     * @return array<int, string>
+     */
+    private function preview_wc_variation_fields($product, array $loops) {
+        $selected = (array) get_option('brikpanel_pe_wc_variation_sections', []);
+        $selected = self::augment_sections_for_multicurrency($selected, 'variation');
+        if (empty($selected) || empty($loops)) return [];
+
+        if (!function_exists('woocommerce_wp_text_input')) {
+            include_once WC_ABSPATH . 'includes/admin/wc-meta-box-functions.php';
+        }
+
+        $selected_hooks = [];
+        foreach (self::variation_field_hooks() as $hook => $_) {
+            if (in_array('varhook:' . $hook, $selected, true) && has_action($hook)) {
+                $selected_hooks[] = $hook;
+            }
+        }
+        if (empty($selected_hooks)) return [];
+
+        // Spin up a throwaway variation so plugin callbacks have a real object
+        // to load. Deleted in the finally block no matter what.
+        // Belt-and-suspenders: sweep any scratch variation a previous request
+        // may have left behind if a hard fatal (OOM/timeout) ever bypassed the
+        // finally-block below. The `_brikpanel_preview_temp` marker guarantees
+        // we only ever touch our own throwaway rows, never a real variation.
+        $this->purge_preview_temp_variations($product->get_id());
+
+        $temp = new WC_Product_Variation();
+        $temp->set_parent_id($product->get_id());
+        $temp->set_status('private');
+        $temp->add_meta_data('_brikpanel_preview_temp', 1, true);
+        $temp_id = $temp->save();
+        if (!$temp_id) return [];
+        $temp_post = get_post($temp_id);
+
+        global $post, $thepostid, $product_object;
+        $orig = [$post, $thepostid ?? null, $product_object ?? null];
+
+        $out = [];
+        try {
+            foreach ($loops as $loop) {
+                $loop = (int) $loop;
+                $post           = $temp_post;
+                $thepostid      = $temp_id;
+                $product_object = wc_get_product($temp_id);
+
+                $html = '';
+                foreach ($selected_hooks as $hook) {
+                    ob_start();
+                    try {
+                        do_action($hook, $loop, [], $temp_post);
+                    } catch (\Throwable $e) {
+                        // Swallow — a plugin that can't render against a fresh
+                        // variation just yields no preview for this hook.
+                    }
+                    $html .= trim(ob_get_clean());
+                }
+                if ($html !== '') {
+                    $out[$loop] = $html;
+                }
+            }
+        } finally {
+            $post = $orig[0]; $thepostid = $orig[1]; $product_object = $orig[2];
+            wp_delete_post($temp_id, true);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Force-delete any leftover preview scratch variations under a product.
+     * Only rows carrying our `_brikpanel_preview_temp` marker are removed, so a
+     * real variation can never be caught by this sweep.
+     *
+     * @param int $parent_id Parent product ID.
+     */
+    private function purge_preview_temp_variations($parent_id) {
+        $stale = get_posts([
+            'post_type'        => 'product_variation',
+            'post_parent'      => (int) $parent_id,
+            'post_status'      => 'any',
+            'numberposts'      => 50,
+            'fields'           => 'ids',
+            'meta_key'         => '_brikpanel_preview_temp', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'no_found_rows'    => true,
+            'suppress_filters' => true,
+        ]);
+        foreach ($stale as $sid) {
+            wp_delete_post($sid, true);
+        }
+    }
+
+    /**
+     * AJAX: return preview 3rd-party variation-field HTML keyed by row index
+     * for not-yet-saved variations. Lets the editor show the "More fields"
+     * expander before the first save.
+     */
+    public function ajax_preview_variation_fields() {
+        check_ajax_referer('brikpanel_product_editor_nonce', 'security');
+
+        if (!current_user_can('edit_products')) {
+            wp_send_json_error(['message' => __('Permission denied.', 'brikpanel')]);
+        }
+
+        $product_id = absint($_POST['product_id'] ?? 0);
+        $count      = (int) ($_POST['count'] ?? 0);
+        // Guard against pathological payloads — variation grids never run this
+        // large, and unbounded rendering would be a soft DoS vector.
+        $count = max(0, min(200, $count));
+
+        if (!$product_id || $count < 1) {
+            wp_send_json_success(['extras' => []]);
+        }
+
+        $product = wc_get_product($product_id);
+        if (!$product) {
+            wp_send_json_success(['extras' => []]);
+        }
+
+        $extras = $this->preview_wc_variation_fields($product, range(0, $count - 1));
+        wp_send_json_success(['extras' => $extras]);
+    }
+
     /** Core sub-hooks grouped by native tab label — 3rd parties inject into these. */
     private static function core_product_data_sub_hooks() {
         return [
@@ -3032,6 +3286,7 @@ class Brikpanel_Product_Editor {
      */
     private function capture_wc_product_data_fields($product_id, $product) {
         $selected = (array) get_option('brikpanel_pe_wc_tabs_selected', []);
+        $selected = self::augment_sections_for_multicurrency($selected, 'product');
         if (empty($selected)) return '';
 
         if (!function_exists('woocommerce_wp_text_input')) {
@@ -3091,7 +3346,7 @@ class Brikpanel_Product_Editor {
         // (collect_wc_product_data_sections() already applies the filter before
         // its own do_action, which is why the selector listed the tab while the
         // render path used to come up empty.)
-        $tabs_meta = apply_filters('woocommerce_product_data_tabs', []);
+        $tab_meta = self::collect_custom_tab_meta();
         if (has_action('woocommerce_product_data_panels')) {
             ob_start();
             try {
@@ -3103,15 +3358,8 @@ class Brikpanel_Product_Editor {
             }
 
             if ($panels_html !== '') {
-                $target_to_label = [];
-                $target_to_key   = [];
-                if (is_array($tabs_meta)) {
-                    foreach ($tabs_meta as $key => $tab) {
-                        $target = isset($tab['target']) ? (string) $tab['target'] : (string) $key;
-                        $target_to_label[$target] = isset($tab['label']) ? (string) $tab['label'] : ucfirst((string) $key);
-                        $target_to_key[$target]   = (string) $key;
-                    }
-                }
+                $target_to_label = $tab_meta['labels'];
+                $target_to_key   = $tab_meta['keys'];
 
                 // Shield <script> blocks (inline init + JS templates) so libxml
                 // does not corrupt or drop them; restored on the output below.
@@ -4571,11 +4819,31 @@ class Brikpanel_Product_Editor {
             do_action('brikpanel_after_product_save', $saved_id, $final_product, $_POST);
         }
 
-        $this->send_clean_json(true, [
+        $response = [
             'product_id' => $saved_id,
             'permalink'  => get_permalink($saved_id),
             'message'    => __('Product saved!', 'brikpanel'),
-        ]);
+        ];
+
+        // Variable products: hand back the freshly-persisted variation list and
+        // any per-variation 3rd-party fields so the JS can adopt the new
+        // variation IDs and surface the "More fields" expander without a full
+        // page reload. Without this, variations created during the save (a brand
+        // new product, or rows added to an existing one) keep id=0 client-side
+        // and their expander never appears until the page is reloaded.
+        if ($final_product && $final_product->is_type('variable')) {
+            $fresh = $this->get_product_data($final_product);
+            $variations = isset($fresh['variations']) ? $fresh['variations'] : [];
+            $variation_ids = array_map(static function ($v) {
+                return isset($v['id']) ? (int) $v['id'] : 0;
+            }, $variations);
+            $response['variations']       = $variations;
+            $response['variation_extras'] = $variation_ids
+                ? $this->capture_wc_variation_fields($final_product, $variation_ids)
+                : [];
+        }
+
+        $this->send_clean_json(true, $response);
     }
 
     /**

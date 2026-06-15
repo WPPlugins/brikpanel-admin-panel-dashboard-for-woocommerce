@@ -1615,6 +1615,30 @@
         });
         renderVarTable();
         showVarStep(3);
+        fetchVariationPreviews();
+    }
+
+    /* Pull the 3rd-party per-variation field structure for not-yet-saved rows
+       so the "More fields" expander shows before the first save. No-op when no
+       provider plugin is registered (server returns an empty map) or when every
+       row already has a real ID. Re-renders once the HTML arrives. */
+    function fetchVariationPreviews() {
+        var newCount = 0;
+        state.variations.forEach(function (v) { if (!v.id) newCount++; });
+        if (!newCount) return;
+        var pid = $('#bpe-product-id').val() || 0;
+        if (!pid) return; // the auto-draft id is needed to parent the stub variation
+        $.post(PE.ajax_url, {
+            action: 'brikpanel_pe_preview_variation_fields',
+            security: PE.nonce,
+            product_id: pid,
+            count: state.variations.length
+        }).done(function (r) {
+            if (r && r.success && r.data && r.data.extras && !$.isEmptyObject(r.data.extras)) {
+                state.previewExtras = r.data.extras;
+                renderVarTable();
+            }
+        });
     }
 
     function genCombinations(attrs) {
@@ -1649,6 +1673,29 @@
         return null;
     }
 
+    /* After a successful save the server's variation list is authoritative:
+       it is exactly what was just persisted, with real IDs, attributes and the
+       per-variation 3rd-party field map. Adopt it wholesale so brand-new
+       variations pick up their IDs — and therefore their "More fields"
+       expander — without a page reload. Matching by attribute signature is
+       deliberately avoided: a "custom" attribute may resolve to an existing
+       taxonomy on save (e.g. a "Size" label saved under pa_beden), so the
+       client key and server key differ and any signature match would miss. */
+    function adoptSavedVariations(savedVars, extras, silent) {
+        if (!Array.isArray(savedVars)) return;
+        productData.variation_extras = extras || {};
+        productData.variations = savedVars;
+        // Background auto-save runs behind the user's back — never disturb the
+        // live table/state mid-edit. The fresh productData is enough for the
+        // next manual render to be correct.
+        if (silent) return;
+        state.variations = savedVars.map(function (v) { return $.extend(true, {}, v); });
+        var $tableStep = $('.brikpanel-pe-var-step[data-step="3"]');
+        if ($tableStep.length && $tableStep.is(':visible') && state.variations.length) {
+            renderVarTable();
+        }
+    }
+
     function renderVarTable() {
         var $tb = $('#bpe-var-table-body').empty(), sep = PE.decimal_sep || ',';
         var hasCogs   = productData.cogs_enabled || false;
@@ -1666,6 +1713,7 @@
             if (vendorOpts[pi].id === parentVendorId) { parentVendorName = vendorOpts[pi].name; break; }
         }
         var extras = productData.variation_extras || {};
+        var previewExtras = state.previewExtras || {};
         // colspan for the extras row — main row has 9 base cols + optional gtin + optional tax class + optional cogs + optional vendor + expander + delete
         var baseCols = 10 + (hasGtin ? 1 : 0) + (hasTax ? 1 : 0) + (hasShipping ? 1 : 0) + (hasCogs ? 1 : 0) + (hasVendor ? 1 : 0) + 2; // 10 base (incl. Track) +1 expander toggle, +1 delete cell
         state.variations.forEach(function (v, idx) {
@@ -1737,7 +1785,14 @@
                     '<label class="brikpanel-pe-radio"><input type="radio" name="var-backorders-' + idx + '" value="notify"' + (varBackVal === 'notify' ? ' checked' : '') + '><span>' + esc(PE.i18n.backorder_notify || 'Allow and notify customer') + '</span></label>' +
                     '</div></div></td></tr>';
             }
-            var hasExtra = v.id && extras[v.id];
+            // Saved variations read their real per-variation 3rd-party fields
+            // (keyed by variation ID). Variations not yet persisted fall back to
+            // the preview HTML (keyed by row index) so the expander works before
+            // the first save; the loop index matches the save-time mapping.
+            var extraHtml = (v.id && extras[v.id]) ? extras[v.id]
+                : (!v.id && previewExtras[idx]) ? previewExtras[idx]
+                : '';
+            var hasExtra = !!extraHtml;
             var expanderTd = hasExtra
                 ? '<td class="var-expand-cell"><button type="button" class="var-expand-btn" data-idx="' + idx + '" aria-label="' + esc(PE.i18n.more_fields || 'More fields') + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button></td>'
                 : '<td class="var-expand-cell"></td>';
@@ -1769,7 +1824,7 @@
             if (hasExtra) {
                 $tb.append('<tr class="var-extras-row" data-idx="' + idx + '" data-variation-id="' + v.id + '" hidden>' +
                     '<td colspan="' + baseCols + '" class="var-extras-cell">' +
-                    '<div class="brikpanel-pe-var-extras">' + extras[v.id] + '</div>' +
+                    '<div class="brikpanel-pe-var-extras">' + extraHtml + '</div>' +
                     '</td></tr>');
             }
         });
@@ -2344,6 +2399,11 @@
                 // just-saved title/description/keyword/content. Deferred so it
                 // reads the product id this handler may set just below.
                 if (typeof PE._surerankAnalyze === 'function') { setTimeout(PE._surerankAnalyze, 0); }
+                // Adopt the freshly-saved variation IDs + per-variation 3rd-party
+                // fields so the "More fields" expander appears for variations that
+                // were just created (new product, or rows added this session)
+                // without forcing a full page reload.
+                if (r.data.variations) { adoptSavedVariations(r.data.variations, r.data.variation_extras || {}, silent); }
                 if (r.data.product_id) {
                     $('#bpe-product-id').val(r.data.product_id);
                     // Keep the auto-save gate in sync: a product becomes live
