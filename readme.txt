@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.29
+Stable tag: 3.1.30
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -403,6 +403,9 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.30 (2026-06-17) =
+* Fix: A selected third-party plugin meta box (the "Additional fields" card in the product editor) could render with no background, border or shadow on some sites. The card now keeps its styling even when another plugin moves or restyles the meta box area
 
 = 3.1.29 (2026-06-16) =
 * New: **Percentage-based expenses**. Add a cost as a percentage of revenue (for example a 2.9% credit-card or marketplace commission) and it is calculated against your sales for every period automatically, shown on its own line in the Expenses breakdown
