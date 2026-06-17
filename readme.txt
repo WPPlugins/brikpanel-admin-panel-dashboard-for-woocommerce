@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.28
+Stable tag: 3.1.29
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -403,6 +403,19 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.29 (2026-06-16) =
+* New: **Percentage-based expenses**. Add a cost as a percentage of revenue (for example a 2.9% credit-card or marketplace commission) and it is calculated against your sales for every period automatically, shown on its own line in the Expenses breakdown
+* Improvement: **The expense "Category" field is now "Title"** — clearer for naming a one-off cost
+* Improvement: **Operational Expenses sits under the "More" menu** in the BrikPanel sidebar when the Suppliers module is off, instead of taking its own top-level slot
+* New: **Add an expense straight from the dashboard**. The Profit section's Expenses card now has a quick "+" button that opens a small form (amount, category, date, repeat, note), so you can log a cost without leaving the dashboard. It saves to the same place as the Operational Expenses page
+* New: **Recurring expenses now repeat automatically**. Mark an expense as Monthly, Weekly or Yearly and it is counted in every period from its start date onward, all on its own. No more adding rent or payroll by hand each month. Existing entries are left exactly as they were
+* Improvement: **The Operational Expenses page is now always reachable**. Previously it only appeared while the Suppliers module was enabled, even though the expenses you logged still affect the dashboard's Net Profit. It now stands on its own as an "Expenses" item in the BrikPanel sidebar when Suppliers is off, and stays grouped under Suppliers when that module is on. Same page, same data, just no longer hidden
+* Improvement: **The Expenses breakdown now itemises your real expense categories**. Instead of lumping everything into a single "Other" line, the breakdown lists each category you logged (for example Salaries, Rent, Shipping carriers, Packaging) alongside ad spend, tax and supplier/stock costs, so you can see exactly where the money went
+* Fix: **Storefront Revenue and Total Sales no longer read as $0 on stores using the marketplace add-on**. An order-exclusion query could, in some setups, drop every order and zero out the figures; this is now computed correctly
+* New: **Returns and Coupons in the dashboard Profit section**. Revenue is now shown net of customer refunds for the period, so your margin reflects money you actually kept, and a new expandable breakdown on the Revenue card spells it out: Gross sales, Returns, Net revenue, plus how much you gave away in coupon discounts. Net profit updates accordingly. Works on both simple and variable products
+* New: **Clearer Profit tooltips**. Revenue, Cost of Goods, Expenses and Net Profit each have a help icon explaining exactly how the figure is calculated, including that taxes are part of Expenses and that administrator test orders are left out
+* New: **Choose which Profit fields to show**. Under WooCommerce > Settings > BrikPanel you can hide Cost of Goods, Expenses, Returns or Coupons if your store does not use them. Revenue and Net Profit are always shown. Hiding a field only removes it from view; it is still factored into Net Profit where it is a real cost, so the number stays accurate
 
 = 3.1.28 (2026-06-15) =
 * New: **Early access to BrikMentor**. Once your store passes 100 completed orders (and again at 200 if you dismissed the first one), BrikPanel invites you to join the private beta list for BrikMentor, a separate AI assistant and email marketing platform for your store that is in the works. There is also a small, dismissible "BrikMentor is coming" card at the bottom of the dashboard, and a permanent "BrikMentor early access" option at the bottom of WooCommerce > Settings > BrikPanel, so you can join at any time, even before that milestone. Joining is entirely optional: you type your email and tick a consent box, and you can answer one optional question about which marketing tool you use. Nothing is sent unless you fill in the form and consent, the invite never appears again once you join or after the final milestone, and you can unsubscribe at any time. Your submitted email is stored locally and delivered reliably with automatic retries, so it is never lost; if your host blocks the connection entirely, a WhatsApp button appears so you can still request access directly. See "What data does BrikPanel send outside my site?" in the FAQ
