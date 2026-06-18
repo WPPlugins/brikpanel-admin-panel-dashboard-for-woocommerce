@@ -599,6 +599,9 @@ class Brikpanel_Products_List {
             <option value="set_stock"><?php esc_html_e('Set stock quantity', 'brikpanel'); ?></option>
             <option value="increase_stock"><?php esc_html_e('Increase stock by', 'brikpanel'); ?></option>
         </optgroup>
+        <optgroup label="<?php esc_attr_e('Cost', 'brikpanel'); ?>">
+            <option value="set_cogs"><?php esc_html_e('Set cost (COGS)', 'brikpanel'); ?></option>
+        </optgroup>
         <optgroup label="<?php esc_attr_e('Shipping', 'brikpanel'); ?>">
             <option value="set_weight" data-unit="<?php echo esc_attr($weight_unit); ?>"><?php esc_html_e('Set weight', 'brikpanel'); ?></option>
             <option value="set_length" data-unit="<?php echo esc_attr($dim_unit); ?>"><?php esc_html_e('Set length', 'brikpanel'); ?></option>
@@ -2528,6 +2531,7 @@ class Brikpanel_Products_List {
         'sale_from_regular_percent',
         'set_stock',
         'increase_stock',
+        'set_cogs',
         'remove_sale_price',
         'set_weight',
         'set_length',
@@ -2970,6 +2974,9 @@ class Brikpanel_Products_List {
         ], true);
         $is_taxonomy = ($action === 'taxonomy');
         $is_shipping = in_array($action, ['set_weight', 'set_length', 'set_width', 'set_height'], true);
+        // COGS lives per variation (each variation carries its own cost), so it
+        // fans out to all variations of a variable product exactly like price.
+        $is_cogs = ($action === 'set_cogs');
         $has_attr_filter = ($attr_key !== '' && $attr_val !== '');
 
         $processed = 0;
@@ -3006,7 +3013,7 @@ class Brikpanel_Products_List {
                 }
 
                 if ($product->get_type() === 'variable') {
-                    if ($is_price || $has_attr_filter) {
+                    if ($is_price || $is_cogs || $has_attr_filter) {
                         foreach ($product->get_children() as $vid) {
                             $v = wc_get_product($vid);
                             if (!$v) continue;
@@ -3290,6 +3297,23 @@ class Brikpanel_Products_List {
             case 'increase_stock':
                 $product->set_manage_stock(true);
                 $product->set_stock_quantity((int) $product->get_stock_quantity() + intval($value));
+                break;
+            case 'set_cogs':
+                // Cost of goods sold — stored on _brikpanel_cogs (read by all
+                // BrikPanel reports) and mirrored to WC 9.5+ native COGS when
+                // the object exposes it. An empty value clears the cost. Mirrors
+                // the single-product / variation save logic. Applies per
+                // variation for variable products (each variation carries its
+                // own cost), just like price.
+                $cogs_decimal = $value === '' ? '' : wc_format_decimal($value);
+                if ($cogs_decimal !== '') {
+                    update_post_meta($product->get_id(), '_brikpanel_cogs', $cogs_decimal);
+                } else {
+                    delete_post_meta($product->get_id(), '_brikpanel_cogs');
+                }
+                if (method_exists($product, 'set_cogs_value')) {
+                    $product->set_cogs_value($cogs_decimal !== '' ? $cogs_decimal : null);
+                }
                 break;
             case 'remove_sale_price':
                 $product->set_sale_price('');
