@@ -222,6 +222,10 @@
 .brikpanel-pe-editor a{color:#2563eb;text-decoration:underline}
 .brikpanel-pe-editor blockquote{margin:.5rem 0;padding:.25rem 0 .25rem .875rem;border-left:3px solid var(--pe-border);color:var(--pe-text-secondary)}
 .brikpanel-pe-editor code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;background:#f1f1f1;padding:.1em .35em;border-radius:3px}
+.brikpanel-pe-editor table{border-collapse:collapse;width:100%;margin:.625rem 0;font-size:.8125rem}
+.brikpanel-pe-editor table td,.brikpanel-pe-editor table th{border:1px solid var(--pe-border);padding:.375rem .5rem;text-align:left;vertical-align:top}
+.brikpanel-pe-editor table th{background:#fafafa;font-weight:600}
+.brikpanel-pe-editor table caption{padding:.25rem 0;font-size:.75rem;color:var(--pe-text-secondary);text-align:left}
 .brikpanel-pe-editor-source{display:block;width:100%;min-height:160px;padding:.75rem;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.8125rem;line-height:1.5;color:var(--pe-text);background:#fafafa;border:1px solid var(--pe-input-border);border-radius:0 0 var(--pe-radius-sm) var(--pe-radius-sm);outline:none;resize:vertical;box-sizing:border-box;white-space:pre-wrap;transition:border-color .15s ease,box-shadow .15s ease}
 .brikpanel-pe-editor-source:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
 .brikpanel-pe-editor-source[hidden]{display:none!important}

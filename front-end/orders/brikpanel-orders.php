@@ -1924,6 +1924,11 @@ add_action( 'admin_head', function () {
            the cards, and the save bar drops its desktop left offset. */
         #mainform .brikpanel-settings-layout {
             flex-direction: column;
+            /* Stretch (not the desktop flex-start) so each stacked child fills
+               the column width. With flex-start a child sized to its own
+               content width — a wide editor (e.g. the nav customizer) then grew
+               the column past the viewport and the page scrolled sideways. */
+            align-items: stretch;
             gap: 1rem;
         }
         #mainform .brikpanel-settings-sidebar {

@@ -1923,6 +1923,7 @@ class Brikpanel_Product_Editor {
         // every field forwards with the BrikPanel save AJAX payload — exactly as
         // it did when these boxes shared a single grouped card.
         foreach ($ordered as $id => $box) {
+            $ob_base = ob_get_level();
             ob_start();
             echo '<div class="brikpanel-pe-card brikpanel-pe-metaboxes-wrap brikpanel-pe-metabox-card">';
             echo '<div class="postbox brikpanel-pe-metabox" id="' . esc_attr($id) . '">';
@@ -1933,6 +1934,11 @@ class Brikpanel_Product_Editor {
             } catch (\Throwable $e) {
                 echo '<p class="brikpanel-pe-help-text">' . esc_html__('Metabox failed to load.', 'brikpanel') . '</p>';
             }
+            // A 3rd-party metabox callback may leave an output buffer open (some
+            // wrap fields in ob_start() and close it on a hook we never fire);
+            // fold any such buffer back into ours so it can't swallow the page.
+            while (ob_get_level() > $ob_base + 1) { ob_end_flush(); }
+            while (ob_get_level() < $ob_base + 1) { ob_start(); }
             echo '</div></div></div>';
             $result['html'][$id] = ob_get_clean();
             // An ACF field-group box carries the `acf-` id prefix; flag it so the
@@ -2696,6 +2702,7 @@ class Brikpanel_Product_Editor {
 
         $boxes_html = '';
         foreach ($ordered as $id => $box) {
+            $ob_base = ob_get_level();
             ob_start();
             echo '<div class="brikpanel-pe-seo-plugin-box postbox" id="' . esc_attr($id) . '">';
             echo '<div class="inside">';
@@ -2704,6 +2711,11 @@ class Brikpanel_Product_Editor {
             } catch (\Throwable $e) {
                 echo '<p class="brikpanel-pe-help-text">' . esc_html__('SEO metabox failed to load.', 'brikpanel') . '</p>';
             }
+            // Fold any output buffer the metabox callback left open back into
+            // ours so an unbalanced ob_start() can't corrupt the page (see the
+            // metabox card loop in build_third_party_metabox_cards()).
+            while (ob_get_level() > $ob_base + 1) { ob_end_flush(); }
+            while (ob_get_level() < $ob_base + 1) { ob_start(); }
             echo '</div></div>';
             $boxes_html .= ob_get_clean();
         }
@@ -2971,20 +2983,11 @@ class Brikpanel_Product_Editor {
             $section = '';
             foreach ($hooks as $hook) {
                 if (!has_action($hook)) continue;
-                ob_start();
-                try {
-                    do_action($hook);
-                } catch (\Throwable $e) {
-                    // A 3rd-party plugin hooked here may assume a fully-saved
-                    // product context that does not exist during enumeration —
-                    // e.g. on a brand-new shop with zero products WooCommerce
-                    // Germanized calls $product->get_manufacturer() on a false
-                    // product and fatals. Its fields are non-essential for the
-                    // selector, so swallow the error and skip this fragment.
-                    ob_end_clean();
-                    continue;
-                }
-                $section .= trim(ob_get_clean());
+                // Buffer-safe: a 3rd-party plugin hooked here may assume a
+                // fully-saved product (Germanized fatals on get_manufacturer on
+                // an empty shop) or leave an output buffer open (Sales Countdown
+                // Timer) — capture_isolated_hook() swallows both safely.
+                $section .= self::capture_isolated_hook($hook);
             }
             if ($section !== '') {
                 $out['core:' . sanitize_key($label)] = $label;
@@ -2998,16 +3001,10 @@ class Brikpanel_Product_Editor {
         $tab_meta = self::collect_custom_tab_meta();
         $target_to_label = $tab_meta['labels'];
         if (has_action('woocommerce_product_data_panels')) {
-            ob_start();
-            try {
-                do_action('woocommerce_product_data_panels');
-                $panels_html = trim(ob_get_clean());
-            } catch (\Throwable $e) {
-                // Same safeguard as the core sub-hooks above: a custom panel
-                // assuming a saved product must not take down the settings page.
-                ob_end_clean();
-                $panels_html = '';
-            }
+            // Buffer-safe fire (see capture_isolated_hook): a custom panel may
+            // assume a saved product OR leave an output buffer open; neither may
+            // take down the settings page.
+            $panels_html = self::capture_isolated_hook('woocommerce_product_data_panels');
 
             if ($panels_html !== '') {
                 $core_targets = self::core_panel_targets();
@@ -3104,16 +3101,10 @@ class Brikpanel_Product_Editor {
         }
 
         if (has_action('woocommerce_product_write_panel_tabs')) {
-            ob_start();
-            try {
-                do_action('woocommerce_product_write_panel_tabs');
-                $tabs_html = trim(ob_get_clean());
-            } catch (\Throwable $e) {
-                // A legacy tab callback that assumes a fully-saved product must
-                // not break enumeration — skip it, the panel scan still works.
-                ob_end_clean();
-                $tabs_html = '';
-            }
+            // Buffer-safe fire — a plugin (e.g. Sales Countdown Timer) may open
+            // an output buffer on this hook and close it on a *different* later
+            // hook we never fire here; capture_isolated_hook() neutralises that.
+            $tabs_html = self::capture_isolated_hook('woocommerce_product_write_panel_tabs');
             if ($tabs_html !== '' && preg_match_all('/<a\b[^>]*href\s*=\s*["\']#([^"\']+)["\'][^>]*>(.*?)<\/a>/is', $tabs_html, $matches, PREG_SET_ORDER)) {
                 foreach ($matches as $hit) {
                     $target = trim($hit[1]);
@@ -3127,6 +3118,61 @@ class Brikpanel_Product_Editor {
         }
 
         return ['labels' => $labels, 'keys' => $keys];
+    }
+
+    /**
+     * Fire a foreign WooCommerce product/variation hook during field
+     * enumeration and return everything it echoed, while guaranteeing the
+     * output-buffer stack is left exactly as deep as it was found.
+     *
+     * Why this exists: some third-party plugins open an output buffer on one
+     * product-data hook and close it on a *different*, later hook, relying on
+     * WooCommerce firing the whole pair during a normal product-edit render.
+     * Sales Countdown Timer (VillaTheme) is the canonical case — it calls
+     * ob_start() on `woocommerce_product_write_panel_tabs` and the matching
+     * ob_get_clean() on `woocommerce_product_options_pricing`. BrikPanel fires
+     * these hooks individually to discover which fields a plugin adds, so only
+     * one half of such a pair runs: the plugin's lone ob_start() leaks an
+     * output buffer, or its lone ob_get_clean() swallows one of ours. A single
+     * unbalanced buffer then absorbs and reorders the rest of the admin page —
+     * dropping jQuery from <head> and white-screening the WooCommerce settings
+     * tab with a "jQuery is not defined" cascade.
+     *
+     * We record the buffer depth, open our own capture buffer plus one
+     * sacrificial guard buffer (so a single stray ob_get_clean() eats the guard
+     * instead of ours), fire the hook, then unwind back to the recorded depth.
+     * This neutralises an imbalance in EITHER direction, no matter how many
+     * buffers a callback opens or closes, and never returns with the stack
+     * shallower than it started (which would corrupt the surrounding page).
+     *
+     * @param string $hook Action hook to fire.
+     * @param array  $args Positional args passed to the hook callbacks.
+     * @return string Trimmed concatenation of everything the hook echoed.
+     */
+    private static function capture_isolated_hook($hook, array $args = []) {
+        $base = ob_get_level();
+        ob_start(); // capture buffer
+        ob_start(); // sacrificial guard — absorbs a stray ob_get_clean() whose
+                    // paired opener never ran in this isolated fire
+        try {
+            do_action_ref_array($hook, $args);
+        } catch (\Throwable $e) {
+            // A callback assuming a fully-saved product context must never break
+            // enumeration; its fields are non-essential to the selector.
+        }
+        // A callback may have closed more buffers than it opened — re-pad first
+        // so we never unwind below (or return shallower than) where we started.
+        while (ob_get_level() < $base) {
+            ob_start();
+        }
+        // Unwind our buffers (and any a callback left open), innermost first.
+        // The outer buffer holds output echoed before any nested ob_start(), so
+        // prepend each layer to keep echo order intact.
+        $html = '';
+        while (ob_get_level() > $base) {
+            $html = ob_get_clean() . $html;
+        }
+        return trim($html);
     }
 
     /**
@@ -3315,9 +3361,10 @@ class Brikpanel_Product_Editor {
             $html = '';
             foreach ($selected_hooks as $hook) {
                 if (!has_action($hook)) continue;
-                ob_start();
-                do_action($hook, $loop, $variation_data, $variation_post);
-                $html .= trim(ob_get_clean());
+                // Buffer-safe fire — variation hooks have the same unbalanced
+                // output-buffer risk as the product-level ones (Sales Countdown
+                // Timer wraps woocommerce_variation_options too).
+                $html .= self::capture_isolated_hook($hook, [$loop, $variation_data, $variation_post]);
             }
             if ($curcy_var) {
                 $html .= self::render_isolated_multicurrency_fields(
@@ -3411,14 +3458,9 @@ class Brikpanel_Product_Editor {
 
                 $html = '';
                 foreach ($selected_hooks as $hook) {
-                    ob_start();
-                    try {
-                        do_action($hook, $loop, [], $temp_post);
-                    } catch (\Throwable $e) {
-                        // Swallow — a plugin that can't render against a fresh
-                        // variation just yields no preview for this hook.
-                    }
-                    $html .= trim(ob_get_clean());
+                    // Buffer-safe fire (see capture_isolated_hook): swallows both
+                    // a fatal against a fresh variation and an unbalanced buffer.
+                    $html .= self::capture_isolated_hook($hook, [$loop, [], $temp_post]);
                 }
                 if ($curcy_var) {
                     $html .= self::render_isolated_multicurrency_fields(
@@ -3564,16 +3606,10 @@ class Brikpanel_Product_Editor {
             $section = '';
             foreach ($hooks as $hook) {
                 if (!has_action($hook)) continue;
-                ob_start();
-                try {
-                    do_action($hook);
-                } catch (\Throwable $e) {
-                    // Never let a misbehaving 3rd-party field render abort the
-                    // whole product editor; skip just that fragment.
-                    ob_end_clean();
-                    continue;
-                }
-                $html = trim(ob_get_clean());
+                // Buffer-safe fire (see capture_isolated_hook): never let a
+                // misbehaving 3rd-party field render abort the editor or leak an
+                // output buffer that corrupts the page.
+                $html = self::capture_isolated_hook($hook);
                 if ($html !== '') $section .= $html;
             }
             if ($section !== '') {
@@ -3598,14 +3634,8 @@ class Brikpanel_Product_Editor {
         // render path used to come up empty.)
         $tab_meta = self::collect_custom_tab_meta();
         if (has_action('woocommerce_product_data_panels')) {
-            ob_start();
-            try {
-                do_action('woocommerce_product_data_panels');
-                $panels_html = trim(ob_get_clean());
-            } catch (\Throwable $e) {
-                ob_end_clean();
-                $panels_html = '';
-            }
+            // Buffer-safe fire — see capture_isolated_hook().
+            $panels_html = self::capture_isolated_hook('woocommerce_product_data_panels');
 
             if ($panels_html !== '') {
                 $target_to_label = $tab_meta['labels'];
