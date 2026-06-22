@@ -1444,6 +1444,12 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'backorder_label'  => __('Backorder', 'brikpanel'),
                 'backorder_silent' => __('Allow without notification', 'brikpanel'),
                 'backorder_notify' => __('Allow and notify customer', 'brikpanel'),
+                /* translators: date input hint, must stay a 4-2-2 digit mask */
+                'date_placeholder' => __('YYYY-MM-DD', 'brikpanel'),
+                /* translators: %d is the maximum number of variations */
+                'too_many_variations' => __('That combination would create more than %d variations. Reduce the number of attribute values, then try again.', 'brikpanel'),
+                'preview_failed'   => __('Could not load extra variation fields. Saving still works.', 'brikpanel'),
+                'reorder_attribute' => __('Drag to reorder', 'brikpanel'),
                 'cost_of_goods'    => __('Cost of goods', 'brikpanel'),
                 'cogs'             => __('COGS', 'brikpanel'),
                 'inherit_parent'        => __('(parent)', 'brikpanel'),
@@ -1456,6 +1462,8 @@ function brikpanel_enqueue_woo_assets($hook) {
                 'schedule_hint'    => __('Optional — leave empty to keep the sale active indefinitely.', 'brikpanel'),
                 'size'             => __('Size', 'brikpanel'),
                 'color'            => __('Color', 'brikpanel'),
+                'use_for_variations' => __('Use for variations', 'brikpanel'),
+                'need_variation_attr' => __('Switch on “Use for variations” for at least one attribute, then add its values.', 'brikpanel'),
                 'delete_variation' => __('Delete variation', 'brikpanel'),
                 'confirm_delete_variation' => __('Delete this variation? This change is applied when you save the product.', 'brikpanel'),
                 'chip_remove'      => __('Remove', 'brikpanel'),
