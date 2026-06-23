@@ -211,6 +211,11 @@
         $('#bpe-add-cat-toggle').on('click', function (e) { e.preventDefault(); toggleSection($('#bpe-new-cat-section')); });
         $('#bpe-add-cat-btn').on('click', addCategory);
 
+        // Keep the SEOPress "Primary category" dropdown in sync with the
+        // category checklist — only the currently-selected categories are valid
+        // primary choices. Delegated so it survives checklist re-renders.
+        $(document).on('change', 'input[name="category_ids[]"]', syncPrimaryCatOptions);
+
         $('#bpe-add-brand-toggle').on('click', function (e) { e.preventDefault(); toggleSection($('#bpe-new-brand-section')); });
         $('#bpe-add-brand-btn').on('click', addBrand);
 
@@ -777,6 +782,27 @@
         });
     }
 
+    // Rebuild the SEOPress "Primary category" <select> from the currently
+    // checked categories, preserving the chosen primary when it is still
+    // selected. The first option (the server-rendered "None" label) is left
+    // untouched so no user-facing string lives in JS.
+    function syncPrimaryCatOptions() {
+        var $sel = $('#bpe-seo-primary-cat');
+        if (!$sel.length) return;
+        var current = $sel.val();
+        $sel.find('option').not(':first').remove();
+        $('input[name="category_ids[]"]:checked').each(function () {
+            var $cb = $(this);
+            var label = $.trim($cb.closest('label').text());
+            $sel.append($('<option></option>').attr('value', $cb.val()).text(label));
+        });
+        if (current && $sel.find('option[value="' + current + '"]').length) {
+            $sel.val(current);
+        } else {
+            $sel.val('none');
+        }
+    }
+
     function addCategory() {
         var $btn = $('#bpe-add-cat-btn');
         if ($btn.prop('disabled')) return;
@@ -809,6 +835,10 @@
             // Swap checklist — server-rendered HTML keeps depth classes,
             // hierarchical order, and the newly created term pre-checked.
             $('.brikpanel-pe-cat-list').html(d.checklist_html);
+
+            // The new term is pre-checked, so refresh the primary-category
+            // dropdown to include it.
+            syncPrimaryCatOptions();
 
             // Rebuild parent dropdown while preserving the "— No parent —"
             // sentinel and keeping the user's previously-selected parent
@@ -2297,6 +2327,14 @@
         data.seo_canonical = $('#bpe-seo-canonical').val() || '';
         data.seo_noindex = $('#bpe-seo-noindex').is(':checked') ? 1 : 0;
         data.seo_description = $('#bpe-seo-desc').val() || '';
+
+        // Primary category — only sent when the field is rendered (a SEO plugin
+        // with the feature is active + the category section is visible). Omitting
+        // it leaves the existing value untouched on the server. The server
+        // mirrors it to every active plugin's meta key.
+        if ($('#bpe-seo-primary-cat').length) {
+            data.primary_cat = $('#bpe-seo-primary-cat').val() || 'none';
+        }
 
         // Virtual / Digital / downloads — flags are independent on the wire.
         // The server treats `is_downloadable=1` as implying virtual too, but

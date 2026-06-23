@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 3.1.32\n"
+"Project-Id-Version: BrikPanel: WooCommerce Admin Dashboard Theme 3.1.34\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/brikpanel\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-22T14:23:09+00:00\n"
+"POT-Creation-Date: 2026-06-23T16:02:58+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: brikpanel\n"
@@ -184,15 +184,15 @@ msgstr ""
 #: front-end/products/brikpanel-category-enhancements.php:118
 #: front-end/products/brikpanel-product-editor.php:98
 #: front-end/products/brikpanel-product-editor.php:183
-#: front-end/products/brikpanel-product-editor.php:3547
-#: front-end/products/brikpanel-product-editor.php:3563
-#: front-end/products/brikpanel-product-editor.php:4402
-#: front-end/products/brikpanel-product-editor.php:4419
-#: front-end/products/brikpanel-product-editor.php:5911
-#: front-end/products/brikpanel-product-editor.php:5975
-#: front-end/products/brikpanel-product-editor.php:6033
-#: front-end/products/brikpanel-product-editor.php:6064
-#: front-end/products/brikpanel-product-editor.php:6124
+#: front-end/products/brikpanel-product-editor.php:3581
+#: front-end/products/brikpanel-product-editor.php:3597
+#: front-end/products/brikpanel-product-editor.php:4446
+#: front-end/products/brikpanel-product-editor.php:4463
+#: front-end/products/brikpanel-product-editor.php:5973
+#: front-end/products/brikpanel-product-editor.php:6037
+#: front-end/products/brikpanel-product-editor.php:6095
+#: front-end/products/brikpanel-product-editor.php:6126
+#: front-end/products/brikpanel-product-editor.php:6186
 #: front-end/products/brikpanel-products-list.php:137
 #: front-end/products/brikpanel-products-list.php:1579
 #: front-end/products/brikpanel-products-list.php:1973
@@ -1064,7 +1064,7 @@ msgstr ""
 
 #: front-end/brikcontrol/views/page.php:56
 #: front-end/brikcontrol/views/partials/check-card.php:28
-#: front-end/products/brikpanel-product-editor.php:2277
+#: front-end/products/brikpanel-product-editor.php:2311
 msgid "Critical"
 msgstr ""
 
@@ -1094,7 +1094,7 @@ msgid "No checks registered yet. Once the first scan finishes, you will see resu
 msgstr ""
 
 #: front-end/brikcontrol/views/partials/check-card.php:27
-#: front-end/products/brikpanel-product-editor.php:2278
+#: front-end/products/brikpanel-product-editor.php:2312
 msgid "Warning"
 msgstr ""
 
@@ -1139,7 +1139,7 @@ msgstr ""
 
 #: front-end/brikcontrol/views/partials/check-card.php:150
 #: front-end/products/brikpanel-product-editor.php:1018
-#: front-end/products/brikpanel-product-editor.php:6160
+#: front-end/products/brikpanel-product-editor.php:6222
 #: front-end/products/brikpanel-products-list.php:66
 msgid "Image"
 msgstr ""
@@ -1262,7 +1262,7 @@ msgstr ""
 #: front-end/coupons/brikpanel-coupons.php:818
 #: front-end/products/brikpanel-product-editor.php:724
 #: front-end/products/brikpanel-product-editor.php:739
-#: front-end/products/brikpanel-product-editor.php:6190
+#: front-end/products/brikpanel-product-editor.php:6252
 #: front-end/products/brikpanel-products-list.php:841
 #: front-end/products/brikpanel-products-list.php:1033
 #: front-end/products/brikpanel-products-list.php:2506
@@ -1276,7 +1276,7 @@ msgstr ""
 #: front-end/products/brikpanel-product-editor.php:725
 #: front-end/products/brikpanel-product-editor.php:729
 #: front-end/products/brikpanel-product-editor.php:746
-#: front-end/products/brikpanel-product-editor.php:6190
+#: front-end/products/brikpanel-product-editor.php:6252
 #: front-end/products/brikpanel-products-list.php:842
 #: front-end/products/brikpanel-products-list.php:1037
 #: front-end/products/brikpanel-products-list.php:2506
@@ -1423,7 +1423,7 @@ msgstr ""
 #: front-end/dashboard/brikpanel-dashboard.php:3287
 #: front-end/google-sheets/class-brikpanel-sheets-mapping.php:127
 #: front-end/products/brikpanel-product-editor.php:1011
-#: front-end/products/brikpanel-product-editor.php:6167
+#: front-end/products/brikpanel-product-editor.php:6229
 #: front-end/products/brikpanel-products-list.php:77
 #: front-end/products/brikpanel-products-list.php:839
 #: front-end/products/brikpanel-products-list.php:1201
@@ -1448,7 +1448,7 @@ msgstr ""
 
 #: front-end/coupons/brikpanel-coupons.php:232
 #: front-end/orders/brikpanel-orders.php:811
-#: front-end/products/brikpanel-product-editor.php:3578
+#: front-end/products/brikpanel-product-editor.php:3612
 msgid "General"
 msgstr ""
 
@@ -2942,7 +2942,7 @@ msgstr ""
 
 #: front-end/dashboard/brikpanel-dashboard.php:1383
 #: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:222
-#: front-end/products/brikpanel-product-editor.php:3221
+#: front-end/products/brikpanel-product-editor.php:3255
 #: front-end/vendors/class-brikpanel-stock-orders.php:365
 #: front-end/vendors/class-brikpanel-stock-orders.php:414
 msgid "Tax"
@@ -3272,7 +3272,7 @@ msgstr ""
 #: front-end/dashboard/brikpanel-dashboard.php:3210
 #: front-end/dashboard/brikpanel-dashboard.php:3220
 #: front-end/dashboard/brikpanel-dashboard.php:3261
-#: front-end/products/brikpanel-product-editor.php:6161
+#: front-end/products/brikpanel-product-editor.php:6223
 #: front-end/products/brikpanel-products-list.php:67
 #: front-end/products/brikpanel-products-list.php:1191
 #: front-end/vendors/class-brikpanel-stock-orders.php:395
@@ -3346,7 +3346,7 @@ msgstr ""
 #: front-end/google-sheets/class-brikpanel-sheets-reports-sync.php:341
 #: front-end/products/brikpanel-product-editor.php:1014
 #: front-end/products/brikpanel-product-editor.php:1178
-#: front-end/products/brikpanel-product-editor.php:6162
+#: front-end/products/brikpanel-product-editor.php:6224
 #: front-end/products/brikpanel-products-list.php:68
 #: front-end/products/brikpanel-products-list.php:773
 #: front-end/products/brikpanel-products-list.php:1192
@@ -3797,7 +3797,7 @@ msgid "Parent ID"
 msgstr ""
 
 #: front-end/google-sheets/class-brikpanel-sheets-mapping.php:113
-#: front-end/products/brikpanel-product-editor.php:1428
+#: front-end/products/brikpanel-product-editor.php:1458
 #: front-end/products/brikpanel-section-order.php:87
 msgid "Short description"
 msgstr ""
@@ -3805,7 +3805,7 @@ msgstr ""
 #: front-end/google-sheets/class-brikpanel-sheets-mapping.php:117
 #: front-end/products/brikpanel-product-editor.php:1005
 #: front-end/products/brikpanel-product-editor.php:1047
-#: front-end/products/brikpanel-product-editor.php:6164
+#: front-end/products/brikpanel-product-editor.php:6226
 #: front-end/products/brikpanel-products-list.php:70
 #: front-end/products/brikpanel-products-list.php:590
 #: front-end/products/brikpanel-products-list.php:735
@@ -3831,7 +3831,7 @@ msgstr ""
 
 #: front-end/google-sheets/class-brikpanel-sheets-mapping.php:125
 #: front-end/products/brikpanel-product-editor.php:1010
-#: front-end/products/brikpanel-product-editor.php:6165
+#: front-end/products/brikpanel-product-editor.php:6227
 #: front-end/products/brikpanel-products-list.php:72
 #: front-end/products/brikpanel-products-list.php:598
 #: front-end/products/brikpanel-products-list.php:1196
@@ -5552,9 +5552,9 @@ msgid "Product Editor"
 msgstr ""
 
 #: front-end/products/brikpanel-product-editor.php:372
-#: front-end/products/brikpanel-product-editor.php:4483
-#: front-end/products/brikpanel-product-editor.php:6070
-#: front-end/products/brikpanel-product-editor.php:6133
+#: front-end/products/brikpanel-product-editor.php:4527
+#: front-end/products/brikpanel-product-editor.php:6132
+#: front-end/products/brikpanel-product-editor.php:6195
 #: front-end/products/brikpanel-products-list.php:2065
 #: front-end/products/brikpanel-products-list.php:2535
 msgid "Product not found."
@@ -5815,8 +5815,8 @@ msgid "Attribute name (e.g.: Size, Brand)"
 msgstr ""
 
 #: front-end/products/brikpanel-product-editor.php:956
-#: front-end/products/brikpanel-product-editor.php:1341
-#: front-end/products/brikpanel-product-editor.php:1370
+#: front-end/products/brikpanel-product-editor.php:1371
+#: front-end/products/brikpanel-product-editor.php:1400
 #: includes/brikpanel-enqueue.php:1422
 msgid "Add"
 msgstr ""
@@ -5890,7 +5890,7 @@ msgid "Supplier"
 msgstr ""
 
 #: front-end/products/brikpanel-product-editor.php:1015
-#: front-end/products/brikpanel-product-editor.php:6163
+#: front-end/products/brikpanel-product-editor.php:6225
 #: front-end/products/brikpanel-products-list.php:69
 #: front-end/products/brikpanel-products-list.php:1193
 msgid "GTIN"
@@ -5902,7 +5902,7 @@ msgid "Tax class"
 msgstr ""
 
 #: front-end/products/brikpanel-product-editor.php:1017
-#: front-end/products/brikpanel-product-editor.php:1515
+#: front-end/products/brikpanel-product-editor.php:1545
 #: front-end/products/brikpanel-products-list.php:74
 #: front-end/products/brikpanel-products-list.php:1198
 #: front-end/products/brikpanel-section-order.php:92
@@ -6105,7 +6105,7 @@ msgid "Menu order"
 msgstr ""
 
 #: front-end/products/brikpanel-product-editor.php:1325
-#: front-end/products/brikpanel-product-editor.php:6166
+#: front-end/products/brikpanel-product-editor.php:6228
 #: front-end/products/brikpanel-products-list.php:73
 #: front-end/products/brikpanel-products-list.php:1197
 #: front-end/products/brikpanel-products-list.php:1309
@@ -6121,37 +6121,50 @@ msgstr ""
 msgid "Search categories..."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1332
+#: front-end/products/brikpanel-product-editor.php:1350
+msgid "Primary category"
+msgstr ""
+
+#: front-end/products/brikpanel-product-editor.php:1354
+msgid "None (will disable this feature)"
+msgstr ""
+
+#: front-end/products/brikpanel-product-editor.php:1359
+#, php-format
+msgid "The category used in the %category% permalink and breadcrumbs when a product has several categories."
+msgstr ""
+
+#: front-end/products/brikpanel-product-editor.php:1362
 msgid "+ Add new category"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1336
+#: front-end/products/brikpanel-product-editor.php:1366
 msgid "Category name"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1338
-#: front-end/products/brikpanel-product-editor.php:1366
+#: front-end/products/brikpanel-product-editor.php:1368
+#: front-end/products/brikpanel-product-editor.php:1396
 msgid "— No parent —"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1351
+#: front-end/products/brikpanel-product-editor.php:1381
 #: front-end/products/brikpanel-section-order.php:85
 msgid "Brand"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1353
+#: front-end/products/brikpanel-product-editor.php:1383
 msgid "Search brands..."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1359
+#: front-end/products/brikpanel-product-editor.php:1389
 msgid "+ Add new brand"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1363
+#: front-end/products/brikpanel-product-editor.php:1393
 msgid "Brand name"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1381
+#: front-end/products/brikpanel-product-editor.php:1411
 #: front-end/products/brikpanel-products-list.php:868
 #: front-end/products/brikpanel-products-list.php:1423
 #: front-end/products/brikpanel-qe-order.php:54
@@ -6159,186 +6172,186 @@ msgstr ""
 msgid "Tags"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1383
+#: front-end/products/brikpanel-product-editor.php:1413
 #: includes/brikpanel-enqueue.php:1440
 msgid "Type and press Enter to add a tag..."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1394
+#: front-end/products/brikpanel-product-editor.php:1424
 #: front-end/products/brikpanel-products-list.php:805
 msgid "Virtual (no shipping)"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1395
+#: front-end/products/brikpanel-product-editor.php:1425
 #: front-end/products/brikpanel-products-list.php:806
 msgid "Service or intangible product — no physical shipping."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1404
+#: front-end/products/brikpanel-product-editor.php:1434
 #: front-end/products/brikpanel-products-list.php:815
 msgid "Digital (downloadable)"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1405
+#: front-end/products/brikpanel-product-editor.php:1435
 #: front-end/products/brikpanel-products-list.php:816
 msgid "Customers receive download links after purchase."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1417
+#: front-end/products/brikpanel-product-editor.php:1447
 #: front-end/products/brikpanel-products-list.php:828
 msgid "Add downloadable file"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1430
+#: front-end/products/brikpanel-product-editor.php:1460
 msgid "Brief product summary..."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1440
+#: front-end/products/brikpanel-product-editor.php:1470
 #: front-end/products/brikpanel-section-order.php:88
 msgid "Product description"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1452
+#: front-end/products/brikpanel-product-editor.php:1482
 #: front-end/products/brikpanel-section-order.php:90
 msgid "Shipping weight"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1475
+#: front-end/products/brikpanel-product-editor.php:1505
 #: front-end/products/brikpanel-section-order.php:91
 msgid "Shipping dimensions"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1485
+#: front-end/products/brikpanel-product-editor.php:1515
 msgid "Length"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1492
+#: front-end/products/brikpanel-product-editor.php:1522
 msgid "Width"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1499
+#: front-end/products/brikpanel-product-editor.php:1529
 msgid "Height"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1522
+#: front-end/products/brikpanel-product-editor.php:1552
 msgid "Shipping classes let certain shipping methods group similar products together. Variable products: each variation can override this from the variations table."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1558
-#: front-end/products/brikpanel-product-editor.php:1580
+#: front-end/products/brikpanel-product-editor.php:1588
+#: front-end/products/brikpanel-product-editor.php:1610
 msgid "SEO"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1562
-#: front-end/products/brikpanel-product-editor.php:1586
+#: front-end/products/brikpanel-product-editor.php:1592
+#: front-end/products/brikpanel-product-editor.php:1616
 #: includes/brikpanel-enqueue.php:1432
 msgid "Product title"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1591
+#: front-end/products/brikpanel-product-editor.php:1621
 msgid "SEO title"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1592
+#: front-end/products/brikpanel-product-editor.php:1622
 msgid "Leave empty to use product name"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1596
+#: front-end/products/brikpanel-product-editor.php:1626
 msgid "Meta description"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1597
+#: front-end/products/brikpanel-product-editor.php:1627
 msgid "Brief description for search engines..."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1602
+#: front-end/products/brikpanel-product-editor.php:1632
 msgid "Focus keyword"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1603
+#: front-end/products/brikpanel-product-editor.php:1633
 msgid "e.g. cotton t-shirt"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1606
+#: front-end/products/brikpanel-product-editor.php:1636
 msgid "Canonical URL"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1607
+#: front-end/products/brikpanel-product-editor.php:1637
 msgid "Defaults to product permalink"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1612
+#: front-end/products/brikpanel-product-editor.php:1642
 msgid "Hide from search engines"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1613
+#: front-end/products/brikpanel-product-editor.php:1643
 msgid "Adds noindex — the product stays accessible but search engines will not list it."
 msgstr ""
 
 #. translators: %s: active SEO plugin name (SureRank or SmartCrawl)
-#: front-end/products/brikpanel-product-editor.php:1623
+#: front-end/products/brikpanel-product-editor.php:1653
 #, php-format
 msgid "These fields are saved to %s, plus Yoast SEO, Rank Math, All in One SEO and SEOPress, so switching SEO plugins never loses your work."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1625
+#: front-end/products/brikpanel-product-editor.php:1655
 msgid "These fields are saved to Yoast SEO, Rank Math, All in One SEO and SEOPress simultaneously, so switching SEO plugins never loses your work."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1634
+#: front-end/products/brikpanel-product-editor.php:1664
 msgid "SEO analysis"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1637
+#: front-end/products/brikpanel-product-editor.php:1667
 #: includes/brikpanel-enqueue.php:1471
 msgid "Re-analyze"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:1967
+#: front-end/products/brikpanel-product-editor.php:2001
 msgid "Metabox failed to load."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2024
+#: front-end/products/brikpanel-product-editor.php:2058
 msgid "Yoast SEO"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2030
+#: front-end/products/brikpanel-product-editor.php:2064
 msgid "Rank Math SEO"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2036
+#: front-end/products/brikpanel-product-editor.php:2070
 msgid "All in One SEO"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2052
-#: front-end/products/brikpanel-product-editor.php:2123
+#: front-end/products/brikpanel-product-editor.php:2086
+#: front-end/products/brikpanel-product-editor.php:2157
 msgid "SEOPress"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2121
+#: front-end/products/brikpanel-product-editor.php:2155
 msgid "SureRank"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2125
+#: front-end/products/brikpanel-product-editor.php:2159
 msgid "SmartCrawl"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2213
+#: front-end/products/brikpanel-product-editor.php:2247
 msgid "No focus keyword set. Add one to analyze the title, description, URL and content."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2279
-#: front-end/products/brikpanel-product-editor.php:2572
+#: front-end/products/brikpanel-product-editor.php:2313
+#: front-end/products/brikpanel-product-editor.php:2606
 msgid "Suggestion"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2280
-#: front-end/products/brikpanel-product-editor.php:2573
+#: front-end/products/brikpanel-product-editor.php:2314
+#: front-end/products/brikpanel-product-editor.php:2607
 msgid "Passed"
 msgstr ""
 
 #. translators: %d: number of critical SEO issues
-#: front-end/products/brikpanel-product-editor.php:2308
+#: front-end/products/brikpanel-product-editor.php:2342
 #, php-format
 msgid "%d critical"
 msgid_plural "%d critical"
@@ -6346,7 +6359,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of SEO warnings
-#: front-end/products/brikpanel-product-editor.php:2313
+#: front-end/products/brikpanel-product-editor.php:2347
 #, php-format
 msgid "%d warning"
 msgid_plural "%d warnings"
@@ -6354,8 +6367,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of SEO suggestions
-#: front-end/products/brikpanel-product-editor.php:2318
-#: front-end/products/brikpanel-product-editor.php:2630
+#: front-end/products/brikpanel-product-editor.php:2352
+#: front-end/products/brikpanel-product-editor.php:2664
 #, php-format
 msgid "%d suggestion"
 msgid_plural "%d suggestions"
@@ -6363,115 +6376,115 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of passed SEO checks
-#: front-end/products/brikpanel-product-editor.php:2322
-#: front-end/products/brikpanel-product-editor.php:2634
+#: front-end/products/brikpanel-product-editor.php:2356
+#: front-end/products/brikpanel-product-editor.php:2668
 #, php-format
 msgid "%d passed"
 msgid_plural "%d passed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: front-end/products/brikpanel-product-editor.php:2325
-#: front-end/products/brikpanel-product-editor.php:2637
+#: front-end/products/brikpanel-product-editor.php:2359
+#: front-end/products/brikpanel-product-editor.php:2671
 msgid "Page checks"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2326
+#: front-end/products/brikpanel-product-editor.php:2360
 msgid "Keyword checks"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2344
+#: front-end/products/brikpanel-product-editor.php:2378
 msgid "SEO title length is within the recommended range"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2345
+#: front-end/products/brikpanel-product-editor.php:2379
 msgid "Meta description length is within the recommended range"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2346
+#: front-end/products/brikpanel-product-editor.php:2380
 msgid "Meta description is hand-written, not auto-generated"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2347
+#: front-end/products/brikpanel-product-editor.php:2381
 msgid "URL slug uses hyphens instead of underscores"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2348
+#: front-end/products/brikpanel-product-editor.php:2382
 msgid "Focus keyword appears in the SEO title"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2349
+#: front-end/products/brikpanel-product-editor.php:2383
 msgid "Focus keyword appears in the meta description"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2350
+#: front-end/products/brikpanel-product-editor.php:2384
 msgid "Focus keyword appears in the URL slug"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2351
+#: front-end/products/brikpanel-product-editor.php:2385
 msgid "Focus keyword does not consist only of stop words"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2352
+#: front-end/products/brikpanel-product-editor.php:2386
 msgid "Focus keyword has not been used on another product"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2353
+#: front-end/products/brikpanel-product-editor.php:2387
 msgid "Secondary keyword appears in the SEO title"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2355
+#: front-end/products/brikpanel-product-editor.php:2389
 msgid "Content is long enough"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2356
+#: front-end/products/brikpanel-product-editor.php:2390
 msgid "Content contains at least one link"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2357
+#: front-end/products/brikpanel-product-editor.php:2391
 msgid "Outbound links are followed where appropriate"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2358
+#: front-end/products/brikpanel-product-editor.php:2392
 msgid "Focus keyword density is within the recommended range"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2359
+#: front-end/products/brikpanel-product-editor.php:2393
 msgid "Focus keyword appears in the first paragraph"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2360
+#: front-end/products/brikpanel-product-editor.php:2394
 msgid "Focus keyword appears in a subheading"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2361
+#: front-end/products/brikpanel-product-editor.php:2395
 msgid "Focus keyword appears in an image alt text"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2362
+#: front-end/products/brikpanel-product-editor.php:2396
 msgid "Focus keyword is emphasized somewhere in the content"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2528
+#: front-end/products/brikpanel-product-editor.php:2562
 msgid "No focus keyword set. Add one to check the title, description, URL and content against it."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2571
+#: front-end/products/brikpanel-product-editor.php:2605
 msgid "Needs work"
 msgstr ""
 
 #. translators: %d: SEO score out of 100
-#: front-end/products/brikpanel-product-editor.php:2611
+#: front-end/products/brikpanel-product-editor.php:2645
 #, php-format
 msgid "SEO score: %d out of 100"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2615
+#: front-end/products/brikpanel-product-editor.php:2649
 msgid "SEO score"
 msgstr ""
 
 #. translators: %d: number of passed SEO checks
-#: front-end/products/brikpanel-product-editor.php:2618
+#: front-end/products/brikpanel-product-editor.php:2652
 #, php-format
 msgid "%d check passed"
 msgid_plural "%d checks passed"
@@ -6479,122 +6492,122 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of SEO checks that need work
-#: front-end/products/brikpanel-product-editor.php:2625
+#: front-end/products/brikpanel-product-editor.php:2659
 #, php-format
 msgid "%d to improve"
 msgid_plural "%d to improve"
 msgstr[0] ""
 msgstr[1] ""
 
-#: front-end/products/brikpanel-product-editor.php:2638
+#: front-end/products/brikpanel-product-editor.php:2672
 msgid "Content checks"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:2744
+#: front-end/products/brikpanel-product-editor.php:2778
 msgid "SEO metabox failed to load."
 msgstr ""
 
 #. translators: %s: SEO plugin name
-#: front-end/products/brikpanel-product-editor.php:2855
+#: front-end/products/brikpanel-product-editor.php:2889
 #, php-format
 msgid "%s is installed but did not register its SEO fields for products. Enable SEO for the Product post type in the plugin settings."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3216
+#: front-end/products/brikpanel-product-editor.php:3250
 msgid "Variation options"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3217
+#: front-end/products/brikpanel-product-editor.php:3251
 #: front-end/products/brikpanel-section-order.php:72
 msgid "Pricing"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3218
-#: front-end/products/brikpanel-product-editor.php:3583
+#: front-end/products/brikpanel-product-editor.php:3252
+#: front-end/products/brikpanel-product-editor.php:3617
 msgid "Inventory"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3219
+#: front-end/products/brikpanel-product-editor.php:3253
 msgid "Shipping & dimensions"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3220
+#: front-end/products/brikpanel-product-editor.php:3254
 msgid "Downloadable"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3222
+#: front-end/products/brikpanel-product-editor.php:3256
 msgid "After attributes"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3584
+#: front-end/products/brikpanel-product-editor.php:3618
 #: front-end/products/brikpanel-products-list.php:605
 #: front-end/vendors/class-brikpanel-stock-orders.php:413
 #: front-end/vendors/class-brikpanel-vendors.php:303
 msgid "Shipping"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3585
+#: front-end/products/brikpanel-product-editor.php:3619
 msgid "Linked Products"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3589
+#: front-end/products/brikpanel-product-editor.php:3623
 #: front-end/products/brikpanel-products-list.php:1427
 msgid "Attributes"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3590
+#: front-end/products/brikpanel-product-editor.php:3624
 msgid "Advanced"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:3633
+#: front-end/products/brikpanel-product-editor.php:3667
 msgid "Multi-currency prices"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:4523
+#: front-end/products/brikpanel-product-editor.php:4567
 msgid "Product name is required."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:5185
+#: front-end/products/brikpanel-product-editor.php:5247
 #: includes/brikpanel-enqueue.php:1404
 msgid "Product saved!"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:5918
+#: front-end/products/brikpanel-product-editor.php:5980
 msgid "Category name is required."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:5969
+#: front-end/products/brikpanel-product-editor.php:6031
 msgid "Brands are not available on this site."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:5982
+#: front-end/products/brikpanel-product-editor.php:6044
 msgid "Brand name is required."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:6037
+#: front-end/products/brikpanel-product-editor.php:6099
 msgid "No file uploaded."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:6075
+#: front-end/products/brikpanel-product-editor.php:6137
 #: includes/brikpanel-enqueue.php:748
 msgid "Copy"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:6112
+#: front-end/products/brikpanel-product-editor.php:6174
 #: includes/brikpanel-enqueue.php:933
 msgid "Product duplicated!"
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:6146
+#: front-end/products/brikpanel-product-editor.php:6208
 msgid "Invalid field."
 msgstr ""
 
-#: front-end/products/brikpanel-product-editor.php:6150
+#: front-end/products/brikpanel-product-editor.php:6212
 msgid "Updated"
 msgstr ""
 
 #. translators: %d: number of distinct variation GTINs.
-#: front-end/products/brikpanel-product-editor.php:6231
+#: front-end/products/brikpanel-product-editor.php:6293
 #: front-end/products/brikpanel-products-list.php:438
 #, php-format
 msgid "%d GTIN"

@@ -1329,6 +1329,40 @@ class Brikpanel_Product_Editor {
                             <?php $this->render_category_checklist($categories, $data['category_ids']); ?>
                         </div>
                     </div>
+                    <?php
+                    // "Primary category" — SEOPress, Yoast and Rank Math each
+                    // normally inject this selector into the native Categories
+                    // panel via a JS bundle that never runs on the BrikPanel editor
+                    // page, so the field would be missing here for all of them.
+                    // Surface one shared control, populated from the currently
+                    // selected categories (kept in sync client-side as the
+                    // checklist changes), and mirror the choice to every active
+                    // plugin on save. Works for simple and variable products alike
+                    // — the value is product-level post meta.
+                    $bpe_pc_plugins = self::primary_category_seo_plugins();
+                    if (!empty($bpe_pc_plugins)) :
+                        $bpe_pc_badge = implode(' · ', array_column($bpe_pc_plugins, 'label'));
+                        $bpe_sel_cat_names = [];
+                        foreach ($categories as $bpe_cat) {
+                            if (in_array($bpe_cat->term_id, $data['category_ids'], true)) {
+                                $bpe_sel_cat_names[(int) $bpe_cat->term_id] = $bpe_cat->name;
+                            }
+                        }
+                    ?>
+                    <div class="brikpanel-pe-field brikpanel-pe-primary-cat-field" style="margin-top:0.75rem;">
+                        <label for="bpe-seo-primary-cat">
+                            <?php esc_html_e('Primary category', 'brikpanel'); ?>
+                            <span class="brikpanel-pe-seo-plugin-badge"><?php echo esc_html($bpe_pc_badge); ?></span>
+                        </label>
+                        <select id="bpe-seo-primary-cat" class="brikpanel-pe-select">
+                            <option value="none"><?php esc_html_e('None (will disable this feature)', 'brikpanel'); ?></option>
+                            <?php foreach ($bpe_sel_cat_names as $bpe_cid => $bpe_cname) : ?>
+                                <option value="<?php echo esc_attr($bpe_cid); ?>" <?php selected((string) $data['primary_cat'], (string) $bpe_cid); ?>><?php echo esc_html($bpe_cname); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="brikpanel-pe-help-text"><?php esc_html_e('The category used in the %category% permalink and breadcrumbs when a product has several categories.', 'brikpanel'); ?></p>
+                    </div>
+                    <?php endif; ?>
                     <a href="#" id="bpe-add-cat-toggle" class="brikpanel-pe-link"><?php esc_html_e('+ Add new category', 'brikpanel'); ?></a>
                     <div class="brikpanel-pe-collapse" id="bpe-new-cat-section">
                         <div>
@@ -1829,6 +1863,46 @@ class Brikpanel_Product_Editor {
     }
 
     /**
+     * Flatten a $wp_meta_boxes screen tree to a flat [id => box] map, keeping
+     * only boxes whose id is in $keep_ids.
+     *
+     * Iterates EVERY context and priority actually present rather than the WP
+     * core trio (normal/side/advanced) + standard priorities, because
+     * add_meta_box() accepts arbitrary context/priority strings and plugins use
+     * custom ones (e.g. ACF's "High (after title)" position registers under the
+     * `acf_after_title` context). A hardcoded list silently dropped such boxes
+     * from the editor. Filtering by $keep_ids means scanning extra contexts can
+     * never surface anything the caller didn't ask for, so this is always safe.
+     *
+     * @param mixed    $screen_boxes The $wp_meta_boxes[$screen] tree (context => priority => id => box).
+     * @param string[] $keep_ids     Metabox IDs to keep.
+     * @return array<string,array> Map of id => box, in discovery order.
+     */
+    private function flatten_selected_meta_boxes($screen_boxes, array $keep_ids) {
+        $flat = [];
+        if (!is_array($screen_boxes) || empty($keep_ids)) {
+            return $flat;
+        }
+        foreach ($screen_boxes as $priorities) {
+            if (!is_array($priorities)) {
+                continue;
+            }
+            foreach ($priorities as $boxes) {
+                if (!is_array($boxes)) {
+                    continue;
+                }
+                foreach ($boxes as $id => $box) {
+                    if (!$box || !in_array($id, $keep_ids, true)) {
+                        continue;
+                    }
+                    $flat[$id] = $box;
+                }
+            }
+        }
+        return $flat;
+    }
+
+    /**
      * Build standalone cards for a set of third-party product metaboxes.
      *
      * Returns ['html' => [id => card_html], 'acf' => bool]. Each metabox is
@@ -1926,20 +2000,17 @@ class Brikpanel_Product_Editor {
         }
 
         // Flatten the tree and keep only the user-selected IDs.
-        $flat = [];
-        foreach (['normal', 'side', 'advanced'] as $context) {
-            foreach (['high', 'core', 'default', 'low'] as $priority) {
-                if (empty($wp_meta_boxes['product'][$context][$priority])) {
-                    continue;
-                }
-                foreach ($wp_meta_boxes['product'][$context][$priority] as $id => $box) {
-                    if (!$box || !in_array($id, $selected_ids, true)) {
-                        continue;
-                    }
-                    $flat[$id] = $box;
-                }
-            }
-        }
+        // Scan EVERY context/priority actually registered rather than a fixed
+        // list: `add_meta_box()` accepts any context or priority string, and
+        // plugins use custom ones (ACF's "High (after title)" position registers
+        // under `acf_after_title`; others could invent their own). A hardcoded
+        // ['normal','side','advanced'] list silently dropped those boxes. Since
+        // we only ever keep IDs that are in $selected_ids, scanning extra
+        // contexts can never pull in anything unwanted.
+        $flat = $this->flatten_selected_meta_boxes(
+            isset($wp_meta_boxes['product']) ? $wp_meta_boxes['product'] : [],
+            $selected_ids
+        );
 
         // Preserve the order the admin picked in settings.
         $ordered = [];
@@ -2056,6 +2127,36 @@ class Brikpanel_Product_Editor {
         }
 
         return apply_filters('brikpanel_pe_active_seo_plugin', $detected);
+    }
+
+    /**
+     * Active SEO plugins that expose a per-product "primary category" for the
+     * product_cat taxonomy, mapped to the post meta key each one stores it in.
+     *
+     * Every one of these plugins injects its own primary-category selector into
+     * the native WordPress Categories panel via a JS bundle that only runs on
+     * post.php / post-new.php — never on the BrikPanel editor page — so the
+     * control is missing here for all of them. BrikPanel surfaces ONE primary
+     * category control and mirrors the choice into every active plugin's meta
+     * key, mirroring the unified-SEO-fields philosophy (write everywhere so
+     * switching SEO plugins never loses the data). AIOSEO is intentionally
+     * excluded: its primary term is a Pro-only feature stored in a custom DB
+     * table, not post meta, so it cannot be written the same safe way.
+     *
+     * @return array<string,array{key:string,label:string}>
+     */
+    public static function primary_category_seo_plugins() {
+        $map = [];
+        if (defined('SEOPRESS_VERSION') || function_exists('seopress_get_service')) {
+            $map['seopress'] = ['key' => '_seopress_robots_primary_cat', 'label' => 'SEOPress'];
+        }
+        if (defined('WPSEO_VERSION') || class_exists('WPSEO_Metabox')) {
+            $map['yoast'] = ['key' => '_yoast_wpseo_primary_product_cat', 'label' => 'Yoast SEO'];
+        }
+        if (class_exists('RankMath') || function_exists('rank_math') || defined('RANK_MATH_VERSION')) {
+            $map['rank_math'] = ['key' => 'rank_math_primary_product_cat', 'label' => 'Rank Math'];
+        }
+        return apply_filters('brikpanel_pe_primary_category_plugins', $map);
     }
 
     /**
@@ -2707,20 +2808,13 @@ class Brikpanel_Product_Editor {
 
         // Collect the boxes the plugin registered, keeping only the IDs we
         // expect so stray unrelated metaboxes never slip into the SEO card.
-        $render_queue = [];
-        foreach (['normal', 'side', 'advanced'] as $context) {
-            foreach (['high', 'core', 'default', 'low'] as $priority) {
-                if (empty($wp_meta_boxes['product'][$context][$priority])) {
-                    continue;
-                }
-                foreach ($wp_meta_boxes['product'][$context][$priority] as $id => $box) {
-                    if (!$box || !in_array($id, $active_seo['metabox_ids'], true)) {
-                        continue;
-                    }
-                    $render_queue[$id] = $box;
-                }
-            }
-        }
+        // Scan every registered context/priority (not a fixed list) so a SEO
+        // plugin registering under a custom context is still picked up; the
+        // metabox_ids filter keeps the result tight regardless.
+        $render_queue = $this->flatten_selected_meta_boxes(
+            isset($wp_meta_boxes['product']) ? $wp_meta_boxes['product'] : [],
+            $active_seo['metabox_ids']
+        );
 
         // Preserve the order declared in get_active_seo_plugin() so the
         // primary metabox (the big one) always renders before secondary
@@ -3815,6 +3909,7 @@ class Brikpanel_Product_Editor {
             'seo_focus_kw'      => '',
             'seo_canonical'     => '',
             'seo_noindex'       => false,
+            'primary_cat'       => '',
             'post_password'     => '',
             'catalog_visibility' => 'visible',
             'is_featured'       => false,
@@ -4228,6 +4323,22 @@ class Brikpanel_Product_Editor {
             'seo_focus_kw'      => $seo_focus_kw,
             'seo_canonical'     => $seo_canonical,
             'seo_noindex'       => $seo_noindex,
+            // "Primary category" — the product_cat used in %category% permalinks
+            // + breadcrumbs. SEOPress, Yoast and Rank Math each inject their own
+            // selector into the native Categories panel via JS that never runs on
+            // the BrikPanel editor page, so we surface + save one shared control
+            // inside the Category card and mirror it to every active plugin. Read
+            // the value from the first active plugin that has one (any is fine
+            // since we keep them in sync). Works for simple + variable products.
+            'primary_cat' => (function () use ($pid) {
+                foreach (self::primary_category_seo_plugins() as $plugin) {
+                    $v = (string) get_post_meta($pid, $plugin['key'], true);
+                    if ($v !== '' && $v !== '0') {
+                        return $v;
+                    }
+                }
+                return '';
+            })(),
             // WC's variable product data store does not persist parent-level
             // `_virtual` / `_downloadable` meta — they're always read as false
             // on the parent. Derive the toggle state from the variations so
@@ -4761,6 +4872,26 @@ class Brikpanel_Product_Editor {
         // Save parent product
         $product->save();
         $saved_id = $product->get_id();
+
+        // "Primary category" — mirrored into every active SEO plugin's own meta
+        // key (SEOPress / Yoast / Rank Math). Saved in our own pipeline because
+        // each plugin's native save hook lives on the Categories metabox, which
+        // never fires on the BrikPanel editor page. Only a currently-assigned
+        // category is a valid choice; anything else (or "none"/empty) clears the
+        // meta, matching the plugins' own behaviour. Identical for simple and
+        // variable products — it is product-level post meta.
+        $primary_cat_plugins = self::primary_category_seo_plugins();
+        if (!empty($primary_cat_plugins) && array_key_exists('primary_cat', $_POST)) {
+            $primary_cat = absint($_POST['primary_cat']);
+            $primary_cat_valid = ($primary_cat > 0 && in_array($primary_cat, $cat_ids, true));
+            foreach ($primary_cat_plugins as $plugin) {
+                if ($primary_cat_valid) {
+                    update_post_meta($saved_id, $plugin['key'], (string) $primary_cat);
+                } else {
+                    delete_post_meta($saved_id, $plugin['key']);
+                }
+            }
+        }
 
         // Post password — must be set via wp_update_post after the WC save
         // because WC's CRUD does not manage post_password.

@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.33
+Stable tag: 3.1.34
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -404,7 +404,7 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 
 == Changelog ==
 
-= 3.1.33 (2026-06-22) =
+= 3.1.34 (2026-06-22) =
 * New: **The product editor's attributes and variations section was redesigned**. The card now has a clean header (the "Variable product" title, a short description and the toggle) above a tidy body, matching the rest of the editor, instead of the previous stacked grey text. The plain attribute drop-down is replaced with a modern, searchable picker: click the field, type to filter your global attributes, and press Enter to add the match. The free-text "add a value" box and its Add button are now one joined input, and the "Size and Color" shortcut moved into a clear "Quick add" chip. Every action behaves exactly as before, on both simple and variable products
 * New: **Drag to reorder attribute rows**. Each attribute row now has a drag handle, so you can reorder your attributes the way WooCommerce does. Because the order decides how variation names are built, reordering marks any already-generated variations as needing a refresh and prompts you to regenerate them
 * Fix: **WooCommerce's "Customer history" and "Order attribution" boxes are back on the modern order screen**. Both boxes carry useful native data and were being hidden by mistake; they now show with BrikPanel's card styling. Only the raw "Custom Fields" box (already replaced by BrikPanel's "Additional details" card) and the download-permissions box stay hidden

@@ -12662,3 +12662,12 @@ msgstr "Ek varyasyon alanları yüklenemedi. Kaydetme yine de çalışır."
 
 msgid "Attributes changed since you generated. Click Generate variations to refresh the list."
 msgstr "Oluşturmanızdan bu yana öznitelikler değişti. Listeyi yenilemek için Varyasyonları oluştur düğmesine tıklayın."
+
+msgid "Primary category"
+msgstr "Birincil kategori"
+
+msgid "None (will disable this feature)"
+msgstr "Hiçbiri (bu özelliği devre dışı bırakır)"
+
+msgid "The category used in the %category% permalink and breadcrumbs when a product has several categories."
+msgstr "Bir ürünün birden çok kategorisi olduğunda %category% kalıcı bağlantısında ve içerik haritasında kullanılan kategori."
