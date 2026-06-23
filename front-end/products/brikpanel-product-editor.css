@@ -196,7 +196,7 @@
 .brikpanel-pe-linkdlg{--pe-bg:#f1f1f1;--pe-card:#fff;--pe-text:#303030;--pe-text-secondary:#616161;--pe-text-muted:#8a8a8a;--pe-border:#e3e3e3;--pe-input-border:#8a8a8a;--pe-input-focus:#303030;--pe-primary:#303030;--pe-primary-hover:#1a1a1a;--pe-radius-sm:.5rem;--pe-radius:.75rem;position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .brikpanel-pe-linkdlg[hidden]{display:none}
 .brikpanel-pe-linkdlg-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35)}
-.brikpanel-pe-linkdlg-box{position:relative;width:380px;max-width:calc(100vw - 2rem);background:var(--pe-card);border:1px solid var(--pe-border);border-radius:var(--pe-radius);box-shadow:0 12px 40px rgba(0,0,0,.18);padding:1.25rem 1.5rem;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.brikpanel-pe-linkdlg-box{position:relative;width:380px;max-width:calc(100vw - 2rem);max-height:calc(100vh - 2rem);overflow-y:auto;background:var(--pe-card);border:1px solid var(--pe-border);border-radius:var(--pe-radius);box-shadow:0 12px 40px rgba(0,0,0,.18);padding:1.25rem 1.5rem;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .brikpanel-pe-linkdlg-title{font-size:1rem;font-weight:600;color:var(--pe-text);margin:0 0 .875rem}
 .brikpanel-pe-linkdlg-lbl{display:block;font-size:.8125rem;font-weight:600;color:var(--pe-text);margin:0 0 .375rem}
 .brikpanel-pe-linkdlg-url{width:100%;box-sizing:border-box;padding:.625rem .75rem;font-size:.875rem;color:var(--pe-text);background:var(--pe-card);border:1px solid var(--pe-input-border);border-radius:var(--pe-radius-sm);outline:none;transition:border-color .15s,box-shadow .15s}
@@ -230,6 +230,23 @@
 .brikpanel-pe-editor-source:focus{border-color:var(--pe-input-focus);box-shadow:0 0 0 1px var(--pe-input-focus)}
 .brikpanel-pe-editor-source[hidden]{display:none!important}
 .brikpanel-pe-editor[hidden]{display:none!important}
+/* Inserted images + the four WordPress alignment classes (mirrors front-end
+   theme behaviour so the editor preview matches the live product page). */
+.brikpanel-pe-editor img{max-width:100%;height:auto;border-radius:4px;cursor:pointer}
+.brikpanel-pe-editor img.alignleft{float:left;margin:.25rem 1rem .5rem 0}
+.brikpanel-pe-editor img.alignright{float:right;margin:.25rem 0 .5rem 1rem}
+.brikpanel-pe-editor img.aligncenter{display:block;margin-left:auto;margin-right:auto}
+.brikpanel-pe-editor img.alignnone{display:inline-block}
+.brikpanel-pe-editor img.brikpanel-lightbox{outline:2px dashed var(--pe-border);outline-offset:2px}
+/* Image dialog (rides on .brikpanel-pe-linkdlg base for vars/box/backdrop) */
+.brikpanel-pe-imgdlg-preview{display:flex;align-items:center;justify-content:center;min-height:120px;margin:0 0 .75rem;padding:.5rem;background:var(--pe-bg);border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm);overflow:hidden}
+.brikpanel-pe-imgdlg-preview.is-empty{color:var(--pe-text-muted);font-size:.8125rem}
+.brikpanel-pe-imgdlg-preview img{max-width:100%;max-height:220px;border-radius:4px}
+.brikpanel-pe-imgdlg-choose{width:100%;justify-content:center}
+.brikpanel-pe-imgdlg-align,.brikpanel-pe-imgdlg-size{display:grid;grid-template-columns:repeat(4,1fr);gap:.25rem;padding:.25rem;background:var(--pe-bg);border:1px solid var(--pe-border);border-radius:var(--pe-radius-sm)}
+.brikpanel-pe-imgdlg-align button,.brikpanel-pe-imgdlg-size button{padding:.4375rem .25rem;font-size:.8125rem;font-weight:550;color:var(--pe-text-secondary);background:none;border:none;border-radius:calc(var(--pe-radius-sm) - .1875rem);cursor:pointer;transition:background .1s ease,color .1s ease}
+.brikpanel-pe-imgdlg-align button:hover,.brikpanel-pe-imgdlg-size button:hover{background:var(--pe-border);color:var(--pe-text)}
+.brikpanel-pe-imgdlg-align button.is-active,.brikpanel-pe-imgdlg-size button.is-active{background:var(--pe-primary);color:#fff}
 
 /* Variation Wizard */
 .brikpanel-pe-var-wizard{position:relative;min-width:0;max-width:100%}

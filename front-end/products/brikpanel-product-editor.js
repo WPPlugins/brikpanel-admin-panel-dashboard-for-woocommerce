@@ -931,7 +931,58 @@
     var EDITOR_BLOCK_TAGS  = { P:1, H2:1, H3:1, H4:1, H5:1, H6:1, UL:1, OL:1, LI:1, BLOCKQUOTE:1 };
     var EDITOR_TABLE_TAGS  = { TABLE:1, THEAD:1, TBODY:1, TFOOT:1, TR:1, TD:1, TH:1, CAPTION:1 };
     var EDITOR_INLINE_MAP  = { STRONG:'strong', B:'strong', EM:'em', I:'em', U:'u', A:'a', CODE:'code' };
-    var EDITOR_DROP_TAGS   = { SCRIPT:1, STYLE:1, NOSCRIPT:1, IMG:1, IFRAME:1, VIDEO:1, AUDIO:1, OBJECT:1, EMBED:1, SVG:1, FORM:1, INPUT:1, BUTTON:1, META:1, LINK:1, HEAD:1 };
+    var EDITOR_DROP_TAGS   = { SCRIPT:1, STYLE:1, NOSCRIPT:1, IFRAME:1, VIDEO:1, AUDIO:1, OBJECT:1, EMBED:1, SVG:1, FORM:1, INPUT:1, BUTTON:1, META:1, LINK:1, HEAD:1 };
+
+    /* Only the four WordPress alignment classes are allowed on an editor image;
+       everything else (inline styles, arbitrary classes, onerror, …) is dropped
+       so a pasted/inserted <img> can never carry a script vector. */
+    function editorImageAlignClass(cls) {
+        var m = ('' + (cls == null ? '' : cls)).match(/align(none|left|center|right)/);
+        return m ? 'align' + m[1] : '';
+    }
+    /* Normalise an arbitrary width hint into a safe CSS width value
+       ("50%" / "300px") or '' (let the image use its natural size). Only a
+       bare number + optional %/px is accepted — anything else is dropped so a
+       pasted style string can never smuggle extra declarations. */
+    function editorSafeWidth(w) {
+        if (w == null || w === '') return '';
+        var m = ('' + w).match(/(\d{1,4})(?:\.\d+)?\s*(%|px)?/);
+        if (!m) return '';
+        var n = parseFloat(m[1]);
+        if (!(n > 0)) return '';
+        var unit = m[2] || 'px';
+        if (unit === '%') { if (n > 100) n = 100; }
+        else { if (n > 2000) n = 2000; }
+        return n + unit;
+    }
+    /* Build a clean, attribute-restricted <img>. Returns '' when the URL is not
+       safe. Only src, alt, the alignment + lightbox classes, and a width style
+       survive. The brikpanel-lightbox class opts the image into the front-end
+       click-to-enlarge overlay on the product page. */
+    function editorBuildImg(src, alt, align, width, lightbox) {
+        var safe = editorSafeUrl(src);
+        if (!safe) return '';
+        var cls = editorImageAlignClass(align && /^align/.test(align) ? align : ('align' + (align || 'none')));
+        var lb = lightbox === true || (typeof align === 'string' && /(^|\s)brikpanel-lightbox(\s|$)/.test(align));
+        if (lb) cls += (cls ? ' ' : '') + 'brikpanel-lightbox';
+        var w = editorSafeWidth(width);
+        var html = '<img src="' + editorEscAttr(safe) + '" alt="' + editorEscAttr(alt || '') + '"';
+        if (cls) html += ' class="' + cls + '"';
+        if (w) html += ' style="width:' + w + '"';
+        return html + '>';
+    }
+    /* The size presets the dialog offers, as a fraction of the available width.
+       'full' means no explicit width (natural size, capped by max-width:100%). */
+    var EDITOR_IMG_SIZES = { small: '25%', medium: '50%', large: '75%', full: '' };
+    function editorWidthToSize(cssWidth) {
+        var m = ('' + (cssWidth || '')).match(/(\d{1,4})(?:\.\d+)?\s*%/);
+        if (!m) return 'full';
+        var n = parseFloat(m[1]);
+        if (n <= 37) return 'small';
+        if (n <= 62) return 'medium';
+        if (n < 88) return 'large';
+        return 'full';
+    }
 
     function editorSafeUrl(u) {
         u = (u == null ? '' : ('' + u)).trim();
@@ -967,6 +1018,13 @@
                 if (child.nodeType !== 1) continue;
                 var tag = child.tagName;
                 if (tag === 'BR') { out += '<br>'; continue; }
+                if (tag === 'IMG') {
+                    // Void element — emit a sanitized image (safe URL + the four
+                    // alignment classes + a width style only); skip if unsafe.
+                    var iw = (child.style && child.style.width) ? child.style.width : (child.getAttribute('width') || '');
+                    out += editorBuildImg(child.getAttribute('src'), child.getAttribute('alt'), child.getAttribute('class'), iw);
+                    continue;
+                }
                 if (EDITOR_DROP_TAGS[tag]) continue;
                 var inner = walk(child);
                 if (tag === 'H1') tag = 'H2';
@@ -1186,8 +1244,221 @@
         setTimeout(function () { $('#bpe-link-url').focus().select(); }, 0);
     }
 
+    /* ---- Image dialog (choose / replace, alt text, alignment) ---------- */
+    var imageDlgState = { $field: null, img: null, src: '', alt: '', align: 'none', size: 'full', lightbox: false };
+    var imageMediaFrame = null;
+
+    function buildImageDialog() {
+        if (document.getElementById('bpe-image-dialog')) return;
+        var i = PE.i18n || {};
+        // Shares .brikpanel-pe-linkdlg styling (vars, backdrop, box, actions);
+        // .brikpanel-pe-imgdlg adds the preview + alignment-segment styles.
+        var html =
+            '<div id="bpe-image-dialog" class="brikpanel-pe-linkdlg brikpanel-pe-imgdlg" hidden>' +
+              '<div class="brikpanel-pe-linkdlg-backdrop"></div>' +
+              '<div class="brikpanel-pe-linkdlg-box" role="dialog" aria-modal="true" aria-label="' + esc(i.image_title || 'Insert image') + '">' +
+                '<div class="brikpanel-pe-linkdlg-title brikpanel-pe-imgdlg-title">' + esc(i.image_title || 'Insert image') + '</div>' +
+                '<div class="brikpanel-pe-imgdlg-preview" id="bpe-img-preview"></div>' +
+                '<button type="button" class="brikpanel-pe-btn secondary brikpanel-pe-imgdlg-choose">' + esc(i.image_choose || 'Choose image') + '</button>' +
+                '<label class="brikpanel-pe-linkdlg-lbl" for="bpe-img-alt">' + esc(i.image_alt || 'Alt text (description)') + '</label>' +
+                '<input type="text" id="bpe-img-alt" class="brikpanel-pe-linkdlg-url" placeholder="' + esc(i.image_alt_ph || '') + '" autocomplete="off">' +
+                '<label class="brikpanel-pe-linkdlg-lbl">' + esc(i.image_align || 'Alignment') + '</label>' +
+                '<div class="brikpanel-pe-imgdlg-align" role="group">' +
+                  '<button type="button" data-align="none">' + esc(i.align_none || 'None') + '</button>' +
+                  '<button type="button" data-align="left">' + esc(i.align_left || 'Left') + '</button>' +
+                  '<button type="button" data-align="center">' + esc(i.align_center || 'Center') + '</button>' +
+                  '<button type="button" data-align="right">' + esc(i.align_right || 'Right') + '</button>' +
+                '</div>' +
+                '<label class="brikpanel-pe-linkdlg-lbl">' + esc(i.image_size || 'Size') + '</label>' +
+                '<div class="brikpanel-pe-imgdlg-size" role="group">' +
+                  '<button type="button" data-size="small">' + esc(i.size_small || 'Small') + '</button>' +
+                  '<button type="button" data-size="medium">' + esc(i.size_medium || 'Medium') + '</button>' +
+                  '<button type="button" data-size="large">' + esc(i.size_large || 'Large') + '</button>' +
+                  '<button type="button" data-size="full">' + esc(i.size_full || 'Full') + '</button>' +
+                '</div>' +
+                '<label class="brikpanel-pe-linkdlg-check brikpanel-pe-imgdlg-lightbox"><input type="checkbox" id="bpe-img-lightbox"><span>' + esc(i.image_lightbox || 'Open in a lightbox when clicked') + '</span></label>' +
+                '<div class="brikpanel-pe-linkdlg-actions">' +
+                  '<button type="button" class="brikpanel-pe-btn secondary brikpanel-pe-imgdlg-cancel">' + esc(i.link_cancel || 'Cancel') + '</button>' +
+                  '<button type="button" class="brikpanel-pe-btn primary brikpanel-pe-imgdlg-ok">' + esc(i.image_insert || 'Insert image') + '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        $('body').append(html);
+
+        var $dlg = $('#bpe-image-dialog');
+        function closeDlg() {
+            $dlg.attr('hidden', true);
+            imageDlgState.$field = null;
+            imageDlgState.img = null;
+        }
+        function syncDlg() {
+            var i2 = PE.i18n || {};
+            var $prev = $('#bpe-img-preview');
+            if (imageDlgState.src) {
+                $prev.html('<img src="' + editorEscAttr(imageDlgState.src) + '" alt="">').removeClass('is-empty');
+                $dlg.find('.brikpanel-pe-imgdlg-choose').text(i2.image_replace || 'Replace image');
+            } else {
+                $prev.text(i2.image_none || 'No image selected').addClass('is-empty');
+                $dlg.find('.brikpanel-pe-imgdlg-choose').text(i2.image_choose || 'Choose image');
+            }
+            $dlg.find('.brikpanel-pe-imgdlg-align button').each(function () {
+                $(this).toggleClass('is-active', $(this).data('align') === imageDlgState.align);
+            });
+            $dlg.find('.brikpanel-pe-imgdlg-size button').each(function () {
+                $(this).toggleClass('is-active', $(this).data('size') === imageDlgState.size);
+            });
+            $('#bpe-img-lightbox').prop('checked', !!imageDlgState.lightbox);
+        }
+        $dlg.data('sync', syncDlg);
+
+        $dlg.find('.brikpanel-pe-imgdlg-cancel, .brikpanel-pe-linkdlg-backdrop').on('click', closeDlg);
+        $dlg.on('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+
+        $dlg.find('.brikpanel-pe-imgdlg-align').on('click', 'button', function () {
+            imageDlgState.align = $(this).data('align');
+            syncDlg();
+        });
+
+        $dlg.find('.brikpanel-pe-imgdlg-size').on('click', 'button', function () {
+            imageDlgState.size = $(this).data('size');
+            syncDlg();
+        });
+
+        $dlg.on('change', '#bpe-img-lightbox', function () {
+            imageDlgState.lightbox = $(this).is(':checked');
+        });
+
+        $dlg.find('.brikpanel-pe-imgdlg-choose').on('click', function () {
+            if (typeof wp === 'undefined' || !wp.media) return;
+            if (!imageMediaFrame) {
+                imageMediaFrame = wp.media({
+                    title: PE.i18n.image_choose || 'Choose image',
+                    button: { text: PE.i18n.select || 'Select' },
+                    library: { type: 'image' },
+                    multiple: false
+                });
+                imageMediaFrame.on('select', function () {
+                    var a = imageMediaFrame.state().get('selection').first();
+                    if (!a) return;
+                    a = a.toJSON();
+                    // Prefer a web-friendly size over the full-res original.
+                    var url = a.url;
+                    if (a.sizes) {
+                        if (a.sizes.large) url = a.sizes.large.url;
+                        else if (a.sizes.medium_large) url = a.sizes.medium_large.url;
+                    }
+                    imageDlgState.src = url;
+                    if (!$('#bpe-img-alt').val()) {
+                        imageDlgState.alt = a.alt || '';
+                        $('#bpe-img-alt').val(imageDlgState.alt);
+                    }
+                    syncDlg();
+                });
+            }
+            imageMediaFrame.open();
+        });
+
+        $dlg.find('.brikpanel-pe-imgdlg-ok').on('click', function () {
+            var $field = imageDlgState.$field;
+            if (!$field) { closeDlg(); return; }
+            imageDlgState.src = imageDlgState.src || '';
+            if (!imageDlgState.src) { showToast(PE.i18n.image_required || 'Please choose an image first.', 'error'); return; }
+            var alt = $('#bpe-img-alt').val() || '';
+            var align = imageDlgState.align || 'none';
+            var width = EDITOR_IMG_SIZES[imageDlgState.size || 'full'] || '';
+            var lightbox = !!imageDlgState.lightbox;
+            var existing = imageDlgState.img;
+            var ed = $field.find('.brikpanel-pe-editor')[0];
+            closeDlg();
+
+            if (existing && ed && ed.contains(existing)) {
+                // Edit in place: only ever set the validated attributes.
+                existing.setAttribute('src', editorSafeUrl(imageDlgState.src) || existing.getAttribute('src'));
+                existing.setAttribute('alt', alt);
+                existing.className = 'align' + align + (lightbox ? ' brikpanel-lightbox' : '');
+                var sw = editorSafeWidth(width);
+                if (sw) { existing.style.width = sw; } else { existing.style.removeProperty('width'); }
+            } else {
+                insertImageIntoEditor($field, editorBuildImg(imageDlgState.src, alt, align, width, lightbox));
+            }
+            state.dirty = true;
+            refreshEditorToolbar($field);
+        });
+    }
+
+    /* Insert an image at the saved caret and leave the caret right after it so
+       the user can keep typing without re-clicking. A trailing <br> is added
+       when the image would otherwise be the last node in its block (a bare
+       block/floated image at the end of a contenteditable has no caret slot to
+       continue from), giving the integrated "type after the image" feel. */
+    function insertImageIntoEditor($field, imgHtml) {
+        if (!imgHtml) return;
+        restoreEditorRange($field);
+        var ed = $field.find('.brikpanel-pe-editor')[0];
+        if (!ed) return;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = imgHtml;
+        var node = tmp.firstChild;
+        if (!node) return;
+
+        var sel = window.getSelection();
+        var range;
+        if (sel && sel.rangeCount && ed.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+            range = sel.getRangeAt(0);
+            range.deleteContents();
+            range.insertNode(node);
+        } else {
+            ed.appendChild(node);
+        }
+
+        // Guarantee a caret slot only when the image landed as a bare, trailing
+        // child of the editable root (an empty editor) — there a block/floated
+        // image has nowhere to type next. Inside a paragraph the browser already
+        // gives a caret after the image, so adding a <br> would just leave a
+        // stray blank line.
+        if (node.parentNode === ed && !node.nextSibling) {
+            node.parentNode.insertBefore(document.createElement('br'), null);
+        }
+
+        var r = document.createRange();
+        r.setStartAfter(node);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        ed.focus();
+    }
+
+    function openImageDialog($field, existingImg) {
+        buildImageDialog();
+        rememberEditorRange($field);
+        var i = PE.i18n || {};
+        imageDlgState.$field = $field;
+        imageDlgState.img = existingImg || null;
+        if (existingImg) {
+            imageDlgState.src = existingImg.getAttribute('src') || '';
+            imageDlgState.alt = existingImg.getAttribute('alt') || '';
+            imageDlgState.align = editorImageAlignClass(existingImg.className).replace('align', '') || 'none';
+            imageDlgState.size = editorWidthToSize(existingImg.style && existingImg.style.width);
+            imageDlgState.lightbox = /(^|\s)brikpanel-lightbox(\s|$)/.test(existingImg.className || '');
+        } else {
+            imageDlgState.src = '';
+            imageDlgState.alt = '';
+            imageDlgState.align = 'none';
+            imageDlgState.size = 'full';
+            imageDlgState.lightbox = false;
+        }
+        var $dlg = $('#bpe-image-dialog');
+        $dlg.find('.brikpanel-pe-imgdlg-title').text(existingImg ? (i.image_edit_title || 'Image settings') : (i.image_title || 'Insert image'));
+        $dlg.find('.brikpanel-pe-imgdlg-ok').text(existingImg ? (i.image_update || 'Update image') : (i.image_insert || 'Insert image'));
+        $('#bpe-img-alt').val(imageDlgState.alt);
+        ($dlg.data('sync') || function () {})();
+        $dlg.removeAttr('hidden');
+        setTimeout(function () { $('#bpe-img-alt').focus(); }, 0);
+    }
+
     function initEditor() {
         buildLinkDialog();
+        buildImageDialog();
 
         // Keep the caret inside the editable when a toolbar control is pressed
         // (mousedown would otherwise blur the selection first). This is what
@@ -1250,6 +1521,11 @@
                 return;
             }
 
+            if (cmd === 'image') {
+                if ($source.prop('hidden')) openImageDialog($field, null);
+                return;
+            }
+
             runEditorCommand($field, cmd);
         });
 
@@ -1291,6 +1567,15 @@
             }
             state.dirty = true;
             refreshEditorToolbar($(this).closest('[data-editor-field]'));
+        });
+
+        // Click an existing image to re-open the dialog (change alignment, alt,
+        // or replace it). Visual mode only.
+        $('.brikpanel-pe-editor').on('click', 'img', function (e) {
+            var $field = $(this).closest('[data-editor-field]');
+            if (!$field.find('.brikpanel-pe-editor-source').prop('hidden')) return;
+            e.preventDefault();
+            openImageDialog($field, this);
         });
 
         // Keep toolbar state in sync with the caret.
