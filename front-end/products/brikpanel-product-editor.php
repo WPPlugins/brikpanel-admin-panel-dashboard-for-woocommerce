@@ -1715,14 +1715,41 @@ class Brikpanel_Product_Editor {
                 if (in_array('seo', $visible, true) && !empty($active_seo)) {
                     $picked_mb_ids = array_values(array_diff($picked_mb_ids, $active_seo['metabox_ids']));
                 }
+                // ACF groups only ever render while "Auto-include ACF field
+                // groups" is on. The picker can persist `mb:acf-…` placements,
+                // so a since-disabled toggle could otherwise still surface them
+                // via the picks here — strip them to honour the master switch.
+                if (get_option('brikpanel_pe_acf_auto', 'yes') !== 'yes') {
+                    $picked_mb_ids = array_values(array_filter($picked_mb_ids, function ($mb_id) {
+                        return strpos($mb_id, 'acf-') !== 0;
+                    }));
+                }
 
                 // Auto-included boxes that are not part of the picker order:
                 // ACF field groups whose Location Rules resolve to this product,
                 // and WPML's native "Language" box (hooked to admin_head, so the
-                // picker never lists it). These render as a trailing group.
+                // picker never lists it). These render as a trailing group —
+                // UNLESS the admin has positioned them in the section picker, in
+                // which case they render at their chosen slot via $picked_mb_ids
+                // (and are removed from this trailing set by the array_diff).
                 $auto_mb_ids = [];
                 if (function_exists('brikpanel_resolve_auto_acf_metabox_ids')) {
-                    $auto_mb_ids = array_merge($auto_mb_ids, brikpanel_resolve_auto_acf_metabox_ids((int) $product_id, 'product'));
+                    $acf_auto = brikpanel_resolve_auto_acf_metabox_ids((int) $product_id, 'product');
+                    // Honor an explicit hide from the section picker: an ACF group
+                    // present in the saved section order but absent from the visible
+                    // set was deliberately switched off, so it must not reappear in
+                    // the trailing group. Groups the admin never touched (not in the
+                    // saved order) keep showing automatically.
+                    $order_slugs = function_exists('brikpanel_pe_get_section_order')
+                        ? brikpanel_pe_get_section_order()
+                        : [];
+                    if (!empty($order_slugs)) {
+                        $acf_auto = array_filter($acf_auto, function ($acf_id) use ($order_slugs, $visible) {
+                            $slug = 'mb:' . $acf_id;
+                            return !(in_array($slug, $order_slugs, true) && !in_array($slug, $visible, true));
+                        });
+                    }
+                    $auto_mb_ids = array_merge($auto_mb_ids, array_values($acf_auto));
                 }
                 if (self::wpml_translation_box_available()) {
                     $auto_mb_ids[] = 'icl_div';
@@ -5271,6 +5298,22 @@ class Brikpanel_Product_Editor {
             $_POST['post_type'] = $saved_ctx['post_pt'];
         } else {
             unset($_POST['post_type']);
+        }
+
+        // Reload a fresh product instance before the attribute/variation branch
+        // saves it a second time. The parent was already persisted above
+        // (correct DB state, including any emptied array props). Re-saving the
+        // ORIGINAL $product object here is unsafe: WC_Data::apply_changes() runs
+        // array_replace_recursive(), which cannot empty an array prop in memory,
+        // so a prop the user cleared (gallery, categories, up/cross-sells) still
+        // reports its OLD value on the stale object. WC then re-writes that old
+        // value on the second save whenever the meta row was deleted (it is, for
+        // an emptied gallery) — the deleted image reappears on reload. A fresh
+        // instance reads the just-persisted, correct state from the DB, so the
+        // attribute/variation save only touches what it should.
+        $reloaded = $saved_id ? wc_get_product($saved_id) : null;
+        if ($reloaded) {
+            $product = $reloaded;
         }
 
         // Handle variable product attributes and variations

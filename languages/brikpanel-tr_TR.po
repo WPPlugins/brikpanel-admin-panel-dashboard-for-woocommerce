@@ -12417,3 +12417,6 @@ msgstr "Aylık kohort × dönem elde tutma matrisini oluşturur."
 
 #~ msgid "YYYY-MM-DD — optional"
 #~ msgstr "YYYY-AA-GG — isteğe bağlı"
+
+msgid "ACF"
+msgstr "ACF"
