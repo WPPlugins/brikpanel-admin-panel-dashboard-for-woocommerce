@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/14AdR9ghJcxKaAqdzbc3m00
 Tags: woocommerce dashboard, woocommerce inventory management, google sheets, woocommerce bulk editor, roas
 Requires at least: 6.0
 Tested up to: 7.0
-Stable tag: 3.1.36
+Stable tag: 3.1.37
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -403,6 +403,9 @@ Yes. The dashboard, the bulk editor, the inventory tools, the order management, 
 20. **Custom WP Login Page** — a modern, branded login screen that replaces the default WordPress login
 
 == Changelog ==
+
+= 3.1.37 (2026-06-25) =
+* Fix: **Google Sheets product sync no longer creates duplicate rows for variations (or any product)**. When a stock or price change was pushed but the plugin had lost track of which sheet row a product lived on, for example after a network hiccup dropped Google's reply or an earlier full sync was interrupted, the next push could add a second row for the same item. The push now reconciles against the Product ID already in the sheet and updates that existing row instead of appending a duplicate. Variations and their parent product are protected the same way. Run "Sync now" once to clear any duplicate rows a previous version left behind
 
 = 3.1.36 (2026-06-22) =
 * New: **The product editor's attributes and variations section was redesigned**. The card now has a clean header (the "Variable product" title, a short description and the toggle) above a tidy body, matching the rest of the editor, instead of the previous stacked grey text. The plain attribute drop-down is replaced with a modern, searchable picker: click the field, type to filter your global attributes, and press Enter to add the match. The free-text "add a value" box and its Add button are now one joined input, and the "Size and Color" shortcut moved into a clear "Quick add" chip. Every action behaves exactly as before, on both simple and variable products
