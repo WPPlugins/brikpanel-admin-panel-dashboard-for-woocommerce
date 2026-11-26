@@ -3,7 +3,8 @@
  *
  * Drives the shield button + dropdown rendered by Brikpanel_BrikControl::render_topbar_button.
  * Server pre-renders the markup with stale-but-valid data; this script:
- *   - polls /wp-admin/admin-ajax.php every 60s for fresh status
+ *   - polls /wp-admin/admin-ajax.php for fresh status every minute, or at the
+ *     "Polling interval" setting when that is longer (refresh_interval)
  *   - updates badge color, count, and dropdown rows in place
  *   - handles the "Rescan now" button (kicks off Action Scheduler async scan)
  *
@@ -28,24 +29,6 @@
     var listEl = menuEl.querySelector('[data-bc-list]');
     var lastScanEl = menuEl.querySelector('[data-bc-last-scan]');
     var rescanBtn = menuEl.querySelector('[data-bc-rescan]');
-
-    var STATUS_LABELS = {
-        critical: 'Critical',
-        warning: 'Warning',
-        ok: 'OK',
-        unknown: 'Pending'
-    };
-
-    function relativeTime(ts) {
-        if (!ts) {
-            return cfg.i18n.never_scanned;
-        }
-        var diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-        if (diff < 60) return cfg.i18n.just_now;
-        if (diff < 3600) return cfg.i18n.minutes_ago.replace('%s', Math.floor(diff / 60));
-        if (diff < 86400) return cfg.i18n.hours_ago.replace('%s', Math.floor(diff / 3600));
-        return cfg.i18n.days_ago.replace('%s', Math.floor(diff / 86400));
-    }
 
     function setState(state, badgeText) {
         if (!btn) return;
@@ -108,7 +91,8 @@
         });
     }
 
-    function applyPayload(bundle) {
+    // lastScanText: "5 min ago", written on the server with _n().
+    function applyPayload(bundle, lastScanText) {
         var summary = (bundle && bundle.status_summary) || { critical: 0, warning: 0, ok: 0 };
         var critical = summary.critical || 0;
         var warning = summary.warning || 0;
@@ -122,9 +106,7 @@
         }
 
         if (lastScanEl) {
-            lastScanEl.textContent = bundle.last_scan
-                ? relativeTime(bundle.last_scan)
-                : cfg.i18n.never_scanned;
+            lastScanEl.textContent = (bundle.last_scan && lastScanText) ? lastScanText : cfg.i18n.never_scanned;
         }
 
         var rows = [];
@@ -156,7 +138,7 @@
             .then(function (r) { return r.json(); })
             .then(function (json) {
                 if (json && json.success && json.data && json.data.bundle) {
-                    applyPayload(json.data.bundle);
+                    applyPayload(json.data.bundle, json.data.last_scan_relative);
                 }
             })
             .catch(function () { /* network error — keep stale state */ });
@@ -195,27 +177,20 @@
         });
     }
 
-    // Periodic refresh
+    // Periodic refresh, paused while the tab is hidden so a forgotten
+    // background tab stops waking the server every minute.
     var interval = (cfg.refresh_interval && cfg.refresh_interval >= 15000) ? cfg.refresh_interval : 60000;
-    setInterval(fetchStatus, interval);
+    var timer = setInterval(fetchStatus, interval);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') {
+            clearInterval(timer);
+            timer = null;
+        } else if (!timer) {
+            fetchStatus();
+            timer = setInterval(fetchStatus, interval);
+        }
+    });
 
     // First refresh on load (in case server-rendered cache was stale).
     setTimeout(fetchStatus, 800);
-
-    // Dashboard banner dismiss handler — the banner renders on the dashboard
-    // (not on the BrikControl page), where only the topbar JS is loaded, so
-    // we need to handle the click here too.
-    document.addEventListener('click', function (e) {
-        var dismissBtn = e.target.closest('[data-bc-dismiss]');
-        if (!dismissBtn) return;
-        e.preventDefault();
-        var banner = dismissBtn.closest('[data-bc-banner]');
-        if (banner) banner.style.display = 'none';
-
-        var fd = new FormData();
-        fd.append('action', 'brikpanel_brikcontrol_dismiss');
-        fd.append('security', cfg.nonce);
-        fd.append('key', 'dashboard_banner');
-        fetch(cfg.ajax_url, { method: 'POST', credentials: 'same-origin', body: fd }).catch(function () {});
-    });
 })();

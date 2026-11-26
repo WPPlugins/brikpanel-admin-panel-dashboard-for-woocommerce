@@ -9,12 +9,26 @@
     --bp-topbar-bg: #ffffff;
     --bp-topbar-text: #303030;
     --bp-topbar-text-2: #616161;
-    --bp-topbar-text-3: #8a8a8a;
+    --bp-topbar-placeholder: #8a8a8a;
     --bp-topbar-border: #e3e3e3;
     --bp-topbar-primary: #303030;
     --bp-topbar-primary-hover: #1a1a1a;
     --bp-topbar-success: #1a8917;
     --bp-topbar-error: #d72c0d;
+}
+
+/* Re-publish the topbar height on a higher-specificity selector than :root so
+   a sibling plugin that defines --bp-topbar-height on its own :root (same
+   specificity, cascade decides by load order) can never clobber it and squish
+   the topbar. html.brikpanel-has-topbar (0,1,1) always beats :root (0,1,0).
+   WordPress publishes its own bar's height (32px, 46px on phones) for what has
+   to start below the bar: WooCommerce's order fulfillment drawer, WooCommerce
+   Shipping's label window, a sticky Marketplace header, the page's
+   scroll-padding-top. This bar replaces WordPress's and is taller, so that value
+   is this bar's height too; otherwise those started 20px under the bar. */
+html.brikpanel-has-topbar {
+    --bp-topbar-height: 52px;
+    --wp-admin--admin-bar--height: var(--bp-topbar-height);
 }
 
 /* ---- Push core admin layout below our fixed topbar ---- */
@@ -50,11 +64,36 @@ body.brikpanel-has-topbar #adminmenuwrap {
 body.brikpanel-has-topbar #adminmenuwrap {
     overflow: hidden;
 }
+/* Classic (native WP) menu mode: the inner BrikPanel nav is hidden, so the
+   pinning above would trap the native #adminmenu inside a fixed, overflow:hidden
+   wrap — long admin menus get clipped and lower items become unreachable. Restore
+   WordPress's default flow positioning so the menu scrolls with the page and its
+   hover flyout submenus aren't clipped. #adminmenuback stays pinned as the
+   full-height background strip (now BrikPanel light, re-skinned in
+   brikpanel-navigation.css). */
+body.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap,
+body.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap {
+    position: relative;
+    float: left;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    height: auto;
+    overflow: visible;
+}
 /* Constrain the inner nav to the viewport-minus-topbar height, so it owns
-   the only scrollbar inside the sidebar. */
+   the only scrollbar inside the sidebar.
+
+   Do NOT add `overscroll-behavior: contain` here. The sidebar is a fixed,
+   full-height scroll container spanning the whole left edge of the screen, so
+   `contain` turns that entire column into a dead zone for the mouse wheel: the
+   browser refuses to hand the scroll to the page, and when the menu is short
+   enough to fit (the common case) it has nothing of its own to scroll either,
+   so the wheel does nothing at all on every admin screen. Letting the scroll
+   chain normally means a short menu passes the wheel straight to the page, and
+   a long menu scrolls itself first and then hands over at its end. */
 body.brikpanel-has-topbar #brikpanel-navigation {
     height: calc(100vh - var(--bp-topbar-height)) !important;
-    overscroll-behavior: contain;
     scrollbar-width: thin;
 }
 body.brikpanel-has-topbar #brikpanel-navigation::-webkit-scrollbar { width: 6px; }
@@ -70,6 +109,29 @@ body.brikpanel-has-topbar #wpbody { padding-top: 0 !important; }
    so it doesn't slide under our bar. */
 body.brikpanel-has-topbar .brikpanel-order-header {
     top: var(--bp-topbar-height) !important;
+}
+
+/* MailPoet pins its own header (logo and tabs) to the top of the page column
+   and, at 600px and below, moves it 46px down: the room WordPress keeps there
+   for its admin bar as #wpbody padding, which the rule above takes away. Under
+   our bar that left a 46px gap above MailPoet's header and laid the header over
+   the first 46px of the page (measured at 390px: header 98-162, page from 116).
+   A foreign element, so the selector has to beat MailPoet's own
+   `.wrap .mailpoet-top-bar { top: 46px }`; from 601px up MailPoet uses top: 0. */
+@media screen and (max-width: 600px) {
+    body.brikpanel-has-topbar .wrap .mailpoet-top-bar { top: 0; }
+}
+
+/* On embedded wc-admin screens (orders/products/coupons list tables, settings)
+   WooCommerce injects a `.woocommerce-layout` notice-list wrapper before the
+   page `.wrap`. Its core 10px top padding leaves a visible gap between our
+   topbar and the Screen Options/Help row. Custom BrikPanel screens (e.g. the
+   product editor) have no such wrapper, hence no gap there. Collapse the
+   padding only on these embedded screens so the row sits flush under the bar.
+   Scoped to .woocommerce-embed-page so full wc-admin SPA pages (Analytics,
+   Home), where `.woocommerce-layout` is the app root, are untouched. */
+body.brikpanel-has-topbar.woocommerce-embed-page .woocommerce-layout {
+    padding-top: 0 !important;
 }
 
 /* On mobile WP collapses the sidebar; keep our offsets sensible. */
@@ -96,6 +158,19 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     color: var(--bp-topbar-text);
 }
 
+/* `hidden` must hide inside the bar. The browser applies [hidden] through its
+   own stylesheet, and any `display` a stylesheet sets beats that: the count
+   bubble is inline-flex, so `badge.hidden = true` left a red "0" on the bell
+   of every store with no orders waiting, and a count that dropped to zero kept
+   its old number. The id keeps this above every class rule in the bar, so it
+   covers both bubbles and anything added later. Not !important: controls other
+   plugins add through `brikpanel_topbar_items` may reveal an element with an
+   inline style (jQuery .show()), and that has to keep working. `until-found`
+   is left to the browser, which reveals it on find-in-page. */
+#brikpanel-topbar [hidden]:not([hidden="until-found"]) {
+    display: none;
+}
+
 .brikpanel-topbar-inner {
     display: flex;
     align-items: center;
@@ -112,6 +187,11 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     align-items: center;
     gap: 0.75rem;
     min-width: 0;
+    /* Shrink (and clip) the brand side before the icon cluster does, so the
+       brand never spills across the gap and overlaps the search button on
+       narrow screens. The icon cluster is flex-shrink:0 (see -right). */
+    flex: 0 1 auto;
+    overflow: hidden;
 }
 
 .brikpanel-topbar-brand {
@@ -123,6 +203,12 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     padding: 0.25rem 0.375rem;
     border-radius: 0.5rem;
     transition: background 0.15s ease;
+    /* Give way when the left cluster runs out of room: without min-width the
+       store name never reaches its ellipsis and the cluster clips whatever
+       follows the brand (live pill, coming soon badge) instead. overflow keeps
+       the logo from spilling over those neighbours once the name is gone. */
+    min-width: 0;
+    overflow: hidden;
 }
 
 .brikpanel-topbar-brand:hover,
@@ -165,13 +251,18 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 180px;
+    /* Grow with the viewport so longer site names aren't truncated when there
+       is room, while the flex parent (.brikpanel-topbar-brand-left, overflow
+       hidden + shrink) still clips and the ellipsis kicks in on tight screens. */
+    max-width: clamp(180px, 28vw, 440px);
 }
 
 .brikpanel-topbar-brand-sub {
     font-size: 0.6875rem;
     font-weight: 500;
-    color: var(--bp-topbar-text-3);
+    color: var(--bp-topbar-text-2, #616161);
+    /* A multi-word translation must not wrap when the brand gives way. */
+    white-space: nowrap;
 }
 
 .brikpanel-topbar-live-pill {
@@ -189,19 +280,33 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     white-space: nowrap;
 }
 
+/* The ring grows and fades by transform and opacity (3.3.50): a box-shadow
+   animation repainted on the main thread every frame, on every admin page. */
 .brikpanel-topbar-live-dot {
+    position: relative;
     width: 7px;
     height: 7px;
     border-radius: 50%;
     background: var(--bp-topbar-success);
-    box-shadow: 0 0 0 0 rgba(26, 137, 23, 0.5);
+}
+
+.brikpanel-topbar-live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(26, 137, 23, 0.45);
     animation: brikpanel-topbar-pulse 2s ease-out infinite;
 }
 
 @keyframes brikpanel-topbar-pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(26, 137, 23, 0.45); }
-    70%  { box-shadow: 0 0 0 6px rgba(26, 137, 23, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(26, 137, 23, 0); }
+    0%   { transform: scale(1); opacity: 1; }
+    70%  { transform: scale(2.7); opacity: 0; }
+    100% { transform: scale(2.7); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .brikpanel-topbar-live-dot::after { animation: none; opacity: 0; }
 }
 
 .brikpanel-topbar-live-label { opacity: 0.8; }
@@ -209,13 +314,58 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 .brikpanel-topbar-live-pill.is-empty {
     background: #f7f7f7;
     border-color: var(--bp-topbar-border);
-    color: var(--bp-topbar-text-3);
+    color: var(--bp-topbar-text-2, #616161);
 }
 .brikpanel-topbar-live-pill.is-empty .brikpanel-topbar-live-dot {
-    background: var(--bp-topbar-text-3);
-    animation: none;
-    box-shadow: none;
+    background: var(--bp-topbar-placeholder);
 }
+
+.brikpanel-topbar-live-pill.is-empty .brikpanel-topbar-live-dot::after {
+    animation: none;
+    opacity: 0;
+}
+
+/* Shown only while WooCommerce Site visibility is set to "Coming soon".
+   Drops to its icon at 960px and below (the live pill leaves the bar there
+   too) and whenever the script finds the bar too crowded (`.is-compact`); the
+   label stays available through the link's aria-label and title. */
+.brikpanel-topbar-coming-soon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 0.625rem;
+    border-radius: 999px;
+    background: #fff6e6;
+    border: 1px solid #f3dcae;
+    color: #7a4f01;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.brikpanel-topbar-coming-soon:hover,
+.brikpanel-topbar-coming-soon:focus {
+    background: #ffedc9;
+    border-color: #e8c47f;
+    color: #5e3c00;
+}
+/* Core's `a:focus` squares the corners to 2px; keep the pill round. */
+.brikpanel-topbar-coming-soon:focus { outline: none; box-shadow: none; border-radius: 999px; }
+/* Inset: the left cluster clips overflow, so an outer ring would be cut. */
+.brikpanel-topbar-coming-soon:focus-visible { box-shadow: inset 0 0 0 2px currentColor; }
+.brikpanel-topbar-coming-soon svg { flex-shrink: 0; }
+.brikpanel-topbar-coming-soon.is-compact { width: 28px; padding: 0; }
+.brikpanel-topbar-coming-soon.is-compact .brikpanel-topbar-coming-soon-label { display: none; }
+/* Without a link (the settings screen is closed to this user by "Block pages
+   hidden from the menu") the badge is a plain notice and does not react. */
+.brikpanel-topbar-coming-soon.is-static,
+.brikpanel-topbar-coming-soon.is-static:hover { cursor: default; background: #fff6e6; border-color: #f3dcae; color: #7a4f01; }
 
 /* ---------- Right ---------- */
 
@@ -223,6 +373,9 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     display: flex;
     align-items: center;
     gap: 0.375rem;
+    /* Never squeeze the action icons — they stay a fixed cluster and the brand
+       side yields instead (see -left). Keeps every icon a full tap target. */
+    flex-shrink: 0;
 }
 
 .brikpanel-topbar-search-btn {
@@ -233,7 +386,7 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     border: 1px solid var(--bp-topbar-border);
     background: #fafafa;
     border-radius: 0.5rem;
-    color: var(--bp-topbar-text-2);
+    color: var(--bp-topbar-text-2, #616161);
     font-size: 0.8125rem;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease;
@@ -255,7 +408,7 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     align-items: center;
     gap: 0.125rem;
     font-size: 0.6875rem;
-    color: var(--bp-topbar-text-3);
+    color: var(--bp-topbar-text-2, #616161);
 }
 
 .brikpanel-topbar-kbd-key {
@@ -293,16 +446,70 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     color: #fff;
 }
 
-/* Icon buttons (bell, external) — larger now for visibility. */
+/* Owner-defined shortcut button — light secondary treatment. */
+.brikpanel-topbar-btn-secondary {
+    background: #ffffff;
+    color: var(--bp-topbar-text);
+    border: 1px solid var(--bp-topbar-border);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05);
+    text-decoration: none;
+    max-width: 220px;
+}
+
+.brikpanel-topbar-btn-secondary:hover {
+    background: #f7f7f7;
+    color: var(--bp-topbar-text);
+    border-color: #cfcfcf;
+}
+
+.brikpanel-topbar-btn-secondary svg { flex-shrink: 0; }
+
+.brikpanel-topbar-btn-secondary .brikpanel-topbar-btn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Wrapper around an item another plugin registered through the
+   `brikpanel_topbar_items` filter. It is a plain flex passthrough so the
+   registered control lines up with the built-in ones on its own; the wrapper
+   exists so third-party markup can never unbalance the bar's own layout and so
+   the item stays addressable (`[data-topbar-item="…"]`) from CSS. */
+.brikpanel-topbar-ext {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.brikpanel-topbar-ext .brikpanel-topbar-ext-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brikpanel-topbar-ext .brikpanel-topbar-ext-icon svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* Icon buttons (bell, external) — sized to match the Create button height so
+   every item in the right cluster shares one consistent height. */
 .brikpanel-topbar-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
     border: 1px solid var(--bp-topbar-border);
     background: #ffffff;
-    color: var(--bp-topbar-text);
+    /* Literal fallback, not decoration: the glyph inside is stroked with
+       `currentColor`, so if the custom property ever fails to resolve — a CSS
+       optimiser that drops the `:root` block, a stylesheet that 404s — the icon
+       would inherit whatever colour the page happens to carry and can end up
+       invisible on the white button. Same reason on every `color` below. */
+    color: var(--bp-topbar-text, #303030);
     border-radius: 0.5rem;
     cursor: pointer;
     position: relative;
@@ -311,7 +518,7 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 
 .brikpanel-topbar-icon-btn:hover {
     background: #f1f1f1;
-    color: var(--bp-topbar-text);
+    color: var(--bp-topbar-text, #303030);
     border-color: #cfcfcf;
 }
 
@@ -319,22 +526,34 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 
 .brikpanel-topbar-badge {
     position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
+    top: -5px;
+    right: -5px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
     background: var(--bp-topbar-error);
     color: #fff;
-    font-size: 0.6875rem;
+    font-size: 0.5625rem;
     font-weight: 700;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid var(--bp-topbar-bg);
+    border: 1.5px solid var(--bp-topbar-bg);
     line-height: 1;
     white-space: nowrap;
+}
+
+/* Hidden-notices badge: these are low-priority, suppressed notices, so use a
+   muted grey instead of the alarming red the order/alert badges use. */
+#brikpanel-topbar [data-topbar-menu="hidden-notices"] .brikpanel-topbar-badge {
+    background: #616161;
+}
+
+/* No hidden notices on this page: the button keeps its place, muted like the
+   store health shield in its "all good" state (field test D19). */
+#brikpanel-topbar .brikpanel-fn-menu.is-empty .brikpanel-topbar-icon-btn {
+    color: var(--bp-topbar-placeholder, #8a8a8a);
 }
 
 /* ---------- Dropdowns ---------- */
@@ -403,11 +622,11 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 
 .brikpanel-topbar-dropdown-header {
     padding: 0.5rem 0.625rem 0.375rem;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    color: var(--bp-topbar-text-3);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    color: var(--bp-topbar-text-2, #616161);
+    text-transform: none;
+    letter-spacing: normal;
 }
 
 .brikpanel-topbar-dropdown-row {
@@ -454,16 +673,113 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     margin: 0.25rem 0;
 }
 
+/* ---------- Hidden third-party notices panel ---------- */
+
+.brikpanel-fn-panel {
+    width: min(720px, 94vw);
+    padding: 0;
+    max-height: min(80vh, 720px);
+    display: flex;
+    flex-direction: column;
+}
+
+.brikpanel-fn-panel-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.875rem 1.125rem;
+    border-bottom: 1px solid var(--bp-topbar-border);
+    background: var(--bp-topbar-bg);
+    border-radius: 0.625rem 0.625rem 0 0;
+    flex: 0 0 auto;
+}
+
+.brikpanel-fn-panel-header > span:first-child {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--bp-topbar-text);
+}
+
+.brikpanel-fn-panel-hint {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--bp-topbar-text-2, #616161);
+    white-space: nowrap;
+}
+
+.brikpanel-fn-panel-list {
+    padding: 0.75rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.brikpanel-fn-panel-empty {
+    margin: 0;
+    padding: 1rem 1.125rem;
+    font-size: 0.8125rem;
+    color: var(--bp-topbar-text-2, #616161);
+}
+
+#brikpanel-topbar .brikpanel-fn-menu.is-empty .brikpanel-fn-panel-list,
+#brikpanel-topbar .brikpanel-fn-menu:not(.is-empty) .brikpanel-fn-panel-empty {
+    display: none;
+}
+
+/* Normalize the relocated WordPress admin notices so they read cleanly inside
+   the panel: no giant default margins, rounded card, but keep the coloured left
+   accent WP core gives each notice type.
+
+   The relocation script also stamps each notice with `.brikpanel-notice`, which
+   every BrikPanel declutter rule already excludes via `:not(.brikpanel-notice)`
+   — so the panel notices stay visible on custom screens without an !important
+   tug-of-war. The `#brikpanel-topbar` prefix is belt-and-suspenders against any
+   future global rule.
+
+   `position: relative` makes each card the box its own absolutely positioned
+   parts sit in. WordPress only positions `.is-dismissible` notices; in any other
+   notice a plugin's absolute "Dismiss" link climbed to the dropdown (itself
+   positioned) and landed on the panel's top corner, over the header, cut at the
+   window edge, and stayed there while the list scrolled (field test B9). */
+#brikpanel-topbar .brikpanel-fn-panel-list > .notice,
+#brikpanel-topbar .brikpanel-fn-panel-list > .updated,
+#brikpanel-topbar .brikpanel-fn-panel-list > .error,
+#brikpanel-topbar .brikpanel-fn-panel-list > .update-nag {
+    position: relative;
+    display: block !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0.75rem 1rem !important;
+    box-shadow: none;
+    background: #fff;
+    border: 1px solid var(--bp-topbar-border);
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#brikpanel-topbar .brikpanel-fn-panel-list .notice p,
+#brikpanel-topbar .brikpanel-fn-panel-list .updated p,
+#brikpanel-topbar .brikpanel-fn-panel-list .error p,
+#brikpanel-topbar .brikpanel-fn-panel-list .update-nag p { margin: 0.35em 0; font-size: 0.875rem; }
+
+#brikpanel-topbar .brikpanel-fn-panel-list .notice-dismiss { padding: 0.5rem; }
+
 /* ---------- User button ---------- */
 
 .brikpanel-topbar-user-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    height: 34px;
+    box-sizing: border-box;
+    padding: 0 0.5rem 0 0.25rem;
     border: 1px solid var(--bp-topbar-border);
     background: #fff;
-    border-radius: 999px;
+    border-radius: 0.5rem;
     cursor: pointer;
     color: var(--bp-topbar-text);
     font-size: 0.8125rem;
@@ -477,8 +793,8 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 }
 
 .brikpanel-topbar-user-btn img {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     object-fit: cover;
     display: block;
@@ -492,7 +808,7 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 }
 
 .brikpanel-topbar-user-caret {
-    color: var(--bp-topbar-text-3);
+    color: var(--bp-topbar-placeholder);
     transition: transform 0.15s ease;
 }
 
@@ -530,7 +846,7 @@ body.brikpanel-has-topbar .brikpanel-order-header {
 }
 .brikpanel-topbar-user-card-text span {
     font-size: 0.75rem;
-    color: var(--bp-topbar-text-3);
+    color: var(--bp-topbar-text-2, #616161);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -582,8 +898,57 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     to { transform: rotate(360deg); }
 }
 
-/* Cache dropdown — slightly wider than the default to fit plugin names. */
-.brikpanel-topbar-dropdown-cache { min-width: 240px; }
+/* Cache dropdown — slightly wider than the default to fit plugin names.
+   Closed, it also leaves the Tab order: opacity alone keeps its buttons and
+   LiteSpeed's links focusable while invisible. visibility flips only after
+   the fade-out, so the close animation still plays; this restates the base
+   dropdown transition, which the shorthand would otherwise replace. */
+.brikpanel-topbar-dropdown-cache {
+    min-width: 240px;
+    visibility: hidden;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+}
+
+.brikpanel-topbar-menu.is-open .brikpanel-topbar-dropdown-cache {
+    visibility: visible;
+    transition-delay: 0s;
+}
+
+/* LiteSpeed's purge menu ("Cache button" setting): wider for the grey lines,
+   and scrolling inside itself when a site lists every option on a short
+   screen. Phones already get the full-width sheet with its own scroll. */
+@media (min-width: 783px) {
+    .brikpanel-topbar-dropdown-cache-types {
+        min-width: 280px;
+        max-width: 320px;
+        max-height: calc(100vh - var(--bp-topbar-height) - 16px);
+        overflow-y: auto;
+    }
+}
+
+/* LiteSpeed rows: a label with an optional grey line under it, the icon
+   level with the first line. */
+.brikpanel-topbar-cache-entry { align-items: flex-start; }
+.brikpanel-topbar-cache-entry svg { margin-top: 1px; }
+
+.brikpanel-topbar-cache-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    text-align: start;
+}
+
+.brikpanel-topbar-cache-desc {
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--bp-topbar-text-2, #616161);
+}
+
+/* LiteSpeed's own options carry no icon: their text lines up with
+   "Clear everything" above them (16px icon + 0.5rem gap). */
+.brikpanel-topbar-cache-type { padding-inline-start: calc(0.625rem + 16px + 0.5rem); }
 
 /* The shared broom SVG markup is sized via CSS so the same source can be
    reused as both the topbar icon (20×20 via .brikpanel-topbar-icon-btn) and
@@ -607,7 +972,8 @@ body.brikpanel-has-topbar .brikpanel-order-header {
     cursor: pointer;
 }
 
-.brikpanel-topbar-cache-item:focus-visible {
+.brikpanel-topbar-cache-item:focus-visible,
+.brikpanel-topbar-cache-type:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px rgba(48, 48, 48, 0.18);
 }
@@ -705,13 +1071,147 @@ body.brikpanel-has-topbar .brikpanel-search-overlay {
     height: 40px;
     border: 1px solid var(--bp-topbar-border);
     background: #ffffff;
-    color: var(--bp-topbar-text);
+    color: var(--bp-topbar-text, #303030);
     border-radius: 0.5rem;
     cursor: pointer;
     flex-shrink: 0;
     transition: background 0.15s ease;
 }
 .brikpanel-topbar-menu-btn:hover { background: #f1f1f1; }
+.brikpanel-topbar-menu-btn svg { display: block; flex-shrink: 0; }
+.brikpanel-topbar-menu-icon-panel { display: none !important; }
+
+/* ---------- Desktop sidebar toggle (above the 960px off-canvas range) ----------
+   The same button hides / shows the fixed sidebar and remembers the choice per
+   user. `brikpanel-sidebar-hidden` is printed on <body> by the server so the
+   page never loads with the sidebar and then snaps it away. Transitions only
+   run while `brikpanel-sidebar-animating` is set by the JS, so neither a page
+   load nor a window resize ever animates the layout. */
+@media (min-width: 961px) {
+    .brikpanel-topbar-menu-btn {
+        display: inline-flex;
+        width: 34px;
+        height: 34px;
+        margin-right: -0.25rem;
+        border-color: transparent;
+        background: transparent;
+        color: var(--bp-topbar-text-2, #616161);
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .brikpanel-topbar-menu-btn:hover {
+        background: #f1f1f1;
+        color: var(--bp-topbar-text, #303030);
+    }
+    .brikpanel-topbar-menu-btn:active { background: #e3e3e3; }
+    .brikpanel-topbar-menu-btn:focus { outline: none; box-shadow: none; }
+    /* Inset: the left cluster clips overflow, so an outer ring would be cut. */
+    .brikpanel-topbar-menu-btn:focus-visible {
+        box-shadow: inset 0 0 0 2px var(--bp-topbar-text, #303030);
+    }
+    .brikpanel-topbar-menu-btn.is-desktop-off { display: none; }
+    .brikpanel-topbar-menu-icon-bars { display: none !important; }
+    .brikpanel-topbar-menu-icon-panel { display: block !important; }
+    .brikpanel-topbar-menu-chev-open,
+    body.brikpanel-sidebar-hidden .brikpanel-topbar-menu-chev-close { display: none; }
+    body.brikpanel-sidebar-hidden .brikpanel-topbar-menu-chev-open { display: inline; }
+
+    /* Tooltip: label + shortcut. Lives on the header (the left cluster clips). */
+    .brikpanel-topbar-sidebar-tip {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 1rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.3125rem 0.375rem 0.3125rem 0.625rem;
+        background: #303030;
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 550;
+        line-height: 1.2;
+        white-space: nowrap;
+        border-radius: 0.5rem;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        opacity: 0;
+        transform: translateY(-2px);
+        pointer-events: none;
+        visibility: hidden;
+        transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s linear 0.12s;
+        z-index: 2;
+    }
+    .brikpanel-topbar-sidebar-tip-kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 0.25rem;
+        box-sizing: border-box;
+        background: rgba(255, 255, 255, 0.16);
+        border: 0;
+        border-radius: 0.25rem;
+        color: #ffffff;
+        font: 600 0.6875rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .brikpanel-topbar.is-sidebar-tip-open .brikpanel-topbar-sidebar-tip {
+        opacity: 1;
+        transform: translateY(0);
+        visibility: visible;
+        transition: opacity 0.12s ease, transform 0.12s ease, visibility 0s;
+    }
+
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar #adminmenuback,
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar #adminmenuwrap {
+        transition: transform 0.25s cubic-bezier(.4, 0, .2, 1), visibility 0s;
+        will-change: transform;
+    }
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar #wpcontent {
+        transition: margin-left 0.25s cubic-bezier(.4, 0, .2, 1), margin-right 0.25s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar #adminmenuback,
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar #adminmenuwrap {
+        transform: translateX(-100%);
+        visibility: hidden;
+    }
+    body.brikpanel-sidebar-animating.brikpanel-sidebar-hidden.brikpanel-has-topbar #adminmenuback,
+    body.brikpanel-sidebar-animating.brikpanel-sidebar-hidden.brikpanel-has-topbar #adminmenuwrap {
+        /* Stay painted while sliding out; drop out of the tab order at the end. */
+        transition: transform 0.25s cubic-bezier(.4, 0, .2, 1), visibility 0s linear 0.25s;
+    }
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar #wpcontent,
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar #wpfooter {
+        margin-left: 0 !important;
+    }
+    /* Classic / native menu modes float the menu in the page flow. While the
+       content margin animates narrower than that float, tables and flex boxes
+       inside the content drop below it and the column flashes empty. Lift the
+       menu out of the flow (same spot: #wpwrap is its positioned parent) for
+       the length of the animation and while it is hidden. */
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap,
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap,
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap,
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap {
+        position: absolute;
+        float: none;
+        top: 0;
+        left: 0;
+    }
+    /* Third-party layouts that offset themselves by the sidebar width. */
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar .sb-customizer-sidebar { left: 0 !important; }
+    body.brikpanel-sidebar-hidden.brikpanel-has-topbar .sbi-csz-header-insider { width: 100% !important; }
+}
+@media (min-width: 961px) and (prefers-reduced-motion: reduce) {
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar #adminmenuback,
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar #adminmenuwrap,
+    body.brikpanel-sidebar-animating.brikpanel-has-topbar #wpcontent,
+    .brikpanel-topbar-sidebar-tip {
+        transition: none !important;
+    }
+}
+@media (max-width: 960px) {
+    .brikpanel-topbar-sidebar-tip { display: none; }
+}
 
 /* Backdrop that appears behind the off-canvas sidebar on mobile. */
 .brikpanel-topbar-mobile-backdrop {
@@ -742,33 +1242,21 @@ body.brikpanel-mobile-nav-open .brikpanel-topbar-mobile-backdrop {
 
 @media (max-width: 960px) {
     .brikpanel-topbar-live-pill { display: none; }
+    .brikpanel-topbar-coming-soon { width: 28px; padding: 0; }
+    .brikpanel-topbar-coming-soon-label { display: none; }
 }
 
-/* ===== Mobile (matches WP's auto-fold breakpoint) ===== */
-@media (max-width: 782px) {
-    /* Hide WP's "Screen Options" and "Help" toggles on small screens — they
-       open desktop-sized panels that don't fit a phone, and the icons just
-       eat horizontal space below the topbar. */
-    body.brikpanel-has-topbar #screen-meta-links,
-    body.brikpanel-has-topbar #screen-meta {
-        display: none !important;
-    }
-
-    /* Show the hamburger; hide non-essential brand text. */
+/* ===== Sidebar access (matches WP's REAL auto-fold breakpoint, 960px) =====
+   WordPress collapses the admin sidebar at <=960px, and BrikPanel hides the
+   resulting icon-only menu (navigation.css) in favour of an off-canvas sheet.
+   That reveal — the hamburger + the sliding sidebar — must therefore cover the
+   whole <=960px range, NOT just phones. Keying it to 782px left a dead zone at
+   783–960px (tablets, small laptop windows) where the sidebar was hidden AND no
+   hamburger existed, so the menu was unreachable. The heavier phone-only topbar
+   compaction stays at <=782px below. */
+@media (max-width: 960px) {
+    /* Show the hamburger so the collapsed sidebar stays reachable. */
     .brikpanel-topbar-menu-btn { display: inline-flex; }
-    .brikpanel-topbar-brand-sub { display: none; }
-    .brikpanel-topbar-brand-name { max-width: 130px; }
-    .brikpanel-topbar-user-name { display: none; }
-    .brikpanel-topbar-btn-label { display: none; }
-    .brikpanel-topbar-btn { padding: 0.5rem 0.625rem; }
-
-    /* Hide the create button entirely on phones — quick-create lives in the
-       user menu / hamburger flow instead, freeing space for icon buttons. */
-    .brikpanel-topbar-menu[data-topbar-menu="create"] { display: none; }
-
-    /* Tighter inner padding to fit the icon-row. */
-    .brikpanel-topbar-inner { padding: 0 0.5rem; gap: 0.5rem; }
-    .brikpanel-topbar-right { gap: 0.25rem; }
 
     /* Pin the sidebar off-canvas; reveal on `body.brikpanel-mobile-nav-open`. */
     body.brikpanel-has-topbar #adminmenuback,
@@ -784,9 +1272,78 @@ body.brikpanel-mobile-nav-open .brikpanel-topbar-mobile-backdrop {
     body.brikpanel-mobile-nav-open #adminmenuwrap {
         transform: translateX(0);
     }
-    /* Content area gets full width on mobile (sidebar floats over it). */
+    /* Content area gets full width (the sidebar floats over it). */
     body.brikpanel-has-topbar #wpcontent { margin-left: 0 !important; }
     body.brikpanel-has-topbar #wpfooter { margin-left: 0 !important; }
+
+    /* Classic / native WP menu modes: the desktop rules above force
+       #adminmenuwrap to position:relative + float:left so the native menu
+       scrolls with the page on the desktop sidebar. Inside the off-canvas
+       sheet that collapses the wrap to 0px height — its only in-flow child,
+       #adminmenu, is absolutely positioned — so the slide-in box has no body
+       and cannot scroll, and only #adminmenuback paints the light strip.
+       Restore a real sheet: a fixed, full-height, scrollable wrap. #adminmenu
+       is laid out statically to fill it in brikpanel-navigation.css. */
+    body.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap,
+    body.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap {
+        position: fixed;
+        float: none;
+        top: var(--bp-topbar-height);
+        bottom: 0;
+        left: 0;
+        height: auto;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+    }
+    body.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap::-webkit-scrollbar,
+    body.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap::-webkit-scrollbar {
+        width: 6px;
+    }
+    body.brikpanel-has-topbar.brikpanel-classic-nav #adminmenuwrap::-webkit-scrollbar-thumb,
+    body.brikpanel-has-topbar.brikpanel-native-nav #adminmenuwrap::-webkit-scrollbar-thumb {
+        background: rgba(0, 0, 0, 0.18);
+        border-radius: 3px;
+    }
+
+    /* Below this breakpoint the sidebar is an off-canvas sheet laid over the
+       page, not a column beside it, so here containing the scroll is right:
+       while the sheet is open the page behind it must stay where it is. The
+       desktop rule deliberately does NOT contain (see #brikpanel-navigation
+       above) because there the sidebar is a permanent column and containing
+       would make the whole left edge of the screen ignore the mouse wheel. */
+    body.brikpanel-mobile-nav-open #brikpanel-navigation {
+        overscroll-behavior: contain;
+    }
+}
+
+/* ===== Phone-only compaction ===== */
+@media (max-width: 782px) {
+    /* Hide WP's "Screen Options" and "Help" toggles on small screens — they
+       open desktop-sized panels that don't fit a phone, and the icons just
+       eat horizontal space below the topbar. The order edit screen is exempt:
+       it relocates these toggles into its own header as compact icon buttons
+       and manages the panel itself (see brikpanel-order.css/.js), so they stay
+       usable on tablet & phone there. */
+    body.brikpanel-has-topbar:not(.brikpanel-modern-edit) #screen-meta-links,
+    body.brikpanel-has-topbar:not(.brikpanel-modern-edit) #screen-meta {
+        display: none !important;
+    }
+
+    /* Hide non-essential brand text. */
+    .brikpanel-topbar-brand-sub { display: none; }
+    .brikpanel-topbar-brand-name { max-width: 130px; }
+    .brikpanel-topbar-user-name { display: none; }
+    .brikpanel-topbar-btn-label { display: none; }
+    .brikpanel-topbar-btn { padding: 0.5rem 0.625rem; }
+
+    /* Hide the create button entirely on phones — quick-create lives in the
+       user menu / hamburger flow instead, freeing space for icon buttons. */
+    .brikpanel-topbar-menu[data-topbar-menu="create"] { display: none; }
+
+    /* Tighter inner padding to fit the icon-row. */
+    .brikpanel-topbar-inner { padding: 0 0.5rem; gap: 0.5rem; }
+    .brikpanel-topbar-right { gap: 0.25rem; }
 
     /* Dropdowns become full-width sheets anchored under the topbar. */
     .brikpanel-topbar-dropdown,
@@ -801,13 +1358,174 @@ body.brikpanel-mobile-nav-open .brikpanel-topbar-mobile-backdrop {
         max-height: calc(100vh - var(--bp-topbar-height) - 16px);
         overflow-y: auto;
     }
+
+    /* Let the full-width sheet rule above own the notices panel width too. */
+    .brikpanel-fn-panel { width: auto; }
 }
 
-/* Very small phones: shrink icon buttons a touch so everything still fits. */
-@media (max-width: 380px) {
+/* Phones: drop the brand entirely — mark and all.
+   `.brikpanel-topbar-right` is flex-shrink:0 by design (icons stay full tap
+   targets), so every pixel the bar is short of is taken out of the *left*
+   side, which is `overflow: hidden`. The overflow therefore never wraps or
+   scales: it slices the logo down its middle. Measured with the default seven
+   controls (search, notifications, hidden notices, BrikControl, master switch,
+   view store, user = 244px): at 360px the mark lost 11px — a visibly halved
+   logo — and at 320px it was clipped away completely while still consuming
+   layout. A store with the cache-clear button, a custom shortcut, or any
+   third-party `brikpanel_topbar_items` entry hits the same edge at 390-430px.
+   Hiding the whole brand is what makes the bar fit by construction instead of
+   by luck. Nothing is lost: the hamburger sits in the very same corner and the
+   panel is one tap away, and the name+mark both return at 601px. An admin who
+   wants the brand gone on every screen already has the `brand` top bar item
+   toggle. */
+@media (max-width: 600px) {
+    .brikpanel-topbar-brand { display: none; }
+
+    /* Compact the action cluster so all seven controls (search, notifications,
+       notices, BrikControl, master switch, store link, user) plus the logo and
+       hamburger fit a phone without overlapping. Slightly smaller hit targets
+       and no user caret claw back ~30px, which is the difference between fitting
+       and the logo sliding under the search button. */
     .brikpanel-topbar-icon-btn,
-    .brikpanel-topbar-menu-btn { width: 36px; height: 36px; }
+    .brikpanel-topbar-user-btn,
+    .brikpanel-topbar-search-btn {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+    }
+    /* The search button is a label+shortcut row on desktop (justify-content
+       defaults to flex-start); collapsed to an icon on phones it must centre
+       like the other icon buttons, otherwise the magnifier sits flush-left and
+       looks misaligned next to the bells. Match its glyph size too (18px). */
+    .brikpanel-topbar-search-btn { justify-content: center; }
+    .brikpanel-topbar-icon-btn svg,
+    .brikpanel-topbar-search-btn svg { width: 18px; height: 18px; }
+    .brikpanel-topbar-user-btn img { width: 24px; height: 24px; }
+    .brikpanel-topbar-user-caret { display: none; }
+
+    /* ---- Last-resort overflow guard ----
+       The two rules above size the *known* cluster to fit a phone, but the bar
+       is extensible: the cache-clear button, a custom shortcut and any
+       third-party `brikpanel_topbar_items` entry all land in the same row, and
+       no arithmetic here can cover every store. Without a guard the overflow
+       goes somewhere silently harmful — measured on this bar: at 280px (fold
+       cover screens) the hamburger itself was clipped away and the navigation
+       became unreachable; at 320px with two extra controls the user avatar sat
+       23px past the viewport edge, un-tappable, with no page scrollbar to
+       reveal it.
+
+       So: pin the hamburger (it is the only nav entry point at this width and
+       must never shrink), and let the action cluster become a horizontally
+       scrollable strip when — and only when — its contents genuinely do not
+       fit. No overflow, no visual change whatsoever. The padding/negative
+       margin pair carves out room for the badges' -5px overhang so making this
+       a scroll container cannot crop a count bubble; the dropdowns are
+       `position: fixed` at this breakpoint, so they are not clipped by it. */
+    .brikpanel-topbar-left { flex: 0 0 auto; }
+
+    .brikpanel-topbar-right {
+        flex: 0 1 auto;
+        min-width: 0;
+        padding: 6px 6px 6px 0;
+        margin: -6px -6px -6px 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .brikpanel-topbar-right::-webkit-scrollbar { display: none; }
+}
+
+/* Very small phones. The hamburger used to be squeezed to 36px and the brand
+   mark to 28px here, both to buy back room the brand was eating; with the
+   brand gone below 600px that room already exists, so the hamburger keeps its
+   full 40px tap target and the mark rule is dropped as dead (the element it
+   targets is display:none across this whole range). */
+@media (max-width: 380px) {
     .brikpanel-topbar-icon-btn svg { width: 18px; height: 18px; }
-    .brikpanel-topbar-brand-mark { width: 28px; height: 28px; }
-    .brikpanel-topbar-brand-text { display: none; }
+}
+
+/* =============================================================================
+   GLYPH INTEGRITY GUARD — keep the top bar icons drawn no matter what else the
+   current screen loads.
+
+   Every top bar glyph is an inline outline SVG painted with the *presentation
+   attributes* `fill="none" stroke="currentColor"`. Presentation attributes sit
+   at the very bottom of the cascade: they lose to ANY author CSS on the page,
+   including a rule that was never meant for us. A single declaration such as
+
+       svg path, svg line, svg circle { fill: #fff; stroke: none; }
+
+   shipped by another plugin's screen-specific stylesheet repaints our strokes
+   away, and the buttons render as empty boxes that still open their menus —
+   the icon is gone, the control is not. Because such stylesheets are usually
+   loaded on one screen only (the WooCommerce order list is a favourite), the
+   symptom looks like "the bells vanish on that one page". Reported on wp.org
+   by iesayi (BrikPanel 3.2.37).
+
+   Restating the drawing model here puts it back on equal footing with the rest
+   of the cascade. The rules are keyed on the attribute the markup actually
+   declares, so an icon that legitimately paints differently (a filled glyph, a
+   child element with its own `fill`/`stroke`) is matched by none of them and is
+   left exactly as authored. Scoped to the top bar, plus the pieces the script
+   relocates to <body> (toasts, mobile sheet), so nothing outside our own chrome
+   is touched. */
+#brikpanel-topbar svg[fill="none"],
+[class*="brikpanel-topbar-"] svg[fill="none"] {
+    fill: none !important;
+}
+
+#brikpanel-topbar svg[stroke="currentColor"],
+[class*="brikpanel-topbar-"] svg[stroke="currentColor"] {
+    stroke: currentColor !important;
+}
+
+#brikpanel-topbar svg[fill="none"] *:not([fill]),
+[class*="brikpanel-topbar-"] svg[fill="none"] *:not([fill]) {
+    fill: none !important;
+}
+
+#brikpanel-topbar svg[stroke="currentColor"] *:not([stroke]),
+[class*="brikpanel-topbar-"] svg[stroke="currentColor"] *:not([stroke]) {
+    stroke: currentColor !important;
+}
+
+/* Same reasoning for the box the glyph is drawn in: a foreign `svg { width:
+   100% }` or `svg { display: none }` would either blow the bar apart or empty
+   it. Keep our own sizing authoritative — including across the responsive step,
+   which is restated here rather than left to the earlier (non-!important)
+   declarations. Each selector repeats the size that surface is *already*
+   authored at (icon buttons 20px from the rule above, the search magnifier 16px
+   from its own `width`/`height` attributes), so this pins the current design
+   rather than changing it. */
+#brikpanel-topbar .brikpanel-topbar-icon-btn svg {
+    display: block !important;
+    width: 20px !important;
+    height: 20px !important;
+    flex: none;
+}
+
+#brikpanel-topbar .brikpanel-topbar-search-btn svg {
+    display: block !important;
+    width: 16px !important;
+    height: 16px !important;
+    flex: none;
+}
+
+@media (max-width: 600px) {
+    #brikpanel-topbar .brikpanel-topbar-icon-btn svg,
+    #brikpanel-topbar .brikpanel-topbar-search-btn svg {
+        width: 18px !important;
+        height: 18px !important;
+    }
+}
+
+/* Cheap ceiling for every other glyph in the bar (master switch, user menu,
+   dropdown items). They keep their authored sizes — nothing in the bar is ever
+   meant to be taller than the bar itself — but a foreign `svg { width: 100% }`
+   can no longer push one of them through the layout. */
+#brikpanel-topbar svg {
+    max-width: 100%;
+    max-height: var(--bp-topbar-height, 52px);
 }

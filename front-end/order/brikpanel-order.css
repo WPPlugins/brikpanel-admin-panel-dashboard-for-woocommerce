@@ -377,7 +377,7 @@ standard WooCommerce ones. */
 	--brk-card: #ffffff;
 	--brk-text: #303030;
 	--brk-text-secondary: #616161;
-	--brk-text-muted: #8a8a8a;
+	--brk-text-placeholder: #8a8a8a;
 	--brk-border: #e3e3e3;
 	--brk-input-border: #8a8a8a;
 	--brk-input-focus: #303030;
@@ -387,12 +387,45 @@ standard WooCommerce ones. */
 	--brk-error: #d72c0d;
 }
 
-/* ---- Hide unnecessary metaboxes ---- */
-.brikpanel-modern-edit #order_custom,
-.brikpanel-modern-edit #woocommerce-order-downloads,
-.brikpanel-modern-edit #woocommerce-order-source-data,
-.brikpanel-modern-edit #woocommerce-customer-history {
+/* ---- Hide redundant metaboxes ----
+   #order_custom is the raw WooCommerce "Custom Fields" box, which BrikPanel
+   replaces with its own clean "Additional details" card. Order Attribution
+   (#woocommerce-order-source-data) and Customer History
+   (#woocommerce-customer-history) are deliberately NOT hidden: they carry
+   useful native data and are styled like every other modern card below. */
+.brikpanel-modern-edit #order_custom {
 	display: none !important;
+}
+
+/* ---- Loading ----
+   brikpanel-order.js moves the boxes into the header, tabs and summary once
+   the page has loaded. Until then the content is kept invisible (it still
+   takes its space, so nothing jumps), then fades in. If the script never
+   runs, the content shows up by itself after a moment. Only with JS on: WP
+   swaps the body's no-js class for js before any content is printed. */
+@keyframes brk-order-boot-reveal {
+	to { visibility: visible; }
+}
+
+@keyframes brk-order-boot-fade {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+body.js.brikpanel-modern-edit.bp-order-booting #wpbody-content > .wrap,
+body.js.brikpanel-modern-edit.bp-order-booting #wpbody-content > #screen-meta-links {
+	visibility: hidden;
+	animation: brk-order-boot-reveal 0s linear 2.5s forwards;
+}
+
+body.brikpanel-modern-edit.bp-order-ready #poststuff {
+	animation: brk-order-boot-fade .18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.brikpanel-modern-edit.bp-order-ready #poststuff {
+		animation: none;
+	}
 }
 
 /* ---- Hide WooCommerce footer ---- */
@@ -428,14 +461,106 @@ standard WooCommerce ones. */
 	margin-bottom: 0;
 }
 
-/* ---- Screen options subtle ---- */
-.brikpanel-modern-edit #screen-meta-links {
-	opacity: 0.3;
-	transition: opacity 0.2s;
+/* ---- Screen Options / Help toggles, relocated into the order header ----
+   WP floats #screen-meta-links at the top of the content where the fixed order
+   header would cover it; buildHeader() moves the whole container into the
+   header (keeping WP's native ids + toggle handlers). Here we strip WP's
+   float/tab chrome and present the buttons as subtle secondary controls beside
+   the order actions. The id form outranks the global `#screen-meta-links`
+   display rule above. */
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	position: static;
+	float: none;
+	margin: 0;
+	padding: 0;
+	opacity: 1;
 }
 
-.brikpanel-modern-edit #screen-meta-links:hover {
-	opacity: 1;
+.brikpanel-order-header .brikpanel-order-screen-meta .screen-meta-toggle {
+	position: static;
+	float: none;
+	margin: 0;
+	padding: 0;
+}
+
+/* WooCommerce's admin stylesheet hides these toggles on its pages with a
+   screen-reader clip (`.woocommerce-admin-page #screen-options-link-wrap`),
+   because it normally draws its own header. Moved into this header they were
+   therefore a 1px invisible box behind the status badge. Two ids outrank it. */
+.brikpanel-order-header #screen-meta-links #screen-options-link-wrap,
+.brikpanel-order-header #screen-meta-links #contextual-help-link-wrap {
+	position: static;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	clip: auto;
+	clip-path: none;
+	white-space: nowrap;
+}
+
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta .button.show-settings {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	height: 32px;
+	min-height: 0;
+	margin: 0;
+	padding: 0 0.6875rem;
+	box-sizing: border-box;
+	border: 0;
+	border-radius: 0.5rem;
+	background: var(--brk-card, #fff);
+	color: var(--brk-text-secondary, #616161);
+	box-shadow: inset 0 0 0 1px var(--brk-border, #e3e3e3), 0 1px 0 rgba(0,0,0,0.05);
+	font-size: 0.8125rem;
+	font-weight: 550;
+	line-height: 1;
+	transition: background 0.15s, color 0.15s;
+}
+
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta .button.show-settings:hover,
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta .button.show-settings:focus {
+	background: #f7f7f7;
+	color: var(--brk-text, #303030);
+	box-shadow: inset 0 0 0 1px var(--brk-border, #e3e3e3), 0 1px 0 rgba(0,0,0,0.05);
+	outline: none;
+}
+
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta .button.show-settings.screen-meta-active {
+	background: #f1f1f1;
+	color: var(--brk-text, #303030);
+	box-shadow: inset 0 0 0 1px #d4d4d4;
+	outline: none;
+}
+
+/* A leading dashicons glyph per toggle, in place of WP's text-caret (which we
+   drop). id-qualified so these beat WP's own `#screen-meta-links .show-settings`
+   ::after / ::before rules. */
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta .button.show-settings::after {
+	content: none;
+}
+
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta .button.show-settings::before {
+	font-family: dashicons;
+	font-size: 16px;
+	line-height: 1;
+	vertical-align: middle;
+	color: inherit;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta #show-settings-link::before {
+	content: "\f111"; /* gear — Screen Options */
+}
+
+.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta #contextual-help-link::before {
+	content: "\f223"; /* question mark — Help */
 }
 
 /* =================================================================
@@ -444,7 +569,16 @@ standard WooCommerce ones. */
 
 .brikpanel-order-header {
 	position: fixed;
-	top: 32px;
+	/* --brk-order-header-top is the measured top edge of #wpbody-content,
+	   written by applyHeaderMetrics() in brikpanel-order.js. The 32px fallback
+	   only covers the frames before the script runs. Hardcoding it was wrong in
+	   every context where the admin bar is not showing: core adds the
+	   `wp-toolbar` class (and with it the 32px html padding) only when
+	   is_admin_bar_showing() is true, so a white-label plugin filtering
+	   show_admin_bar to false left the bar floating 32px below a content column
+	   that started at 0 — and the reservation below, which trusts the two to be
+	   equal, came up exactly that much short. */
+	top: var(--brk-order-header-top, 32px);
 	left: 0;
 	right: 0;
 	z-index: 100;
@@ -463,9 +597,34 @@ standard WooCommerce ones. */
 	box-sizing: border-box;
 }
 
-/* Space below the fixed header is reserved dynamically in JS by padding
-   #poststuff (the header's CSS sibling is the hidden original <h1>, so an
-   adjacent-sibling margin would have no effect). */
+/* ---- Vertical reservation for the fixed header ----
+   The bar's `top` is pinned to the top of the content column, which is now
+   MEASURED (--brk-order-header-top) rather than assumed: the four contexts the
+   old comment enumerated — 32px admin bar, 46px below 782px,
+   var(--bp-topbar-height) with the BrikPanel top bar, 0 in Desktop Mode
+   chromeless — were the four we happened to think of, and a hidden admin bar
+   was a fifth that broke the arithmetic silently. With the offset measured, the
+   space to reserve is exactly the bar's own height plus a gap, in every
+   context, with no per-context arithmetic and nothing to keep in sync.
+
+   Reserved on #wpbody-content rather than on #poststuff because every notice
+   this screen can show lives OUTSIDE #poststuff: WooCommerce HPOS prints
+   #message as a direct child of .wrap, before <form id="order">, core's
+   common.js hoists every other .notice to the same place at DOM-ready, and
+   Jetpack's #jp-admin-notices / WooCommerce's #wp__notice-list are children of
+   #wpbody-content itself. Padding the outermost container covers all of them,
+   and drops the #screen-meta panel below the bar as a side effect.
+
+   The old approach measured header.bottom - poststuff.top, which inverted
+   under a notice: the notice pushed #poststuff down, the overlap went
+   negative, the JS reserved nothing, and the notice absorbed the clipping.
+
+   --brk-order-header-h is written by applyHeaderMetrics() in
+   brikpanel-order.js. The fallback covers the frames before the script runs
+   (measured 51.8px in the default desktop layout). */
+.brikpanel-modern-edit #wpbody-content {
+	padding-top: calc(var(--brk-order-header-h, 52px) + 16px);
+}
 
 
 .brikpanel-order-header__left {
@@ -514,7 +673,7 @@ standard WooCommerce ones. */
 
 .brikpanel-order-header__date {
 	font-size: 0.75rem;
-	color: var(--brk-text-muted);
+	color: var(--brk-text-secondary, #616161);
 	font-weight: 400;
 }
 
@@ -525,6 +684,156 @@ standard WooCommerce ones. */
 	gap: 0.5rem;
 	flex-shrink: 0;
 	white-space: nowrap;
+}
+
+/* ---- Print button (front-end/orders/brikpanel-order-print.php) ----
+   A link that opens the order summary in a new tab, drawn like the Screen
+   Options button beside it: white, a hairline edge, 32px tall. */
+.brikpanel-order-header__print {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 0.375rem;
+	height: 32px;
+	padding: 0 0.6875rem;
+	box-sizing: border-box;
+	border-radius: 0.5rem;
+	background: var(--brk-card, #fff);
+	color: var(--brk-text-secondary, #616161);
+	box-shadow: inset 0 0 0 1px var(--brk-border, #e3e3e3), 0 1px 0 rgba(0,0,0,0.05);
+	font-size: 0.8125rem;
+	font-weight: 550;
+	line-height: 1;
+	text-decoration: none;
+	transition: background 0.15s, color 0.15s;
+}
+
+/* WordPress's a:focus (0,1,1) would square the corners and add its blue ring. */
+.brikpanel-order-header .brikpanel-order-header__print:hover,
+.brikpanel-order-header .brikpanel-order-header__print:focus {
+	background: #f7f7f7;
+	color: var(--brk-text, #303030);
+	box-shadow: inset 0 0 0 1px var(--brk-border, #e3e3e3), 0 1px 0 rgba(0,0,0,0.05);
+	outline: none;
+}
+
+.brikpanel-order-header .brikpanel-order-header__print:focus-visible {
+	outline: 2px solid var(--brk-text, #303030);
+	outline-offset: 2px;
+}
+
+.brikpanel-order-header__print svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+
+/* ---- Header levels (field test B10) ----
+   Set by front-end/shared/brikpanel-fit-row.js from the bar's real width, in
+   this order: Screen Options keeps only its icon, the date goes, the back link
+   keeps only its arrow, the status label ends in "…", and only then is the order
+   number cut. Save never gives way. The 782px / 600px breakpoints used to guess
+   this, and at 961-1100px a long order number with a long status name pushed
+   Save off the screen. */
+.brikpanel-order-header.is-meta-icons #screen-meta-links.brikpanel-order-screen-meta .button.show-settings {
+	width: 32px;
+	padding: 0;
+	gap: 0;
+	justify-content: center;
+	font-size: 0;
+}
+
+/* The leading ::before glyph from the base block carries the meaning. */
+.brikpanel-order-header.is-meta-icons #screen-meta-links.brikpanel-order-screen-meta .button.show-settings::before {
+	font-size: 18px;
+}
+
+/* Print keeps its printer only, at the same step as Screen Options. Its word
+   stays for screen readers, clipped like the back link's (not display:none,
+   not a zero font size, which phones' text tools and the narrow-screen audit
+   both read as a lost label). */
+.brikpanel-order-header.is-meta-icons .brikpanel-order-header__print {
+	width: 32px;
+	padding: 0;
+	gap: 0;
+	justify-content: center;
+}
+
+.brikpanel-order-header.is-meta-icons .brikpanel-order-header__print-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.brikpanel-order-header.is-no-date .brikpanel-order-header__divider,
+.brikpanel-order-header.is-no-date .brikpanel-order-header__date {
+	display: none;
+}
+
+.brikpanel-order-header.is-bare-back .brikpanel-order-header__back {
+	padding: 0.25rem;
+	gap: 0;
+}
+
+/* Visually hidden, but kept for screen readers, so the arrow still announces
+   where it goes. */
+.brikpanel-order-header.is-bare-back .brikpanel-order-header__back .brk-back-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* The status label shortens (its full name is in the dropdown); the dot, the
+   chevron and Save stay whole. */
+.brikpanel-order-header.is-short-status .brikpanel-order-header__right {
+	flex-shrink: 1;
+	min-width: 0;
+}
+
+.brikpanel-order-header.is-short-status .brikpanel-order-header__status {
+	flex: 0 1 auto;
+	min-width: 4.5rem;
+}
+
+.brikpanel-order-header.is-short-status .brikpanel-order-header__status-badge {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.brikpanel-order-header.is-short-status .brikpanel-order-header__status-badge svg {
+	flex-shrink: 0;
+}
+
+.brikpanel-order-header.is-short-status .brikpanel-order-header__status-badge .brk-status-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Last resort: the number ends in "…" (its full text becomes the tooltip). */
+.brikpanel-order-header.is-cut-title .brikpanel-order-header__left {
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.brikpanel-order-header.is-cut-title .brikpanel-order-header__title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* ---- Status badge in header ---- */
@@ -558,7 +867,7 @@ standard WooCommerce ones. */
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--brk-text-muted);
+	background: var(--brk-text-placeholder);
 	flex-shrink: 0;
 }
 
@@ -568,13 +877,13 @@ standard WooCommerce ones. */
 .brikpanel-order-header__status-badge.status--pending::before { background: #e6a817; }
 .brikpanel-order-header__status-badge.status--cancelled::before,
 .brikpanel-order-header__status-badge.status--failed::before { background: var(--brk-error); }
-.brikpanel-order-header__status-badge.status--refunded::before { background: var(--brk-text-muted); }
+.brikpanel-order-header__status-badge.status--refunded::before { background: var(--brk-text-placeholder); }
 
 .brikpanel-order-header__status-badge svg {
 	width: 14px;
 	height: 14px;
 	margin-left: 0.125rem;
-	color: var(--brk-text-muted);
+	color: var(--brk-text-placeholder);
 	transition: transform 0.15s;
 }
 
@@ -582,7 +891,10 @@ standard WooCommerce ones. */
 	transform: rotate(180deg);
 }
 
-/* Status dropdown (order edit page header) */
+/* Status dropdown (order edit page header). The height cap and scroll used to
+   arrive by accident from the orders-list menu, which shared this class; they are
+   needed because the header is fixed, so a long custom status list could not be
+   scrolled into view otherwise. */
 .brikpanel-order-header .brikpanel-status-dropdown {
 	position: absolute;
 	top: calc(100% + 4px);
@@ -592,6 +904,8 @@ standard WooCommerce ones. */
 	border-radius: 0.75rem;
 	box-shadow: 0 4px 16px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08);
 	min-width: 200px;
+	max-height: 320px;
+	overflow-y: auto;
 	padding: 0.375rem;
 	z-index: 200;
 	display: none !important;
@@ -639,7 +953,7 @@ standard WooCommerce ones. */
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--brk-text-muted);
+	background: var(--brk-text-placeholder);
 	flex-shrink: 0;
 }
 
@@ -649,7 +963,7 @@ standard WooCommerce ones. */
 .brikpanel-status-dropdown__item[data-status="pending"]::before { background: #e6a817; }
 .brikpanel-status-dropdown__item[data-status="cancelled"]::before,
 .brikpanel-status-dropdown__item[data-status="failed"]::before { background: var(--brk-error); }
-.brikpanel-status-dropdown__item[data-status="refunded"]::before { background: var(--brk-text-muted); }
+.brikpanel-status-dropdown__item[data-status="refunded"]::before { background: var(--brk-text-placeholder); }
 
 .brikpanel-status-dropdown__item .brk-check {
 	margin-left: auto;
@@ -797,7 +1111,7 @@ standard WooCommerce ones. */
 
 /* "This is not an X order" — very subtle */
 .brikpanel-modern-edit [id^="brikmarket_"] .inside p:only-child {
-	color: var(--brk-text-muted);
+	color: var(--brk-text-secondary, #616161);
 	font-size: 0.6875rem;
 	font-style: italic;
 	margin: 0;
@@ -827,7 +1141,7 @@ standard WooCommerce ones. */
 .brikpanel-modern-edit [id^="brikmarket_"] .inside table td:first-child,
 .brikpanel-modern-edit [id^="brikmarket_"] .inside table th:first-child {
 	font-weight: 600;
-	color: var(--brk-text-muted);
+	color: var(--brk-text-secondary, #616161);
 	white-space: nowrap;
 	padding-right: 0.75rem;
 	width: 1%;
@@ -879,9 +1193,9 @@ standard WooCommerce ones. */
 .brikpanel-modern-edit .order_data_column > h4 {
 	font-size: 0.75rem !important;
 	font-weight: 600 !important;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	color: var(--brk-text-muted);
+	text-transform: none;
+	letter-spacing: normal;
+	color: var(--brk-text-secondary, #616161);
 	border-bottom: 1px solid var(--brk-border);
 	padding-bottom: 0.5rem;
 	margin-bottom: 0.75rem;
@@ -901,7 +1215,7 @@ standard WooCommerce ones. */
 
 .brikpanel-modern-edit a.edit_address {
 	font-size: 0.75rem;
-	color: var(--brk-text-muted) !important;
+	color: var(--brk-text-secondary, #616161) !important;
 	text-decoration: none !important;
 	transition: color 0.15s;
 }
@@ -919,7 +1233,7 @@ standard WooCommerce ones. */
 	border-radius: 0.375rem;
 	font-size: 0.6875rem;
 	font-weight: 550;
-	color: var(--brk-text-muted);
+	color: var(--brk-text-secondary, #616161);
 	background: none;
 	border: 1px solid transparent;
 	cursor: pointer;
@@ -968,11 +1282,11 @@ standard WooCommerce ones. */
 }
 
 .brikpanel-modern-edit .woocommerce_order_items thead th {
-	font-size: 0.6875rem !important;
-	font-weight: 600 !important;
-	text-transform: uppercase !important;
-	letter-spacing: 0.06em !important;
-	color: var(--brk-text-muted) !important;
+	font-size: var(--brikpanel-th-size, 0.75rem) !important;
+	font-weight: var(--brikpanel-th-weight, 600) !important;
+	text-transform: var(--brikpanel-caps-case, none) !important;
+	letter-spacing: var(--brikpanel-caps-track, normal) !important;
+	color: #616161 !important;
 	padding: 0.625rem 0.75rem !important;
 	border-bottom: 1px solid var(--brk-border) !important;
 }
@@ -1016,7 +1330,7 @@ standard WooCommerce ones. */
 }
 
 .brikpanel-modern-edit .wc-order-bulk-actions .description {
-	color: var(--brk-text-muted) !important;
+	color: var(--brk-text-secondary, #616161) !important;
 	font-size: 0.75rem;
 }
 
@@ -1029,7 +1343,9 @@ standard WooCommerce ones. */
 	border-radius: 0.5rem;
 	border: 1px solid var(--brk-input-border);
 	font-size: 0.8125rem;
-	padding: 0.625rem 0.75rem;
+	line-height: 1.2;
+	min-height: 0;
+	padding: 0.5rem 0.75rem;
 	background: var(--brk-card);
 	width: 100%;
 	transition: border-color 0.15s, box-shadow 0.15s;
@@ -1040,6 +1356,129 @@ standard WooCommerce ones. */
 	border-color: var(--brk-input-focus);
 	outline: none;
 	box-shadow: 0 0 0 1px var(--brk-input-focus);
+}
+
+/* Layout: strip WC core list chrome */
+.brikpanel-modern-edit #woocommerce-order-actions ul.order_actions {
+	margin: 0;
+	overflow: visible;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions ul.order_actions li {
+	margin: 0;
+	padding: 0;
+	border: none;
+	float: none;
+	width: auto;
+}
+
+/* Row 1: select + apply button side by side */
+.brikpanel-modern-edit #woocommerce-order-actions li#actions {
+	display: flex;
+	gap: 0.5rem;
+	align-items: stretch;
+	position: static;
+	padding: 0 !important;
+	margin: 0 !important;
+	border: none;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions li#actions select {
+	flex: 1;
+	width: auto;
+	min-width: 0;
+	margin: 0;
+	float: none;
+}
+
+/* Apply ("›") button — square secondary, same height as the select */
+.brikpanel-modern-edit #woocommerce-order-actions li#actions .button.wc-reload {
+	flex: 0 0 auto;
+	position: relative !important;
+	width: 2.0625rem !important;
+	height: auto !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: var(--brk-card) !important;
+	color: var(--brk-text) !important;
+	border: none !important;
+	border-radius: 0.5rem !important;
+	box-shadow: inset 0 0 0 1px var(--brk-border), 0 1px 0 rgba(0,0,0,0.05) !important;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1 !important;
+	text-indent: 0 !important;
+	overflow: hidden;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions li#actions .button.wc-reload:hover {
+	background: var(--brk-bg-hover, #f7f7f7) !important;
+	color: var(--brk-text) !important;
+}
+
+/* Visually hide the "Apply" text, keep it for screen readers */
+.brikpanel-modern-edit #woocommerce-order-actions li#actions .button.wc-reload span {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions li#actions .button.wc-reload::after {
+	font-family: Dashicons; /* i18n-ignore: dashicons glyph, not user text */
+	content: "\f345";
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0 !important;
+	line-height: 1 !important;
+	font-size: 1rem;
+	text-indent: 0;
+}
+
+/* Row 2: trash link left, Update right.
+   Scoped to the row that actually holds the delete/save controls via :has(),
+   so third-party rows in this list (e.g. CURCY's "Change currency" select +
+   note) are NOT flexed side by side and squished. */
+.brikpanel-modern-edit #woocommerce-order-actions ul.order_actions li.wide:has( #delete-action ) {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-top: 0.875rem;
+	padding-top: 0.875rem;
+	border-top: 1px solid var(--brk-border);
+}
+
+/* ---- CURCY (WooCommerce Multi Currency) "Change currency" row ----
+   CURCY prepends an <li class="wide"> with a currency <select> and an italic
+   note. Keep the select full-width on its own line and turn the note into a
+   small muted helper line below it, matching the BrikPanel design language. */
+.brikpanel-modern-edit #woocommerce-order-actions ul.order_actions li.wide:has( select[name="wmc_change_currency"] ) {
+	margin: 0 0 0.75rem;
+	padding: 0;
+	border: none;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions select[name="wmc_change_currency"] ~ p {
+	margin: 0.4rem 0 0 !important;
+	font-size: 0.6875rem !important;
+	font-style: normal !important;
+	line-height: 1.4;
+	color: var(--brk-text-secondary, #616161) !important;
+}
+
+.brikpanel-modern-edit #woocommerce-order-actions #delete-action {
+	float: none;
+	line-height: 1.2;
 }
 
 
@@ -1059,7 +1498,7 @@ standard WooCommerce ones. */
 
 /* "This is not an X order" */
 .brikpanel-modern-edit [id^="brikmarket_"] .inside p:only-child {
-	color: var(--brk-text-muted);
+	color: var(--brk-text-secondary, #616161);
 	font-size: 0.75rem;
 	font-style: italic;
 	margin: 0;
@@ -1095,9 +1534,9 @@ standard WooCommerce ones. */
 .brikpanel-modern-edit #woocommerce-order-notes .postbox-header .hndle {
 	font-size: 0.75rem !important;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--brk-text-muted) !important;
+	text-transform: none;
+	letter-spacing: normal;
+	color: var(--brk-text-secondary, #616161) !important;
 }
 
 .brikpanel-modern-edit .order_notes {
@@ -1137,7 +1576,7 @@ standard WooCommerce ones. */
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
-	background: var(--brk-text-muted);
+	background: var(--brk-text-placeholder);
 	position: absolute;
 	left: -14px;
 	top: 50%;
@@ -1160,13 +1599,13 @@ standard WooCommerce ones. */
 }
 
 .brikpanel-modern-edit .order_notes .meta {
-	color: var(--brk-text-muted) !important;
+	color: var(--brk-text-secondary, #616161) !important;
 	font-size: 0.5625rem;
 	gap: 0.0625rem;
 }
 
 .brikpanel-modern-edit .order_notes .meta .exact-date {
-	color: var(--brk-text-muted);
+	color: var(--brk-text-secondary, #616161);
 }
 
 .brikpanel-modern-edit .order_notes .meta .delete_note {
@@ -1254,28 +1693,6 @@ standard WooCommerce ones. */
 /* =================================================================
    BUTTONS
    ================================================================= */
-
-/* Update / Save — primary dark */
-.brikpanel-modern-edit .save_order.button-primary {
-	background: var(--brk-primary) !important;
-	border: none !important;
-	border-radius: 0.5rem !important;
-	color: #fff !important;
-	font-weight: 550 !important;
-	font-size: 0.8125rem !important;
-	padding: 0.5rem 1rem !important;
-	box-shadow: inset 0 -1px 0 rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.1) !important;
-	transition: all 0.15s !important;
-	cursor: pointer;
-}
-
-.brikpanel-modern-edit .save_order.button-primary:hover {
-	background: var(--brk-primary-hover) !important;
-}
-
-.brikpanel-modern-edit .save_order.button-primary:active {
-	box-shadow: inset 0 1px 2px rgba(0,0,0,0.25) !important;
-}
 
 /* Refund */
 .brikpanel-modern-edit .refund-items {
@@ -1366,6 +1783,8 @@ standard WooCommerce ones. */
 .brikpanel-toast {
 	position: fixed;
 	top: 44px;
+	/* Below the fixed order header, so it never covers Status and Save. */
+	top: calc(var(--brk-order-header-top, 32px) + var(--brk-order-header-h, 52px) + 12px);
 	right: 20px;
 	z-index: 10000;
 	padding: 0.75rem 1.25rem;
@@ -1410,7 +1829,7 @@ standard WooCommerce ones. */
 
 /* Move to Trash link */
 .brikpanel-modern-edit #woocommerce-order-actions .inside a.submitdelete {
-	color: var(--brk-text-muted) !important;
+	color: var(--brk-text-secondary, #616161) !important;
 	text-decoration: none !important;
 	font-size: 0.75rem;
 	font-weight: 500;
@@ -1421,7 +1840,17 @@ standard WooCommerce ones. */
 	color: var(--brk-error) !important;
 }
 
-/* Update button in Order actions */
+/* One save button per order (field test D16): once the header is built its
+   Save presses WooCommerce's Update / Create, which stays in the page hidden.
+   The row that held only that button goes too, or an empty ruled strip is
+   left (a user who may not delete orders has no "Move to Trash" beside it). */
+.brikpanel-modern-edit.bp-order-save-in-header #woocommerce-order-actions .button.save_order,
+.brikpanel-modern-edit.bp-order-save-in-header #woocommerce-order-actions ul.order_actions li.wide:has(> .save_order:only-child) {
+	display: none;
+}
+
+/* Update button in Order actions (shown only when the header could not be
+   built) */
 .brikpanel-modern-edit #woocommerce-order-actions .inside .button.save_order,
 .brikpanel-modern-edit #woocommerce-order-actions .inside .button.button-primary {
 	background: var(--brk-primary) !important;
@@ -1430,7 +1859,9 @@ standard WooCommerce ones. */
 	border-radius: 0.375rem !important;
 	font-size: 0.75rem !important;
 	font-weight: 550 !important;
-	padding: 0.375rem 0.75rem !important;
+	line-height: 1.2 !important;
+	min-height: 0 !important;
+	padding: 0.5rem 0.875rem !important;
 	box-shadow: inset 0 -1px 0 rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.1) !important;
 	transition: all 0.15s !important;
 	cursor: pointer;
@@ -1470,13 +1901,18 @@ standard WooCommerce ones. */
 	padding: 0.3125rem 0.375rem !important;
 }
 
-/* General links in sidebar cards */
-.brikpanel-modern-edit #side-sortables .postbox .inside a {
+/* General links in sidebar cards.
+   The exclusions matter: other plugins' boxes live in this column too, and
+   plenty of them render an action as `<a class="button button-primary">`.
+   Without the guard this quietly repaints white button text grey — invisible
+   on a coloured button. Same exclusions as the tabbed sibling in
+   brikpanel-order-tabs.css. */
+.brikpanel-modern-edit #side-sortables .postbox .inside a:not(.button):not(.button-primary):not(.button-secondary):not(.submitdelete) {
 	color: var(--brk-text-secondary);
 	transition: color 0.15s;
 }
 
-.brikpanel-modern-edit #side-sortables .postbox .inside a:hover {
+.brikpanel-modern-edit #side-sortables .postbox .inside a:not(.button):not(.button-primary):not(.button-secondary):not(.submitdelete):hover {
 	color: var(--brk-text);
 }
 
@@ -1530,10 +1966,21 @@ standard WooCommerce ones. */
    header down so it is not hidden behind it ---- */
 @media screen and (max-width: 782px) {
 	.brikpanel-order-header {
-		top: 46px;
+		/* Same measured value; only the pre-script fallback changes, because
+		   the admin bar is 46px in this band. */
+		top: var(--brk-order-header-top, 46px);
 		left: 0 !important;
 		padding-left: 16px;
 		padding-right: 16px;
+	}
+
+	/* Screen Options stays reachable on tablet & phone. The global topbar rule
+	   hides #screen-meta-links below 782px; re-show it inside the order header.
+	   Whether it keeps its text is a header level (is-meta-icons, below the
+	   header rules), decided from the bar's real width. */
+	.brikpanel-order-header #screen-meta-links.brikpanel-order-screen-meta {
+		display: inline-flex !important;
+		gap: 0.375rem;
 	}
 
 	/* --- Unified horizontal gutter. The page normally carries a wide ~20px
@@ -1689,47 +2136,28 @@ standard WooCommerce ones. */
 		min-height: 44px;
 	}
 
-	/* Back collapses to icon-only — the chevron already reads as "back", so the
-	   word is dropped to buy width for the title + actions. */
-	.brikpanel-order-header__back {
-		padding: 0.25rem;
-		gap: 0;
+	/* The header shrinks here, so the pre-JS fallback and the gap follow it.
+	   Once applyHeaderMetrics() runs, --brk-order-header-h carries the real
+	   measured height and the fallback stops mattering. */
+	.brikpanel-modern-edit #wpbody-content {
+		padding-top: calc(var(--brk-order-header-h, 48px) + 12px);
 	}
 
-	/* Visually hidden, but kept in the a11y tree so the icon-only back link
-	   still announces its label to screen readers. */
-	.brikpanel-order-header__back .brk-back-label {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-		border: 0;
-	}
-
+	/* Which parts of the bar give way (the back label, the date, the end of the
+	   status label, as a last resort the end of the number) is a header level,
+	   decided from the bar's real width: see the header levels block. */
 	.brikpanel-order-header__left {
 		gap: 0.25rem;
-		min-width: 0;
-		flex: 0 1 auto;
-		overflow: hidden;
-	}
-
-	/* Never let a long #id push the actions off-screen */
-	.brikpanel-order-header__title {
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 
 	.brikpanel-order-header__right {
 		gap: 0.375rem;
-		flex: 0 0 auto;
 	}
 
-	.brikpanel-order-header__divider,
-	.brikpanel-order-header__date {
+	/* The single-row phone header is tight; keep only the Screen Options icon
+	   and drop the less-used Help toggle so the status badge + Save never get
+	   pushed off-screen. */
+	.brikpanel-order-header .brikpanel-order-screen-meta #contextual-help-link-wrap {
 		display: none;
 	}
 
@@ -1738,20 +2166,6 @@ standard WooCommerce ones. */
 	.brikpanel-order-header .brikpanel-status-dropdown {
 		right: 0;
 		left: auto;
-	}
-
-	/* Truncate a long status label ("Pending payment") instead of letting it
-	   crowd out Save; the status dot and chevron stay put. */
-	.brikpanel-order-header__status-badge {
-		min-width: 0;
-		max-width: 44vw;
-	}
-
-	.brikpanel-order-header__status-badge .brk-status-label {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	/* Billing / shipping stack full width instead of cramped columns.
@@ -1799,7 +2213,7 @@ standard WooCommerce ones. */
 
 .brk-item-downloads__icon {
 	flex-shrink: 0;
-	color: var(--brk-text-muted, #8a8a8a);
+	color: var(--brk-text-placeholder, #8a8a8a);
 }
 
 .brk-item-downloads__title {
@@ -1846,7 +2260,7 @@ standard WooCommerce ones. */
 	width: 4px;
 	height: 4px;
 	border-radius: 50%;
-	background: var(--brk-text-muted, #8a8a8a);
+	background: var(--brk-text-placeholder, #8a8a8a);
 }
 
 .brk-item-downloads__file:first-child {
@@ -1861,6 +2275,6 @@ standard WooCommerce ones. */
 }
 
 .brk-item-downloads__meta {
-	color: var(--brk-text-muted, #8a8a8a);
+	color: var(--brk-text-secondary, #616161);
 	font-size: 0.6875rem;
 }

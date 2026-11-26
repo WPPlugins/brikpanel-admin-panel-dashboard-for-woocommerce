@@ -2,12 +2,11 @@
 /**
  * BrikPanel — Review Request Admin Notices
  *
- * Shows two contextual review-request notices:
- *   1. After 14 days since plugin activation.
- *   2. After 50 completed WooCommerce orders since plugin activation.
+ * Shows a contextual review-request notice after 50 completed WooCommerce
+ * orders since plugin activation.
  *
- * Notices are dismissable, snoozable, and respect a single permanent
- * "already reviewed" state shared by both triggers.
+ * The notice is dismissable, snoozable, and respects a permanent
+ * "already reviewed" state.
  *
  * @package BrikPanel
  * @since   2.1.0
@@ -18,9 +17,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /* ── Configuration ──────────────────────────────────────────────────────────── */
-if ( ! defined( 'BRIKPANEL_REVIEW_DAYS_THRESHOLD' ) ) {
-    define( 'BRIKPANEL_REVIEW_DAYS_THRESHOLD', 14 );
-}
 if ( ! defined( 'BRIKPANEL_REVIEW_ORDERS_THRESHOLD' ) ) {
     define( 'BRIKPANEL_REVIEW_ORDERS_THRESHOLD', 50 );
 }
@@ -35,7 +31,7 @@ if ( ! defined( 'BRIKPANEL_REVIEW_URL' ) ) {
 register_activation_hook( BRIKPANEL_PATH . 'brikpanel.php', 'brikpanel_review_on_activate' );
 function brikpanel_review_on_activate() {
     if ( ! get_option( 'brikpanel_activated_at' ) ) {
-        add_option( 'brikpanel_activated_at', time(), '', false );
+        add_option( 'brikpanel_activated_at', time(), '', true );
     }
     if ( false === get_option( 'brikpanel_completed_orders_count', false ) ) {
         add_option( 'brikpanel_completed_orders_count', 0, '', false );
@@ -46,7 +42,7 @@ function brikpanel_review_on_activate() {
 add_action( 'admin_init', 'brikpanel_review_bootstrap' );
 function brikpanel_review_bootstrap() {
     if ( ! get_option( 'brikpanel_activated_at' ) ) {
-        add_option( 'brikpanel_activated_at', time(), '', false );
+        add_option( 'brikpanel_activated_at', time(), '', true );
     }
     if ( false === get_option( 'brikpanel_completed_orders_count', false ) ) {
         add_option( 'brikpanel_completed_orders_count', 0, '', false );
@@ -65,33 +61,48 @@ function brikpanel_review_increment_orders( $order_id ) {
 }
 
 /* ── Decide whether (and which) notice should appear ────────────────────────── */
-function brikpanel_review_get_active_notice() {
+/**
+ * @param int|null $now Unix time; the one-ask-at-a-time rule passes its own clock.
+ * @return string|false
+ */
+function brikpanel_review_get_active_notice( $now = null ) {
+    $now = null === $now ? time() : (int) $now;
     if ( get_option( 'brikpanel_review_dismissed' ) ) {
         return false;
     }
 
     $snooze_until = (int) get_option( 'brikpanel_review_snooze_until', 0 );
-    if ( $snooze_until && $snooze_until > time() ) {
+    if ( $snooze_until && $snooze_until > $now ) {
         return false;
     }
 
-    // Orders trigger takes priority — it's a stronger signal of value.
+    // Review is requested after 50 completed orders, a strong signal of value.
     $orders = (int) get_option( 'brikpanel_completed_orders_count', 0 );
     if ( $orders >= BRIKPANEL_REVIEW_ORDERS_THRESHOLD ) {
         return 'orders';
-    }
-
-    $activated_at = (int) get_option( 'brikpanel_activated_at', 0 );
-    if ( $activated_at && ( time() - $activated_at ) >= ( BRIKPANEL_REVIEW_DAYS_THRESHOLD * DAY_IN_SECONDS ) ) {
-        return 'days';
     }
 
     return false;
 }
 
 /* ── Render notice ──────────────────────────────────────────────────────────── */
-add_action( 'admin_notices', 'brikpanel_review_render_notice' );
+/**
+ * The request is one of the asks that take turns (includes/brikpanel-asks.php),
+ * so it prints last in the notice area: on all_admin_notices at PHP_INT_MAX,
+ * registered after the notice collector (admin_init 10) and the fallback
+ * sniffer (admin_init 20). By then every other box this page view prints in
+ * the notice hooks is known, and the request stays out of the way of all of
+ * them.
+ */
+add_action( 'admin_init', 'brikpanel_review_register_notice', 30 );
+function brikpanel_review_register_notice() {
+    add_action( 'all_admin_notices', 'brikpanel_review_render_notice', PHP_INT_MAX );
+}
+
 function brikpanel_review_render_notice() {
+    if ( ! function_exists( 'brikpanel_ask_allows' ) || ! brikpanel_ask_allows( 'review' ) ) {
+        return;
+    }
     if ( ! current_user_can( 'manage_options' ) ) {
         return;
     }
@@ -100,22 +111,18 @@ function brikpanel_review_render_notice() {
     if ( ! $type ) {
         return;
     }
+    brikpanel_ask_shown( 'review' );
 
     $nonce = wp_create_nonce( 'brikpanel_review_nonce' );
 
-    if ( 'orders' === $type ) {
-        $title = sprintf(
-            /* translators: %d: number of completed orders */
-            __( "You've completed %d orders with BrikPanel — congrats!", 'brikpanel' ),
-            BRIKPANEL_REVIEW_ORDERS_THRESHOLD
-        );
-        $body = __( 'It looks like BrikPanel is helping you run your store. Would you take 30 seconds to leave a 5-star review? It would mean the world to our small team and helps other store owners discover the plugin.', 'brikpanel' );
-    } else {
-        $title = __( 'Enjoying BrikPanel so far?', 'brikpanel' );
-        $body  = __( "You've been using BrikPanel for a couple of weeks. If it has saved you time, would you mind leaving a quick 5-star review? It only takes 30 seconds and helps us a lot.", 'brikpanel' );
-    }
+    $title = sprintf(
+        /* translators: %d: number of completed orders */
+        __( "You've completed %d orders with BrikPanel, congrats!", 'brikpanel' ),
+        BRIKPANEL_REVIEW_ORDERS_THRESHOLD
+    );
+    $body = __( 'It looks like BrikPanel is helping you run your store. If it has earned a place in your daily routine, would you take 30 seconds to share your experience in a review? Your honest words mean the world to our small team and help other store owners discover the plugin.', 'brikpanel' );
     ?>
-    <div class="notice brikpanel-notice brikpanel-review-notice" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-trigger="<?php echo esc_attr( $type ); ?>">
+    <div class="notice brikpanel-notice brikpanel-review-notice brikpanel-ask" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-trigger="<?php echo esc_attr( $type ); ?>">
         <div class="brikpanel-review-notice__inner">
             <div class="brikpanel-review-notice__icon" aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -131,7 +138,7 @@ function brikpanel_review_render_notice() {
                        rel="noopener noreferrer"
                        class="brikpanel-review-notice__btn brikpanel-review-notice__btn--primary"
                        data-action="reviewed">
-                        <?php esc_html_e( 'Leave a 5-star review', 'brikpanel' ); ?>
+                        <?php esc_html_e( 'Write a review', 'brikpanel' ); ?>
                     </a>
                     <button type="button"
                             class="brikpanel-review-notice__btn brikpanel-review-notice__btn--secondary"
@@ -156,24 +163,32 @@ function brikpanel_review_render_notice() {
         </div>
     </div>
     <style>
+        /* Every rule for something inside the box starts with the box's own
+           class. The box keeps WordPress's `notice` class, and since WordPress
+           7.0 core styles the inside of every notice: `div.notice a` (0,1,2)
+           paints links in the admin scheme colour and underlines them, and
+           `div.notice a:hover` / `div.notice a:focus` (0,2,2) recolour them and
+           draw a blue ring with 2px corners. A lone class (0,1,0) lost to all
+           of them, so "Write a review" became blue text on the dark button
+           (2.27:1). Two classes (0,2,0), three for states (0,3,0), outrank core. */
         .brikpanel-review-notice {
             background: #ffffff;
             border: 1px solid #e3e3e3;
-            border-left: 4px solid #303030;
+            border-inline-start: 4px solid #303030;
             border-radius: 0.75rem;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
             margin: 1rem 20px 1rem 2px;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             color: #303030;
         }
-        .brikpanel-review-notice__inner {
+        .brikpanel-review-notice .brikpanel-review-notice__inner {
             display: flex;
             align-items: flex-start;
             gap: 1rem;
             padding: 1.25rem 1.5rem;
             position: relative;
         }
-        .brikpanel-review-notice__icon {
+        .brikpanel-review-notice .brikpanel-review-notice__icon {
             flex-shrink: 0;
             width: 42px;
             height: 42px;
@@ -183,12 +198,16 @@ function brikpanel_review_render_notice() {
             align-items: center;
             justify-content: center;
         }
-        .brikpanel-review-notice__content {
+        .brikpanel-review-notice .brikpanel-review-notice__content {
             flex: 1 1 auto;
             min-width: 0;
-            padding-right: 2rem;
+            padding-inline-end: 2rem;
         }
-        .brikpanel-review-notice__title {
+        /* The paragraphs keep !important. The box shows on every admin screen,
+           and some plugins restyle notice paragraphs on their own screens with
+           an ID or a wrapper class (Loco Translate `#loco-admin.wrap .notice p`,
+           Yoast `.yoast .notice p`), which outranks any class scope. */
+        .brikpanel-review-notice .brikpanel-review-notice__title {
             margin: 0 0 0.375rem !important;
             font-size: 1rem !important;
             font-weight: 600 !important;
@@ -196,20 +215,20 @@ function brikpanel_review_render_notice() {
             line-height: 1.4 !important;
             padding: 0 !important;
         }
-        .brikpanel-review-notice__body {
+        .brikpanel-review-notice .brikpanel-review-notice__body {
             margin: 0 0 0.875rem !important;
             font-size: 0.875rem !important;
             color: #616161 !important;
             line-height: 1.5 !important;
             padding: 0 !important;
         }
-        .brikpanel-review-notice__actions {
+        .brikpanel-review-notice .brikpanel-review-notice__actions {
             display: flex;
             flex-wrap: wrap;
             gap: 0.5rem;
             align-items: center;
         }
-        .brikpanel-review-notice__btn {
+        .brikpanel-review-notice .brikpanel-review-notice__btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -224,43 +243,42 @@ function brikpanel_review_render_notice() {
             line-height: 1.2;
             transition: background 0.15s ease, color 0.15s ease;
         }
-        .brikpanel-review-notice__btn:focus {
-            outline: none;
-            box-shadow: 0 0 0 2px #303030;
-        }
-        .brikpanel-review-notice__btn--primary {
+        .brikpanel-review-notice .brikpanel-review-notice__btn--primary,
+        .brikpanel-review-notice .brikpanel-review-notice__btn--primary:visited {
             background: #303030;
             color: #ffffff;
             box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
-        .brikpanel-review-notice__btn--primary:hover,
-        .brikpanel-review-notice__btn--primary:focus {
+        .brikpanel-review-notice .brikpanel-review-notice__btn--primary:hover,
+        .brikpanel-review-notice .brikpanel-review-notice__btn--primary:focus,
+        .brikpanel-review-notice .brikpanel-review-notice__btn--primary:active {
             background: #1a1a1a;
             color: #ffffff;
+            box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
-        .brikpanel-review-notice__btn--secondary {
+        .brikpanel-review-notice .brikpanel-review-notice__btn--secondary {
             background: #ffffff;
             color: #303030;
             box-shadow: inset 0 0 0 1px #e3e3e3, 0 1px 0 rgba(0, 0, 0, 0.05);
         }
-        .brikpanel-review-notice__btn--secondary:hover,
-        .brikpanel-review-notice__btn--secondary:focus {
+        .brikpanel-review-notice .brikpanel-review-notice__btn--secondary:hover,
+        .brikpanel-review-notice .brikpanel-review-notice__btn--secondary:focus {
             background: #f7f7f7;
             color: #303030;
         }
-        .brikpanel-review-notice__btn--ghost {
+        .brikpanel-review-notice .brikpanel-review-notice__btn--ghost {
             background: transparent;
-            color: #8a8a8a;
+            color: #616161;
         }
-        .brikpanel-review-notice__btn--ghost:hover,
-        .brikpanel-review-notice__btn--ghost:focus {
+        .brikpanel-review-notice .brikpanel-review-notice__btn--ghost:hover,
+        .brikpanel-review-notice .brikpanel-review-notice__btn--ghost:focus {
             color: #303030;
             background: #f7f7f7;
         }
-        .brikpanel-review-notice__close {
+        .brikpanel-review-notice .brikpanel-review-notice__close {
             position: absolute;
             top: 0.625rem;
-            right: 0.75rem;
+            inset-inline-end: 0.75rem;
             width: 28px;
             height: 28px;
             border-radius: 0.375rem;
@@ -274,18 +292,36 @@ function brikpanel_review_render_notice() {
             padding: 0;
             transition: background 0.15s ease, color 0.15s ease;
         }
-        .brikpanel-review-notice__close:hover,
-        .brikpanel-review-notice__close:focus {
+        .brikpanel-review-notice .brikpanel-review-notice__close:hover,
+        .brikpanel-review-notice .brikpanel-review-notice__close:focus {
             color: #303030;
             background: #f7f7f7;
-            outline: none;
         }
+        /* No ring on mouse focus (the transparent outline only shows in forced
+           colours mode), BrikPanel's usual offset ring on keyboard focus. */
+        .brikpanel-review-notice .brikpanel-review-notice__btn:focus,
+        .brikpanel-review-notice .brikpanel-review-notice__close:focus {
+            outline: 2px solid transparent;
+        }
+        .brikpanel-review-notice .brikpanel-review-notice__btn:focus {
+            border-radius: 0.5rem;
+        }
+        .brikpanel-review-notice .brikpanel-review-notice__btn:focus-visible,
+        .brikpanel-review-notice .brikpanel-review-notice__close:focus-visible {
+            outline: 2px solid #303030;
+            outline-offset: 2px;
+        }
+        /* On a phone the text gets the whole width: the star column and the
+           room kept for the close button took 76px of a 322px box (the text ran
+           259px wide, the box 346px tall). The dark leading edge still marks
+           the box; only the title's first line needs to clear the close button. */
         @media (max-width: 600px) {
-            .brikpanel-review-notice__inner { padding: 1rem 1.125rem; gap: 0.75rem; }
-            .brikpanel-review-notice__icon { width: 36px; height: 36px; }
-            .brikpanel-review-notice__content { padding-right: 1.75rem; }
-            .brikpanel-review-notice__actions { gap: 0.375rem; }
-            .brikpanel-review-notice__btn { padding: 0.5rem 0.75rem; }
+            .brikpanel-review-notice .brikpanel-review-notice__inner { padding: 1rem 1.125rem; gap: 0.75rem; }
+            .brikpanel-review-notice .brikpanel-review-notice__icon { display: none; }
+            .brikpanel-review-notice .brikpanel-review-notice__content { padding-inline-end: 0; }
+            .brikpanel-review-notice .brikpanel-review-notice__title { padding-inline-end: 2rem !important; }
+            .brikpanel-review-notice .brikpanel-review-notice__actions { gap: 0.375rem; }
+            .brikpanel-review-notice .brikpanel-review-notice__btn { padding: 0.5rem 0.75rem; }
         }
     </style>
     <script>
@@ -303,8 +339,10 @@ function brikpanel_review_render_notice() {
                 fd.append('action', 'brikpanel_review_action');
                 fd.append('_ajax_nonce', nonce);
                 fd.append('review_action', action);
+                // A failed request rejects later, past the try; catch it too so a
+                // dropped connection leaves no error in the console.
                 try {
-                    fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+                    fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
                 } catch (err) {}
                 notice.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
                 notice.style.opacity = '0';
@@ -343,7 +381,7 @@ function brikpanel_review_ajax_handler() {
     switch ( $action ) {
         case 'reviewed':
         case 'already':
-            update_option( 'brikpanel_review_dismissed', 1, false );
+            brikpanel_update_option( 'brikpanel_review_dismissed', 1 );
             delete_option( 'brikpanel_review_snooze_until' );
             break;
 
@@ -357,6 +395,11 @@ function brikpanel_review_ajax_handler() {
 
         default:
             wp_send_json_error( [ 'message' => 'invalid_action' ], 400 );
+    }
+
+    // Whatever the answer, this ask is over for now: the next one waits.
+    if ( function_exists( 'brikpanel_ask_closed' ) ) {
+        brikpanel_ask_closed( 'review' );
     }
 
     wp_send_json_success();

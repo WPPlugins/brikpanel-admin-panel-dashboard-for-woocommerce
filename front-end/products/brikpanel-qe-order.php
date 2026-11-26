@@ -31,18 +31,143 @@ if (!defined('BRIKPANEL_QE_VISIBLE_OPTION')) {
     define('BRIKPANEL_QE_VISIBLE_OPTION', 'brikpanel_qe_visible_fields');
 }
 
+/**
+ * Tell Import / Export how to carry the Quick Edit drawer layout.
+ *
+ * The two legacy mirrors are registered as well, but the thing that actually
+ * makes the drawer arrive intact is `after`. The mirrors are DERIVED from the
+ * visible-fields list by the settings save, which reads $_POST and therefore
+ * cannot run during an import. Without the re-derive, a file saying "show the
+ * featured star" wrote the list and left the flag that actually draws the star
+ * at the target's old value — measured, and exactly the kind of half-applied
+ * setting that makes an import look unreliable.
+ *
+ * @param array $map Registry so far.
+ * @return array
+ */
+add_filter('brikpanel_exportable_option_keys', 'brikpanel_qe_register_export_keys');
+function brikpanel_qe_register_export_keys($map) {
+    $map[BRIKPANEL_QE_ORDER_OPTION] = [
+        'class'    => 'portable',
+        'group'    => 'products',
+        'type'     => 'json_string',
+        'default'  => '',
+        'after'    => 'brikpanel_qe_sync_legacy_mirrors',
+    ];
+    $map[BRIKPANEL_QE_VISIBLE_OPTION] = [
+        'class'    => 'portable',
+        'group'    => 'products',
+        'sanitize' => 'brikpanel_qe_sanitize_import_visible',
+        'default'  => [],
+        'after'    => 'brikpanel_qe_sync_legacy_mirrors',
+    ];
+    // Derived from the list above. They travel so an older BrikPanel reading
+    // this file still gets them, and they are recomputed here afterwards so a
+    // stale value in the file can never win over the list it is derived from.
+    foreach (['brikpanel_qe_custom_taxonomies', 'brikpanel_show_featured_star'] as $mirror) {
+        $map[$mirror] = [
+            'class'   => 'portable',
+            'group'   => 'products',
+            'type'    => 'checkbox',
+            'default' => 'no',
+            'after'   => 'brikpanel_qe_sync_legacy_mirrors',
+        ];
+    }
+    return $map;
+}
+
+/**
+ * Clean an imported visible-fields list.
+ *
+ * Unknown slugs are dropped: a Quick Edit field this build does not define
+ * cannot be rendered, so keeping it would only leave dead entries behind.
+ *
+ * @param mixed $value
+ * @return string[]
+ */
+function brikpanel_qe_sanitize_import_visible($value) {
+    if (!is_array($value)) {
+        return [];
+    }
+    $known = brikpanel_qe_field_slugs();
+    $out   = [];
+    foreach ($value as $slug) {
+        if (!is_string($slug)) {
+            continue;
+        }
+        $slug = sanitize_key($slug);
+        if ('' !== $slug && in_array($slug, $known, true) && !in_array($slug, $out, true)) {
+            $out[] = $slug;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Recompute the two legacy boolean mirrors from the visible-fields list.
+ *
+ * The list is the source of truth. Extracted from the settings save so the
+ * import can run the same derivation without a $_POST to read.
+ *
+ * @return void
+ */
+function brikpanel_qe_sync_legacy_mirrors() {
+    $visible = get_option(BRIKPANEL_QE_VISIBLE_OPTION, null);
+    if (!is_array($visible)) {
+        // Nothing saved: the readers fall back to their own defaults, and
+        // writing a guess here would invent a choice nobody made.
+        return;
+    }
+    update_option('brikpanel_qe_custom_taxonomies', in_array('custom_taxonomies', $visible, true) ? 'yes' : 'no');
+    update_option('brikpanel_show_featured_star', in_array('featured', $visible, true) ? 'yes' : 'no');
+}
+
 // =============================================================================
 // HELPERS
 // =============================================================================
 
 /**
+ * Canonical slug list for every field the quick-edit drawer knows how to
+ * render, in factory-default display order.
+ *
+ * Callers that only validate or order slugs use this instead of running
+ * array_keys() over brikpanel_qe_field_options(), which would translate every
+ * label on requests that render none — including each Heartbeat AJAX tick.
+ * Besides the wasted work, translation plugins that harvest gettext during
+ * AJAX (TranslatePress, WPML String Translation) would file these admin labels
+ * away as site strings. Must stay in sync with brikpanel_qe_field_options().
+ *
+ * @return string[]
+ */
+function brikpanel_qe_field_slugs() {
+    return [
+        'name',
+        'pricing',
+        'cogs',
+        'inventory',
+        'stock_status',
+        'digital',
+        'status',
+        'categories',
+        'tags',
+        'custom_taxonomies',
+        'featured',
+    ];
+}
+
+/**
  * Canonical slug → label map for every field the quick-edit drawer knows
- * how to render. The order of keys here is the factory-default display order.
+ * how to render.
+ *
+ * Membership and order both come from brikpanel_qe_field_slugs(); this function
+ * only attaches a label to each slug it yields, so the two cannot drift apart.
+ *
+ * Only call this where labels are actually rendered.
  *
  * @return array<string,string>
  */
 function brikpanel_qe_field_options() {
-    return [
+    $labels = [
         'name'              => __('Product name', 'brikpanel'),
         'pricing'           => __('Pricing (regular & sale)', 'brikpanel'),
         'cogs'              => __('Cost of goods (COGS)', 'brikpanel'),
@@ -55,6 +180,15 @@ function brikpanel_qe_field_options() {
         'custom_taxonomies' => __('Custom taxonomies (Brands, etc.)', 'brikpanel'),
         'featured'          => __('Featured product star', 'brikpanel'),
     ];
+
+    $options = [];
+    foreach (brikpanel_qe_field_slugs() as $slug) {
+        if (isset($labels[$slug])) {
+            $options[$slug] = $labels[$slug];
+        }
+    }
+
+    return $options;
 }
 
 /**
@@ -101,7 +235,7 @@ function brikpanel_qe_field_default_hidden() {
  */
 function brikpanel_qe_field_default_visible() {
     return array_values(array_diff(
-        array_keys(brikpanel_qe_field_options()),
+        brikpanel_qe_field_slugs(),
         brikpanel_qe_field_default_hidden()
     ));
 }
@@ -115,7 +249,7 @@ function brikpanel_qe_field_default_visible() {
  * @return string[]
  */
 function brikpanel_qe_get_field_order() {
-    $known  = array_keys(brikpanel_qe_field_options());
+    $known  = brikpanel_qe_field_slugs();
     $stored = get_option(BRIKPANEL_QE_ORDER_OPTION, '');
     $order  = [];
 
@@ -144,7 +278,7 @@ function brikpanel_qe_get_field_order() {
  * @return string[]
  */
 function brikpanel_qe_get_visible_fields_ordered() {
-    $known       = array_keys(brikpanel_qe_field_options());
+    $known       = brikpanel_qe_field_slugs();
     $visible_raw = get_option(BRIKPANEL_QE_VISIBLE_OPTION, null);
     if (!is_array($visible_raw)) {
         $visible_raw = brikpanel_qe_field_default_visible();
@@ -208,7 +342,7 @@ function brikpanel_render_qe_field_order_field($field) {
             <?php echo $tooltip; ?>
         </th>
         <td class="forminp">
-            <div class="brikpanel-qe-order" id="brikpanel-qe-order" data-default-order="<?php echo esc_attr(wp_json_encode(array_keys(brikpanel_qe_field_options()))); ?>" data-default-hidden="<?php echo esc_attr(wp_json_encode(array_values(brikpanel_qe_field_default_hidden()))); ?>">
+            <div class="brikpanel-qe-order" id="brikpanel-qe-order" data-default-order="<?php echo esc_attr(wp_json_encode(brikpanel_qe_field_slugs())); ?>" data-default-hidden="<?php echo esc_attr(wp_json_encode(array_values(brikpanel_qe_field_default_hidden()))); ?>">
                 <?php if ($help !== '') : ?>
                     <p class="brikpanel-qe-order-help"><?php echo esc_html($help); ?></p>
                 <?php endif; ?>
@@ -226,7 +360,7 @@ function brikpanel_render_qe_field_order_field($field) {
                         ?>
                         <li class="brikpanel-qe-order-row<?php echo $is_visible ? '' : ' is-hidden-section'; ?>" data-slug="<?php echo esc_attr($slug); ?>">
                             <label class="brikpanel-qe-order-toggle">
-                                <input type="checkbox" class="brikpanel-qe-order-checkbox" name="brikpanel_qe_field_visibility[]" value="<?php echo esc_attr($slug); ?>" <?php checked($is_visible); ?>>
+                                <input type="checkbox" role="switch" class="brikpanel-qe-order-checkbox" name="brikpanel_qe_field_visibility[]" value="<?php echo esc_attr($slug); ?>" <?php checked($is_visible); ?>>
                                 <span class="brikpanel-qe-order-title"><?php echo esc_html($options[$slug]); ?></span>
                                 <?php if ($tags_html !== '') : ?>
                                     <span class="brikpanel-qe-order-tags"><?php echo $tags_html; ?></span>
@@ -287,10 +421,11 @@ function brikpanel_render_qe_field_order_field($field) {
             .brikpanel-qe-order-row:hover {
                 background: #fafafa;
             }
+            /* Switched off: plain grey, not struck through, the same as the
+               editor sections list above it on this settings page. */
             .brikpanel-qe-order-row.is-hidden-section .brikpanel-qe-order-title {
-                color: #8a8a8a;
-                text-decoration: line-through;
-                text-decoration-color: #c8c8c8;
+                color: #616161;
+                font-weight: 500;
             }
             .brikpanel-qe-order-toggle {
                 display: flex;
@@ -304,16 +439,57 @@ function brikpanel_render_qe_field_order_field($field) {
                 color: #303030;
                 line-height: 1.4;
             }
-            .brikpanel-qe-order-checkbox {
+            /* The same on/off switch as the editor sections list (see the note
+               in brikpanel-section-order.php): still a real checkbox, scoped by
+               the list's id so the settings card's own checkbox and tick do not
+               win, and animation-free. */
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox {
+                -webkit-appearance: none;
+                appearance: none;
                 margin: 0 !important;
-                width: 14px;
-                height: 14px;
-                border-radius: 3px;
+                width: 32px;
+                min-width: 32px;
+                height: 18px;
+                padding: 0;
+                border: 0;
+                border-radius: 999px;
+                background: #cccccc;
+                box-shadow: none;
                 cursor: pointer;
                 flex-shrink: 0;
+                position: relative;
+                transition: none;
             }
-            .brikpanel-qe-order-checkbox:focus {
-                box-shadow: 0 0 0 2px rgba(48, 48, 48, .15);
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox::before {
+                content: "";
+                float: none;
+                position: absolute;
+                top: 2px;
+                inset-inline-start: 2px;
+                width: 14px;
+                height: 14px;
+                margin: 0;
+                border-radius: 50%;
+                background: #ffffff;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+                transition: none;
+            }
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox::after {
+                content: none;
+                display: none;
+            }
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox:checked {
+                background: #303030;
+            }
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox:checked::before {
+                inset-inline-start: 16px;
+            }
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox:focus {
+                outline: none;
+                box-shadow: none;
+            }
+            #brikpanel-qe-order .brikpanel-qe-order-checkbox:focus-visible {
+                box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #303030;
             }
             .brikpanel-qe-order-title {
                 overflow: hidden;
@@ -354,25 +530,24 @@ function brikpanel_render_qe_field_order_field($field) {
                 width: 26px;
                 height: 26px;
                 padding: 0;
-                background: #ffffff;
+                background: transparent;
                 color: #616161;
-                border: 1px solid #e3e3e3;
+                border: 0;
                 border-radius: .375rem;
                 cursor: pointer;
-                transition: all .15s ease;
+                transition: background-color .15s ease, color .15s ease;
             }
             .brikpanel-qe-order-btn:hover:not(:disabled) {
-                background: #f4f4f4;
+                background: #f1f1f1;
                 color: #303030;
-                border-color: #c8c8c8;
             }
             .brikpanel-qe-order-btn:focus {
                 outline: none;
                 box-shadow: 0 0 0 2px rgba(48, 48, 48, .15);
             }
             .brikpanel-qe-order-btn:disabled {
-                opacity: .35;
-                cursor: not-allowed;
+                opacity: .3;
+                cursor: default;
             }
             .brikpanel-qe-order-footer {
                 display: flex;
@@ -503,7 +678,7 @@ add_action('woocommerce_update_options_brikpanel', function () {
     if (!isset($_POST['brikpanel_qe_field_order_json'])) {
         return;
     }
-    $known = array_keys(brikpanel_qe_field_options());
+    $known = brikpanel_qe_field_slugs();
 
     $raw     = wp_unslash($_POST['brikpanel_qe_field_order_json']);
     $decoded = json_decode($raw, true);
@@ -543,9 +718,9 @@ add_action('woocommerce_update_options_brikpanel', function () {
     // Keep the two legacy boolean options in lockstep so any code path that
     // still reads them (third-party integrations, snapshot tools) sees the
     // same answer as brikpanel_qe_is_field_visible(). We treat the new
-    // visibility list as the source of truth.
-    update_option('brikpanel_qe_custom_taxonomies', in_array('custom_taxonomies', $visible, true) ? 'yes' : 'no');
-    update_option('brikpanel_show_featured_star', in_array('featured', $visible, true) ? 'yes' : 'no');
+    // visibility list as the source of truth. Shared with the settings import,
+    // which has no $_POST to derive them from.
+    brikpanel_qe_sync_legacy_mirrors();
 }, 11);
 
 // =============================================================================
@@ -572,19 +747,22 @@ add_action('admin_init', function () {
 
     // If the admin already has a saved visibility list, the migration is
     // already done (or was bypassed by direct option writes). Mark and exit.
+    // prime-ignore: unreachable once brikpanel_qe_field_order_migrated_v1 is set, which is primed + autoloaded.
     $existing = get_option(BRIKPANEL_QE_VISIBLE_OPTION, null);
     if (is_array($existing)) {
-        update_option('brikpanel_qe_field_order_migrated_v1', 'yes', false);
+        brikpanel_update_option('brikpanel_qe_field_order_migrated_v1', 'yes');
         return;
     }
 
+    // prime-ignore: same one-shot migration; both reads stop for good once the marker is written.
     $custom_tax_on = get_option('brikpanel_qe_custom_taxonomies', 'no') === 'yes';
+    // prime-ignore: same one-shot migration; both reads stop for good once the marker is written.
     $featured_on   = get_option('brikpanel_show_featured_star', 'no') === 'yes';
 
     // Both legacy options are off → no opt-ins to preserve; the default
     // resolver will return the right answer. Just flag & exit.
     if (!$custom_tax_on && !$featured_on) {
-        update_option('brikpanel_qe_field_order_migrated_v1', 'yes', false);
+        brikpanel_update_option('brikpanel_qe_field_order_migrated_v1', 'yes');
         return;
     }
 
@@ -596,7 +774,7 @@ add_action('admin_init', function () {
         $visible[] = 'featured';
     }
     // Re-project into canonical order.
-    $known   = array_keys(brikpanel_qe_field_options());
+    $known   = brikpanel_qe_field_slugs();
     $set     = array_flip($visible);
     $visible = [];
     foreach ($known as $slug) {
@@ -606,7 +784,7 @@ add_action('admin_init', function () {
     }
 
     update_option(BRIKPANEL_QE_VISIBLE_OPTION, $visible, false);
-    update_option('brikpanel_qe_field_order_migrated_v1', 'yes', false);
+    brikpanel_update_option('brikpanel_qe_field_order_migrated_v1', 'yes');
 });
 
 /**
@@ -631,7 +809,7 @@ add_action('admin_init', function () {
         // so it lands next to the price card.
         'cogs' => 'pricing',
     ];
-    $known = array_keys(brikpanel_qe_field_options());
+    $known = brikpanel_qe_field_slugs();
     foreach ($backfills as $slug => $anchor) {
         $flag = 'brikpanel_qe_field_backfilled_' . $slug;
         if (get_option($flag) === 'yes') {
@@ -666,6 +844,6 @@ add_action('admin_init', function () {
             }
         }
 
-        update_option($flag, 'yes', false);
+        brikpanel_update_option($flag, 'yes');
     }
 });

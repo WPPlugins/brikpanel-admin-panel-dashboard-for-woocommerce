@@ -211,6 +211,16 @@ function brikpanel_network_access_register_page() {
     if ( ! is_multisite() ) {
         return;
     }
+    // The whole access-rules module only takes effect while BrikPanel is
+    // network-activated (every gate returns true otherwise) — with the
+    // plugin now also installable per-site, hide the page in that mode so
+    // the super admin never edits rules that silently do nothing.
+    if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    }
+    if ( defined( 'BRIKPANEL_BASENAME' ) && ! is_plugin_active_for_network( BRIKPANEL_BASENAME ) ) {
+        return;
+    }
     add_submenu_page(
         'settings.php',
         __( 'BrikPanel Access Rules', 'brikpanel' ),
@@ -328,6 +338,7 @@ function brikpanel_network_access_render_page() {
     ?>
     <div class="wrap brikpanel-net-access-wrap">
         <h1><?php esc_html_e( 'BrikPanel Access Rules', 'brikpanel' ); ?></h1>
+        <?php brikpanel_header_end(); ?>
 
         <?php if ( $updated ) : ?>
             <div class="notice notice-success brikpanel-notice is-dismissible">
@@ -355,7 +366,7 @@ function brikpanel_network_access_render_page() {
                         </span>
                     </label>
                     <p class="bp-field__help">
-                        <?php esc_html_e( 'When off (default), nothing changes — BrikPanel works for every site admin and shop manager as usual. When on, only users whose role appears in the list below see the BrikPanel UI, settings tab, and AJAX endpoints.', 'brikpanel' ); ?>
+                        <?php esc_html_e( 'When off (default), nothing changes: BrikPanel works for every site admin and shop manager as usual. When on, only users whose role appears in the list below see the BrikPanel UI, settings tab, and AJAX endpoints.', 'brikpanel' ); ?>
                     </p>
                 </div>
             </section>
@@ -399,7 +410,7 @@ function brikpanel_network_access_render_page() {
                 <header class="bp-card__header">
                     <h2><?php esc_html_e( 'Lock BrikPanel settings on subsites', 'brikpanel' ); ?></h2>
                     <p class="bp-card__desc">
-                        <?php esc_html_e( 'When on, subsite owners can still use BrikPanel (dashboard, reports, product and coupon tools) but cannot open or change the BrikPanel settings tab. Only the subsites you grant below — and Network Super Admins — may manage BrikPanel settings.', 'brikpanel' ); ?>
+                        <?php esc_html_e( 'When on, subsite owners can still use BrikPanel (dashboard, reports, product and coupon tools) but cannot open or change the BrikPanel settings tab. Only the subsites you grant below, and Network Super Admins, may manage BrikPanel settings.', 'brikpanel' ); ?>
                     </p>
                 </header>
                 <div class="bp-card__body">
@@ -411,7 +422,7 @@ function brikpanel_network_access_render_page() {
                         </span>
                     </label>
                     <p class="bp-field__help">
-                        <?php esc_html_e( 'Off by default — turning this on never affects how BrikPanel works elsewhere, it only hides and blocks the settings tab for subsites that are not granted below.', 'brikpanel' ); ?>
+                        <?php esc_html_e( 'Off by default. Turning this on never affects how BrikPanel works elsewhere; it only hides and blocks the settings tab for subsites that are not granted below.', 'brikpanel' ); ?>
                     </p>
                 </div>
             </section>
@@ -478,7 +489,7 @@ function brikpanel_network_access_render_page() {
         .bp-card__body { padding: 0.75rem 1.5rem 1.25rem; }
         .bp-field { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.25rem 0; }
         .bp-field__label { font-size: 0.8125rem; font-weight: 600; color: #303030; }
-        .bp-field__help { margin: 0.5rem 0 0; font-size: 0.75rem; color: #8a8a8a; line-height: 1.5; }
+        .bp-field__help { margin: 0.5rem 0 0; font-size: 0.75rem; color: #616161; line-height: 1.5; }
         .bp-toggle { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
         .bp-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
         .bp-toggle__slider { position: absolute; inset: 0; background: #ccc; border-radius: 22px; transition: background 0.15s ease; cursor: pointer; }
@@ -491,7 +502,7 @@ function brikpanel_network_access_render_page() {
         .bp-roles-list__item input[type="checkbox"] { margin: 0; }
         .bp-roles-list__item input[type="checkbox"]:disabled + .bp-roles-list__name { color: #616161; }
         .bp-roles-list__name { font-size: 0.875rem; color: #303030; font-weight: 500; }
-        .bp-roles-list__slug { font-size: 0.75rem; color: #8a8a8a; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+        .bp-roles-list__slug { font-size: 0.75rem; color: #616161; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
         .bp-roles-list__pill { margin-left: auto; font-size: 0.6875rem; font-weight: 550; padding: 0.125rem 0.5rem; background: #f1f1f1; color: #616161; border-radius: 999px; }
         .bp-actions { display: flex; justify-content: flex-end; padding: 0 0.25rem; }
         .bp-btn { font: inherit; font-size: 0.8125rem; font-weight: 550; line-height: 1.4; padding: 0.5rem 1rem; border-radius: 0.5rem; border: 0; cursor: pointer; transition: background 0.15s ease; }
@@ -660,11 +671,14 @@ add_action( 'admin_menu', function () {
     }
 
     // Sub-menu entries — including those attached to BrikPanel's own parents
-    // (Vendors → Stock Orders / Expenses) and those parked under WooCommerce
-    // (Scheduled Tasks, Store Health) plus orphan-parent submenu pages
-    // registered with parent_slug = '' (Dashboard, Coupons, Products List,
-    // Product Editor, BrikControl) that remove_submenu_page can't reach
-    // because the empty parent slug short-circuits its lookup.
+    // (Vendors → Stock Orders / Expenses), those parked under WooCommerce
+    // (Scheduled Tasks, Ad Platforms) and BrikPanel's screens that sit under
+    // the menu they belong to as rows only access plugins see (Dashboard,
+    // Products List, Product Editor, Coupons, Store Health, Cart share, Merge
+    // orders; includes/brikpanel-screen-menu.php). A screen registered with
+    // parent_slug = '' (where its parent menu is missing) is reached here too,
+    // which remove_submenu_page can't do because the empty parent slug
+    // short-circuits its lookup.
     if ( is_array( $submenu ) ) {
         foreach ( $submenu as $parent => $children ) {
             if ( ! is_array( $children ) ) {
@@ -677,11 +691,14 @@ add_action( 'admin_menu', function () {
                 unset( $submenu[ $parent ][ $key ] );
 
                 // Block direct URL access — both via the standard hook map
-                // and via the per-parent "no privileges" allowlist.
+                // and via the per-parent "no privileges" allowlist. A screen
+                // under a menu also answers to its old name (admin_page_<slug>),
+                // which goes too.
                 $hook = get_plugin_page_hookname( $entry[2], (string) $parent );
                 if ( $hook ) {
                     unset( $_registered_pages[ $hook ] );
                 }
+                unset( $_registered_pages[ 'admin_page_' . $entry[2] ] );
                 if ( ! isset( $_wp_submenu_nopriv[ (string) $parent ] ) ) {
                     $_wp_submenu_nopriv[ (string) $parent ] = [];
                 }
