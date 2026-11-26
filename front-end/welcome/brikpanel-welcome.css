@@ -1,575 +1,2483 @@
 /* =============================================================================
-   BrikPanel — Feature Showcase Popup
+   BrikPanel: welcome tour (the brick tour)
+
+   A native <dialog>. Left pane: the logo plate in 3D; each step lays a brick and
+   the last step flattens the plate into the logo. Right pane: one feature area
+   per step with a hand-drawn sketch, then quick links.
+
+   This file is listed in GLOBAL_FILES of tools/css-collision-audit.php and
+   tools/hidden-attr-audit.php: every selector carries a brikpanel-welcome- class.
    ============================================================================= */
 
-/* ── Overlay ────────────────────────────────────────────────────────────────── */
+/* ── Handwriting font (only the notes over the sketches) ────────────────────── */
+@font-face {
+    font-family: "BrikPanel Caveat";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../../assets/fonts/caveat/caveat-cyrillic.woff2") format("woff2");
+    unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+    font-family: "BrikPanel Caveat";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../../assets/fonts/caveat/caveat-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "BrikPanel Caveat";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../../assets/fonts/caveat/caveat-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ── The page behind stays still while the tour is open ─────────────────────── */
+/* On <html>, with !important, for the same reason as html.brikpanel-modal-lock in
+   brikpanel-orders.css: the top bar fixes <body>'s height, so a body lock jumps. */
+html.brikpanel-welcome-lock {
+    overflow-y: hidden !important;
+}
+
+/* ── Dialog ─────────────────────────────────────────────────────────────────── */
+/* No display here: a closed <dialog> must keep the browser's display:none. */
 .brikpanel-welcome-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 999999;
-    background: rgba(0, 0, 0, 0);
-    backdrop-filter: blur(0px);
+    --bw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --bw-drop: cubic-bezier(0.34, 1.28, 0.52, 1);
+    --bw-scale: 1;
+    /* How slowly the sketches draw: every line and note delay and duration is
+       multiplied by this. */
+    --bw-ink-pace: 1.5;
+    box-sizing: border-box;
+    width: min(1080px, calc(100vw - 40px));
+    height: min(680px, calc(100vh - 40px));
+    height: min(680px, calc(100dvh - 40px));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    overflow: hidden;
+    background: #ffffff;
+    color: #303030;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 40px 100px -20px rgba(0, 0, 0, 0.45);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+.brikpanel-welcome-overlay::backdrop {
+    background: rgba(28, 28, 32, 0.45);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.brikpanel-welcome-overlay[open] {
+    animation: brikpanel-welcome-rise 0.7s var(--bw-ease) both;
+}
+
+.brikpanel-welcome-overlay[open]::backdrop {
+    animation: brikpanel-welcome-fade 0.5s ease both;
+}
+
+.brikpanel-welcome-overlay.is-closing {
+    animation: brikpanel-welcome-out 0.22s ease forwards;
+}
+
+.brikpanel-welcome-overlay.is-closing::backdrop {
+    animation: brikpanel-welcome-fade-out 0.22s ease forwards;
+}
+
+.brikpanel-welcome-modal {
+    position: relative;
     display: flex;
+    width: 100%;
+    height: 100%;
+}
+
+/* It takes focus when the tour opens, so the first Tab lands on the first
+   control and no button shows a focus ring before anyone uses the keyboard. */
+.brikpanel-welcome-modal:focus {
+    outline: none;
+}
+
+.brikpanel-welcome-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+/* ── Left pane ──────────────────────────────────────────────────────────────── */
+.brikpanel-welcome-left {
+    position: relative;
+    flex: none;
+    width: 420px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: #efefef;
+    background-image: radial-gradient(circle, rgba(48, 48, 48, 0.13) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    background-position: 11px 11px;
+}
+
+.brikpanel-welcome-intro {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 38px 40px 0;
+}
+
+/* dir="ltr" in the markup: the grid must never swap the logo's white and grey tiles. */
+.brikpanel-welcome-brand {
+    align-self: flex-start;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    transition: background 0.4s ease, backdrop-filter 0.4s ease;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #303030;
+}
+
+.brikpanel-welcome-brand-mark {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    width: 22px;
+    height: 22px;
+    padding: 5px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    background: #303030;
+}
+
+.brikpanel-welcome-brand-mark > span {
+    border-radius: 1.5px;
+    background: #ffffff;
+}
+
+.brikpanel-welcome-brand-mark > span:nth-child(2),
+.brikpanel-welcome-brand-mark > span:nth-child(3) {
+    background: #a3a3a3;
+}
+
+.brikpanel-welcome-title {
+    margin: 6px 0 0;
+    padding: 0;
+    font-size: 30px;
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    font-weight: 650;
+    color: #1a1a1a;
+    text-wrap: balance;
+}
+
+.brikpanel-welcome-lead {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #616161;
+    text-wrap: pretty;
+}
+
+/* ── The plate and its bricks ───────────────────────────────────────────────── */
+/* Never put opacity below 1, filter, clip-path, mask, overflow or contain on the
+   iso, box or brick elements: any of them flattens the 3D. Bricks drop with
+   visibility and transform only. The stage clips, so a falling brick never
+   crosses the title. */
+.brikpanel-welcome-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
     pointer-events: none;
 }
 
-.brikpanel-welcome-overlay.is-visible {
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(6px);
-    pointer-events: auto;
+.brikpanel-welcome-glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 300px;
+    height: 300px;
+    margin: -150px 0 0 -150px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 1.2s ease 1.2s, transform 1.6s var(--bw-ease) 1.2s;
 }
 
-/* ── Modal ──────────────────────────────────────────────────────────────────── */
-.brikpanel-welcome-modal {
-    width: 640px;
-    max-width: 92vw;
-    max-height: 88vh;
-    background: #fff;
-    border-radius: 1rem;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
-    overflow: hidden;
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-glow {
+    opacity: 1;
+    transform: none;
+}
+
+.brikpanel-welcome-persp {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    perspective: 2400px;
+}
+
+.brikpanel-welcome-iso {
+    position: absolute;
+    left: -120px;
+    top: -132px;
+    width: 240px;
+    height: 240px;
+    transform-style: preserve-3d;
+    transform: rotateX(58deg) rotateZ(-45deg) scale3d(var(--bw-scale), var(--bw-scale), var(--bw-scale));
+    transition: transform 1.6s cubic-bezier(0.65, 0, 0.25, 1);
+}
+
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-iso {
+    transform: rotateX(0deg) rotateZ(0deg) scale3d(calc(var(--bw-scale) * 0.66), calc(var(--bw-scale) * 0.66), calc(var(--bw-scale) * 0.66));
+}
+
+.brikpanel-welcome-box {
+    position: absolute;
+    transform-style: preserve-3d;
+}
+
+.brikpanel-welcome-face {
+    position: absolute;
+}
+
+.brikpanel-welcome-ground {
+    left: 14px;
+    top: 26px;
+    width: 240px;
+    height: 240px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.16);
+    filter: blur(14px);
+    transition: opacity 0.9s ease;
+}
+
+.brikpanel-welcome-plate {
+    left: 0;
+    top: 0;
+    width: 240px;
+    height: 240px;
+}
+
+.brikpanel-welcome-plate-front {
+    left: 0;
+    top: 240px;
+    width: 240px;
+    height: 24px;
+    transform-origin: top;
+    transform: rotateX(90deg);
+    background: #262626;
+}
+
+.brikpanel-welcome-plate-left {
+    left: -24px;
+    top: 0;
+    width: 24px;
+    height: 240px;
+    transform-origin: right;
+    transform: rotateY(90deg);
+    background: #161616;
+}
+
+/* The plate keeps the brand colours: it becomes the logo, not an accent surface. */
+.brikpanel-welcome-plate-top {
+    inset: 0;
+    transform: translateZ(24px);
+    border-radius: 14px;
+    background: #303030;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.brikpanel-welcome-slot {
+    width: 64px;
+    height: 64px;
+    box-sizing: border-box;
+    border: 1.5px dashed rgba(255, 255, 255, 0.28);
+    border-radius: 9px;
+    transform: translateZ(24.4px);
+    transition: opacity 0.4s ease;
+}
+
+.brikpanel-welcome-slot.is-in {
+    opacity: 0;
+}
+
+.brikpanel-welcome-slot.is-next {
+    animation: brikpanel-welcome-slot 1.6s ease-in-out infinite;
+}
+
+.brikpanel-welcome-shadow {
+    width: 64px;
+    height: 64px;
+    border-radius: 9px;
+    background: #000000;
+    opacity: 0;
+    transform: translateZ(24.3px) scale(0.35);
+    filter: blur(7px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.brikpanel-welcome-shadow.is-in {
+    opacity: 0.55;
+    transform: translateZ(24.3px) scale(1);
+    transition: opacity 0.9s ease var(--bd, 0ms), transform 1.05s var(--bw-drop) var(--bd, 0ms);
+}
+
+.brikpanel-welcome-brick {
+    width: 64px;
+    height: 64px;
+    visibility: hidden;
+    transform: translateZ(420px);
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+}
+
+.brikpanel-welcome-brick.is-in {
+    visibility: visible;
+    transform: translateZ(24px);
+    transition: transform 1.05s var(--bw-drop) var(--bd, 0ms), visibility 0s linear var(--bd, 0ms);
+}
+
+.brikpanel-welcome-brick-front {
+    left: 0;
+    top: 64px;
+    width: 64px;
+    height: 18px;
+    transform-origin: top;
+    transform: rotateX(90deg);
+}
+
+.brikpanel-welcome-brick-left {
+    left: -18px;
+    top: 0;
+    width: 18px;
+    height: 64px;
+    transform-origin: right;
+    transform: rotateY(90deg);
+}
+
+.brikpanel-welcome-brick-top {
+    inset: 0;
+    transform: translateZ(18px);
+    border-radius: 7px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.brikpanel-welcome-side {
+    transition: opacity 0.9s ease 0.5s;
+}
+
+.brikpanel-welcome-top {
+    transition: border-radius 1.2s var(--bw-ease) 0.4s;
+}
+
+/* The flatten: sides fade, corners round off to the logo's. */
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-side {
+    opacity: 0;
+}
+
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-plate-top {
+    border-radius: 56px;
+}
+
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-brick-top {
+    border-radius: 15px;
+}
+
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-shadow,
+.brikpanel-welcome-stage.is-done .brikpanel-welcome-ground {
+    opacity: 0;
+}
+
+/* ── Step row (the shared scroll strip) ─────────────────────────────────────── */
+.brikpanel-welcome-steps {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    gap: 4px;
+    margin: 0 24px 26px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.brikpanel-welcome-step {
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    transform: scale(0.92) translateY(24px);
-    opacity: 0;
-    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
-                opacity 0.35s ease;
-}
-
-.brikpanel-welcome-overlay.is-visible .brikpanel-welcome-modal {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-}
-
-/* ── Close Button ───────────────────────────────────────────────────────────── */
-.brikpanel-welcome-close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    z-index: 2;
-    width: 32px;
-    height: 32px;
-    border: none;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 9px;
     background: transparent;
-    border-radius: 6px;
+    color: #616161;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
     cursor: pointer;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.brikpanel-welcome-step:hover {
+    color: #303030;
+}
+
+.brikpanel-welcome-step.is-active {
+    background: #ffffff;
+    color: #1f1f1f;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), inset 0 0 0 1px #e3e3e3;
+}
+
+/* Inside the strip a mask can cut an outline: the ring is drawn inside the button. */
+.brikpanel-welcome-step:focus {
+    outline: none;
+}
+
+.brikpanel-welcome-step:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--brikpanel-ui-focus, #303030);
+}
+
+.brikpanel-welcome-step-num {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #8a8a8a;
-    transition: background 0.15s, color 0.15s;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #e3e3e3;
+    color: #616161;
+    font-size: 11px;
+    font-weight: 700;
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.brikpanel-welcome-step.is-seen .brikpanel-welcome-step-num {
+    background: #1a8917;
+    color: #ffffff;
+}
+
+.brikpanel-welcome-step.is-active .brikpanel-welcome-step-num {
+    background: var(--brikpanel-ui-primary, #303030);
+    color: #ffffff;
+}
+
+/* ── Right pane ─────────────────────────────────────────────────────────────── */
+.brikpanel-welcome-right {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.brikpanel-welcome-close {
+    position: absolute;
+    top: 18px;
+    inset-inline-end: 18px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #616161;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .brikpanel-welcome-close:hover {
-    background: #f1f1f1;
+    background: #ececec;
     color: #303030;
 }
 
-.brikpanel-welcome-close svg {
-    width: 18px;
-    height: 18px;
+.brikpanel-welcome-close:focus {
+    outline: none;
 }
 
-/* ── Slides Container ───────────────────────────────────────────────────────── */
-.brikpanel-welcome-slides {
-    position: relative;
-    flex: 1;
-    overflow: hidden;
+.brikpanel-welcome-close:focus-visible {
+    box-shadow: 0 0 0 2px var(--brikpanel-ui-focus, #303030);
 }
 
-.brikpanel-welcome-slide {
+.brikpanel-welcome-sr {
     position: absolute;
-    inset: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.brikpanel-welcome-panels {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 36px 44px 0;
+}
+
+.brikpanel-welcome-panel {
     display: flex;
     flex-direction: column;
+    min-height: 100%;
+    box-sizing: border-box;
+    padding-bottom: 16px;
+}
+
+.brikpanel-welcome-panels .brikpanel-welcome-panel[hidden] {
+    display: none;
+}
+
+.brikpanel-welcome-kicker {
+    margin: 0;
+    padding-inline-end: 40px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #616161;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.05s both;
+}
+
+.brikpanel-welcome-kicker--done {
+    color: #1a8917;
+}
+
+.brikpanel-welcome-heading {
+    margin: 8px 0 0;
+    padding: 0;
+    font-size: 27px;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    font-weight: 650;
+    color: #1a1a1a;
+    text-wrap: balance;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.12s both;
+}
+
+.brikpanel-welcome-text {
+    max-width: 520px;
+    margin: 10px 0 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: #616161;
+    text-wrap: pretty;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.2s both;
+}
+
+.brikpanel-welcome-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 14px 0 16px;
+    padding: 0;
+    list-style: none;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.28s both;
+}
+
+.brikpanel-welcome-chip {
+    display: inline-flex;
     align-items: center;
-    padding: 48px 48px 24px;
-    opacity: 0;
-    transform: translateX(60px);
-    transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    pointer-events: none;
-    overflow-y: auto;
+    gap: 6px;
+    min-height: 28px;
+    margin: 0;
+    padding: 0 10px 0 8px;
+    padding-inline: 8px 10px;
+    box-sizing: border-box;
+    border: 1px solid #ececee;
+    border-radius: 999px;
+    background: #f6f6f7;
+    color: #303030;
+    font-size: 12.5px;
+    font-weight: 500;
 }
 
-.brikpanel-welcome-slide.is-active {
-    opacity: 1;
-    transform: translateX(0);
-    pointer-events: auto;
+.brikpanel-welcome-chip svg {
+    flex: none;
+    color: #1a8917;
+}
+
+/* ── Sketches ───────────────────────────────────────────────────────────────── */
+.brikpanel-welcome-sketch {
     position: relative;
+    flex: none;
+    width: 100%;
+    max-width: 560px;
+    aspect-ratio: 2 / 1;
+    margin: auto 0;
+    container-type: inline-size;
 }
 
-.brikpanel-welcome-slide.is-exiting-left {
+.brikpanel-welcome-ink {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: url(#brikpanel-welcome-rough);
+}
+
+.brikpanel-welcome-ink path {
+    fill: none;
+    stroke: #303030;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: brikpanel-welcome-draw calc(var(--dur, 0.7s) * var(--bw-ink-pace)) cubic-bezier(0.55, 0.1, 0.25, 1) calc(var(--dd, 0s) * var(--bw-ink-pace)) forwards;
+}
+
+.brikpanel-welcome-ink .is-thin {
+    stroke-width: 1.5;
+}
+
+.brikpanel-welcome-ink .is-fill {
+    stroke: none;
+    stroke-dasharray: none;
     opacity: 0;
-    transform: translateX(-60px);
+    animation: brikpanel-welcome-fade calc(0.7s * var(--bw-ink-pace)) ease calc(var(--dd, 0s) * var(--bw-ink-pace)) forwards;
 }
 
-/* ── Intro Slide (first) ────────────────────────────────────────────────────── */
-.brikpanel-welcome-intro {
+.brikpanel-welcome-ink .is-dash {
+    stroke-dasharray: 5 6;
+    stroke-dashoffset: 0;
+    opacity: 0;
+    animation: brikpanel-welcome-fade calc(0.7s * var(--bw-ink-pace)) ease calc(var(--dd, 0s) * var(--bw-ink-pace)) forwards;
+}
+
+/* The notes are plain text over the drawing. Appearance sets the merchant's font
+   on every brikpanel- element with !important at (0,1,2); two classes and
+   !important keep the handwriting. */
+.brikpanel-welcome-sketch .brikpanel-welcome-note {
+    position: absolute;
+    margin: 0;
+    font-family: "BrikPanel Caveat", "Segoe Print", "Bradley Hand", cursive !important;
+    font-size: max(15px, 4.5cqw);
+    font-weight: 600;
+    line-height: 1.02;
+    color: #303030;
+    text-wrap: balance;
+    clip-path: inset(-20% 100% -20% -15%);
+    animation: brikpanel-welcome-write calc(var(--dur, 0.8s) * var(--bw-ink-pace)) cubic-bezier(0.4, 0.1, 0.6, 1) calc(var(--dd, 0s) * var(--bw-ink-pace)) forwards;
+}
+
+.brikpanel-welcome-sketch .brikpanel-welcome-note:dir(rtl) {
+    clip-path: inset(-20% -15% -20% 100%);
+}
+
+/* Each note is anchored on the side its arrow leaves from, so a longer
+   translation grows away from the arrow. */
+.brikpanel-welcome-note--is-profit {
+    left: 82.5%;
+    bottom: 57.8%;
+    max-width: 14%;
+}
+
+.brikpanel-welcome-note--is-orders {
+    left: 77.9%;
+    bottom: 22.9%;
+    max-width: 22%;
+}
+
+.brikpanel-welcome-note--is-vip {
+    left: 63.9%;
+    bottom: 85.7%;
+    transform: rotate(-6deg);
+    transform-origin: left bottom;
+}
+
+.brikpanel-welcome-note--is-loyal {
+    left: 25.4%;
+    top: 84.3%;
+    max-width: 40%;
     text-align: center;
+    transform: translateX(-50%) rotate(-3deg);
 }
 
-.brikpanel-welcome-logo {
-    width: 64px;
-    height: 64px;
-    margin: 0 auto 20px;
-    background: #303030;
-    border-radius: 16px;
+.brikpanel-welcome-sketch .brikpanel-welcome-note--is-risk {
+    left: 74.6%;
+    top: 84.3%;
+    max-width: 40%;
+    text-align: center;
+    color: #616161;
+    transform: translateX(-50%) rotate(3deg);
+}
+
+.brikpanel-welcome-note--is-connect {
+    left: 71.4%;
+    top: 79.3%;
+    max-width: 50%;
+    text-align: center;
+    transform: translateX(-50%) rotate(-3deg);
+}
+
+/* ── Final panel: quick links ───────────────────────────────────────────────── */
+.brikpanel-welcome-links {
+    margin: 22px 0 24px;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #e3e3e3;
+    border-radius: 14px;
+    overflow: hidden;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.3s both;
+}
+
+.brikpanel-welcome-links > li {
+    margin: 0;
+}
+
+.brikpanel-welcome-links > li + li {
+    border-top: 1px solid #ececec;
+}
+
+.brikpanel-welcome-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 16px;
+    background: #ffffff;
+    color: #303030;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+.brikpanel-welcome-link:hover {
+    background: #f7f7f7;
+    color: #303030;
+}
+
+/* WordPress's a:focus turns links blue and draws a ring the list would clip. */
+.brikpanel-welcome-link:focus {
+    color: #303030;
+    outline: none;
+    box-shadow: none;
+}
+
+.brikpanel-welcome-link:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--brikpanel-ui-focus, #303030);
+}
+
+.brikpanel-welcome-link-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    animation: bwLogoEntrance 0.6s 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-@keyframes bwLogoEntrance {
-    from {
-        transform: scale(0) rotate(-30deg);
-        opacity: 0;
-    }
-    to {
-        transform: scale(1) rotate(0);
-        opacity: 1;
-    }
-}
-
-.brikpanel-welcome-logo svg {
-    width: 32px;
-    height: 32px;
-    color: #fff;
-}
-
-.brikpanel-welcome-intro h2 {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: #303030;
-    margin: 0 0 8px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    animation: bwFadeUp 0.5s 0.4s ease both;
-}
-
-.brikpanel-welcome-intro p {
-    font-size: 0.9375rem;
-    color: #616161;
-    margin: 0;
-    line-height: 1.6;
-    max-width: 420px;
-    margin-left: auto;
-    margin-right: auto;
-    animation: bwFadeUp 0.5s 0.5s ease both;
-}
-
-@keyframes bwFadeUp {
-    from {
-        transform: translateY(12px);
-        opacity: 0;
-    }
-    to {
-        transform: translateY(0);
-        opacity: 1;
-    }
-}
-
-/* ── Feature Grid (intro slide) ─────────────────────────────────────────────── */
-.brikpanel-welcome-features-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 28px;
-    width: 100%;
-    max-width: 480px;
-}
-
-.brikpanel-welcome-feature-mini {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px;
-    background: #f9f9f9;
-    border: 1px solid #e3e3e3;
-    border-radius: 10px;
-    text-align: left;
-    cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
-    animation: bwFeatureIn 0.4s ease both;
-}
-
-.brikpanel-welcome-feature-mini:nth-child(1) { animation-delay: 0.55s; }
-.brikpanel-welcome-feature-mini:nth-child(2) { animation-delay: 0.6s; }
-.brikpanel-welcome-feature-mini:nth-child(3) { animation-delay: 0.65s; }
-.brikpanel-welcome-feature-mini:nth-child(4) { animation-delay: 0.7s; }
-.brikpanel-welcome-feature-mini:nth-child(5) { animation-delay: 0.75s; }
-.brikpanel-welcome-feature-mini:nth-child(6) { animation-delay: 0.8s; }
-
-@keyframes bwFeatureIn {
-    from {
-        transform: translateY(16px) scale(0.96);
-        opacity: 0;
-    }
-    to {
-        transform: translateY(0) scale(1);
-        opacity: 1;
-    }
-}
-
-.brikpanel-welcome-feature-mini:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-    border-color: #ccc;
-}
-
-.brikpanel-welcome-feature-mini .bw-icon {
+    flex: none;
     width: 36px;
     height: 36px;
-    min-width: 36px;
-    border-radius: 8px;
-    background: #303030;
+    border-radius: 10px;
+    background: #f1f1f1;
+    color: #303030;
+}
+
+.brikpanel-welcome-link-text {
     display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.brikpanel-welcome-link-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1a1a1a;
+}
+
+.brikpanel-welcome-link-desc {
+    font-size: 13px;
+    line-height: 1.4;
+    color: #616161;
+}
+
+.brikpanel-welcome-link-cta {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-}
-
-.brikpanel-welcome-feature-mini .bw-icon svg {
-    width: 18px;
-    height: 18px;
-    color: #fff;
-}
-
-.brikpanel-welcome-feature-mini .bw-label {
-    font-size: 0.8125rem;
+    gap: 4px;
+    flex: none;
+    font-size: 13px;
     font-weight: 600;
     color: #303030;
-    line-height: 1.3;
 }
 
-.brikpanel-welcome-feature-mini .bw-sublabel {
-    font-size: 0.6875rem;
-    color: #8a8a8a;
-    font-weight: 400;
-}
-
-/* ── Feature Detail Slide ───────────────────────────────────────────────────── */
-.brikpanel-welcome-feature-detail {
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-.brikpanel-welcome-feature-icon {
-    width: 56px;
-    height: 56px;
-    background: #f1f1f1;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 20px;
-}
-
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-feature-icon {
-    animation: bwIconPop 0.5s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-@keyframes bwIconPop {
-    from {
-        transform: scale(0.5);
-        opacity: 0;
-    }
-    to {
-        transform: scale(1);
-        opacity: 1;
-    }
-}
-
-.brikpanel-welcome-feature-icon svg {
-    width: 26px;
-    height: 26px;
-    color: #303030;
-}
-
-.brikpanel-welcome-feature-detail h3 {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #303030;
-    margin: 0 0 8px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-feature-detail h3 {
-    animation: bwFadeUp 0.4s 0.15s ease both;
-}
-
-.brikpanel-welcome-feature-detail > p {
-    font-size: 0.875rem;
-    color: #616161;
-    margin: 0 0 24px;
-    line-height: 1.6;
-    max-width: 420px;
-}
-
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-feature-detail > p {
-    animation: bwFadeUp 0.4s 0.2s ease both;
-}
-
-/* ── Feature Highlights List ────────────────────────────────────────────────── */
-.brikpanel-welcome-highlights {
-    list-style: none;
-    padding: 0;
+/* ── Final panel: "Where did you first hear about BrikPanel?" ───────────────── */
+/* On a new install the panel's heading is the question (front-end/welcome/
+   brikpanel-welcome-source.php). One tap sends: the answers are big, white and
+   raised so they read as buttons; the quick links under them are flat and grey
+   so they read as links. */
+.brikpanel-welcome-source {
     margin: 0;
-    width: 100%;
-    max-width: 400px;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.26s both;
+}
+
+/* The handwritten hint over the answers' end corner, with its arrow; after the
+   first tap it says thank you and the arrow becomes a tick. */
+.brikpanel-welcome-source-hint {
     display: flex;
-    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 2px;
+    min-height: 30px;
+    margin: 4px 0 2px;
+    padding-inline-end: 10px;
+}
+
+/* Appearance sets the merchant's font on every brikpanel- element with
+   !important at (0,1,2); two classes and !important keep the handwriting. */
+.brikpanel-welcome-source-hint .brikpanel-welcome-source-hint-text {
+    font-family: "BrikPanel Caveat", "Segoe Print", "Bradley Hand", cursive !important;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1;
+    color: #616161;
+    padding-bottom: 6px;
+    clip-path: inset(-20% 100% -20% -15%);
+    animation: brikpanel-welcome-write calc(0.6s * var(--bw-ink-pace)) cubic-bezier(0.4, 0.1, 0.6, 1) calc(0.2s * var(--bw-ink-pace)) forwards;
+}
+
+.brikpanel-welcome-source-hint .brikpanel-welcome-source-hint-text:dir(rtl) {
+    clip-path: inset(-20% -15% -20% 100%);
+}
+
+.brikpanel-welcome-source-hint .brikpanel-welcome-source-hint-text[hidden] {
+    display: none;
+}
+
+.brikpanel-welcome-source-ink {
+    flex: none;
+    display: block;
+    overflow: visible;
+    filter: url(#brikpanel-welcome-rough);
+}
+
+.brikpanel-welcome-source-ink[hidden] {
+    display: none;
+}
+
+.brikpanel-welcome-source-ink:dir(rtl) {
+    transform: scaleX(-1);
+}
+
+.brikpanel-welcome-source-ink path {
+    fill: none;
+    stroke: #616161;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: brikpanel-welcome-draw calc(var(--dur, 0.5s) * var(--bw-ink-pace)) cubic-bezier(0.55, 0.1, 0.25, 1) calc(var(--dd, 0s) * var(--bw-ink-pace)) forwards;
+}
+
+.brikpanel-welcome-source-ink path:first-child {
+    --dd: 0.5s;
+    --dur: 0.55s;
+}
+
+.brikpanel-welcome-source-ink path:nth-child(2) {
+    --dd: 1s;
+    --dur: 0.25s;
+}
+
+.brikpanel-welcome-source-ink.brikpanel-welcome-source-ink--tick path:first-child {
+    --dd: 0.05s;
+    --dur: 0.45s;
+    stroke: #1a8917;
+    stroke-width: 2.4;
+}
+
+.brikpanel-welcome-source-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
 
-.brikpanel-welcome-highlights li {
+.brikpanel-welcome-source-opt {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 14px;
-    background: #f9f9f9;
-    border-radius: 8px;
-    font-size: 0.8125rem;
+    min-height: 46px;
+    margin: 0;
+    padding-block: 7px;
+    padding-inline: 8px 12px;
+    box-sizing: border-box;
+    border: 1px solid #e3e3e3;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
     color: #303030;
-    font-weight: 500;
-    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 550;
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.15s var(--bw-ease);
 }
 
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-highlights li {
-    animation: bwListItem 0.35s ease both;
-}
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-highlights li:nth-child(1) { animation-delay: 0.25s; }
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-highlights li:nth-child(2) { animation-delay: 0.3s; }
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-highlights li:nth-child(3) { animation-delay: 0.35s; }
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-highlights li:nth-child(4) { animation-delay: 0.4s; }
-
-@keyframes bwListItem {
-    from {
-        transform: translateX(20px);
-        opacity: 0;
-    }
-    to {
-        transform: translateX(0);
-        opacity: 1;
+@media (hover: hover) {
+    .brikpanel-welcome-source-opt:hover {
+        border-color: #c9c9c9;
+        background: #fafafa;
+        box-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.1);
+        transform: translateY(-1px);
     }
 }
 
-.brikpanel-welcome-highlights li .bw-check {
-    width: 20px;
-    height: 20px;
-    min-width: 20px;
-    background: #e8f5e7;
-    border-radius: 50%;
+.brikpanel-welcome-source-opt:active {
+    transform: scale(0.985);
+}
+
+.brikpanel-welcome-source-opt:focus {
+    outline: none;
+}
+
+.brikpanel-welcome-source-opt:focus-visible {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--brikpanel-ui-focus, #303030);
+}
+
+.brikpanel-welcome-source-opt[aria-pressed="true"] {
+    border-color: #303030;
+    background: #303030;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    transform: none;
+}
+
+.brikpanel-welcome-source-icon {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #f1f1f1;
+    color: #303030;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.brikpanel-welcome-highlights li .bw-check svg {
-    width: 12px;
-    height: 12px;
-    color: #1a8917;
+.brikpanel-welcome-source-icon > svg {
+    transition: opacity 0.15s ease, transform 0.2s var(--bw-ease);
+}
+
+.brikpanel-welcome-source-opt[aria-pressed="true"] .brikpanel-welcome-source-icon {
+    background: #ffffff;
+    color: #303030;
+}
+
+.brikpanel-welcome-source-opt[aria-pressed="true"] .brikpanel-welcome-source-icon > svg {
+    opacity: 0;
+    transform: scale(0.6);
+}
+
+.brikpanel-welcome-source-check {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 0.15s ease, transform 0.25s var(--bw-drop);
+}
+
+.brikpanel-welcome-source-opt[aria-pressed="true"] .brikpanel-welcome-source-check {
+    opacity: 1;
+    transform: none;
+}
+
+/* Words wrap whole ("ChatGPT or an-other AI" read badly with automatic
+   hyphens); only a word longer than the line breaks. */
+.brikpanel-welcome-source-label {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+/* The optional note under YouTube, social media and somewhere else. Layout
+   only: the box is the shared brikpanel-control, the button brikpanel-btn. */
+.brikpanel-welcome-source-more {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0 0;
+    animation: brikpanel-welcome-in 0.4s var(--bw-ease) both;
+}
+
+.brikpanel-welcome-source-more[hidden] {
+    display: none;
+}
+
+.brikpanel-welcome-source-input {
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+.brikpanel-welcome-source-send {
+    flex: none;
+    min-height: var(--brikpanel-control-h, 40px);
+}
+
+.brikpanel-welcome-source-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #616161;
+}
+
+.brikpanel-welcome-source-foot > svg {
+    flex: none;
+}
+
+.brikpanel-welcome-jump {
+    margin: 22px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #616161;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.3s both;
+}
+
+/* Quick links under the question: one flat grey line each, two per row. */
+.brikpanel-welcome-links.brikpanel-welcome-links--compact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0 0 20px;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+}
+
+.brikpanel-welcome-links--compact > li + li {
+    border-top: 0;
+}
+
+.brikpanel-welcome-links--compact .brikpanel-welcome-link {
+    gap: 10px;
+    min-height: 40px;
+    padding-block: 4px;
+    padding-inline: 5px 12px;
+    border-radius: 10px;
+    background: #f6f6f6;
+}
+
+.brikpanel-welcome-links--compact .brikpanel-welcome-link:hover {
+    background: #efefef;
+}
+
+.brikpanel-welcome-links--compact .brikpanel-welcome-link:focus-visible {
+    box-shadow: 0 0 0 2px var(--brikpanel-ui-focus, #303030);
+}
+
+.brikpanel-welcome-links--compact .brikpanel-welcome-link-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.brikpanel-welcome-links--compact .brikpanel-welcome-link-title {
+    overflow: hidden;
+    font-size: 13.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.brikpanel-welcome-links--compact .brikpanel-welcome-link-desc {
+    display: none;
+}
+
+/* Only the arrow of "Open" stays; the word is still read out. */
+.brikpanel-welcome-links--compact .brikpanel-welcome-link-cta {
+    font-size: 0;
+    color: #616161;
 }
 
 /* ── Footer ─────────────────────────────────────────────────────────────────── */
 .brikpanel-welcome-footer {
+    flex: none;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 16px 32px;
-    border-top: 1px solid #e3e3e3;
-    background: #fafafa;
+    gap: 12px;
+    min-height: 80px;
+    box-sizing: border-box;
+    padding-block: 12px;
+    padding-inline: 44px 28px;
+    border-top: 1px solid #ececec;
+    background: #ffffff;
 }
 
-/* ── Dots ───────────────────────────────────────────────────────────────────── */
-.brikpanel-welcome-dots {
-    display: flex;
-    gap: 6px;
+.brikpanel-welcome-footer-gap {
+    flex: 1;
 }
 
-.brikpanel-welcome-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 8px;
-    background: #ddd;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    transition: background 0.2s, width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+/* Layout only: the look is the shared brikpanel-btn. */
+.brikpanel-welcome-next,
+.brikpanel-welcome-back,
+.brikpanel-welcome-go {
+    min-height: var(--brikpanel-control-h, 40px);
 }
 
-.brikpanel-welcome-dot.is-active {
-    background: #303030;
-    width: 20px;
+.brikpanel-welcome-footer .brikpanel-welcome-skip[hidden],
+.brikpanel-welcome-footer .brikpanel-welcome-back[hidden],
+.brikpanel-welcome-footer .brikpanel-welcome-next[hidden],
+.brikpanel-welcome-footer .brikpanel-welcome-go[hidden] {
+    display: none;
 }
 
-/* ── Navigation Buttons ─────────────────────────────────────────────────────── */
-.brikpanel-welcome-nav {
-    display: flex;
-    gap: 8px;
+body.rtl .brikpanel-welcome-overlay .brikpanel-welcome-arrow {
+    transform: scaleX(-1);
 }
 
-.brikpanel-welcome-btn {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 0.8125rem;
-    font-weight: 550;
-    padding: 8px 20px;
-    border-radius: 8px;
-    border: none;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.15s, box-shadow 0.15s;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.brikpanel-welcome-btn:active {
-    transform: scale(0.97);
-}
-
-.brikpanel-welcome-btn--secondary {
-    background: #fff;
-    color: #303030;
-    box-shadow: inset 0 0 0 1px #e3e3e3, 0 1px 0 rgba(0, 0, 0, 0.05);
-}
-
-.brikpanel-welcome-btn--secondary:hover {
-    background: #f7f7f7;
-}
-
-.brikpanel-welcome-btn--primary {
-    background: #303030;
-    color: #fff;
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-
-.brikpanel-welcome-btn--primary:hover {
-    background: #1a1a1a;
-}
-
-.brikpanel-welcome-btn svg {
-    width: 14px;
-    height: 14px;
-}
-
-/* ── Keyboard Shortcut Badge ────────────────────────────────────────────────── */
-.brikpanel-welcome-kbd {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    margin-left: 4px;
-}
-
-.brikpanel-welcome-kbd kbd {
-    display: inline-block;
-    padding: 2px 6px;
-    background: #fff;
-    border: 1px solid #d0d0d0;
-    border-radius: 4px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 0.6875rem;
-    color: #616161;
-    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1);
-    line-height: 1.2;
-}
-
-/* ── Responsive ─────────────────────────────────────────────────────────────── */
-@media (max-width: 600px) {
-    .brikpanel-welcome-slide {
-        padding: 32px 24px 16px;
+/* ── Tablet ─────────────────────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+    .brikpanel-welcome-left {
+        width: clamp(300px, 36%, 420px);
     }
 
-    .brikpanel-welcome-features-grid {
-        grid-template-columns: 1fr;
+    .brikpanel-welcome-stage {
+        --bw-scale: 0.8;
+    }
+
+    .brikpanel-welcome-intro {
+        padding: 32px 28px 0;
+    }
+
+    .brikpanel-welcome-title {
+        font-size: 26px;
+    }
+
+    .brikpanel-welcome-steps {
+        margin: 0 16px 20px;
+    }
+
+    .brikpanel-welcome-panels {
+        padding: 32px 32px 0;
     }
 
     .brikpanel-welcome-footer {
-        padding: 12px 20px;
+        padding-inline: 32px 24px;
+    }
+}
+
+/* ── Phone ──────────────────────────────────────────────────────────────────── */
+/* A full-screen sheet: brand, title, a small plate and the step row on top; the
+   step content scrolls; the footer stays at the bottom. */
+@media (max-width: 782px) {
+    .brikpanel-welcome-overlay {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        border-radius: 0;
+        box-shadow: none;
     }
 
     .brikpanel-welcome-modal {
-        border-radius: 0.75rem;
+        flex-direction: column;
+    }
+
+    .brikpanel-welcome-left {
+        flex: none;
+        width: auto;
+    }
+
+    .brikpanel-welcome-intro {
+        gap: 6px;
+        padding-block: 16px 0;
+        padding-inline: 20px 60px;
+    }
+
+    .brikpanel-welcome-title {
+        margin: 0;
+        font-size: 22px;
+    }
+
+    .brikpanel-welcome-lead {
+        display: none;
+    }
+
+    /* Just one feature with the "where did you hear" question on the right:
+       the only sentence that says where the full panel is, so it stays. */
+    .brikpanel-welcome-lead--phone {
+        display: block;
+        font-size: 14px;
+    }
+
+    .brikpanel-welcome-lead[hidden] {
+        display: none;
+    }
+
+    .brikpanel-welcome-stage {
+        flex: none;
+        height: 132px;
+        --bw-scale: 0.5;
+    }
+
+    .brikpanel-welcome-steps {
+        margin: 0 12px 12px;
+    }
+
+    .brikpanel-welcome-step {
+        padding: 6px 10px;
+    }
+
+    /* The close button sits on the sheet's top corner, over the left pane. */
+    .brikpanel-welcome-right {
+        position: static;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .brikpanel-welcome-close {
+        top: 12px;
+        inset-inline-end: 12px;
+    }
+
+    .brikpanel-welcome-panels {
+        padding: 20px 20px 0;
+    }
+
+    .brikpanel-welcome-kicker {
+        padding-inline-end: 0;
+    }
+
+    .brikpanel-welcome-heading {
+        font-size: 22px;
+    }
+
+    /* A thumb-sized answer; the label may take two lines. */
+    .brikpanel-welcome-source-opt {
+        min-height: 50px;
+        gap: 8px;
+        padding-inline: 7px 8px;
+        font-size: 13.5px;
+    }
+
+    .brikpanel-welcome-jump {
+        margin-top: 18px;
+    }
+
+    .brikpanel-welcome-footer {
+        gap: 8px;
+        min-height: 64px;
+        padding-block: 10px max(10px, env(safe-area-inset-bottom));
+        padding-inline: 16px;
     }
 }
 
-/* ── Confetti (final slide) ─────────────────────────────────────────────────── */
-.brikpanel-welcome-confetti {
+@media (max-width: 782px) and (max-height: 700px) {
+    .brikpanel-welcome-stage {
+        display: none;
+    }
+}
+
+/* ── Reduced motion: end states, nothing moves ──────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .brikpanel-welcome-overlay[open],
+    .brikpanel-welcome-overlay[open]::backdrop,
+    .brikpanel-welcome-overlay.is-closing,
+    .brikpanel-welcome-overlay.is-closing::backdrop,
+    .brikpanel-welcome-kicker,
+    .brikpanel-welcome-heading,
+    .brikpanel-welcome-text,
+    .brikpanel-welcome-chips,
+    .brikpanel-welcome-links,
+    .brikpanel-welcome-source,
+    .brikpanel-welcome-source-more,
+    .brikpanel-welcome-jump,
+    .brikpanel-welcome-slot.is-next {
+        animation: none;
+    }
+
+    .brikpanel-welcome-source-ink path {
+        animation: none;
+        stroke-dashoffset: 0;
+    }
+
+    .brikpanel-welcome-source-hint .brikpanel-welcome-source-hint-text,
+    .brikpanel-welcome-source-hint .brikpanel-welcome-source-hint-text:dir(rtl) {
+        animation: none;
+        clip-path: none;
+    }
+
+    .brikpanel-welcome-source-opt,
+    .brikpanel-welcome-source-icon,
+    .brikpanel-welcome-source-icon > svg,
+    .brikpanel-welcome-source-check {
+        transition: none;
+    }
+
+    .brikpanel-welcome-ink path {
+        animation: none;
+        stroke-dashoffset: 0;
+    }
+
+    .brikpanel-welcome-ink .is-fill,
+    .brikpanel-welcome-ink .is-dash {
+        animation: none;
+        opacity: 1;
+    }
+
+    .brikpanel-welcome-sketch .brikpanel-welcome-note,
+    .brikpanel-welcome-sketch .brikpanel-welcome-note:dir(rtl) {
+        animation: none;
+        clip-path: none;
+    }
+
+    .brikpanel-welcome-overlay .brikpanel-welcome-glow,
+    .brikpanel-welcome-overlay .brikpanel-welcome-iso,
+    .brikpanel-welcome-overlay .brikpanel-welcome-side,
+    .brikpanel-welcome-overlay .brikpanel-welcome-top,
+    .brikpanel-welcome-overlay .brikpanel-welcome-ground,
+    .brikpanel-welcome-overlay .brikpanel-welcome-slot,
+    .brikpanel-welcome-overlay .brikpanel-welcome-shadow,
+    .brikpanel-welcome-overlay .brikpanel-welcome-shadow.is-in,
+    .brikpanel-welcome-overlay .brikpanel-welcome-brick,
+    .brikpanel-welcome-overlay .brikpanel-welcome-brick.is-in {
+        transition: none;
+    }
+}
+
+/* ── First screen: "What did you install BrikPanel for?" ─────────────────────── */
+/* front-end/welcome/brikpanel-welcome-intent.php. The first two screens spread
+   over the whole window, as BrikFront's setup guide does; the plate comes back
+   when the tour goes on. */
+.brikpanel-welcome-overlay[data-bw-view="intent"] .brikpanel-welcome-left,
+.brikpanel-welcome-overlay[data-bw-view="pick"] .brikpanel-welcome-left {
+    display: none;
+}
+
+.brikpanel-welcome-overlay[data-bw-view="intent"] .brikpanel-welcome-panels,
+.brikpanel-welcome-overlay[data-bw-view="pick"] .brikpanel-welcome-panels {
+    padding: 34px 48px 0;
+}
+
+.brikpanel-welcome-left.is-entering {
+    animation: brikpanel-welcome-left-in 0.65s var(--bw-ease) both;
+}
+
+/* One feature: the tour's step row is not this way's. */
+.brikpanel-welcome-overlay[data-bw-view="one"] .brikpanel-welcome-steps {
+    visibility: hidden;
+}
+
+.brikpanel-welcome-panel--intent,
+.brikpanel-welcome-panel--pick {
+    align-items: center;
+    text-align: center;
+}
+
+@media (min-width: 783px) {
+    .brikpanel-welcome-panel--intent,
+    .brikpanel-welcome-panel--pick {
+        justify-content: safe center;
+    }
+}
+
+.brikpanel-welcome-intent-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #303030;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.05s both;
+}
+
+.brikpanel-welcome-heading.brikpanel-welcome-heading--duo {
+    max-width: 760px;
+    margin-top: 14px;
+    font-size: 32px;
+    line-height: 1.12;
+}
+
+.brikpanel-welcome-heading.brikpanel-welcome-heading--duo:focus {
+    outline: none;
+}
+
+.brikpanel-welcome-heading-soft {
+    display: block;
+    color: #8a8a8a; /* contrast-ok: the grey half of a 32px two-tone heading, large text (3.5:1) */
+}
+
+.brikpanel-welcome-panel--pick .brikpanel-welcome-heading.brikpanel-welcome-heading--duo {
+    margin-top: 8px;
+}
+
+/* Centred: the kicker's room for the close button would push it off centre. */
+.brikpanel-welcome-panel--pick .brikpanel-welcome-kicker {
+    padding-inline-end: 0;
+}
+
+/* ── The two ways ───────────────────────────────────────────────────────────── */
+.brikpanel-welcome-ways {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    max-width: 880px;
+    margin: 26px 0 0;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.2s both;
+}
+
+/* A card and, on the full panel's, the button that opens its screens large. */
+.brikpanel-welcome-way-slot {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    transition: transform 0.25s var(--bw-ease);
+}
+
+@media (hover: hover) {
+    .brikpanel-welcome-way-slot:hover {
+        transform: translateY(-3px);
+    }
+}
+
+.brikpanel-welcome-way {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 10px 10px 16px;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: inset 0 0 0 1px #e3e3e3;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: box-shadow 0.2s ease;
+}
+
+.brikpanel-welcome-way::after {
     position: absolute;
-    top: 0;
-    left: 0;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.09);
+    opacity: 0;
+    pointer-events: none;
+    content: "";
+    transition: opacity 0.25s ease;
+}
+
+@media (hover: hover) {
+    .brikpanel-welcome-way-slot:hover .brikpanel-welcome-way::after {
+        opacity: 1;
+    }
+}
+
+.brikpanel-welcome-way input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.brikpanel-welcome-way.is-picked {
+    box-shadow: inset 0 0 0 2px #303030;
+}
+
+.brikpanel-welcome-way.is-focus {
+    outline: 2px solid var(--brikpanel-ui-focus, #303030);
+    outline-offset: 3px;
+}
+
+/* The drawing, on the tour's dotted paper. dir="ltr": it never turns round. */
+.brikpanel-welcome-way-art {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    max-width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background-color: #efefef;
+    background-image: radial-gradient(circle, rgba(48, 48, 48, 0.13) 1px, transparent 1.4px);
+    background-size: 18px 18px;
+    background-position: 9px 9px;
+    container-type: inline-size;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink {
+    position: absolute;
+    inset: 5% 5% 4%;
+    width: 90%;
+    height: 91%;
+}
+
+/* Two classes and !important against Appearance's font, as on every note. */
+.brikpanel-welcome-way-art .brikpanel-welcome-note {
+    position: absolute;
+    margin: 0;
+    font-family: "BrikPanel Caveat", "Segoe Print", "Bradley Hand", cursive !important;
+    font-size: max(15px, 6.2cqw);
+    font-weight: 600;
+    line-height: 1;
+    color: #303030;
+    white-space: nowrap;
+    clip-path: inset(-20% 100% -20% -15%);
+    animation: brikpanel-welcome-write calc(var(--dur, 0.8s) * var(--bw-ink-pace)) cubic-bezier(0.4, 0.1, 0.6, 1) calc(var(--dd, 0s) * var(--bw-ink-pace)) forwards;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-note--is-one {
+    left: 47%;
+    top: 73.5%;
+    transform: rotate(-3deg);
+    --dd: 2.9s;
+    --dur: 0.8s;
+}
+
+/* The one-feature drawing has no inline style (it is printed through wp_kses):
+   each line's start and length here, in drawing order. */
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(1) { --dd: 0.15s; --dur: 0.8s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(2) { --dd: 0.7s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(3) { --dd: 0.9s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(4) { --dd: 1.15s; --dur: 0.65s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(5) { --dd: 1.6s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(6) { --dd: 1.75s; --dur: 0.3s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(7) { --dd: 1.2s; --dur: 0.35s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(8) { --dd: 1.35s; --dur: 0.35s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(9) { --dd: 1.45s; --dur: 0.4s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(10) { --dd: 1.6s; --dur: 0.5s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(11) { --dd: 1.8s; --dur: 0.6s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(12) { --dd: 2.3s; --dur: 0.8s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(13) { --dd: 3.65s; --dur: 0.45s; }
+.brikpanel-welcome-way-art--one .brikpanel-welcome-ink path:nth-of-type(14) { --dd: 4.05s; --dur: 0.2s; }
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink .is-ink {
+    fill: #303030;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink .is-menu {
+    fill: #3d3d3d;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink .is-paper {
+    fill: #ffffff;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink .is-light {
+    stroke: #c9c9c9;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink .is-mid {
+    stroke: #8a8a8a;
+}
+
+.brikpanel-welcome-way-art .brikpanel-welcome-ink .is-bold {
+    stroke-width: 2.6;
+}
+
+/* Picked: a check pops on the drawing's corner. */
+.brikpanel-welcome-way-tick {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #303030;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.brikpanel-welcome-way.is-picked .brikpanel-welcome-way-tick {
+    opacity: 1;
+    transform: none;
+}
+
+.brikpanel-welcome-way-text {
+    display: block;
+}
+
+.brikpanel-welcome-way-name {
+    display: block;
+    margin: 16px 8px 0;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    color: #1a1a1a;
+}
+
+.brikpanel-welcome-way-line {
+    display: block;
+    margin: 4px 8px 14px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #616161;
+}
+
+.brikpanel-welcome-way-fact {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 6px;
+    max-width: calc(100% - 16px);
+    margin: auto 8px 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f6f6f7;
+    box-shadow: inset 0 0 0 1px #ececee;
+    color: #303030;
+    font-size: 12.5px;
+    font-weight: 550;
+    line-height: 1.35;
+}
+
+.brikpanel-welcome-way-fact svg {
+    flex: none;
+    color: #616161;
+}
+
+/* ── The full panel card: WooCommerce's own screens, then BrikPanel's ───────── */
+/* Real captures (front-end/welcome/images/), Orders then the Dashboard. A line
+   sweeps in from the right and BrikPanel comes in behind it: 0-10% Orders as
+   WooCommerce ships it, 10-20% the sweep, 20-44% BrikPanel, 44-50% fade to the
+   Dashboard, the same again, 94-100% fade back. */
+.brikpanel-welcome-ba {
+    position: absolute;
+    inset: 5%;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #f1f1f1;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 10px 24px -12px rgba(0, 0, 0, 0.35);
+    --bw-ba-time: 15s;
+    --bw-ba-ease: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.brikpanel-welcome-ba-pair,
+.brikpanel-welcome-ba-img {
+    position: absolute;
+    inset: 0;
+}
+
+.brikpanel-welcome-ba-img {
+    display: block;
     width: 100%;
     height: 100%;
-    pointer-events: none;
-    overflow: hidden;
-    z-index: 0;
+    max-width: none;
+    object-fit: cover;
+    object-position: top left;
 }
 
-.brikpanel-welcome-confetti span {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
+.brikpanel-welcome-ba-pair--a {
+    animation: brikpanel-welcome-ba-a var(--bw-ba-time) linear infinite;
+}
+
+.brikpanel-welcome-ba-pair--b {
     opacity: 0;
+    animation: brikpanel-welcome-ba-b var(--bw-ba-time) linear infinite;
 }
 
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-confetti span {
-    animation: bwConfetti 1.5s ease-out both;
+.brikpanel-welcome-ba-pair--a .brikpanel-welcome-ba-after {
+    clip-path: inset(0 0 0 100%);
+    animation: brikpanel-welcome-ba-wipe-a var(--bw-ba-time) var(--bw-ba-ease) infinite;
 }
 
-@keyframes bwConfetti {
-    0% {
-        transform: translateY(0) rotate(0deg) scale(0);
-        opacity: 0;
-    }
-    15% {
-        opacity: 1;
-        transform: translateY(-20px) rotate(45deg) scale(1);
-    }
-    100% {
-        transform: translateY(120px) rotate(360deg) scale(0.5);
-        opacity: 0;
-    }
+.brikpanel-welcome-ba-pair--b .brikpanel-welcome-ba-after {
+    clip-path: inset(0 0 0 100%);
+    animation: brikpanel-welcome-ba-wipe-b var(--bw-ba-time) var(--bw-ba-ease) infinite;
 }
 
-/* ── Pulse Ring Animation ───────────────────────────────────────────────────── */
-.brikpanel-welcome-pulse-ring {
+.brikpanel-welcome-ba-line {
     position: absolute;
-    width: 56px;
-    height: 56px;
-    border-radius: 14px;
-    border: 2px solid #303030;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 0;
+    animation: brikpanel-welcome-ba-line var(--bw-ba-time) var(--bw-ba-ease) infinite;
+}
+
+.brikpanel-welcome-ba-line > span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1.5px;
+    width: 3px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 12px rgba(0, 0, 0, 0.25);
     opacity: 0;
+    animation: brikpanel-welcome-ba-line-show var(--bw-ba-time) linear infinite;
 }
 
-.brikpanel-welcome-slide.is-active .brikpanel-welcome-pulse-ring {
-    animation: bwPulseRing 1.2s 0.3s ease-out both;
+.brikpanel-welcome-ba-tag {
+    position: absolute;
+    bottom: 8px;
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
-@keyframes bwPulseRing {
-    0% {
-        transform: scale(1);
-        opacity: 0.4;
-    }
-    100% {
-        transform: scale(1.6);
-        opacity: 0;
-    }
-}
-
-/* ── Skip link ──────────────────────────────────────────────────────────────── */
-.brikpanel-welcome-skip {
-    background: none;
-    border: none;
-    color: #8a8a8a;
-    font-size: 0.75rem;
-    cursor: pointer;
-    padding: 4px 8px;
-    transition: color 0.15s;
-}
-
-.brikpanel-welcome-skip:hover {
+.brikpanel-welcome-ba-tag--before {
+    left: 8px;
+    background: #ffffff;
     color: #303030;
+    animation: brikpanel-welcome-ba-tag-before var(--bw-ba-time) linear infinite;
+}
+
+.brikpanel-welcome-ba-tag--after {
+    right: 8px;
+    background: #303030;
+    color: #ffffff;
+    opacity: 0;
+    animation: brikpanel-welcome-ba-tag-after var(--bw-ba-time) linear infinite;
+}
+
+/* Under the pointer the sweep holds still, so the screens can be read. */
+@media (hover: hover) {
+    .brikpanel-welcome-way-slot:hover .brikpanel-welcome-ba,
+    .brikpanel-welcome-way-slot:hover .brikpanel-welcome-ba * {
+        animation-play-state: paused;
+    }
+}
+
+/* "See it bigger", over the drawing's free corner (the art never turns round). */
+.brikpanel-welcome-ba-open {
+    position: absolute;
+    top: 26px;
+    left: 26px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    margin: 0;
+    padding: 0 10px 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.14);
+    color: #303030;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: zoom-in;
+}
+
+.brikpanel-welcome-ba-open:hover {
+    background: #ffffff;
+}
+
+.brikpanel-welcome-ba-open:focus {
+    outline: none;
+}
+
+.brikpanel-welcome-ba-open:focus-visible {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--brikpanel-ui-focus, #303030);
+}
+
+/* ── The bigger view ────────────────────────────────────────────────────────── */
+.brikpanel-welcome-compare {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px 26px;
+    box-sizing: border-box;
+    background: #ffffff;
+    animation: brikpanel-welcome-in 0.35s var(--bw-ease) both;
+}
+
+.brikpanel-welcome-compare[hidden] {
+    display: none;
+}
+
+.brikpanel-welcome-compare-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+}
+
+.brikpanel-welcome-compare-title {
+    margin: 0;
+    padding: 0;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: #1a1a1a;
+}
+
+.brikpanel-welcome-compare-tabs {
+    display: inline-flex;
+    margin-inline-start: auto;
+    padding: 3px;
+    border-radius: 10px;
+    background: #f6f6f7;
+    box-shadow: inset 0 0 0 1px #ececee;
+}
+
+.brikpanel-welcome-compare-tab {
+    margin: 0;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #616161;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.brikpanel-welcome-compare-tab[aria-pressed="true"] {
+    background: #ffffff;
+    color: #1a1a1a;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), inset 0 0 0 1px #e3e3e3;
+}
+
+.brikpanel-welcome-compare-tab:focus {
+    outline: none;
+}
+
+.brikpanel-welcome-compare-tab:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--brikpanel-ui-focus, #303030);
+}
+
+.brikpanel-welcome-compare-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* The screens' 16:10 shape inside whatever room is left. */
+.brikpanel-welcome-compare-frame {
+    position: relative;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 18px 40px -20px rgba(0, 0, 0, 0.4);
+    --bw-cut: 50%;
+}
+
+.brikpanel-welcome-compare-frame .brikpanel-welcome-ba-after {
+    clip-path: inset(0 0 0 var(--bw-cut));
+}
+
+.brikpanel-welcome-compare-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--bw-cut);
+    width: 3px;
+    margin-left: -1.5px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 14px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
+.brikpanel-welcome-compare-knob {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    margin: -19px 0 0 -19px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #303030;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* The whole frame is the slider: drag anywhere, or the arrow keys. */
+.brikpanel-welcome-compare-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.brikpanel-welcome-compare-frame.is-focus .brikpanel-welcome-compare-knob {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--brikpanel-ui-focus, #303030), 0 6px 16px rgba(0, 0, 0, 0.25);
+}
+
+.brikpanel-welcome-compare-frame .brikpanel-welcome-ba-tag {
+    bottom: 12px;
+    height: 26px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    opacity: 1;
+    animation: none;
+}
+
+.brikpanel-welcome-compare-frame .brikpanel-welcome-ba-tag--before {
+    left: 12px;
+}
+
+.brikpanel-welcome-compare-frame .brikpanel-welcome-ba-tag--after {
+    right: 12px;
+}
+
+.brikpanel-welcome-compare-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.brikpanel-welcome-compare-hint {
+    margin: 0;
+    font-size: 13px;
+    color: #616161;
+}
+
+/* Layout only: the look is the shared brikpanel-btn. */
+.brikpanel-welcome-compare-btn {
+    min-height: var(--brikpanel-control-h, 40px);
+}
+
+/* ── Second screen: which feature ───────────────────────────────────────────── */
+.brikpanel-welcome-picks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 860px;
+    margin: 26px 0 0;
+    text-align: start;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.2s both;
+}
+
+.brikpanel-welcome-pick {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 62px;
+    margin: 0;
+    padding-block: 10px;
+    padding-inline: 10px 14px;
+    box-sizing: border-box;
+    border: 1px solid #e3e3e3;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
+    color: #303030;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.15s var(--bw-ease);
+}
+
+@media (hover: hover) {
+    .brikpanel-welcome-pick:hover {
+        border-color: #c9c9c9;
+        background: #fafafa;
+        box-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.1);
+        transform: translateY(-1px);
+    }
+}
+
+.brikpanel-welcome-pick:active {
+    transform: scale(0.985);
+}
+
+.brikpanel-welcome-pick input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.brikpanel-welcome-pick.is-focus {
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--brikpanel-ui-focus, #303030);
+}
+
+.brikpanel-welcome-pick.is-picked {
+    border-color: #303030;
+    background: #303030;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    transform: none;
+}
+
+.brikpanel-welcome-pick-icon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #f1f1f1;
+    color: #303030;
+    transition: background-color 0.15s ease;
+}
+
+.brikpanel-welcome-pick-icon > svg {
+    transition: opacity 0.15s ease, transform 0.2s var(--bw-ease);
+}
+
+.brikpanel-welcome-pick.is-picked .brikpanel-welcome-pick-icon {
+    background: #ffffff;
+}
+
+.brikpanel-welcome-pick.is-picked .brikpanel-welcome-pick-icon > svg {
+    opacity: 0;
+    transform: scale(0.6);
+}
+
+.brikpanel-welcome-pick-check {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #303030;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 0.15s ease, transform 0.25s var(--bw-drop);
+}
+
+.brikpanel-welcome-pick.is-picked .brikpanel-welcome-pick-check {
+    opacity: 1;
+    transform: none;
+}
+
+.brikpanel-welcome-pick-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: break-word;
+}
+
+.brikpanel-welcome-pick-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 20px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #616161;
+    animation: brikpanel-welcome-in 0.7s var(--bw-ease) 0.3s both;
+}
+
+.brikpanel-welcome-pick-note svg {
+    flex: none;
+}
+
+.brikpanel-welcome-pick-error {
+    margin: 12px 0 0;
+    font-size: 13px;
+    font-weight: 550;
+    color: #d72c0d;
+}
+
+.brikpanel-welcome-links.brikpanel-welcome-links--compact[hidden],
+.brikpanel-welcome-links[hidden] {
+    display: none;
+}
+
+/* ── First screens on a tablet and a phone ──────────────────────────────────── */
+@media (max-width: 900px) {
+    .brikpanel-welcome-picks {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 782px) {
+    .brikpanel-welcome-overlay[data-bw-view="intent"] .brikpanel-welcome-panels,
+    .brikpanel-welcome-overlay[data-bw-view="pick"] .brikpanel-welcome-panels {
+        padding: 22px 20px 0;
+    }
+
+    .brikpanel-welcome-heading.brikpanel-welcome-heading--duo {
+        padding-inline: 34px;
+        font-size: 24px;
+    }
+
+    .brikpanel-welcome-ways {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        margin-top: 18px;
+    }
+
+    .brikpanel-welcome-way {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 12px;
+        padding: 8px;
+        text-align: start;
+    }
+
+    .brikpanel-welcome-way-art {
+        flex: none;
+        width: 112px;
+        border-radius: 10px;
+    }
+
+    .brikpanel-welcome-way-art .brikpanel-welcome-note,
+    .brikpanel-welcome-ba-open,
+    .brikpanel-welcome-ba-tag {
+        display: none;
+    }
+
+    .brikpanel-welcome-ba {
+        inset: 6%;
+        border-radius: 6px;
+    }
+
+    .brikpanel-welcome-way-tick {
+        top: 8px;
+        width: 24px;
+        height: 24px;
+    }
+
+    .brikpanel-welcome-way-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .brikpanel-welcome-way-name {
+        margin: 0;
+        font-size: 16px;
+    }
+
+    .brikpanel-welcome-way-line {
+        margin: 2px 0 0;
+        font-size: 13.5px;
+    }
+
+    .brikpanel-welcome-way-fact {
+        display: none;
+    }
+
+    .brikpanel-welcome-picks {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+        margin-top: 16px;
+    }
+
+    .brikpanel-welcome-pick {
+        min-height: 50px;
+    }
+
+    .brikpanel-welcome-pick-note {
+        margin: 16px 0 8px;
+        text-align: start;
+    }
+}
+
+/* Reduced motion: no sweep. Orders cut in half, both names showing. */
+@media (prefers-reduced-motion: reduce) {
+    .brikpanel-welcome-left.is-entering,
+    .brikpanel-welcome-ways,
+    .brikpanel-welcome-picks,
+    .brikpanel-welcome-pick-note,
+    .brikpanel-welcome-intent-brand,
+    .brikpanel-welcome-compare,
+    .brikpanel-welcome-ba-pair--a,
+    .brikpanel-welcome-ba-pair--b,
+    .brikpanel-welcome-ba-pair--a .brikpanel-welcome-ba-after,
+    .brikpanel-welcome-ba-pair--b .brikpanel-welcome-ba-after,
+    .brikpanel-welcome-ba-line,
+    .brikpanel-welcome-ba-line > span,
+    .brikpanel-welcome-ba-tag--before,
+    .brikpanel-welcome-ba-tag--after {
+        animation: none;
+    }
+
+    .brikpanel-welcome-way-slot,
+    .brikpanel-welcome-way,
+    .brikpanel-welcome-way-tick,
+    .brikpanel-welcome-pick,
+    .brikpanel-welcome-pick-icon > svg,
+    .brikpanel-welcome-pick-check {
+        transition: none;
+    }
+
+    .brikpanel-welcome-way-art .brikpanel-welcome-note {
+        animation: none;
+        clip-path: none;
+    }
+
+    .brikpanel-welcome-ba-pair--a .brikpanel-welcome-ba-after {
+        clip-path: inset(0 0 0 50%);
+    }
+
+    .brikpanel-welcome-ba-line {
+        left: 50%;
+    }
+
+    .brikpanel-welcome-ba-line > span,
+    .brikpanel-welcome-ba-tag--after {
+        opacity: 1;
+    }
+}
+
+/* ── Keyframes ──────────────────────────────────────────────────────────────── */
+@keyframes brikpanel-welcome-rise {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes brikpanel-welcome-out {
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.99);
+    }
+}
+
+@keyframes brikpanel-welcome-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes brikpanel-welcome-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes brikpanel-welcome-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes brikpanel-welcome-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes brikpanel-welcome-write {
+    to {
+        clip-path: inset(-20% -15% -20% -15%);
+    }
+}
+
+@keyframes brikpanel-welcome-slot {
+    0%,
+    100% {
+        border-color: rgba(255, 255, 255, 0.28);
+    }
+    50% {
+        border-color: rgba(255, 255, 255, 0.75);
+    }
+}
+
+@keyframes brikpanel-welcome-left-in {
+    from {
+        margin-inline-start: -420px;
+    }
+    to {
+        margin-inline-start: 0;
+    }
+}
+
+@keyframes brikpanel-welcome-ba-a {
+    0%,
+    44% {
+        opacity: 1;
+    }
+    50%,
+    94% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes brikpanel-welcome-ba-b {
+    0%,
+    44% {
+        opacity: 0;
+    }
+    50%,
+    94% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes brikpanel-welcome-ba-wipe-a {
+    0%,
+    10% {
+        clip-path: inset(0 0 0 100%);
+    }
+    20%,
+    50% {
+        clip-path: inset(0 0 0 0);
+    }
+    50.5%,
+    100% {
+        clip-path: inset(0 0 0 100%);
+    }
+}
+
+@keyframes brikpanel-welcome-ba-wipe-b {
+    0%,
+    60% {
+        clip-path: inset(0 0 0 100%);
+    }
+    70%,
+    100% {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+@keyframes brikpanel-welcome-ba-line {
+    0%,
+    10% {
+        left: 100%;
+    }
+    20% {
+        left: 0%;
+    }
+    20.5%,
+    60% {
+        left: 100%;
+    }
+    70%,
+    100% {
+        left: 0%;
+    }
+}
+
+@keyframes brikpanel-welcome-ba-line-show {
+    0%,
+    10% {
+        opacity: 0;
+    }
+    11%,
+    19% {
+        opacity: 1;
+    }
+    20%,
+    60% {
+        opacity: 0;
+    }
+    61%,
+    69% {
+        opacity: 1;
+    }
+    70%,
+    100% {
+        opacity: 0;
+    }
+}
+
+/* Each name stays while its half of the screen shows: WooCommerce until the
+   line covers it, BrikPanel from the moment the line uncovers it. */
+@keyframes brikpanel-welcome-ba-tag-before {
+    0%,
+    16% {
+        opacity: 1;
+    }
+    18%,
+    47% {
+        opacity: 0;
+    }
+    50%,
+    66% {
+        opacity: 1;
+    }
+    68%,
+    97% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes brikpanel-welcome-ba-tag-after {
+    0%,
+    13% {
+        opacity: 0;
+    }
+    15%,
+    44% {
+        opacity: 1;
+    }
+    48%,
+    63% {
+        opacity: 0;
+    }
+    65%,
+    94% {
+        opacity: 1;
+    }
+    98%,
+    100% {
+        opacity: 0;
+    }
 }

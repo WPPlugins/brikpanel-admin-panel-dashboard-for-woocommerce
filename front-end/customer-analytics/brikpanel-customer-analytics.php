@@ -37,7 +37,11 @@ class Brikpanel_Customer_Analytics {
 	 */
 	private function cached( $bucket, array $args, callable $compute ) {
 		$ver = (int) get_option( self::CACHE_VER_OPT, 1 );
-		$key = 'bp_ca_' . $ver . '_' . $bucket . '_' . md5( wp_json_encode( $args ) );
+		// The payloads carry translated text (segment names and descriptions,
+		// month names, the repeat line): admins who use different languages
+		// must not share one copy.
+		$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+		$key    = 'bp_ca_' . $ver . '_' . $bucket . '_' . md5( wp_json_encode( $args ) . '|' . $locale );
 		$hit = get_transient( $key );
 		if ( false !== $hit ) {
 			return $hit;
@@ -61,8 +65,9 @@ class Brikpanel_Customer_Analytics {
 	}
 
 	public function __construct() {
-		add_action( 'admin_menu', [ $this, 'register_page' ] );
-
+		// No screen of its own any more: its three tabs live on the Customers
+		// page (front-end/customers/). The AJAX actions and CSV exports below
+		// serve that page under their old names.
 		add_action( 'wp_ajax_brikpanel_ca_ltv_summary',       [ $this, 'ajax_ltv_summary' ] );
 		add_action( 'wp_ajax_brikpanel_ca_ltv_top_customers', [ $this, 'ajax_ltv_top_customers' ] );
 		add_action( 'wp_ajax_brikpanel_ca_ltv_distribution',  [ $this, 'ajax_ltv_distribution' ] );
@@ -73,36 +78,34 @@ class Brikpanel_Customer_Analytics {
 		add_action( 'wp_ajax_brikpanel_ca_cohort_matrix',     [ $this, 'ajax_cohort_matrix' ] );
 		add_action( 'wp_ajax_brikpanel_ca_cohort_export',     [ $this, 'ajax_cohort_export' ] );
 		add_action( 'wp_ajax_brikpanel_ca_recompute_now',     [ $this, 'ajax_recompute_now' ] );
+		add_action( 'wp_ajax_brikpanel_ca_get_exclusions',    [ $this, 'ajax_get_exclusions' ] );
+		add_action( 'wp_ajax_brikpanel_ca_save_exclusions',   [ $this, 'ajax_save_exclusions' ] );
+		add_action( 'wp_ajax_brikpanel_ca_search_users',      [ $this, 'ajax_search_users' ] );
 	}
 
 	// =========================================================================
-	// PAGE REGISTRATION
+	// PANELS (shown on the Customers page)
 	// =========================================================================
 
-	public function register_page() {
-		// Promoted to a top-level menu item; the modern-nav layer
-		// (front-end/navigation/) re-positions it directly after Segments.
-		$hook = add_menu_page(
-			__( 'Customer Analytics', 'brikpanel' ),
-			__( 'Customer Analytics', 'brikpanel' ),
-			'manage_woocommerce',
-			self::PAGE_SLUG,
-			[ $this, 'render_page' ],
-			'dashicons-businessperson',
-			56.7
-		);
-
-		if ( $hook ) {
-			add_action( 'load-' . $hook, function () {
-				global $title;
-				$title = __( 'Customer Analytics', 'brikpanel' );
-			} );
-		}
+	/**
+	 * The Lifetime value, RFM segments and Cohort retention panels, plus the
+	 * Exclude customers window, for the Customers page.
+	 *
+	 * @param string $bp_cus_tab The tab the page opened on (the others start hidden).
+	 * @return void
+	 */
+	public static function render_panels( $bp_cus_tab = 'all' ) {
+		include __DIR__ . '/views/panels.php';
 	}
 
-	public function render_page() {
-		$metrics = $this->compute_metrics_meta();
-		include __DIR__ . '/views/page.php';
+	/**
+	 * "Last refreshed: ..." (or why there is nothing yet), for the Customers page.
+	 *
+	 * @return string
+	 */
+	public static function refreshed_line() {
+		$ca = ( new ReflectionClass( __CLASS__ ) )->newInstanceWithoutConstructor();
+		return $ca->meta_text( $ca->compute_metrics_meta() );
 	}
 
 	// =========================================================================
@@ -123,12 +126,56 @@ class Brikpanel_Customer_Analytics {
 	private function compute_metrics_meta() {
 		global $wpdb;
 		$tbl = $wpdb->prefix . 'brikpanel_customer_metrics';
-		$row = $wpdb->get_row( "SELECT MAX(computed_at) AS last_computed, COUNT(*) AS total FROM {$tbl}" ); // phpcs:ignore
+		$row   = $wpdb->get_row( "SELECT MAX(computed_at) AS last_computed, COUNT(*) AS total FROM {$tbl}" ); // phpcs:ignore
+		$total = (int) ( $row->total ?? 0 );
+
+		// A store without customers has an empty table whether the job ran or
+		// not, so the job leaves a marker when it finishes
+		// (includes/cron/customer-analytics-jobs.php). Without it the header
+		// said "The first sync is running" forever on a new store (field test F).
+		if ( $total > 0 ) {
+			$state = 'ready';
+		} elseif ( (int) get_option( 'brikpanel_ca_last_run', 0 ) > 0 ) {
+			$state = 'empty';
+		} else {
+			$state = 'never';
+		}
+
 		return [
-			'last_computed'  => $row && $row->last_computed ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $row->last_computed ) : '',
+			// computed_at is written by MySQL's CURRENT_TIMESTAMP, so it is on the
+			// database session's clock: neither UTC nor store time. It is moved onto
+			// the UTC basis first, then rendered like any other UTC value. The column
+			// itself is left alone because the stale-row prune compares against that
+			// same clock.
+			'last_computed'  => brikpanel_local_datetime( brikpanel_db_clock_to_utc( $row ? $row->last_computed : '' ) ),
 			'last_computed_iso' => $row && $row->last_computed ? $row->last_computed : '',
-			'total_customers'   => (int) ( $row->total ?? 0 ),
+			'total_customers'   => $total,
+			'state'             => $state,
 		];
+	}
+
+	/**
+	 * The line under the page title, for the page and for Recompute now.
+	 * Kept short: the header row is fitted by width (brikpanel-fit-row.js),
+	 * and a long line pushes the buttons onto a row of their own.
+	 *
+	 * @param array $metrics From compute_metrics_meta().
+	 * @return string Plain text; the caller escapes it.
+	 */
+	private function meta_text( array $metrics ) {
+		$state = $metrics['state'] ?? 'never';
+		if ( 'ready' === $state ) {
+			return brikpanel_safe_sprintf(
+				/* translators: %s: timestamp */
+				__( 'Last refreshed: %s', 'brikpanel' ),
+				$metrics['last_computed']
+			);
+		}
+		if ( 'empty' === $state ) {
+			return __( 'No customers yet.', 'brikpanel' );
+		}
+		/* translators: "Recompute now" is the button next to this line; use the same words as that button's translation. */
+		return __( 'Not calculated yet. Use Recompute now, or wait for the nightly run.', 'brikpanel' );
 	}
 
 	// =========================================================================
@@ -167,6 +214,15 @@ class Brikpanel_Customer_Analytics {
 				'total_customers'    => $total_customers,
 				'repeat_customers'   => $repeat,
 				'repeat_rate'        => $total_customers > 0 ? round( $repeat / $total_customers * 100, 1 ) : 0,
+				// The line under Total customers, finished here: the plural form
+				// for the count and the percent sign where the language writes
+				// it. The browser pasted "0 repeat (0%)" together (field test E9).
+				'repeat_line'        => brikpanel_safe_sprintf(
+					/* translators: 1: number of repeat customers, 2: their share of all customers, already formatted with its percent sign, e.g. "12.5%". */
+					_n( '%1$s repeat (%2$s)', '%1$s repeat (%2$s)', $repeat, 'brikpanel' ),
+					brikpanel_number( $repeat ),
+					brikpanel_percent( $total_customers > 0 ? $repeat / $total_customers * 100 : 0 )
+				),
 				'avg_ltv'            => (float) ( $row->avg_ltv ?? 0 ),
 				'avg_ltv_display'    => $this->price( (float) ( $row->avg_ltv ?? 0 ) ),
 				'median_ltv'         => $median,
@@ -198,15 +254,17 @@ class Brikpanel_Customer_Analytics {
 		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tbl}" ); // phpcs:ignore
 
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT m.customer_key, m.user_id, m.customer_email, m.first_order_date, m.last_order_date,
+			"SELECT m.customer_key, m.user_id, m.customer_email, m.customer_phone, m.first_order_date, m.last_order_date,
 				m.order_count, m.total_spent, m.aov, m.recency_days,
 				u.display_name,
 				bm_fn.meta_value AS billing_first_name,
-				bm_ln.meta_value AS billing_last_name
+				bm_ln.meta_value AS billing_last_name,
+				bm_ph.meta_value AS billing_phone
 			FROM {$tbl} m
 			LEFT JOIN {$wpdb->users} u ON m.user_id = u.ID AND m.user_id > 0
-			LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name'
-			LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name'
+			LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_fn' ) . "
+			LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ln' ) . "
+			LEFT JOIN {$wpdb->usermeta} bm_ph ON bm_ph.user_id = u.ID AND bm_ph.meta_key = 'billing_phone' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ph' ) . "
 			ORDER BY m.total_spent DESC
 			LIMIT %d OFFSET %d",
 			$per_page,
@@ -218,7 +276,7 @@ class Brikpanel_Customer_Analytics {
 			$user_id = (int) $r->user_id;
 			$name    = trim( trim( (string) $r->billing_first_name . ' ' . (string) $r->billing_last_name ) );
 			if ( $name === '' ) {
-				$name = (string) $r->display_name;
+				$name = brikpanel_plain_name( (string) $r->display_name );
 			}
 			if ( $name === '' ) {
 				$name = (string) $r->customer_email;
@@ -228,15 +286,18 @@ class Brikpanel_Customer_Analytics {
 				'user_id'             => $user_id,
 				'name'                => $name,
 				'email'               => (string) $r->customer_email,
+				'phone'               => (string) ( $r->customer_phone ?: $r->billing_phone ),
 				'order_count'         => (int) $r->order_count,
 				'total_spent'         => (float) $r->total_spent,
 				'total_spent_display' => $this->price( (float) $r->total_spent ),
 				'aov'                 => (float) $r->aov,
 				'aov_display'         => $this->price( (float) $r->aov ),
 				'recency_days'        => $r->recency_days !== null ? (int) $r->recency_days : null,
-				'first_order'         => $r->first_order_date ? mysql2date( get_option( 'date_format' ), $r->first_order_date ) : '',
-				'last_order'          => $r->last_order_date ? mysql2date( get_option( 'date_format' ), $r->last_order_date ) : '',
+				// MIN()/MAX() of date_created_gmt, written by the analytics cron, so UTC.
+				'first_order'         => brikpanel_local_date( $r->first_order_date ),
+				'last_order'          => brikpanel_local_date( $r->last_order_date ),
 				'edit_url'            => $user_id ? admin_url( 'user-edit.php?user_id=' . $user_id ) : '',
+				'profile_url'         => class_exists( 'Brikpanel_Customers_Engine' ) ? Brikpanel_Customers_Engine::profile_url( (string) $r->customer_key ) : '',
 				'is_guest'            => $user_id === 0,
 			];
 		}
@@ -256,7 +317,9 @@ class Brikpanel_Customer_Analytics {
 
 	public function ajax_ltv_distribution() {
 		$this->check_auth();
-		$payload = $this->cached( 'ltv_distribution', [], function () {
+		// "_2": the payload gained `customers`; a copy cached before that must
+		// not be served until the next recompute bumps the version.
+		$payload = $this->cached( 'ltv_distribution_2', [], function () {
 			global $wpdb;
 			$tbl = $wpdb->prefix . 'brikpanel_customer_metrics';
 
@@ -266,7 +329,9 @@ class Brikpanel_Customer_Analytics {
 			$min    = (float) ( $bounds->lo ?? 0 );
 			$max    = (float) ( $bounds->hi ?? 0 );
 			if ( $total === 0 || $max <= 0 ) {
-				return [ 'bins' => [], 'currency_symbol' => $this->currency_symbol() ];
+				// No bins: the page tells "no customers" from "customers who
+				// have not spent anything yet" by this count (field test F3).
+				return [ 'bins' => [], 'customers' => $total, 'currency_symbol' => $this->currency_symbol() ];
 			}
 
 			$bin_count = min( 20, max( 5, (int) ceil( sqrt( $total ) ) ) );
@@ -306,6 +371,7 @@ class Brikpanel_Customer_Analytics {
 
 			return [
 				'bins'            => $bins,
+				'customers'       => $total,
 				'currency_symbol' => $this->currency_symbol(),
 			];
 		} );
@@ -345,7 +411,7 @@ class Brikpanel_Customer_Analytics {
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=UTF-8' );
-		header( 'Content-Disposition: attachment; filename="customer-ltv-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		header( 'Content-Disposition: attachment; filename="customer-ltv-' . brikpanel_store_date( 'Y-m-d' ) . '.csv"' );
 
 		$out = fopen( 'php://output', 'w' );
 		// UTF-8 BOM so Excel renders Turkish characters correctly.
@@ -355,6 +421,7 @@ class Brikpanel_Customer_Analytics {
 			__( 'User ID', 'brikpanel' ),
 			__( 'Name', 'brikpanel' ),
 			__( 'Email', 'brikpanel' ),
+			__( 'Phone', 'brikpanel' ),
 			__( 'Order count', 'brikpanel' ),
 			__( 'Total spent (LTV)', 'brikpanel' ),
 			__( 'Average order value', 'brikpanel' ),
@@ -363,18 +430,20 @@ class Brikpanel_Customer_Analytics {
 			__( 'Last order', 'brikpanel' ),
 		] );
 
+
 		$batch_size = 1000;
 		$offset = 0;
 		do {
 			$rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT m.user_id, m.customer_email, m.order_count, m.total_spent, m.aov, m.recency_days,
+				"SELECT m.user_id, m.customer_email, m.customer_phone, m.order_count, m.total_spent, m.aov, m.recency_days,
 					m.first_order_date, m.last_order_date,
 					u.display_name,
-					bm_fn.meta_value AS bf, bm_ln.meta_value AS bl
+					bm_fn.meta_value AS bf, bm_ln.meta_value AS bl, bm_ph.meta_value AS billing_phone
 				FROM {$tbl} m
 				LEFT JOIN {$wpdb->users} u ON m.user_id = u.ID AND m.user_id > 0
-				LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name'
-				LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name'
+				LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_fn' ) . "
+				LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ln' ) . "
+				LEFT JOIN {$wpdb->usermeta} bm_ph ON bm_ph.user_id = u.ID AND bm_ph.meta_key = 'billing_phone' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ph' ) . "
 				ORDER BY m.total_spent DESC
 				LIMIT %d OFFSET %d",
 				$batch_size,
@@ -384,19 +453,20 @@ class Brikpanel_Customer_Analytics {
 			foreach ( $rows as $r ) {
 				$name = trim( trim( (string) $r->bf . ' ' . (string) $r->bl ) );
 				if ( $name === '' ) {
-					$name = (string) $r->display_name;
+					$name = brikpanel_plain_name( (string) $r->display_name );
 				}
-				fputcsv( $out, [
+				fputcsv( $out, brikpanel_csv_safe_row( [
 					(int) $r->user_id,
 					$name,
 					(string) $r->customer_email,
+					(string) ( $r->customer_phone ?: $r->billing_phone ),
 					(int) $r->order_count,
 					number_format( (float) $r->total_spent, 2, '.', '' ),
 					number_format( (float) $r->aov, 2, '.', '' ),
 					$r->recency_days !== null ? (int) $r->recency_days : '',
 					(string) $r->first_order_date,
 					(string) $r->last_order_date,
-				] );
+				] ) );
 			}
 			$offset += $batch_size;
 		} while ( count( $rows ) === $batch_size );
@@ -411,7 +481,11 @@ class Brikpanel_Customer_Analytics {
 
 	public function ajax_rfm_summary() {
 		$this->check_auth();
-		$payload = $this->cached( 'rfm_summary', [], function () {
+		// "_4": the payload gained `scored`, then `rfm_supported`, then
+		// `rfm_supported` switched to the MariaDB-aware check (a cached false
+		// from MariaDB behind "5.5.5-" must not survive); see
+		// ajax_ltv_distribution() for why the key changes with the shape.
+		$payload = $this->cached( 'rfm_summary_4', [], function () {
 			global $wpdb;
 			$tbl = $wpdb->prefix . 'brikpanel_customer_metrics';
 
@@ -435,9 +509,11 @@ class Brikpanel_Customer_Analytics {
 			}
 
 			$segments = [];
+			$scored   = 0;
 			foreach ( $labels as $key => $meta ) {
-				$row   = $by_seg[ $key ] ?? null;
-				$count = $row ? (int) $row->customers : 0;
+				$row     = $by_seg[ $key ] ?? null;
+				$count   = $row ? (int) $row->customers : 0;
+				$scored += $count;
 				$segments[] = [
 					'key'               => $key,
 					'label'             => $meta['label'],
@@ -457,6 +533,15 @@ class Brikpanel_Customer_Analytics {
 			return [
 				'segments'        => $segments,
 				'total_customers' => $total_customers,
+				// False while none of the customers has a segment yet (the
+				// scoring pass has not labelled them): the page then says so
+				// instead of showing ten empty cards (field test F3).
+				'scored'          => $scored > 0,
+				// Scoring needs window functions: MySQL 8.0+ or MariaDB 10.2+
+				// (brikpanel_ca_assign_rfm_scores() zeroes every score below
+				// that, using the same helper). Such a store never gets
+				// segments, so it hears why.
+				'rfm_supported'   => brikpanel_db_supports_window_functions(),
 			];
 		} );
 		wp_send_json_success( $payload );
@@ -484,16 +569,18 @@ class Brikpanel_Customer_Analytics {
 		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tbl} WHERE rfm_segment = %s", $segment ) ); // phpcs:ignore
 
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT m.customer_key, m.user_id, m.customer_email, m.first_order_date, m.last_order_date,
+			"SELECT m.customer_key, m.user_id, m.customer_email, m.customer_phone, m.first_order_date, m.last_order_date,
 				m.order_count, m.total_spent, m.aov, m.recency_days,
 				m.r_score, m.f_score, m.m_score,
 				u.display_name,
 				bm_fn.meta_value AS billing_first_name,
-				bm_ln.meta_value AS billing_last_name
+				bm_ln.meta_value AS billing_last_name,
+				bm_ph.meta_value AS billing_phone
 			FROM {$tbl} m
 			LEFT JOIN {$wpdb->users} u ON m.user_id = u.ID AND m.user_id > 0
-			LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name'
-			LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name'
+			LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_fn' ) . "
+			LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ln' ) . "
+			LEFT JOIN {$wpdb->usermeta} bm_ph ON bm_ph.user_id = u.ID AND bm_ph.meta_key = 'billing_phone' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ph' ) . "
 			WHERE m.rfm_segment = %s
 			ORDER BY m.total_spent DESC
 			LIMIT %d OFFSET %d",
@@ -507,7 +594,7 @@ class Brikpanel_Customer_Analytics {
 			$user_id = (int) $r->user_id;
 			$name    = trim( trim( (string) $r->billing_first_name . ' ' . (string) $r->billing_last_name ) );
 			if ( $name === '' ) {
-				$name = (string) $r->display_name;
+				$name = brikpanel_plain_name( (string) $r->display_name );
 			}
 			if ( $name === '' ) {
 				$name = (string) $r->customer_email;
@@ -516,6 +603,7 @@ class Brikpanel_Customer_Analytics {
 				'user_id'             => $user_id,
 				'name'                => $name,
 				'email'               => (string) $r->customer_email,
+				'phone'               => (string) ( $r->customer_phone ?: $r->billing_phone ),
 				'order_count'         => (int) $r->order_count,
 				'total_spent'         => (float) $r->total_spent,
 				'total_spent_display' => $this->price( (float) $r->total_spent ),
@@ -525,8 +613,9 @@ class Brikpanel_Customer_Analytics {
 				'r_score'             => (int) $r->r_score,
 				'f_score'             => (int) $r->f_score,
 				'm_score'             => (int) $r->m_score,
-				'last_order'          => $r->last_order_date ? mysql2date( get_option( 'date_format' ), $r->last_order_date ) : '',
+				'last_order'          => brikpanel_local_date( $r->last_order_date ),
 				'edit_url'            => $user_id ? admin_url( 'user-edit.php?user_id=' . $user_id ) : '',
+				'profile_url'         => class_exists( 'Brikpanel_Customers_Engine' ) ? Brikpanel_Customers_Engine::profile_url( (string) $r->customer_key ) : '',
 				'is_guest'            => $user_id === 0,
 			];
 		}
@@ -569,7 +658,7 @@ class Brikpanel_Customer_Analytics {
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=UTF-8' );
-		header( 'Content-Disposition: attachment; filename="customer-rfm-' . $segment . '-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		header( 'Content-Disposition: attachment; filename="customer-rfm-' . $segment . '-' . brikpanel_store_date( 'Y-m-d' ) . '.csv"' );
 
 		$out = fopen( 'php://output', 'w' );
 		fwrite( $out, "\xEF\xBB\xBF" );
@@ -578,6 +667,7 @@ class Brikpanel_Customer_Analytics {
 			__( 'User ID', 'brikpanel' ),
 			__( 'Name', 'brikpanel' ),
 			__( 'Email', 'brikpanel' ),
+			__( 'Phone', 'brikpanel' ),
 			__( 'Segment', 'brikpanel' ),
 			__( 'R', 'brikpanel' ),
 			__( 'F', 'brikpanel' ),
@@ -588,20 +678,22 @@ class Brikpanel_Customer_Analytics {
 			__( 'Last order', 'brikpanel' ),
 		] );
 
+
 		$labels = brikpanel_ca_rfm_segment_labels();
 		$batch_size = 1000;
 		$offset = 0;
 		do {
 			$page_params = array_merge( $params, [ $batch_size, $offset ] );
 			$rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT m.user_id, m.customer_email, m.rfm_segment, m.r_score, m.f_score, m.m_score,
+				"SELECT m.user_id, m.customer_email, m.customer_phone, m.rfm_segment, m.r_score, m.f_score, m.m_score,
 					m.order_count, m.total_spent, m.recency_days, m.last_order_date,
 					u.display_name,
-					bm_fn.meta_value AS bf, bm_ln.meta_value AS bl
+					bm_fn.meta_value AS bf, bm_ln.meta_value AS bl, bm_ph.meta_value AS billing_phone
 				FROM {$tbl} m
 				LEFT JOIN {$wpdb->users} u ON m.user_id = u.ID AND m.user_id > 0
-				LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name'
-				LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name'
+				LEFT JOIN {$wpdb->usermeta} bm_fn ON bm_fn.user_id = u.ID AND bm_fn.meta_key = 'billing_first_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_fn' ) . "
+				LEFT JOIN {$wpdb->usermeta} bm_ln ON bm_ln.user_id = u.ID AND bm_ln.meta_key = 'billing_last_name' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ln' ) . "
+				LEFT JOIN {$wpdb->usermeta} bm_ph ON bm_ph.user_id = u.ID AND bm_ph.meta_key = 'billing_phone' AND " . brikpanel_sql_first_meta_guard( 'user', 'bm_ph' ) . "
 				{$where}
 				ORDER BY m.total_spent DESC
 				LIMIT %d OFFSET %d",
@@ -611,13 +703,14 @@ class Brikpanel_Customer_Analytics {
 			foreach ( $rows as $r ) {
 				$name = trim( trim( (string) $r->bf . ' ' . (string) $r->bl ) );
 				if ( $name === '' ) {
-					$name = (string) $r->display_name;
+					$name = brikpanel_plain_name( (string) $r->display_name );
 				}
 				$seg_label = isset( $labels[ $r->rfm_segment ] ) ? $labels[ $r->rfm_segment ]['label'] : $r->rfm_segment;
-				fputcsv( $out, [
+				fputcsv( $out, brikpanel_csv_safe_row( [
 					(int) $r->user_id,
 					$name,
 					(string) $r->customer_email,
+					(string) ( $r->customer_phone ?: $r->billing_phone ),
 					$seg_label,
 					(int) $r->r_score,
 					(int) $r->f_score,
@@ -626,7 +719,7 @@ class Brikpanel_Customer_Analytics {
 					number_format( (float) $r->total_spent, 2, '.', '' ),
 					$r->recency_days !== null ? (int) $r->recency_days : '',
 					(string) $r->last_order_date,
-				] );
+				] ) );
 			}
 			$offset += $batch_size;
 		} while ( count( $rows ) === $batch_size );
@@ -645,7 +738,7 @@ class Brikpanel_Customer_Analytics {
 		$tbl = $wpdb->prefix . 'brikpanel_cohort_retention';
 
 		$months = isset( $_POST['months'] ) ? max( 3, min( 24, (int) $_POST['months'] ) ) : 12;
-		$cutoff = gmdate( 'Y-m-01', strtotime( "-{$months} months" ) );
+		$cutoff = brikpanel_store_month_start( $months );
 
 		$rows = $wpdb->get_results( $wpdb->prepare(
 			"SELECT cohort_month, period_offset, cohort_size, retained_customers, retention_rate
@@ -663,7 +756,10 @@ class Brikpanel_Customer_Analytics {
 			if ( ! isset( $cohorts[ $key ] ) ) {
 				$cohorts[ $key ] = [
 					'cohort_month'      => $key,
-					'cohort_month_label' => date_i18n( 'M Y', strtotime( $key ) ),
+					// $key is a bare 'Y-m-01' label, never an instant. strtotime() reads
+					// it as UTC midnight and date_i18n() then adds the site offset, which
+					// labelled every cohort with the previous month west of UTC.
+					'cohort_month_label' => brikpanel_local_label_date( $key, brikpanel_month_year_format() ),
 					'cohort_size'       => (int) $r->cohort_size,
 					'cells'             => [],
 				];
@@ -697,7 +793,8 @@ class Brikpanel_Customer_Analytics {
 			'cohorts'        => array_values( $cohorts ),
 			'max_offset'     => $max_offset,
 			'avg_by_offset'  => $avg_by_offset,
-			'last_computed'  => $last_computed ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $last_computed ) : '',
+			// Database-clock value; see compute_metrics_meta() for why.
+			'last_computed'  => brikpanel_local_datetime( brikpanel_db_clock_to_utc( $last_computed ) ),
 			'months_window'  => $months,
 		] );
 	}
@@ -719,7 +816,7 @@ class Brikpanel_Customer_Analytics {
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=UTF-8' );
-		header( 'Content-Disposition: attachment; filename="cohort-retention-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		header( 'Content-Disposition: attachment; filename="cohort-retention-' . brikpanel_store_date( 'Y-m-d' ) . '.csv"' );
 
 		$out = fopen( 'php://output', 'w' );
 		fwrite( $out, "\xEF\xBB\xBF" );
@@ -734,13 +831,13 @@ class Brikpanel_Customer_Analytics {
 
 		$rows = $wpdb->get_results( "SELECT cohort_month, period_offset, cohort_size, retained_customers, retention_rate FROM {$tbl} ORDER BY cohort_month ASC, period_offset ASC" ); // phpcs:ignore
 		foreach ( $rows as $r ) {
-			fputcsv( $out, [
+			fputcsv( $out, brikpanel_csv_safe_row( [
 				(string) $r->cohort_month,
 				(int) $r->period_offset,
 				(int) $r->cohort_size,
 				(int) $r->retained_customers,
 				number_format( (float) $r->retention_rate, 2, '.', '' ),
-			] );
+			] ) );
 		}
 		fclose( $out );
 		exit;
@@ -767,10 +864,156 @@ class Brikpanel_Customer_Analytics {
 				'rows_written' => (int) ( $ltv['rows_written'] ?? 0 ),
 				'cohort_rows'  => (int) ( $cohort['rows_written'] ?? 0 ),
 				'duration'     => round( ( $ltv['duration'] ?? 0 ) + ( $cohort['duration'] ?? 0 ), 3 ),
+				// The header line after this run ("No customers yet." on a
+				// new store instead of "Not calculated yet").
+				'meta_text'    => $this->meta_text( $this->compute_metrics_meta() ),
 			] );
 		} catch ( \Throwable $e ) {
 			wp_send_json_error( [ 'message' => $e->getMessage() ], 500 );
 		}
+	}
+
+	// =========================================================================
+	// AJAX: excluded-customers settings (read / save / user search)
+	// =========================================================================
+
+	/**
+	 * Decorate a list of user IDs with display name + email for the chips UI.
+	 *
+	 * @param int[] $ids
+	 * @return array<int, array{id:int,name:string,email:string,roles:string}>
+	 */
+	private function describe_users( array $ids ) {
+		$out = [];
+		foreach ( array_filter( array_map( 'absint', $ids ) ) as $id ) {
+			$u = get_userdata( $id );
+			if ( ! $u ) {
+				// Keep the raw ID so a deleted user can still be removed from the list.
+				$out[] = [ 'id' => $id, 'name' => sprintf( __( 'User #%d', 'brikpanel' ), $id ), 'email' => '', 'roles' => '' ];
+				continue;
+			}
+			$role_names = array_map( function ( $r ) {
+				return brikpanel_role_display_name( $r );
+			}, (array) $u->roles );
+			$out[] = [
+				'id'    => $id,
+				'name'  => $u->display_name ? brikpanel_plain_name( $u->display_name ) : $u->user_login,
+				'email' => $u->user_email,
+				'roles' => implode( ', ', array_filter( $role_names ) ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * Return the current exclusion config plus the list of available roles
+	 * (with member counts) so the modal can render the role checkboxes.
+	 */
+	public function ajax_get_exclusions() {
+		$this->check_auth();
+
+		$role_counts = count_users();
+		$avail_roles = [];
+		if ( function_exists( 'get_editable_roles' ) ) {
+			$editable = get_editable_roles();
+		} else {
+			$editable = wp_roles()->roles;
+		}
+		foreach ( $editable as $slug => $info ) {
+			$avail_roles[] = [
+				'slug'  => $slug,
+				'label' => brikpanel_role_display_name( $slug ),
+				'count' => (int) ( $role_counts['avail_roles'][ $slug ] ?? 0 ),
+			];
+		}
+
+		wp_send_json_success( [
+			'users'           => $this->describe_users( brikpanel_excluded_user_ids_raw() ),
+			'roles'           => brikpanel_excluded_roles(),
+			'available_roles' => $avail_roles,
+			'resolved_count'  => count( brikpanel_excluded_customer_ids() ),
+		] );
+	}
+
+	/**
+	 * Persist the exclusion config, then recompute metrics synchronously so
+	 * the page reflects the change immediately (the row for any newly
+	 * excluded customer is pruned on this pass).
+	 */
+	public function ajax_save_exclusions() {
+		$this->check_auth();
+
+		$user_ids = isset( $_POST['user_ids'] ) ? (array) wp_unslash( $_POST['user_ids'] ) : [];
+		$roles    = isset( $_POST['roles'] ) ? (array) wp_unslash( $_POST['roles'] ) : [];
+
+		$user_ids = array_values( array_unique( array_filter( array_map( 'absint', $user_ids ) ) ) );
+		$valid_roles = array_keys( function_exists( 'get_editable_roles' ) ? get_editable_roles() : wp_roles()->roles );
+		$roles = array_values( array_unique( array_filter( array_map( 'sanitize_key', $roles ), function ( $r ) use ( $valid_roles ) {
+			return in_array( $r, $valid_roles, true );
+		} ) ) );
+
+		update_option( BRIKPANEL_EXCLUDED_USERS_OPTION, $user_ids, false );
+		update_option( BRIKPANEL_EXCLUDED_ROLES_OPTION, $roles, false );
+
+		// Recompute so the change is visible right away. Mirror ajax_recompute_now.
+		$recomputed = false;
+		if ( class_exists( 'Brikpanel_Cron' ) && Brikpanel_Cron::is_available()
+			&& function_exists( 'brikpanel_recompute_customer_metrics_handler' ) ) {
+			try {
+				brikpanel_recompute_customer_metrics_handler();
+				brikpanel_recompute_cohort_retention_handler();
+				$recomputed = true;
+			} catch ( \Throwable $e ) {
+				// Saved successfully; the nightly cron will reconcile metrics.
+				$recomputed = false;
+			}
+		}
+		self::bust_cache();
+		if ( method_exists( 'Brikpanel_Dashboard', 'bust_dashboard_cache' ) ) {
+			Brikpanel_Dashboard::bust_dashboard_cache();
+		}
+
+		wp_send_json_success( [
+			'message'        => __( 'Exclusions saved.', 'brikpanel' ),
+			'recomputed'     => $recomputed,
+			'resolved_count' => count( brikpanel_excluded_customer_ids() ),
+			'users'          => $this->describe_users( $user_ids ),
+			'roles'          => $roles,
+			// Same header line as Recompute now: this save recomputes too.
+			'meta_text'      => $this->meta_text( $this->compute_metrics_meta() ),
+		] );
+	}
+
+	/**
+	 * Autocomplete for the "add a person" field. Searches users by login,
+	 * display name, and email. Only registered users can be excluded (guest
+	 * orders have no user ID), so this is a plain user search.
+	 */
+	public function ajax_search_users() {
+		$this->check_auth();
+
+		$term = isset( $_POST['q'] ) ? sanitize_text_field( wp_unslash( $_POST['q'] ) ) : '';
+		if ( strlen( $term ) < 2 ) {
+			wp_send_json_success( [ 'users' => [] ] );
+		}
+
+		$query = new WP_User_Query( [
+			'search'         => '*' . esc_attr( $term ) . '*',
+			'search_columns' => [ 'user_login', 'user_nicename', 'user_email', 'display_name' ],
+			'number'         => 20,
+			'fields'         => [ 'ID' ],
+			// blog_id=0 lifts the current-blog membership restriction so
+			// customers who placed orders but hold no role on this site
+			// (common on multisite networks) are still searchable. Harmless
+			// on single-site installs.
+			'blog_id'        => 0,
+		] );
+
+		$ids = array_map( function ( $r ) {
+			return (int) ( is_object( $r ) ? $r->ID : $r );
+		}, (array) $query->get_results() );
+
+		wp_send_json_success( [ 'users' => $this->describe_users( $ids ) ] );
 	}
 }
 

@@ -61,6 +61,14 @@ function brikpanel_render_editor_boxes( $position, $product_id, $product ) {
         return $a['priority'] <=> $b['priority'];
     } );
 
+    // When ACF is active, make sure its hidden form-data block (nonce,
+    // post_id, …) is on the page exactly once. Developers commonly render
+    // ACF fields inside their box via acf_render_fields(); without this block
+    // ACF's save_post handler can't verify its nonce and silently drops the
+    // whole $_POST['acf'] payload. The JS save collector forwards both the
+    // ACF inputs and this block to the BrikPanel save endpoint.
+    brikpanel_pe_emit_acf_form_data( $product_id );
+
     foreach ( $filtered as $box ) {
         echo '<div class="brikpanel-pe-card brikpanel-pe-ext-card" id="' . esc_attr( $box['id'] ) . '" data-bpe-position="' . esc_attr( $position ) . '">';
         if ( $box['title'] !== '' ) {
@@ -76,6 +84,34 @@ function brikpanel_render_editor_boxes( $position, $product_id, $product ) {
         }
         echo '</div></div>';
     }
+}
+
+/**
+ * Emit ACF's hidden form-data block (`#acf-form-data`: _acf_nonce, _acf_post_id,
+ * _acf_screen, …) at most once per request, only when ACF is active.
+ *
+ * ACF's native `save_post` handler bails unless `acf_verify_nonce('post')`
+ * passes, which needs the `_acf_nonce` produced here. The BrikPanel editor
+ * fires `save_post` / `save_post_product` on save, and the JS payload forwards
+ * this block alongside the developer box inputs, so ACF fields rendered inside
+ * a `brikpanel_product_editor_boxes` card persist with no extra glue code.
+ *
+ * Guarded with a static so it is never printed twice (which would create
+ * duplicate hidden-input ids), regardless of how many editor boxes render or
+ * whether the native metaboxes card also requests it.
+ *
+ * @param int $product_id Product being edited (0 for new).
+ */
+function brikpanel_pe_emit_acf_form_data( $product_id ) {
+    static $done = false;
+    if ( $done || ! function_exists( 'acf_form_data' ) ) {
+        return;
+    }
+    $done = true;
+    acf_form_data( [
+        'screen'  => 'post',
+        'post_id' => (int) $product_id,
+    ] );
 }
 
 /**
@@ -109,6 +145,20 @@ function brikpanel_get_developer_hooks() {
             'example'     => "add_filter( 'brikpanel_product_editor_boxes', function ( \$boxes, \$product_id, \$product ) {\n    \$boxes[] = [\n        'id'       => 'my-notes-card',\n        'title'    => __( 'Internal notes', 'my-plugin' ),\n        'position' => 'bottom',\n        'priority' => 20,\n        'callback' => function ( \$product_id, \$product ) {\n            \$notes = get_post_meta( \$product_id, '_my_notes', true );\n            echo '<textarea name=\"my_notes\" rows=\"4\" style=\"width:100%\">' . esc_textarea( \$notes ) . '</textarea>';\n        },\n    ];\n    return \$boxes;\n}, 10, 3 );",
         ],
         [
+            'name'        => 'brikpanel_topbar_items',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_topbar_items", array $items )',
+            'description' => __( 'Register your own controls in the BrikPanel top bar. Give an item a callback (or just a label and a link) and it renders as a native top bar control. Place it with position (left/right) plus before/after a built-in item, and order it with priority. Valid before/after anchors: brand, live, search, create, notifications, hidden_notices, view_site, custom_link, user. An unrecognised anchor falls back to the default slot instead of erroring. Registered items appear in WooCommerce → Settings → BrikPanel with the same on/off switch and per-role audience rules as the built-in controls, so no extra visibility code is needed; pass \'settings\' => false to opt out of that. One registration is all you need: on screens where the BrikPanel top bar stands down (see brikpanel_topbar_is_rendering) the item is placed in the native WordPress admin bar instead, so do NOT also add your own admin_bar_menu node or it will show twice. Pass \'admin_bar\' => false if you would rather handle the native bar yourself.', 'brikpanel' ),
+            'example'     => "add_filter( 'brikpanel_topbar_items', function ( \$items ) {\n    \$items['my_plugin_status'] = [\n        'label'    => __( 'Sync status', 'my-plugin' ),\n        'position' => 'right',   // 'left' | 'right'\n        'before'   => 'user',    // or 'after' => 'search', …\n        'priority' => 15,\n        'icon'     => '<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg>',\n        'callback' => function ( \$item_id ) {\n            echo '<span class=\"my-plugin-topbar-badge\">' . esc_html__( 'Synced', 'my-plugin' ) . '</span>';\n        },\n    ];\n\n    // Simple shortcut form: no callback needed.\n    \$items['my_plugin_docs'] = [\n        'label' => __( 'Docs', 'my-plugin' ),\n        'href'  => 'https://example.com/docs',\n    ];\n\n    return \$items;\n} );",
+        ],
+        [
+            'name'        => 'brikpanel_topbar_is_rendering',
+            'type'        => 'filter',
+            'signature'   => 'brikpanel_topbar_is_rendering() : bool',
+            'description' => __( 'Not a hook but a public function: whether the BrikPanel top bar is the bar being drawn on this request. It answers correctly from admin_bar_menu onwards, because that hook runs once the current screen is known; an init-time check cannot tell, since the answer depends on the screen. Returns false where the top bar deliberately stands down and the native WordPress admin bar takes over: the block editor (posts, pages, widgets, navigation), the site editor, the customizer, Desktop Mode, Network and User Admin, and users without manage_woocommerce or manage_options. Also false when the store owner switched the top bar off, or turned BrikPanel off for that user. If you registered through brikpanel_topbar_items you do not need this at all, BrikPanel already moves your item to the native bar for you.', 'brikpanel' ),
+            'example'     => "// Only needed when you render into the native admin bar yourself\n// (for example a control BrikPanel's own bar should not carry).\nadd_action( 'admin_bar_menu', function ( \$wp_admin_bar ) {\n    if ( function_exists( 'brikpanel_topbar_is_rendering' ) && brikpanel_topbar_is_rendering() ) {\n        return; // BrikPanel's bar is on screen; the native bar is hidden.\n    }\n    \$wp_admin_bar->add_node( [\n        'id'     => 'my-plugin-node',\n        'parent' => 'top-secondary',\n        'title'  => esc_html__( 'My plugin', 'my-plugin' ),\n        'href'   => admin_url( 'admin.php?page=my-plugin' ),\n    ] );\n}, 100 );",
+        ],
+        [
             'name'        => 'brikpanel_editor_visible_sections',
             'type'        => 'filter',
             'signature'   => 'apply_filters( "brikpanel_editor_visible_sections", array $sections, int $product_id )',
@@ -126,8 +176,43 @@ function brikpanel_get_developer_hooks() {
             'name'        => 'brikpanel_products_columns',
             'type'        => 'filter',
             'signature'   => 'apply_filters( "brikpanel_products_columns", array $columns, int $user_id )',
-            'description' => __( 'Register additional columns in the BrikPanel modern products list. Each column definition accepts an id, label, width and optional render callback.', 'brikpanel' ),
-            'example'     => "add_filter( 'brikpanel_products_columns', function ( \$cols, \$user_id ) {\n    \$cols['vendor'] = [\n        'label'  => __( 'Vendor', 'my-plugin' ),\n        'width'  => 120,\n        'render' => function ( \$product ) {\n            return esc_html( get_post_meta( \$product->get_id(), '_vendor', true ) );\n        },\n    ];\n    return \$cols;\n}, 10, 2 );",
+            'description' => __( 'Register additional columns in the BrikPanel modern products list. A definition takes a label, a render callback and an optional width (an integer for pixels, or a CSS length such as "15%"). Only definitions carrying a render callback are drawn; they appear after the built-in columns and before the row actions, and are listed under "Plugin columns" in the Columns picker. The callback receives the product and its ID and returns the cell HTML. For a variable product it receives the parent, so you can aggregate across its variations. Cell output is sanitised the same way third-party column cells are, a callback that echoes instead of returning also works, and a callback that throws leaves an empty cell instead of breaking the list. New columns are visible by default; add "default" => false to make them opt-in. These columns are display-only: they cannot be sorted and are not part of CSV exports.', 'brikpanel' ),
+            'example'     => "add_filter( 'brikpanel_products_columns', function ( \$cols, \$user_id ) {\n    \$cols['vendor'] = [\n        'label'  => __( 'Vendor', 'my-plugin' ),\n        'width'  => 120,\n        'render' => function ( \$product, \$product_id ) {\n            \$vendor = get_post_meta( \$product_id, '_vendor', true );\n\n            return \$vendor ? esc_html( \$vendor ) : '';\n        },\n    ];\n    return \$cols;\n}, 10, 2 );",
+        ],
+        [
+            'name'        => 'brikpanel_product_search_meta_keys',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_product_search_meta_keys", array $keys, string $term )',
+            'description' => __( 'Meta keys the BrikPanel product list search scans in addition to the post title and content. Defaults to the WooCommerce SKU key _sku. Add a supplier code, manufacturer part number or EAN key and staff can find a product by typing it. Both a product and its variations are scanned, and a match on a variation returns the parent product, so simple and variable products behave the same. Keys that are not plain meta key names are dropped, and at most 10 keys are scanned.', 'brikpanel' ),
+            'example'     => "add_filter( 'brikpanel_product_search_meta_keys', function ( \$keys, \$term ) {\n    \$keys[] = '_manufacturer_sku';\n    return \$keys;\n}, 10, 2 );",
+        ],
+        [
+            'name'        => 'brikpanel_search_terms',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_search_terms", array $terms, string $query, string $source )',
+            'description' => __( 'Terms the Cmd/Ctrl + K order search runs against. The list starts with what the admin typed plus, when that looks like a phone number, every common way the same number is written. Each term is matched against the order number, the billing and shipping phone, the billing email and the billing and shipping customer name. You normally do not need this for phone formats: BrikPanel already compares phone numbers with the separators taken out and matches on the national part, so an order stored as "+44 7911 123456" is found by typing 07911123456, 447911123456 or 07911-123456 with no code at all. Reach for this filter when a store has a convention BrikPanel cannot guess, such as a legacy order prefix, an internal customer reference or a second number kept in custom meta. Terms are sanitised, de-duplicated, limited to 100 characters each and capped at 12; a return that is not an array, or one that sanitises down to nothing, falls back to the typed query, so a mistake here can never break the search. $source is "orders" today and is reserved for other sections.', 'brikpanel' ),
+            'example'     => "// The store keeps UK numbers as +44…, but staff type 0…\nadd_filter( 'brikpanel_search_terms', function ( \$terms, \$query, \$source ) {\n    if ( 'orders' !== \$source ) {\n        return \$terms;\n    }\n\n    \$digits = preg_replace( '/\\D+/', '', \$query );\n\n    // Typed 07911123456 -> also look for +447911123456\n    if ( 11 === strlen( \$digits ) && 0 === strpos( \$digits, '0' ) ) {\n        \$terms[] = '+44' . substr( \$digits, 1 );\n    }\n\n    // Typed +447911123456 -> also look for 07911123456\n    if ( 12 === strlen( \$digits ) && 0 === strpos( \$digits, '44' ) ) {\n        \$terms[] = '0' . substr( \$digits, 2 );\n    }\n\n    return \$terms;\n}, 10, 3 );",
+        ],
+        [
+            'name'        => 'brikpanel_search_order_ids',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_search_order_ids", array $ids, string $query, array $terms )',
+            'description' => __( 'The order IDs the Cmd/Ctrl + K palette found, after every built-in lookup has run and before the orders are loaded and product SKU matches are merged in. Use it to add orders your own index knows about, or to drop orders the current user should not see. Order matters: the list arrives ranked most exact first (order number, then phone, then email, then customer name) and only the first 20 are shown, so put anything that must win at the front. Returned values are cast to whole numbers, de-duplicated and capped; a return that is not an array is ignored. IDs that are not real orders are simply skipped when the orders load. $terms is the same list brikpanel_search_terms produced, so you can reuse it instead of parsing the query again.', 'brikpanel' ),
+            'example'     => "// Also find orders by a tracking number kept in order meta.\nadd_filter( 'brikpanel_search_order_ids', function ( \$ids, \$query, \$terms ) {\n    global \$wpdb;\n\n    \$found = \$wpdb->get_col(\n        \$wpdb->prepare(\n            \"SELECT order_id FROM {\$wpdb->prefix}wc_orders_meta\n             WHERE meta_key = '_tracking_number' AND meta_value = %s\n             LIMIT 20\",\n            \$query\n        )\n    );\n\n    // Put our own matches first so the cap never cuts them off.\n    return array_merge( array_map( 'absint', \$found ), \$ids );\n}, 10, 3 );",
+        ],
+        [
+            'name'        => 'brikpanel_order_numbers_should_number',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_order_numbers_should_number", bool $number, WC_Order $order )',
+            'description' => __( 'Whether BrikPanel gives a new order the next sequential number. It runs once, when WooCommerce reports the order as placed, and only while Sequential order numbers is on (WooCommerce > Settings > BrikPanel > Orders). Return false to leave that order with its WooCommerce number, for example orders a marketplace sync imports. An order that already carries a number of its own keeps it either way. The number is stored in the _order_number order meta.', 'brikpanel' ),
+            'example'     => "// Marketplace orders keep their WooCommerce number.\nadd_filter( 'brikpanel_order_numbers_should_number', function ( \$number, \$order ) {\n    if ( 'my-marketplace' === \$order->get_created_via() ) {\n        return false;\n    }\n    return \$number;\n}, 10, 2 );",
+        ],
+        [
+            'name'        => 'brikpanel_search_sources',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_search_sources", array $sources, string $context )',
+            'description' => __( 'Add, remove or reorder the sections of the Cmd/Ctrl + K command palette. Out of the box there are four: orders, products, customers and navigation. Each source is an array with an id, a label used as the section heading, a capability the current user must have, and a callback that receives the typed query and returns that section\'s list markup. Sections appear in the order of this array. Built-in sources still obey their on/off switch in WooCommerce → Settings → BrikPanel → Search; a source with an id of your own has no switch and is always on. The capability is checked again before your callback runs, and a source whose callback is not callable is skipped rather than fatal. $context is "admin" today and is reserved.', 'brikpanel' ),
+            'example'     => "add_filter( 'brikpanel_search_sources', function ( \$sources, \$context ) {\n    // Drop the navigation section.\n    \$sources = array_values( array_filter( \$sources, function ( \$source ) {\n        return 'navigation' !== \$source['id'];\n    } ) );\n\n    // Add a coupons section of your own.\n    \$sources[] = [\n        'id'         => 'my_coupons',\n        'label'      => __( 'Coupons', 'my-plugin' ),\n        'capability' => 'manage_woocommerce',\n        'callback'   => function ( \$query ) {\n            \$coupons = get_posts( [\n                'post_type'      => 'shop_coupon',\n                's'              => \$query,\n                'posts_per_page' => 5,\n            ] );\n\n            \$li = '';\n            foreach ( \$coupons as \$coupon ) {\n                \$li .= '<li><a href=\"' . esc_url( get_edit_post_link( \$coupon->ID ) ) . '\">'\n                    . '<div><span>' . esc_html( \$coupon->post_title ) . '</span></div></a></li>';\n            }\n\n            return '' === \$li ? '' : '<ul>' . \$li . '</ul>';\n        },\n    ];\n\n    return \$sources;\n}, 10, 2 );",
         ],
         [
             'name'        => 'brikpanel_bulk_batch_size',
@@ -137,11 +222,88 @@ function brikpanel_get_developer_hooks() {
             'example'     => "add_filter( 'brikpanel_bulk_batch_size', function ( \$size, \$job_type ) {\n    return \$job_type === 'delete' ? 25 : 50;\n}, 10, 2 );",
         ],
         [
+            'name'        => 'brikpanel_cartab_email_captured',
+            'type'        => 'action',
+            'signature'   => 'do_action( "brikpanel_cartab_email_captured", array $entry )',
+            'description' => __( 'Fires when a NEW email lands in the abandoned-cart list (typed at checkout, submitted in the signup popup, or auto-captured from a logged-in account). $entry contains email, name, source, status, the decoded cart snapshot and timestamps.', 'brikpanel' ),
+            'example'     => "add_action( 'brikpanel_cartab_email_captured', function ( \$entry ) {\n    // e.g. subscribe the address to your ESP\n    my_esp_subscribe( \$entry['email'], \$entry['first_name'] );\n} );",
+        ],
+        [
+            'name'        => 'brikpanel_cart_abandoned',
+            'type'        => 'action',
+            'signature'   => 'do_action( "brikpanel_cart_abandoned", array $entry )',
+            'description' => __( 'Fires when a captured cart is marked abandoned (no activity for the configured number of minutes). This is the hook a follow-up email plugin subscribes to. $entry includes the cart snapshot with per-item variation attributes.', 'brikpanel' ),
+            'example'     => "add_action( 'brikpanel_cart_abandoned', function ( \$entry ) {\n    my_mailer_queue_abandoned_cart_email( \$entry['email'], \$entry['cart_items'], \$entry['cart_total'] );\n} );",
+        ],
+        [
+            'name'        => 'brikpanel_cart_recovered',
+            'type'        => 'action',
+            'signature'   => 'do_action( "brikpanel_cart_recovered", array $entry, int $order_id )',
+            'description' => __( 'Fires when a captured cart converts into a sale: the matching order (matched by billing email or by the visitor id recorded at checkout) reached a status other than pending, failed, cancelled or draft. It does NOT fire the moment the order is created, so a declined payment never counts. Use it to cancel any queued follow-up emails for that address.', 'brikpanel' ),
+            'example'     => "add_action( 'brikpanel_cart_recovered', function ( \$entry, \$order_id ) {\n    my_mailer_cancel_followups( \$entry['email'] );\n}, 10, 2 );",
+        ],
+        [
+            'name'        => 'brikpanel_cart_recovery_reverted',
+            'type'        => 'action',
+            'signature'   => 'do_action( "brikpanel_cart_recovery_reverted", array $entry, int $order_id )',
+            'description' => __( 'Fires when a recovery is withdrawn because its order stopped being a sale: the payment failed on a later attempt, the order was cancelled, or it was deleted. The cart goes back to abandoned (or active) and is open for follow-up again, so this is where you re-queue the sequence you cancelled on brikpanel_cart_recovered.', 'brikpanel' ),
+            'example'     => "add_action( 'brikpanel_cart_recovery_reverted', function ( \$entry, \$order_id ) {\n    my_mailer_requeue_followups( \$entry['email'], \$entry['cart_items'] );\n}, 10, 2 );",
+        ],
+        [
+            'name'        => 'brikpanel_cartab_get_entries',
+            'type'        => 'filter',
+            'signature'   => 'brikpanel_cartab_get_entries( array $args = [] ) : array',
+            'description' => __( 'Not a hook but a public query function: fetch captured cart-abandonment entries filtered by status (active|abandoned|recovered), source (checkout|popup|account), search, date range or an updated-since timestamp. Runs the abandonment sweep first, so statuses are always current.', 'brikpanel' ),
+            'example'     => "\$abandoned = brikpanel_cartab_get_entries( [\n    'status' => 'abandoned',\n    'since'  => gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ),\n    'limit'  => 100,\n] );\nforeach ( \$abandoned as \$entry ) {\n    my_mailer_queue_abandoned_cart_email( \$entry['email'], \$entry['cart_items'] );\n}",
+        ],
+        [
+            'name'        => 'brikpanel_frontend_tracking_allowed',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_frontend_tracking_allowed", bool $allowed, string $context )',
+            'description' => __( 'Decide whether BrikPanel may track the current storefront visitor. The integration point for cookie-consent platforms that do not speak the WordPress Consent API: return false to hold tracking back, true to release it, with no plugin files touched. $context tells you which surface is asking: endpoint (the tracker request), add_to_cart, checkout, or an empty string. Returning true cannot switch tracking back on when the merchant has turned Visitor tracking off entirely, and the filter runs on hot storefront hooks, so keep the callback cheap.', 'brikpanel' ),
+            'example'     => "add_filter( 'brikpanel_frontend_tracking_allowed', function ( \$allowed, \$context ) {\n    // Bridge your own consent platform into BrikPanel.\n    if ( function_exists( 'my_cmp_has_statistics_consent' ) ) {\n        return my_cmp_has_statistics_consent();\n    }\n    return \$allowed;\n}, 10, 2 );",
+        ],
+        [
+            'name'        => 'brikpanel_start_tracking()',
+            'type'        => 'filter',
+            'signature'   => 'window.brikpanel_start_tracking() / window.brikpanel_stop_tracking()',
+            'description' => __( 'Not a hook but a public JavaScript API, available on the storefront while "Wait for cookie consent" is on. Call brikpanel_start_tracking() the moment the visitor allows analytics and BrikPanel begins tracking immediately, with no page reload. Call brikpanel_stop_tracking() when consent is withdrawn: tracking stops at once and BrikPanel deletes its own cookies and browser storage for that visitor. Both are safe to call more than once. Banners that speak the WordPress Consent API (Complianz, CookieYes, Moove GDPR Cookie Compliance, WPConsent, Cookiebot, iubenda, Beautiful Cookie Consent) need neither, because BrikPanel follows their consent events on its own. Use this for the ones that do not, such as CookieAdmin, Real Cookie Banner and Termly: pair the JavaScript below with the brikpanel_frontend_tracking_allowed filter so the server-side add-to-cart and checkout counters see the same decision.', 'brikpanel' ),
+            'example'     => "// Bridge a banner that does not speak the WordPress Consent API.\n// Swap the cookie name and the button ids for your own banner's.\n\n// 1) PHP, so the server-side counters agree with the banner.\nadd_filter( 'brikpanel_frontend_tracking_allowed', function ( \$allowed ) {\n    return isset( \$_COOKIE['my_banner_cookie'] )\n        && \$_COOKIE['my_banner_cookie'] === 'accepted';\n} );\n\n// 2) JavaScript, so a click takes effect without a page reload.\ndocument.addEventListener( 'click', function ( e ) {\n    if ( e.target.closest( '#my-banner-accept' ) && window.brikpanel_start_tracking ) {\n        window.brikpanel_start_tracking();\n    }\n    if ( e.target.closest( '#my-banner-reject' ) && window.brikpanel_stop_tracking ) {\n        window.brikpanel_stop_tracking();\n    }\n}, true );",
+        ],
+        [
+            'name'        => 'brikpanel_popup_consent_answered()',
+            'type'        => 'filter',
+            'signature'   => 'window.brikpanel_popup_consent_answered()',
+            'description' => __( 'Not a hook but a public JavaScript API, available on the storefront while the cart abandonment popup\'s "Wait for cookie banner" setting is on. Call it the moment the visitor answers your cookie banner, whether they accepted or declined, and the signup popup starts its normal delay from that moment instead of opening on top of the banner. Safe to call more than once, and safe to call before the visitor has a cart. Banners that speak the WordPress Consent API (Complianz, CookieYes, Moove GDPR Cookie Compliance, WPConsent, Cookiebot, iubenda, Beautiful Cookie Consent) need nothing here, because BrikPanel follows their consent events on its own. Use this for the ones that do not, such as CookieAdmin, Real Cookie Banner and Termly. The popup opens by itself 30 seconds after the page loads in any case, so a banner that never reports can never cost you a signup.', 'brikpanel' ),
+            'example'     => "// Release the signup popup when your banner is answered.\n// Swap the button ids for your own banner's. Both answers count.\ndocument.addEventListener( 'click', function ( e ) {\n    var answered = e.target.closest( '#my-banner-accept' )\n        || e.target.closest( '#my-banner-reject' );\n    if ( answered && window.brikpanel_popup_consent_answered ) {\n        window.brikpanel_popup_consent_answered();\n    }\n}, true );",
+        ],
+        [
             'name'        => 'brikpanel_pe_active_seo_plugin',
             'type'        => 'filter',
             'signature'   => 'apply_filters( "brikpanel_pe_active_seo_plugin", array|null $detected )',
             'description' => __( 'Override which SEO plugin BrikPanel surfaces inside the product editor. Return an array with keys slug, label, metabox_ids, or null to disable integration.', 'brikpanel' ),
             'example'     => "add_filter( 'brikpanel_pe_active_seo_plugin', function ( \$detected ) {\n    // Force Rank Math even if another plugin is also active\n    return [\n        'slug'        => 'rank-math',\n        'label'       => 'Rank Math',\n        'metabox_ids' => [ 'rank_math_metabox' ],\n    ];\n} );",
+        ],
+        [
+            'name'        => 'brikpanel_order_sidebar_boxes',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_order_sidebar_boxes", array $metabox_ids )',
+            'description' => __( 'Which metaboxes open in the right column of the order screen instead of under the "More" tab. BrikPanel ships a list of well known invoice, packing slip, shipping label and tracking boxes, so the things a merchant needs on every order stay one glance away. Use this to add a box BrikPanel does not know about (a local courier plugin, or your own) or to remove one it places wrongly for your shop. Pass metabox ids, exactly as the plugin registered them with add_meta_box(). Only short boxes belong here: a wide table or a long form has more room under "More". Everyone can still override the result for themselves under Screen Options → "Show in the sidebar", and a personal choice always wins over this filter.', 'brikpanel' ),
+            'example'     => "// Put our courier's AWB box in the right column, and take the\n// downloadable permissions table back out of it.\nadd_filter( 'brikpanel_order_sidebar_boxes', function ( \$ids ) {\n    \$ids[] = 'my_courier_awb_box';\n\n    return array_values( array_diff( \$ids, [ 'woocommerce-order-downloads' ] ) );\n} );",
+        ],
+        [
+            'name'        => 'brikpanel_whatsapp_order_tokens',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_whatsapp_order_tokens", array $tokens, WC_Order $order, string $template )',
+            'description' => __( 'Add your own placeholders to the WhatsApp message BrikPanel prepares for an order, or change what an existing one says. Return the array of placeholder => plain text; every placeholder found in the message is replaced with its text, and a line that holds nothing but an empty placeholder is left out. The third argument is the message being filled, so you can skip slow lookups when your placeholder is not in it. BrikPanel fills {tracking_number}, {carrier_name} and {tracking_url} from Trakoo at priority 5, so a filter at the default priority can supply them from another tracking plugin.', 'brikpanel' ),
+            'example'     => "// Fill {tracking_number} from a courier plugin that keeps it in order meta.\nadd_filter( 'brikpanel_whatsapp_order_tokens', function ( \$tokens, \$order, \$template ) {\n    if ( false !== strpos( \$template, '{tracking_number}' ) ) {\n        \$tokens['{tracking_number}'] = (string) \$order->get_meta( '_my_courier_tracking_number' );\n    }\n    return \$tokens;\n}, 10, 3 );",
+        ],
+        [
+            'name'        => 'brikpanel_whatsapp_order_placeholder_help',
+            'type'        => 'filter',
+            'signature'   => 'apply_filters( "brikpanel_whatsapp_order_placeholder_help", array $help )',
+            'description' => __( 'The placeholders offered under the WhatsApp messages in WooCommerce > Settings > BrikPanel > Orders, as placeholder => short description. Each one becomes a button that inserts it into the message and is listed under the Message field. Add the placeholders you fill with brikpanel_whatsapp_order_tokens, so the people writing the messages can find them. Keys must look like {my_placeholder}.', 'brikpanel' ),
+            'example'     => "add_filter( 'brikpanel_whatsapp_order_placeholder_help', function ( \$help ) {\n    \$help['{tracking_number}'] = __( 'Tracking number', 'my-plugin' );\n    return \$help;\n} );",
         ],
     ];
 }
@@ -559,7 +721,7 @@ function brikpanel_render_dev_docs_assets() {
     .brikpanel-dev-docs-empty {
         text-align: center;
         padding: 2rem 1rem;
-        color: #8a8a8a;
+        color: #616161;
         font-size: 13px;
     }
 
