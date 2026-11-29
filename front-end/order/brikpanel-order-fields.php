@@ -77,6 +77,15 @@ function brikpanel_order_fields_is_internal_key( $key ) {
 		return true;
 	}
 
+	// BrikPanel's own merge bookkeeping. `_brikpanel_merge_pending` only exists
+	// while a merge is half-finished and holds an id list plus a timestamp, so it
+	// is noise in the picker and gibberish on the card. The merge result keys
+	// (`_brikpanel_merged_into`, `_brikpanel_merged_from_numbers`) are left
+	// selectable on purpose: a merchant may well want them on the order.
+	if ( '_brikpanel_merge_pending' === $key || '_brikpanel_merged_from' === $key ) {
+		return true;
+	}
+
 	$prefixes = [ '_wc_order_attribution', '_wp_', '_woocommerce_', '_wcpay', '_stripe_' ];
 	foreach ( $prefixes as $prefix ) {
 		if ( strpos( $key, $prefix ) === 0 ) {
@@ -368,7 +377,7 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'name' => __( 'Order custom fields', 'brikpanel' ),
 			'type' => 'title',
 			'id'   => 'brk_order_fields_title',
-			'desc' => __( 'Show a chosen list of order custom fields (extra checkout fields and other order meta) as a clean "Additional details" card on the order page. The card only appears for orders that actually have one of these fields filled in.', 'brikpanel' ),
+			'desc' => __( 'Show a chosen list of order custom fields (extra checkout fields and other order meta) as a clean "Additional details" card on the order page. The card only appears for orders that actually have one of these fields filled in. The same fields also print under the billing address on the order summary.', 'brikpanel' ),
 		],
 		[
 			'name'     => __( 'Fields to display', 'brikpanel' ),

@@ -19,6 +19,15 @@
 	const i18n = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.i18n) || {};
 	const iconOptions = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.iconOptions) || {};
 	const iconsBase = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.iconsBase) || '';
+	const iconVer = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.iconVer) || '';
+	const iconStyle = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.iconStyle) || 'solid';
+	const lineIconSlugs = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.lineIconSlugs) || [];
+	// Build a versioned built-in icon URL (cache-bust + style-aware, mirrors PHP's helper).
+	function iconUrl(slug) {
+		slug = slug || 'default';
+		const sub = (iconStyle === 'line' && lineIconSlugs.indexOf(slug) !== -1) ? 'line/' : '';
+		return iconsBase + sub + slug + '.svg' + (iconVer ? '?ver=' + iconVer : '');
+	}
 	const roles = (window.brikpanelNavCustomizer && window.brikpanelNavCustomizer.roles) || {};
 
 	/**
@@ -35,10 +44,13 @@
 	/**
 	 * Read the audience rule from a row owner. For a top-level item the owner is
 	 * the <li.brikpanel-navc-item>; for a submenu row it is the
-	 * <li.brikpanel-navc-submenu-item>. The audience <select> lives in the row
-	 * and the role checklist is a sibling `.brikpanel-navc-roles` block. Returns
-	 * an object to merge into the serialized entry:
-	 *   {} (everyone) | { audience:'admins' } | { audience:'roles', hide_roles:[…] }
+	 * <li.brikpanel-navc-submenu-item>. The audience <select> lives in the row;
+	 * the role checklist (`.brikpanel-navc-roles`) and the permission picker
+	 * (`.brikpanel-navc-caps`) are sibling blocks. Returns an object to merge
+	 * into the serialized entry:
+	 *   {} (everyone) | { audience:'admins' }
+	 *   | { audience:'roles', hide_roles:[…] } | { audience:'only_roles', show_roles:[…] }
+	 *   | { audience:'caps', show_caps:[…] }
 	 */
 	function readAudience(owner, isSub) {
 		if (!owner) return {};
@@ -50,13 +62,27 @@
 		if (audience === 'admins') return { audience: 'admins' };
 		if (audience === 'roles') {
 			const panel = owner.querySelector(':scope > .brikpanel-navc-roles'); // i18n-ignore: CSS selector
-			const hideRoles = [];
+			const checked = [];
 			if (panel) {
 				panel.querySelectorAll('[data-navc-role]').forEach(function (cb) {
-					if (cb.checked) hideRoles.push(cb.value);
+					if (cb.checked) checked.push(cb.value);
 				});
 			}
-			if (hideRoles.length) return { audience: 'roles', hide_roles: hideRoles };
+			if (!checked.length) return {};
+			if (panel.getAttribute('data-navc-role-mode') === 'show') {
+				return { audience: 'only_roles', show_roles: checked };
+			}
+			return { audience: 'roles', hide_roles: checked };
+		}
+		if (audience === 'caps') {
+			const capsSel = owner.querySelector(':scope > .brikpanel-navc-caps [data-navc-caps-select]'); // i18n-ignore: CSS selector
+			const caps = [];
+			if (capsSel) {
+				Array.prototype.forEach.call(capsSel.options, function (opt) {
+					if (opt.selected && opt.value) caps.push(opt.value);
+				});
+			}
+			if (caps.length) return { audience: 'caps', show_caps: caps };
 			return {};
 		}
 		return {};
@@ -69,11 +95,15 @@
 				'<option value="all">' + escapeAttr(i18n.audienceAll || 'Everyone') + '</option>' +
 				'<option value="admins">' + escapeAttr(i18n.audienceAdmins || 'Admins only') + '</option>' +
 				'<option value="roles">' + escapeAttr(i18n.audienceRoles || 'Specific roles') + '</option>' +
+				'<option value="caps">' + escapeAttr(i18n.audienceCaps) + '</option>' +
 			'</select>'
 		);
 	}
 
-	/** Role checklist block markup for client-created rows (hidden by default). */
+	/**
+	 * Role checklist block markup for client-created rows (hidden by default,
+	 * switch on "Hide from these roles"). Mirrors the PHP-rendered block.
+	 */
 	function audienceRolesHTML() {
 		let rolesHtml = '';
 		Object.keys(roles).forEach(function (slug) {
@@ -84,11 +114,40 @@
 				'</label>';
 		});
 		return (
-			'<div class="brikpanel-navc-roles" data-navc-roles hidden>' +
-				'<span class="brikpanel-navc-roles-title">' + escapeAttr(i18n.hideFromRoles || 'Hide from these roles') + '</span>' +
+			'<div class="brikpanel-navc-roles" data-navc-roles data-navc-role-mode="hide" hidden>' +
+				'<div class="brikpanel-navc-rolemode" role="group" aria-label="' + escapeAttr(i18n.rolesRule) + '">' +
+					'<button type="button" class="brikpanel-navc-rolemode-btn" data-navc-action="role-mode" data-mode="hide" aria-pressed="true">' + escapeAttr(i18n.hideFromRoles || 'Hide from these roles') + '</button>' +
+					'<button type="button" class="brikpanel-navc-rolemode-btn" data-navc-action="role-mode" data-mode="show" aria-pressed="false">' + escapeAttr(i18n.showOnlyRoles) + '</button>' +
+				'</div>' +
+				'<p class="brikpanel-navc-rolemode-hint" data-navc-role-hint hidden>' + escapeAttr(i18n.showOnlyHint) + '</p>' +
 				'<div class="brikpanel-navc-roles-grid">' + rolesHtml + '</div>' +
 			'</div>'
 		);
+	}
+
+	/** Permission picker block markup for client-created rows (hidden by default). */
+	function audienceCapsHTML() {
+		return (
+			'<div class="brikpanel-navc-caps bp-select2-skin" data-navc-caps hidden>' +
+				'<span class="brikpanel-navc-rule-title">' + escapeAttr(i18n.capsTitle) + '</span>' +
+				'<select multiple class="brikpanel-navc-caps-select" data-navc-caps-select data-placeholder="' + escapeAttr(i18n.capsPlaceholder) + '" aria-label="' + escapeAttr(i18n.capsTitle) + '"></select>' +
+			'</div>'
+		);
+	}
+
+	/**
+	 * Point a role strip's switch at 'hide' or 'show'. The strip attribute, both
+	 * buttons' aria-pressed and the show-only hint always change together.
+	 */
+	function setRoleMode(panel, mode) {
+		if (!panel) return;
+		mode = mode === 'show' ? 'show' : 'hide';
+		panel.setAttribute('data-navc-role-mode', mode);
+		panel.querySelectorAll('[data-navc-action="role-mode"]').forEach(function (btn) { // i18n-ignore: CSS selector
+			btn.setAttribute('aria-pressed', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
+		});
+		const hint = panel.querySelector('[data-navc-role-hint]');
+		if (hint) hint.hidden = mode !== 'show';
 	}
 
 	function ready(fn) {
@@ -117,8 +176,114 @@
 		let dialogContext = null;
 
 		// ---------------------------------------------------------------------
+		// "Users with a permission" pickers.
+		// ---------------------------------------------------------------------
+		// Every capability the site's roles grant, printed once on the root. A
+		// picker holds only its saved permissions until it is first opened, so
+		// the ~180 rows never carry ~400 options each.
+		let capabilities = [];
+		try {
+			capabilities = JSON.parse(root.getAttribute('data-capabilities') || '[]');
+		} catch (err) {
+			capabilities = [];
+		}
+		if (!Array.isArray(capabilities)) capabilities = [];
+		const $ = window.jQuery;
+		const hasSelectWoo = !!($ && $.fn && $.fn.selectWoo);
+
+		// Add the full list once, in the root list's (sorted) order. Options
+		// already there keep their selected state; a saved permission the site no
+		// longer has stays at the end, still selected.
+		function fillCapsOptions(sel) {
+			if (sel.getAttribute('data-navc-filled') === '1') return;
+			sel.setAttribute('data-navc-filled', '1');
+			const byValue = {};
+			Array.prototype.forEach.call(sel.options, function (opt) {
+				byValue[opt.value] = opt;
+			});
+			const frag = document.createDocumentFragment();
+			capabilities.forEach(function (cap) {
+				if (typeof cap !== 'string' || cap === '') return;
+				if (byValue[cap]) {
+					frag.appendChild(byValue[cap]);
+					delete byValue[cap];
+				} else {
+					frag.appendChild(new Option(cap, cap, false, false));
+				}
+			});
+			Object.keys(byValue).forEach(function (value) {
+				frag.appendChild(byValue[value]);
+			});
+			sel.appendChild(frag);
+		}
+
+		// Start a picker once, and only while it is on screen: selectWoo measures
+		// its search field when it starts, and inside a closed submenu panel that
+		// measurement is 0.
+		function initCapsSelect(sel) {
+			if (!sel || sel.getAttribute('data-navc-init') === '1') return;
+			sel.setAttribute('data-navc-init', '1');
+			if (!hasSelectWoo) {
+				fillCapsOptions(sel);
+				sel.setAttribute('size', '6');
+				return;
+			}
+			const $sel = $(sel);
+			$sel.selectWoo({
+				width: '100%',
+				closeOnSelect: false,
+				maximumSelectionLength: 20,
+				placeholder: i18n.capsPlaceholder || '',
+				language: {
+					noResults: function () { return i18n.capsNoMatch || ''; },
+					maximumSelected: function () { return i18n.capsMax || ''; },
+				},
+			});
+			// selectWoo reads the options again for every search, so adding them
+			// here, before the first list is drawn, is enough.
+			$sel.on('select2:opening', function () {
+				fillCapsOptions(sel);
+			});
+			// selectWoo hides the <select> from screen readers and its search box
+			// has no name of its own.
+			const instance = $sel.data('select2');
+			const search = instance && instance.$container ? instance.$container[0].querySelector('.select2-search__field') : null;
+			if (search) search.setAttribute('aria-label', i18n.capsTitle || '');
+		}
+
+		function initVisibleCaps(scope) {
+			scope.querySelectorAll('[data-navc-caps]').forEach(function (panel) {
+				// offsetParent is null while the strip or a parent (a closed
+				// submenu panel) is hidden.
+				if (panel.hidden || panel.offsetParent === null) return;
+				initCapsSelect(panel.querySelector('[data-navc-caps-select]'));
+			});
+		}
+
+		// ---------------------------------------------------------------------
 		// State sync: read DOM → JSON, write into hidden input.
 		// ---------------------------------------------------------------------
+		const spacingSelect = root.querySelector('[data-navc-spacing]');
+		const sitemgmtLabelInput = root.querySelector('[data-navc-sitemgmt-label]');
+
+		// Visual only: mark every row that follows a heading (up to the next
+		// heading) so the editor shows at a glance which group it belongs to.
+		// Grouping itself is positional and lives in the serialized order, so
+		// this class is never read back on save.
+		function markGroupMembers() {
+			lists.forEach(function (ul) {
+				let inGroup = false;
+				ul.querySelectorAll(':scope > .brikpanel-navc-item').forEach(function (li) { // i18n-ignore: CSS selector
+					if (li.getAttribute('data-type') === 'heading') {
+						inGroup = true;
+						li.classList.remove('is-in-group');
+						return;
+					}
+					li.classList.toggle('is-in-group', inGroup);
+				});
+			});
+		}
+
 		function serialize() {
 			const items = [];
 			lists.forEach(function (ul) {
@@ -126,6 +291,25 @@
 				ul.querySelectorAll(':scope > .brikpanel-navc-item').forEach(function (li) {
 					const type = li.getAttribute('data-type');
 					const hidden = li.classList.contains('is-hidden');
+					if (type === 'spacer') {
+						items.push({
+							type: 'spacer',
+							id: li.getAttribute('data-id') || '',
+							variant: li.getAttribute('data-variant') === 'line' ? 'line' : 'space',
+							section: section,
+						});
+						return;
+					}
+					if (type === 'heading') {
+						const labelInput = li.querySelector('[data-navc-heading-label]'); // i18n-ignore: CSS selector
+						items.push({
+							type: 'heading',
+							id: li.getAttribute('data-id') || '',
+							label: labelInput ? labelInput.value.trim().slice(0, 60) : '',
+							section: section,
+						});
+						return;
+					}
 					if (type === 'system') {
 						const entry = {
 							type: 'system',
@@ -182,7 +366,11 @@
 					}
 				});
 			});
-			hiddenInput.value = JSON.stringify({ version: 1, items: items });
+			const spacing = spacingSelect && ['compact', 'comfortable', 'spacious'].indexOf(spacingSelect.value) !== -1
+				? spacingSelect.value
+				: 'comfortable';
+			const sitemgmtLabel = sitemgmtLabelInput ? sitemgmtLabelInput.value.trim().slice(0, 60) : '';
+			hiddenInput.value = JSON.stringify({ version: 1, items: items, spacing: spacing, sitemgmt_label: sitemgmtLabel });
 		}
 
 		// ---------------------------------------------------------------------
@@ -199,14 +387,43 @@
 				tolerance: 'pointer',
 				cursor: 'grabbing',
 				forcePlaceholderSize: true,
-				update: function () { serialize(); },
+				update: function () { markGroupMembers(); serialize(); },
 			}).disableSelection();
 		}
 
 		// ---------------------------------------------------------------------
 		// Top-level visibility toggle (system + custom row main switch).
 		// ---------------------------------------------------------------------
+		// Text label field re-serializes on every keystroke so the pending value
+		// is always captured even if the user hits Save without blurring first.
+		if (sitemgmtLabelInput) {
+			sitemgmtLabelInput.addEventListener('input', serialize);
+		}
+
+		// Same for every group-heading label: capture each keystroke so a save
+		// without blurring still stores the typed name.
+		root.addEventListener('input', function (e) {
+			if (e.target.closest('[data-navc-heading-label]')) {
+				serialize();
+			}
+		});
+
 		root.addEventListener('change', function (e) {
+			const spacerVariant = e.target.closest('[data-navc-spacer-variant]');
+			if (spacerVariant) {
+				const li = spacerVariant.closest('.brikpanel-navc-item');
+				if (li) li.setAttribute('data-variant', spacerVariant.value === 'line' ? 'line' : 'space');
+				serialize();
+				return;
+			}
+			if (e.target.closest('[data-navc-spacing]')) {
+				serialize();
+				return;
+			}
+			if (e.target.closest('[data-navc-sitemgmt-label]')) {
+				serialize();
+				return;
+			}
 			const audienceSel = e.target.closest('[data-navc-audience]');
 			if (audienceSel) {
 				const owner = audienceSel.closest('.brikpanel-navc-submenu-item')
@@ -217,6 +434,15 @@
 						panel.removeAttribute('hidden');
 					} else {
 						panel.setAttribute('hidden', '');
+					}
+				}
+				const capsPanel = owner ? owner.querySelector(':scope > .brikpanel-navc-caps') : null; // i18n-ignore: CSS selector
+				if (capsPanel) {
+					if (audienceSel.value === 'caps') {
+						capsPanel.removeAttribute('hidden');
+						initCapsSelect(capsPanel.querySelector('[data-navc-caps-select]'));
+					} else {
+						capsPanel.setAttribute('hidden', '');
 					}
 				}
 				serialize();
@@ -272,12 +498,52 @@
 				openDialog({ mode: 'edit', element: li, section: li.closest('.brikpanel-navc-list').getAttribute('data-section') });
 				return;
 			}
+			if (action === 'add-spacer') {
+				e.preventDefault();
+				const section = actionEl.closest('.brikpanel-navc-section').getAttribute('data-section');
+				const ul = root.querySelector('.brikpanel-navc-list[data-section="' + section + '"]');
+				if (!ul) return;
+				const li = createSpacerRow({ id: 's' + Math.random().toString(36).slice(2, 12), variant: 'space' });
+				ul.appendChild(li);
+				serialize();
+				return;
+			}
+			if (action === 'add-heading') {
+				e.preventDefault();
+				const section = actionEl.closest('.brikpanel-navc-section').getAttribute('data-section');
+				const ul = root.querySelector('.brikpanel-navc-list[data-section="' + section + '"]'); // i18n-ignore: CSS selector
+				if (!ul) return;
+				const li = createHeadingRow({
+					id: 'h' + Math.random().toString(36).slice(2, 12),
+					label: i18n.headingDefault || 'New section',
+				});
+				ul.appendChild(li);
+				markGroupMembers();
+				serialize();
+				// Drop the user straight into the label so naming the new section
+				// is one keystroke away instead of a second click.
+				const input = li.querySelector('[data-navc-heading-label]'); // i18n-ignore: CSS selector
+				if (input) {
+					input.focus();
+					input.select();
+				}
+				return;
+			}
 			if (action === 'delete') {
 				e.preventDefault();
-				if (i18n.confirmDelete && !window.confirm(i18n.confirmDelete)) return;
 				const li = actionEl.closest('.brikpanel-navc-item');
+				const rowType = li ? li.getAttribute('data-type') : '';
+				// Spacers and headings are decorative — removing one moves no menu
+				// item, so skip the confirm prompt for both.
+				const isDecorative = rowType === 'spacer' || rowType === 'heading';
+				// Stale system rows (slug has no live menu counterpart) get their own
+				// wording: nothing on screen disappears, only the leftover setting.
+				const isMissing = li && li.getAttribute('data-unavailable') === '1';
+				const confirmText = isMissing ? i18n.confirmDeleteMissing : i18n.confirmDelete;
+				if (!isDecorative && confirmText && !window.confirm(confirmText)) return;
 				if (li && li.parentNode) {
 					li.parentNode.removeChild(li);
+					markGroupMembers();
 					serialize();
 				}
 				return;
@@ -286,6 +552,20 @@
 				e.preventDefault();
 				const li = actionEl.closest('.brikpanel-navc-item');
 				openDialog({ mode: 'edit-system', element: li });
+				return;
+			}
+			if (action === 'role-mode') {
+				e.preventDefault();
+				const panel = actionEl.closest('[data-navc-roles]');
+				if (!panel) return;
+				const mode = actionEl.getAttribute('data-mode') === 'show' ? 'show' : 'hide';
+				if (panel.getAttribute('data-navc-role-mode') === mode) return;
+				setRoleMode(panel, mode);
+				serialize();
+				// A button changes no form field, so WooCommerce would keep its
+				// Save button disabled and not warn before leaving. It listens
+				// for change on the form's fields, the hidden JSON one included.
+				hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
 				return;
 			}
 			if (action === 'toggle-submenus') {
@@ -299,6 +579,9 @@
 					panel.removeAttribute('hidden');
 					actionEl.setAttribute('aria-expanded', 'true');
 					actionEl.classList.add('is-open');
+					// Permission pickers in the submenu rows start now that they
+					// can be measured.
+					initVisibleCaps(panel);
 				} else {
 					panel.setAttribute('hidden', '');
 					actionEl.setAttribute('aria-expanded', 'false');
@@ -335,8 +618,12 @@
 				// pending submission will reset everything. We re-mark every item
 				// as visible, remove custom items, clear icon overrides, restore
 				// submenu visibility.
+				if (spacingSelect) spacingSelect.value = 'comfortable';
+				if (sitemgmtLabelInput) sitemgmtLabelInput.value = '';
 				lists.forEach(function (ul) {
-					ul.querySelectorAll('.brikpanel-navc-item.is-custom').forEach(function (li) { li.parentNode.removeChild(li); });
+					// Stale rows go too: a reset that left them in the DOM would see
+					// them re-serialized into the config on the next interaction.
+					ul.querySelectorAll('.brikpanel-navc-item.is-custom, .brikpanel-navc-item.is-spacer, .brikpanel-navc-item.is-heading, .brikpanel-navc-item.is-unavailable').forEach(function (li) { li.parentNode.removeChild(li); });
 					ul.querySelectorAll('.brikpanel-navc-item.is-hidden').forEach(function (li) {
 						li.classList.remove('is-hidden');
 						const cb = li.querySelector(':scope > .brikpanel-navc-row > [data-navc-toggle]');
@@ -362,9 +649,29 @@
 						cb.checked = false;
 					});
 					ul.querySelectorAll('[data-navc-roles]').forEach(function (panel) {
+						setRoleMode(panel, 'hide');
+						panel.setAttribute('hidden', '');
+					});
+					// Empty every permission picker WITHOUT a plain change event:
+					// that would run serialize() and overwrite the empty reset
+					// config above with the current, customised order. selectWoo
+					// redraws on its own namespaced event only.
+					ul.querySelectorAll('[data-navc-caps]').forEach(function (panel) {
+						const capsSel = panel.querySelector('[data-navc-caps-select]');
+						if (capsSel) {
+							Array.prototype.forEach.call(capsSel.options, function (opt) {
+								opt.selected = false;
+							});
+							if (hasSelectWoo && capsSel.getAttribute('data-navc-init') === '1') {
+								$(capsSel).trigger('change.select2');
+							}
+						}
 						panel.setAttribute('hidden', '');
 					});
 				});
+				// Every heading was just removed, so no row is inside a group any
+				// more — drop the indent markers with them.
+				markGroupMembers();
 				return;
 			}
 		});
@@ -378,7 +685,7 @@
 			if (svg) {
 				iconWrap.innerHTML = '<img src="' + escapeAttr(svg) + '" alt="" width="14" height="14">';
 			} else if (override) {
-				iconWrap.innerHTML = '<img src="' + escapeAttr(iconsBase + override + '.svg') + '" alt="" width="14" height="14">';
+				iconWrap.innerHTML = '<img src="' + escapeAttr(iconUrl(override)) + '" alt="" width="14" height="14">';
 			} else {
 				// Reset to neutral placeholder (matches the PHP-render fallback).
 				iconWrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>';
@@ -554,7 +861,7 @@
 				const labelMeta = li.querySelector('.brikpanel-navc-label-meta');
 				if (labelMeta) labelMeta.textContent = url;
 				const iconImg = li.querySelector('.brikpanel-navc-icon img');
-				if (iconImg) iconImg.src = iconSvg ? iconSvg : iconsBase + icon + '.svg';
+				if (iconImg) iconImg.src = iconSvg ? iconSvg : iconUrl(icon);
 			} else {
 				// Add a new custom row to the matching section.
 				const section = dialogContext.section || 'store';
@@ -586,7 +893,7 @@
 			li.setAttribute('data-icon', data.icon || 'default');
 			li.setAttribute('data-icon-svg', data.icon_svg || '');
 			li.setAttribute('data-new-tab', data.new_tab ? '1' : '0');
-			const iconSrc = data.icon_svg ? data.icon_svg : iconsBase + (data.icon || 'default') + '.svg';
+			const iconSrc = data.icon_svg ? data.icon_svg : iconUrl(data.icon);
 			li.innerHTML =
 				'<div class="brikpanel-navc-row">' +
 					'<span class="brikpanel-navc-drag" aria-hidden="true">' +
@@ -611,9 +918,68 @@
 						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>' +
 					'</button>' +
 				'</div>' +
-				audienceRolesHTML();
+				audienceRolesHTML() +
+				audienceCapsHTML();
 			li.querySelector('.brikpanel-navc-label-text').textContent = data.label;
 			li.querySelector('.brikpanel-navc-label-meta').textContent = data.url;
+			return li;
+		}
+
+		// Build a spacer row (decorative gap / divider). Mirrors the PHP-rendered
+		// markup so it serializes identically.
+		function createSpacerRow(data) {
+			const variant = data.variant === 'line' ? 'line' : 'space';
+			const li = document.createElement('li');
+			li.className = 'brikpanel-navc-item is-spacer';
+			li.setAttribute('data-type', 'spacer');
+			li.setAttribute('data-id', data.id);
+			li.setAttribute('data-variant', variant);
+			li.innerHTML =
+				'<div class="brikpanel-navc-row">' +
+					'<span class="brikpanel-navc-drag" aria-hidden="true">' +
+						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>' +
+					'</span>' +
+					'<span class="brikpanel-navc-spacer-badge">' +
+						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="8 8 4 12 8 16"/><polyline points="16 8 20 12 16 16"/></svg>' +
+						'<span>' + escapeAttr(i18n.spacer || 'Spacer') + '</span>' +
+					'</span>' +
+					'<select class="brikpanel-navc-audience brikpanel-navc-spacer-variant" data-navc-spacer-variant aria-label="' + escapeAttr(i18n.spacerStyle || 'Spacer style') + '">' +
+						'<option value="space"' + (variant === 'space' ? ' selected' : '') + '>' + escapeAttr(i18n.spacerSpace || 'Blank space') + '</option>' +
+						'<option value="line"' + (variant === 'line' ? ' selected' : '') + '>' + escapeAttr(i18n.spacerLine || 'Divider line') + '</option>' +
+					'</select>' +
+					'<button type="button" class="brikpanel-navc-iconbtn brikpanel-navc-iconbtn-danger" data-navc-action="delete" aria-label="' + escapeAttr(i18n.removeSpacer || 'Remove spacer') + '">' +
+						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>' +
+					'</button>' +
+				'</div>';
+			return li;
+		}
+
+		// Build a group-heading row. Mirrors the PHP-rendered markup so it
+		// serializes identically. The label lives in an inline text input; the
+		// rows that follow it in the same list become its collapsible group in
+		// the live sidebar.
+		function createHeadingRow(data) {
+			const li = document.createElement('li');
+			li.className = 'brikpanel-navc-item is-heading';
+			li.setAttribute('data-type', 'heading');
+			li.setAttribute('data-id', data.id);
+			li.innerHTML =
+				'<div class="brikpanel-navc-row">' +
+					'<span class="brikpanel-navc-drag" aria-hidden="true">' +
+						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg>' +
+					'</span>' +
+					'<span class="brikpanel-navc-heading-badge">' +
+						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="13" y2="12"/><line x1="4" y1="18" x2="13" y2="18"/></svg>' +
+						'<span>' + escapeAttr(i18n.heading || 'Heading') + '</span>' +
+					'</span>' +
+					'<input type="text" class="brikpanel-navc-heading-input" data-navc-heading-label maxlength="60"' +
+						' value="' + escapeAttr(data.label || '') + '"' +
+						' placeholder="' + escapeAttr(i18n.headingExample || 'e.g. Site content') + '"' +
+						' aria-label="' + escapeAttr(i18n.headingText || 'Heading text') + '">' +
+					'<button type="button" class="brikpanel-navc-iconbtn brikpanel-navc-iconbtn-danger" data-navc-action="delete" aria-label="' + escapeAttr(i18n.removeHeading || 'Remove heading') + '">' +
+						'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>' +
+					'</button>' +
+				'</div>';
 			return li;
 		}
 
@@ -642,7 +1008,18 @@
 			if (e.key === 'Escape' && !dialogBackdrop.hidden) closeDialog();
 		});
 
+		// selectWoo announces a changed selection through jQuery's trigger(),
+		// which a native addEventListener('change') never hears; a delegated
+		// jQuery handler hears both that and the plain select's native event.
+		if ($) {
+			$(root).on('change', '[data-navc-caps-select]', function () {
+				serialize();
+			});
+		}
+
 		// Initial serialize so the hidden field reflects DOM state from PHP-render.
+		initVisibleCaps(root);
+		markGroupMembers();
 		serialize();
 	});
 })();

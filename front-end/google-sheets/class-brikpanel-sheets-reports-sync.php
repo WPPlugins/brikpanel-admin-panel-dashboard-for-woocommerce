@@ -56,7 +56,7 @@ class Brikpanel_Sheets_Reports_Sync {
 		Brikpanel_Cron::register_handler(
 			self::HOOK,
 			[ $this, 'handle' ],
-			[ 'label' => __( 'Sheets — reports snapshot', 'brikpanel' ) ]
+			static function () { return [ 'label' => __( 'Sheets: reports snapshot', 'brikpanel' ) ]; }
 		);
 		if ( self::is_enabled() ) {
 			Brikpanel_Cron::schedule_recurring( self::HOOK, self::interval_seconds(), [] );
@@ -188,8 +188,9 @@ class Brikpanel_Sheets_Reports_Sync {
 				if ( $seconds === null ) {
 					$visitors = (int) brikpanel_get_visitor_count();
 				} else {
-					$start_date = gmdate( 'Y-m-d', time() - $seconds );
-					$end_date   = gmdate( 'Y-m-d' );
+					// brikpanel_visitors.date_column holds SITE-LOCAL days.
+					$start_date = brikpanel_store_date( 'Y-m-d', '-' . (int) round( $seconds / DAY_IN_SECONDS ) . ' days' );
+					$end_date   = brikpanel_store_date( 'Y-m-d' );
 					$visitors   = (int) brikpanel_get_visitor_count( $start_date, $end_date );
 				}
 			}
@@ -209,8 +210,10 @@ class Brikpanel_Sheets_Reports_Sync {
 	}
 
 	/**
-	 * Profit snapshot per rolling window. Uses the shared profit helper so
-	 * the sheet always matches the dashboard's Profit section exactly.
+	 * Profit snapshot per rolling window. Uses the shared profit helper, so
+	 * Net profit always matches the dashboard's Profit section. The sheet keeps
+	 * its own shape: Revenue is gross and Tax is one of the costs, wherever the
+	 * dashboard's "Tax in the Profit section" setting puts it.
 	 */
 	private function build_profit() {
 		$header = [
@@ -220,6 +223,16 @@ class Brikpanel_Sheets_Reports_Sync {
 			__( 'COGS %',          'brikpanel' ),
 			__( 'Ad spend',        'brikpanel' ),
 			__( 'Tax',             'brikpanel' ),
+			// Position must match the row array below exactly; the two are
+			// mirrored positionally, so inserting here without inserting there
+			// silently shifts every column to the right.
+			__( 'Payment fees',    'brikpanel' ),
+			__( 'Shipping cost',   'brikpanel' ),
+			// Without this column the components stop summing to Total expenses
+			// for any store using per-order costs, the same reason Shipping cost
+			// was added here. This tab is cleared and rewritten in full on every
+			// sync (write_tab), so a new column needs no migration.
+			__( 'Per-order costs', 'brikpanel' ),
 			__( 'Supplier / stock',  'brikpanel' ),
 			__( 'Other expenses',  'brikpanel' ),
 			__( 'Total expenses',  'brikpanel' ),
@@ -252,8 +265,13 @@ class Brikpanel_Sheets_Reports_Sync {
 				$rev_start   = $start_gmt;
 			}
 
-			$revenue = (float) brikpanel_get_total_revenue( $rev_start, $end_gmt );
-			$s       = brikpanel_profit_snapshot( $revenue, $start_gmt, $end_gmt, $start_local, $end_local );
+			// Combined basis (site + marketplace), matching the dashboard's
+			// headline Revenue / Net profit. Marketplace turnover belongs in the
+			// money figures, and Cost of goods is computed on the SAME set
+			// (exclude_marketplace = false) so revenue and cost reconcile and the
+			// margin is correct. Single-channel stores are unaffected.
+			$revenue = (float) brikpanel_get_total_revenue( $rev_start, $end_gmt, false );
+			$s       = brikpanel_profit_snapshot( $revenue, $start_gmt, $end_gmt, $start_local, $end_local, false );
 
 			$rows[] = [
 				$label === 'all' ? __( 'All time', 'brikpanel' ) : $label,
@@ -262,6 +280,9 @@ class Brikpanel_Sheets_Reports_Sync {
 				$s['cogs_pct'],
 				round( $s['ad_spend_raw'], 2 ),
 				round( $s['tax_raw'], 2 ),
+				round( (float) ( $s['payment_fees_raw'] ?? 0 ), 2 ),
+				round( (float) ( $s['shipping_cost_raw'] ?? 0 ), 2 ),
+				round( (float) ( $s['per_order_total_raw'] ?? 0 ), 2 ),
 				round( $s['exp_inventory_raw'], 2 ),
 				round( $s['exp_other_raw'], 2 ),
 				round( $s['expenses_total_raw'], 2 ),
@@ -295,25 +316,28 @@ class Brikpanel_Sheets_Reports_Sync {
 		$status_in = "'" . implode( "','", array_map( 'esc_sql', $statuses ) ) . "'";
 
 		for ( $i = $days - 1; $i >= 0; $i-- ) {
-			$date     = gmdate( 'Y-m-d', time() - ( $i * DAY_IN_SECONDS ) );
-			$day_lo   = $date . ' 00:00:00';
-			$day_hi   = $date . ' 23:59:59';
+			// One row per STORE day. gmdate() bucketed by the UTC day while the row
+			// was labelled with the store's date, so the merchant's own spreadsheet
+			// carried revenue attributed to the wrong day.
+			$date     = brikpanel_store_date( 'Y-m-d', '-' . $i . ' days' );
+			$day_lo   = brikpanel_local_day_start_utc( $date );
+			$day_hi   = brikpanel_local_day_end_utc( $date );
 
 			if ( $is_hpos ) {
 				$sql = $wpdb->prepare(
 					"SELECT COALESCE(SUM(total_amount),0) AS rev, COUNT(*) AS cnt
 					 FROM {$wpdb->prefix}wc_orders
 					 WHERE type='shop_order' AND status IN ({$status_in})
-					   AND date_created_gmt BETWEEN %s AND %s",
+					   AND date_created_gmt >= %s AND date_created_gmt < %s",
 					$day_lo, $day_hi
 				);
 			} else {
 				$sql = $wpdb->prepare(
 					"SELECT COALESCE(SUM(meta_total.meta_value+0),0) AS rev, COUNT(*) AS cnt
 					 FROM {$wpdb->posts} p
-					 LEFT JOIN {$wpdb->postmeta} meta_total ON meta_total.post_id = p.ID AND meta_total.meta_key='_order_total'
+					 LEFT JOIN {$wpdb->postmeta} meta_total ON meta_total.post_id = p.ID AND meta_total.meta_key='_order_total' AND " . brikpanel_sql_first_meta_guard( 'post', 'meta_total' ) . "
 					 WHERE p.post_type='shop_order' AND p.post_status IN ({$status_in})
-					   AND p.post_date_gmt BETWEEN %s AND %s",
+					   AND p.post_date_gmt >= %s AND p.post_date_gmt < %s",
 					$day_lo, $day_hi
 				);
 			}
@@ -402,7 +426,7 @@ class Brikpanel_Sheets_Reports_Sync {
 			$product = $pid ? wc_get_product( $pid ) : null;
 			$rows[] = [
 				$pid,
-				$product ? wp_strip_all_tags( $product->get_name() ) : '',
+				$product ? brikpanel_plain_label( $product->get_name() ) : '',
 				$product ? (string) $product->get_sku() : '',
 				(float) $r->units,
 				round( (float) $r->revenue, 4 ),
@@ -422,7 +446,8 @@ class Brikpanel_Sheets_Reports_Sync {
 
 		global $wpdb;
 		$tbl = $wpdb->prefix . 'brikpanel_visitors';
-		$since_date = gmdate( 'Y-m-d', time() - ( $days * DAY_IN_SECONDS ) );
+		// SITE-LOCAL column, so a store day, not a UTC one.
+		$since_date = brikpanel_store_date( 'Y-m-d', '-' . (int) $days . ' days' );
 
 		$rows_raw = $wpdb->get_results( $wpdb->prepare(
 			"SELECT date_column, visitor_count, product_count, add_to_cart_count, checkout_count

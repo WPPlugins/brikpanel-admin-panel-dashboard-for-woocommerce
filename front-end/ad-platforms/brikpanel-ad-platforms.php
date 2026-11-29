@@ -151,8 +151,14 @@ function brikpanel_ads_meta_locked() {
  * Whether the Meta Ads card wears the "Coming soon" skin while still being
  * fully functional underneath.
  *
- * Product decision: the card should read as "Coming soon / Pending Meta
- * approval" so the public listing stays clean and we don't field "it doesn't
+ * Defaults to OFF: Meta approved ads_read for Advanced Access (2026-07-05), so
+ * public merchants can connect their own account warning-free and the plain
+ * Connected / Not-connected card is the correct out-of-the-box look. The skin
+ * is kept only as an operator escape hatch (constant / option) in case Meta
+ * ever revokes access. Same contract as Google above.
+ *
+ * Legacy rationale (pre-approval): the card read "Coming soon / Pending Meta
+ * approval" so the public listing stayed clean and we did not field "it doesn't
  * work" reports — but the Connect button is live, the OAuth handshake runs,
  * and once connected the normal account picker / Sync now / Disconnect body
  * renders so the integration genuinely works for whoever connects it.
@@ -168,7 +174,7 @@ function brikpanel_ads_meta_disguised() {
 	if ( defined( 'BRIKPANEL_ADS_META_DISGUISE' ) ) {
 		return (bool) BRIKPANEL_ADS_META_DISGUISE;
 	}
-	return get_option( 'brikpanel_ads_meta_disguise', 'yes' ) === 'yes';
+	return get_option( 'brikpanel_ads_meta_disguise', 'no' ) === 'yes';
 }
 
 /**
@@ -202,7 +208,7 @@ function brikpanel_ads_register_module_setting( $fields ) {
 			'name' => __( 'Ad Platforms integration', 'brikpanel' ),
 			'type' => 'title',
 			'id'   => 'brk_ad_platforms_title',
-			'desc' => __( 'Pull daily ad spend from Google Ads and Meta Ads to calculate true ROAS and Net Profit on the dashboard. Currently in beta. Turn it off below to hide the admin page and stop all background sync jobs. Your connections stay saved.', 'brikpanel' ),
+			'desc' => __( 'Pull daily ad spend from Google Ads and Meta Ads to calculate true ROAS and Net Profit on the dashboard. Turn it off below to hide the admin page and stop all background sync jobs. Your connections stay saved.', 'brikpanel' ),
 		],
 		[
 			'name'    => __( 'Enable Ad Platforms integration', 'brikpanel' ),
@@ -261,36 +267,6 @@ function brikpanel_ads_map_settings_title( $map ) {
 	$map['brk_ad_platforms_title'] = 'integrations';
 	return $map;
 }
-add_filter( 'brikpanel_settings_nav_badges', 'brikpanel_ads_register_nav_badge' );
-function brikpanel_ads_register_nav_badge( $badges ) {
-	if ( ! isset( $badges['integrations'] ) ) {
-		$badges['integrations'] = __( 'Beta', 'brikpanel' );
-	}
-	return $badges;
-}
-
-/**
- * Add a Beta badge next to the section <h2> in WC settings, matching the
- * Google Sheets section treatment.
- */
-add_action( 'woocommerce_settings_brk_ad_platforms_title', 'brikpanel_ads_inject_beta_badge_in_settings' );
-function brikpanel_ads_inject_beta_badge_in_settings() {
-	$label = esc_js( __( 'Beta', 'brikpanel' ) );
-	echo "<script>(function(){"
-		. "var d=document.getElementById('brk_ad_platforms_title-description');"
-		// BrikPanel wraps the title + description into a `.bp-settings-card`, so
-		// the <h2> is no longer the description's previousElementSibling. Prefer
-		// the card's heading, then fall back to the legacy DOM shape.
-		. "var c=d?d.closest('.bp-settings-card'):null;"
-		. "var h=c?c.querySelector('h2'):(d?d.previousElementSibling:document.querySelector('h2'));"
-		. "if(!h||h.tagName.toLowerCase()!=='h2'||h.querySelector('.brikpanel-beta-badge'))return;"
-		. "var s=document.createElement('span');"
-		. "s.className='brikpanel-beta-badge';"
-		. "s.textContent='{$label}';"
-		. "h.appendChild(s);"
-		. "})();</script>";
-}
-
 // =============================================================================
 // Hard short-circuit when the integration is disabled.
 //
@@ -301,24 +277,63 @@ function brikpanel_ads_inject_beta_badge_in_settings() {
 // was enabled) would keep firing daily with the module off. The pending-check
 // keeps this a no-op on every request once the queue is clean.
 // =============================================================================
+/**
+ * Tell Import / Export what the Ad Platforms module owns.
+ *
+ * Above the gate, for the same reason as Google Sheets: the module still owns
+ * these keys while it is switched off.
+ *
+ * Nothing here travels. The token record holds access and refresh tokens for
+ * one Google/Meta login and also names the ad accounts selected under it;
+ * everything else is sync bookkeeping. The module's on/off switch is a declared
+ * settings field, so it travels through the normal walk.
+ *
+ * @param array $map Registry so far.
+ * @return array
+ */
+add_filter( 'brikpanel_exportable_option_keys', 'brikpanel_ads_register_export_keys' );
+function brikpanel_ads_register_export_keys( $map ) {
+	$map['brikpanel_ads_tokens'] = [ 'class' => 'secret', 'group' => 'integrations' ];
+	// Ciphertext parked when a vault could not be decrypted. Secret like
+	// the vault itself, and just as non-portable between sites.
+	$map['brikpanel_ads_tokens_unreadable'] = [ 'class' => 'secret', 'group' => 'integrations' ];
+	$map['brikpanel_ads_vault_alert'] = [ 'class' => 'internal', 'group' => 'integrations' ];
+
+	foreach ( [
+		'brikpanel_ads_error_log', 'brikpanel_ads_killswitch', 'brikpanel_ads_cache_version',
+		'brikpanel_ads_meta_connected', 'brikpanel_ads_first_sync_done',
+		// Operator escape hatches: read from the database, never written by the
+		// plugin, meaningful only on the one site somebody set them on.
+		'brikpanel_ads_google_unlocked', 'brikpanel_ads_google_disguise',
+		'brikpanel_ads_meta_unlocked', 'brikpanel_ads_meta_disguise',
+	] as $key ) {
+		$map[ $key ] = [ 'class' => 'internal' ];
+	}
+
+	return $map;
+}
+
 if ( ! brikpanel_ads_module_is_enabled() ) {
-	add_action( 'admin_init', function () {
+	// On the register hook so the sweep joins Brikpanel_Cron::reconcile() and
+	// stops querying Action Scheduler on every admin request once it is clean.
+	// stand_down() also leaves a listener, so a backfill chunk queued by an
+	// admin request that raced the switch-off finishes quietly instead of
+	// failing with "no callbacks are registered".
+	add_action( 'brikpanel_cron_register', function () {
 		if ( ! class_exists( 'Brikpanel_Cron' ) || ! Brikpanel_Cron::is_available() ) {
 			return;
 		}
-		foreach ( [ 'brikpanel_ads_daily_sync', 'brikpanel_ads_backfill_chunk' ] as $hook ) {
-			if ( Brikpanel_Cron::is_scheduled( $hook ) ) {
-				Brikpanel_Cron::cancel( $hook );
-			}
-		}
-	}, 20 );
+		Brikpanel_Cron::stand_down( [ 'brikpanel_ads_daily_sync', 'brikpanel_ads_backfill_chunk' ] );
+	} );
 	return;
 }
 
 // =============================================================================
 // Class loader (manual — matches Sheets module convention; no Composer)
 // =============================================================================
+require_once BRIKPANEL_PATH . 'includes/class-brikpanel-secret-vault.php';
 require_once BRIKPANEL_PATH . 'includes/class-brikpanel-proxy-envelope.php';
+require_once BRIKPANEL_PATH . 'includes/class-brikpanel-proxy-errors.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-logger.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-tokens.php';
 require_once BRIKPANEL_ADS_DIR . 'class-brikpanel-ads-proxy.php';

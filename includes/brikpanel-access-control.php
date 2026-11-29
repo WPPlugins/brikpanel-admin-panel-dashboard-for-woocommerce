@@ -50,6 +50,18 @@ const BRIKPANEL_ACCESS_OPT_USERS  = 'brikpanel_access_disabled_users';
 // whole store's revenue. Empty by default, so every staff member sees it.
 const BRIKPANEL_ACCESS_OPT_OVERVIEW_ROLES = 'brikpanel_orders_overview_hidden_roles';
 
+// "Ignore BrikPanel's access rules". When 'yes', BrikPanel stops applying its
+// own per-person "who can see" rules and leaves that decision to WordPress and
+// to whatever role or access plugin the store runs (Advanced Access Manager,
+// User Role Editor, B2BKing...). Five rules step aside: the sidebar item
+// audiences, "Block pages hidden from the menu", the top bar and dashboard
+// widget audiences, and the orders analytics role hide above. Rows switched off
+// for everyone (sidebar and top bar on/off) stay hidden: that is a layout
+// choice, not a per-person rule. Saved rules are never touched, so turning it
+// off brings them all back. Off by default, so no existing store changes
+// (wp.org request, excellira, 2026-10-07).
+const BRIKPANEL_ACCESS_OPT_IGNORE_RULES = 'brikpanel_access_ignore_rules';
+
 // Settings-page admin lock. When 'yes' (the default) only administrators may
 // open and change the BrikPanel settings tab. Every other role, including shop
 // managers who hold WooCommerce's `manage_woocommerce` cap, is kept out.
@@ -63,6 +75,73 @@ const BRIKPANEL_ACCESS_OPT_SETTINGS_ADMINS_ONLY = 'brikpanel_settings_admins_onl
 // bar and the native WordPress admin bar (front-end/master-switch/). It is a
 // store-wide setting only administrators can change. On ('yes') by default.
 const BRIKPANEL_MASTER_OPT = 'brikpanel_master_enabled';
+
+// Which roles may see and use the BrikPanel on/off switch (the power control in
+// the top bar and the native admin-bar node). The switch flips the store-wide
+// master option above, so it is deliberately narrow: administrators (and, on
+// multisite, super admins) always see it, and any role listed here sees it too.
+// Empty by default, so out of the box only administrators see the control — a
+// shop manager who was handed `manage_options` by a role editor no longer gets
+// it. Add roles here to widen access; you can always change it back from the
+// BrikPanel settings page as an administrator.
+const BRIKPANEL_MASTER_SWITCH_ROLES = 'brikpanel_master_switch_roles';
+
+// Per-user control ("personal mode"). When 'yes', the BrikPanel interface is no
+// longer a single store-wide decision an administrator makes for everyone:
+// instead every back-office user governs BrikPanel for their OWN account, from
+// the same on/off switch in the top bar / WordPress toolbar and from their
+// profile page. One user's choice never touches another user's view. What each
+// role STARTS with — before the user picks — is decided by the role-defaults
+// option below. Off by default, so nothing changes until the store owner opts
+// in. The admin-forced rules (disabled users / roles / "disable for admins")
+// still win over a user's personal choice: an account the owner has locked to
+// the native admin cannot re-enable BrikPanel for itself.
+const BRIKPANEL_ACCESS_OPT_PERSONAL_MODE = 'brikpanel_access_personal_mode';
+
+// Roles that START with BrikPanel switched off under personal mode (the user can
+// still turn it on for themselves). Everyone else starts with it on. Empty by
+// default, so out of the box every role starts on. Setting this to
+// [administrator] is the canonical agency case: administrators start on the
+// native admin, shop managers keep BrikPanel, and each admin can opt their own
+// account back in without affecting the others.
+const BRIKPANEL_ACCESS_OPT_DEFAULT_OFF_ROLES = 'brikpanel_access_default_off_roles';
+
+// Per-user preference storage (user meta). One of 'yes' (this user forces
+// BrikPanel on for themselves), 'no' (forces it off) or absent/'' (follow the
+// role default). Only consulted while personal mode is active.
+const BRIKPANEL_ACCESS_USER_META_PERSONAL = 'brikpanel_personal_enabled';
+
+/**
+ * Refine what Import / Export may do with the access-control options.
+ *
+ * The settings walk already exports these; two of them need a different rule.
+ *
+ *   - The master on/off switch is `clear => never`. Everything else here is a
+ *     preference; this one decides whether BrikPanel exists on the screen at
+ *     all. A source site that simply never touched it must not be able to
+ *     switch BrikPanel back on for a store that deliberately turned it off.
+ *   - The disabled-users list holds local user IDs, so it is classified `site`
+ *     and stays behind: ID 14 is a warehouse account here and somebody's
+ *     customer on the next store.
+ *   - The per-user personal-mode preference is user meta, and a preference of
+ *     one person rather than a layout worth cloning, so it is internal.
+ *
+ * @param array $map Registry so far.
+ * @return array
+ */
+add_filter( 'brikpanel_exportable_option_keys', 'brikpanel_access_register_export_keys' );
+function brikpanel_access_register_export_keys( $map ) {
+	$map[ BRIKPANEL_MASTER_OPT ] = [
+		'class'   => 'portable',
+		'group'   => 'access',
+		'type'    => 'checkbox',
+		'default' => 'yes',
+		'clear'   => 'never',
+	];
+	$map['brikpanel_access_disabled_users']        = [ 'class' => 'site', 'group' => 'access' ];
+	$map[ BRIKPANEL_ACCESS_USER_META_PERSONAL ]    = [ 'class' => 'internal' ];
+	return $map;
+}
 
 // "Screen Options" tab control. Two independent axes, both off by default:
 //   - …_SCREEN_OPTIONS_ALL  hides the Screen Options tab from every back-office
@@ -85,6 +164,48 @@ const BRIKPANEL_ACCESS_OPT_SCREEN_OPTIONS_NONADMIN = 'brikpanel_hide_screen_opti
  */
 function brikpanel_master_enabled() {
 	return get_option( BRIKPANEL_MASTER_OPT, 'yes' ) !== 'no';
+}
+
+/**
+ * Whether the current user may see and use the BrikPanel on/off (power) switch.
+ *
+ * The switch flips the store-wide master option, so visibility is gated by
+ * *role* rather than a raw capability: administrators (and, on multisite, super
+ * admins) always qualify — they must always be able to turn BrikPanel back on —
+ * and any role the store owner adds to BRIKPANEL_MASTER_SWITCH_ROLES qualifies
+ * too. This intentionally does not use `manage_options`, so a non-administrator
+ * who was granted that capability by a role editor does not get the control
+ * unless their role is explicitly listed.
+ *
+ * @param int|null $user_id Optional user to test; defaults to the current user.
+ * @return bool
+ */
+function brikpanel_can_use_master_switch( $user_id = null ) {
+	$user = $user_id ? get_user_by( 'id', $user_id ) : wp_get_current_user();
+	if ( ! $user || ! $user->exists() ) {
+		return false;
+	}
+
+	// Multisite network administrators always keep the control.
+	if ( is_multisite() && is_super_admin( $user->ID ) ) {
+		return true;
+	}
+
+	$roles = array_map( 'strval', (array) $user->roles );
+
+	// Administrators always keep the control (safety: they must be able to turn
+	// the interface back on after switching it off).
+	if ( in_array( 'administrator', $roles, true ) ) {
+		return true;
+	}
+
+	// Additional roles the store owner has opted in.
+	$allowed = array_map( 'strval', (array) get_option( BRIKPANEL_MASTER_SWITCH_ROLES, [] ) );
+	if ( $allowed && array_intersect( $roles, $allowed ) ) {
+		return true;
+	}
+
+	return false;
 }
 
 // =============================================================================
@@ -112,6 +233,7 @@ function brikpanel_access_gated_options() {
 		'brikpanel_modern_dashboard',
 		'brikpanel_dashboard_topbar',
 		'brikpanel_orders_enhancements',
+		'brikpanel_orders_compact_list',
 		'brikpanel_modern_order_edit',
 		'brikpanel_simple_product_editor',
 		'brikpanel_modern_products_list',
@@ -124,13 +246,173 @@ function brikpanel_access_gated_options() {
 }
 
 /**
- * Whether the BrikPanel interface should be disabled for a given user.
+ * Whether per-user control ("personal mode") is switched on for the store.
  *
- * Resolution order (any match → disabled):
+ * @return bool
+ */
+function brikpanel_access_personal_mode_active() {
+	return get_option( BRIKPANEL_ACCESS_OPT_PERSONAL_MODE, 'no' ) === 'yes';
+}
+
+/**
+ * Whether "Ignore BrikPanel's access rules" is on for this site.
+ *
+ * Each rule gate asks this only after it has found a rule to apply, so a store
+ * without rules never reads the option. No static copy: WooCommerce saves the
+ * settings on `wp_loaded` and draws the page in the same request.
+ *
+ * @return bool
+ */
+function brikpanel_access_rules_ignored() {
+	return get_option( BRIKPANEL_ACCESS_OPT_IGNORE_RULES, 'no' ) === 'yes';
+}
+
+/**
+ * The note shown next to a rule while "Ignore BrikPanel's access rules" is on.
+ * Already escaped. The setting's name links to the setting itself (the
+ * settings search jump scrolls to it and highlights it) for anyone who may open
+ * the BrikPanel settings, and is plain text for everyone else.
+ *
+ * @param string $what          'choices' for "who can see" choices, 'pages' for page blocking.
+ * @param bool   $with_switches Add that rows switched off for everyone stay hidden.
+ * @return string HTML.
+ */
+function brikpanel_access_rules_ignored_note( $what = 'choices', $with_switches = false ) {
+	$label = esc_html__( 'Ignore BrikPanel\'s access rules', 'brikpanel' );
+	$url   = function_exists( 'brikpanel_module_settings_url' )
+		? brikpanel_module_settings_url( [ 'section' => 'access', 'option' => BRIKPANEL_ACCESS_OPT_IGNORE_RULES ] )
+		: '';
+	$name  = '' === $url ? $label : '<a href="' . esc_url( $url ) . '">' . $label . '</a>';
+
+	if ( 'pages' === $what ) {
+		/* translators: %s: name of the "Ignore BrikPanel's access rules" setting, linked to it. */
+		return sprintf( esc_html__( 'Pages are not blocked while %s is on.', 'brikpanel' ), $name );
+	}
+	/* translators: %s: name of the "Ignore BrikPanel's access rules" setting, linked to it. */
+	$note = sprintf( esc_html__( 'Choices about who can see what are not applied while %s is on.', 'brikpanel' ), $name );
+	if ( $with_switches ) {
+		$note .= ' ' . esc_html__( 'Anything switched off here stays hidden for everyone.', 'brikpanel' );
+	}
+	return $note;
+}
+
+/**
+ * Print the note above a rule editor, only while the rules are ignored.
+ *
+ * A <div>, never a <p>: WordPress core's `.form-table td p` outranks a single
+ * class inside a settings cell. No WordPress notice class (screen rules B4, B5).
+ *
+ * @param string $what          See brikpanel_access_rules_ignored_note().
+ * @param bool   $with_switches See brikpanel_access_rules_ignored_note().
+ * @return void
+ */
+function brikpanel_access_rules_ignored_print_note( $what = 'choices', $with_switches = false ) {
+	if ( ! brikpanel_access_rules_ignored() ) {
+		return;
+	}
+	echo '<div class="brikpanel-override-note">' . wp_kses_post( brikpanel_access_rules_ignored_note( $what, $with_switches ) ) . '</div>';
+}
+
+/**
+ * A user's own saved BrikPanel preference under personal mode.
+ *
+ * @param WP_User|int $user User or user ID.
+ * @return string 'yes' (force on for me), 'no' (force off for me) or '' (follow
+ *                the role default).
+ */
+function brikpanel_access_user_personal_pref( $user ) {
+	$uid = $user instanceof WP_User ? (int) $user->ID : (int) $user;
+	if ( ! $uid ) {
+		return '';
+	}
+	$pref = get_user_meta( $uid, BRIKPANEL_ACCESS_USER_META_PERSONAL, true );
+	return ( 'yes' === $pref || 'no' === $pref ) ? $pref : '';
+}
+
+/**
+ * Whether a user's ROLE starts BrikPanel off under personal mode, before the
+ * user's own preference is applied.
+ *
+ * @param WP_User $user
+ * @return bool
+ */
+function brikpanel_access_role_defaults_off( WP_User $user ) {
+	$off_roles = array_map( 'strval', (array) get_option( BRIKPANEL_ACCESS_OPT_DEFAULT_OFF_ROLES, [] ) );
+	if ( ! $off_roles ) {
+		return false;
+	}
+	$roles = array_map( 'strval', (array) $user->roles );
+	return (bool) array_intersect( $roles, $off_roles );
+}
+
+/**
+ * The admin-forced ("hard") disable rules only, evaluated for a user.
+ *
+ * These are the rules a user can never override for themselves:
+ *   0. On a multisite network, the Super Admin's role allowlist denies this
+ *      user BrikPanel (brikpanel_user_can_access()).
  *   1. The user's ID is in the explicit "disabled users" list.
  *   2. One of the user's roles is in the "disabled roles" list.
  *   3. "Disable for administrators" is on and the user has the
  *      `administrator` role.
+ *
+ * Kept separate from the personal-mode layer so both the core gate and the
+ * "may this user flip their own switch?" check can share one source of truth.
+ *
+ * @param WP_User $user
+ * @return bool
+ */
+function brikpanel_access_hard_disabled_for_user( WP_User $user ) {
+	$uid   = (int) $user->ID;
+	$roles = array_map( 'strval', (array) $user->roles );
+
+	// 0. Network denial. includes/brikpanel-network-access.php unregisters
+	// every BrikPanel page and refuses every brikpanel_* AJAX call for such a
+	// user, but the sidebar, the top bar and the palette used to render anyway,
+	// full of links into those refused pages. Treating the denial as "BrikPanel
+	// off" hands the user the native admin, the same path the per-user rules
+	// below take. It answers true (allowed) on a single site and whenever the
+	// network does not enforce the allowlist, so it costs nothing there.
+	if ( function_exists( 'brikpanel_user_can_access' ) && ! brikpanel_user_can_access( $uid ) ) {
+		return true;
+	}
+
+	// 1. Explicit per-user list.
+	$disabled_users = array_map( 'absint', (array) get_option( BRIKPANEL_ACCESS_OPT_USERS, [] ) );
+	if ( in_array( $uid, $disabled_users, true ) ) {
+		return true;
+	}
+
+	// 2. Per-role list.
+	$disabled_roles = array_map( 'strval', (array) get_option( BRIKPANEL_ACCESS_OPT_ROLES, [] ) );
+	if ( $disabled_roles && array_intersect( $roles, $disabled_roles ) ) {
+		return true;
+	}
+
+	// 3. Blanket administrator switch.
+	if ( get_option( BRIKPANEL_ACCESS_OPT_ADMINS, 'no' ) === 'yes'
+		&& in_array( 'administrator', $roles, true ) ) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * Whether the BrikPanel interface should be disabled for a given user.
+ *
+ * Resolution order (first decisive layer wins):
+ *   1. Admin-forced hard rules (disabled users / roles / "disable for admins").
+ *      These always win — a locked account cannot re-enable BrikPanel itself.
+ *   2. Personal mode (per-user control), when the store owner has switched it
+ *      on: the user's own saved preference decides; with no preference the role
+ *      default decides (a role listed in "start off" begins disabled).
+ *   3. Otherwise BrikPanel stays enabled.
+ *
+ * The final decision is passed through the `brikpanel_access_user_disabled`
+ * filter, so a store can implement any bespoke per-user policy in code without
+ * touching the options — returning true hands that user the native admin, false
+ * keeps BrikPanel.
  *
  * Returns false for logged-out requests (front-end / login page) and any
  * context where the current user cannot yet be resolved (very early boot,
@@ -159,27 +441,38 @@ function brikpanel_access_is_disabled_for_user( $user = null ) {
 		return $cache[ $uid ];
 	}
 
-	$roles = array_map( 'strval', (array) $user->roles );
+	// 1. Admin-forced hard rules always win.
+	$disabled = brikpanel_access_hard_disabled_for_user( $user );
 
-	// 1. Explicit per-user list.
-	$disabled_users = array_map( 'absint', (array) get_option( BRIKPANEL_ACCESS_OPT_USERS, [] ) );
-	if ( in_array( $uid, $disabled_users, true ) ) {
-		return $cache[ $uid ] = true;
+	// 2. Personal mode: the user governs BrikPanel for their own account.
+	if ( ! $disabled && brikpanel_access_personal_mode_active() ) {
+		$pref = brikpanel_access_user_personal_pref( $user );
+		if ( 'yes' === $pref ) {
+			$disabled = false;
+		} elseif ( 'no' === $pref ) {
+			$disabled = true;
+		} else {
+			$disabled = brikpanel_access_role_defaults_off( $user );
+		}
 	}
 
-	// 2. Per-role list.
-	$disabled_roles = array_map( 'strval', (array) get_option( BRIKPANEL_ACCESS_OPT_ROLES, [] ) );
-	if ( $disabled_roles && array_intersect( $roles, $disabled_roles ) ) {
-		return $cache[ $uid ] = true;
-	}
+	/**
+	 * Filter the final per-user BrikPanel interface decision.
+	 *
+	 * Runs after every built-in rule (the admin-forced lists, the personal-mode
+	 * preference and the role defaults). Return true to hand this user the
+	 * native WordPress / WooCommerce admin, false to keep the BrikPanel
+	 * interface — letting a store implement any bespoke per-user policy in code
+	 * without touching the options.
+	 *
+	 * @since 3.2.23
+	 *
+	 * @param bool    $disabled Whether BrikPanel is disabled for this user.
+	 * @param WP_User $user     The user being evaluated.
+	 */
+	$disabled = (bool) apply_filters( 'brikpanel_access_user_disabled', $disabled, $user );
 
-	// 3. Blanket administrator switch.
-	if ( get_option( BRIKPANEL_ACCESS_OPT_ADMINS, 'no' ) === 'yes'
-		&& in_array( 'administrator', $roles, true ) ) {
-		return $cache[ $uid ] = true;
-	}
-
-	return $cache[ $uid ] = false;
+	return $cache[ $uid ] = $disabled;
 }
 
 /**
@@ -215,6 +508,10 @@ function brikpanel_orders_overview_hidden_for_user( $user = null ) {
 
 	$hidden_roles = array_map( 'strval', (array) get_option( BRIKPANEL_ACCESS_OPT_OVERVIEW_ROLES, [] ) );
 	if ( ! $hidden_roles ) {
+		return false;
+	}
+	// "Ignore BrikPanel's access rules": the role list is kept but not applied.
+	if ( brikpanel_access_rules_ignored() ) {
 		return false;
 	}
 
@@ -266,6 +563,369 @@ function brikpanel_access_should_neutralize() {
 	return brikpanel_access_is_disabled_for_user();
 }
 
+/**
+ * Whether a user counts as a real site administrator for BrikPanel access rules.
+ *
+ * Deliberately role-based, NOT capability-based. Stores routinely hand the
+ * `manage_options` capability to shop managers with a role editor, so treating
+ * that capability as "administrator" lets those managers slip straight past
+ * every admin-only gate (the settings lock, the Screen Options hiding, the
+ * welcome tour). We therefore look at the real `administrator` role, plus
+ * multisite network super admins who must always keep control. This mirrors
+ * `brikpanel_can_use_master_switch()`, which switched off the capability check
+ * for exactly this reason.
+ *
+ * @param WP_User|int|null $user Optional user or user ID; defaults to current.
+ * @return bool
+ */
+function brikpanel_user_is_administrator( $user = null ) {
+	if ( null === $user ) {
+		$user = wp_get_current_user();
+	} elseif ( is_numeric( $user ) ) {
+		$user = get_user_by( 'id', (int) $user );
+	}
+	if ( ! $user instanceof WP_User || ! $user->ID ) {
+		return false;
+	}
+
+	// Multisite network administrators always count, even on a subsite where
+	// they may not carry the `administrator` role directly.
+	if ( is_multisite() && is_super_admin( (int) $user->ID ) ) {
+		return true;
+	}
+
+	return in_array( 'administrator', array_map( 'strval', (array) $user->roles ), true );
+}
+
+/**
+ * Whether a user is a back-office (staff) account BrikPanel could ever apply to.
+ *
+ * Plain shoppers (customers / subscribers) never see the BrikPanel interface, so
+ * they are excluded from the personal on/off switch. Anyone who can manage
+ * WooCommerce, edit posts, or is a real administrator qualifies — this covers
+ * shop managers, editors and administrators.
+ *
+ * @param WP_User|int|null $user Optional user or user ID; defaults to current.
+ * @return bool
+ */
+function brikpanel_user_is_backoffice( $user = null ) {
+	if ( null === $user ) {
+		$user = wp_get_current_user();
+	} elseif ( is_numeric( $user ) ) {
+		$user = get_user_by( 'id', (int) $user );
+	}
+	if ( ! $user instanceof WP_User || ! $user->ID ) {
+		return false;
+	}
+	if ( brikpanel_user_is_administrator( $user ) ) {
+		return true;
+	}
+	return user_can( $user, 'manage_woocommerce' ) || user_can( $user, 'edit_posts' );
+}
+
+/**
+ * Baseline capability gate for the BrikPanel admin *chrome* (the custom sidebar
+ * navigation and the styles that hide the native menu behind it).
+ *
+ * This is the single source of truth shared by the renderer
+ * (brikpanel_render_navigation) and the stylesheet enqueue
+ * (brikpanel_enqueue_global_assets). They MUST agree: the sidebar markup and
+ * brikpanel-navigation.css are two halves of one feature. The CSS carries
+ * `#adminmenu { display: none }`, so rendering the nav without it leaves the
+ * user with BOTH menus stacked — an unstyled BrikPanel list on top of the
+ * native WordPress sidebar. That is exactly the breakage reported for
+ * non-administrator accounts in 3.2.36, where the renderer had no gate at all
+ * while the enqueue required `manage_woocommerce`.
+ *
+ * The capability set is deliberately wider than `manage_woocommerce`, because
+ * WooCommerce itself does not use that capability for its admin menus:
+ *
+ *   - `edit_others_shop_orders`  → the WooCommerce top-level menu
+ *   - `view_woocommerce_reports` → the Analytics menu
+ *   - `edit_products`            → the Products menu
+ *
+ * A custom staff role built with a role editor ("Marketing Dept.", "Order
+ * desk", …) routinely holds those without holding `manage_woocommerce`, so it
+ * saw WooCommerce's menus but was refused BrikPanel's stylesheet. `edit_posts`
+ * is included so editors and authors get the same consistent chrome as the rest
+ * of the back office, matching brikpanel_user_is_backoffice() above.
+ *
+ * Plain shoppers (customer / subscriber, `read` only) never qualify and keep the
+ * untouched native admin. This gate grants no access of its own: the sidebar
+ * only renders rows this user may open. Those are WordPress's own
+ * capability-filtered $menu plus the rows BrikPanel adds to it afterwards
+ * (the "More" group, the nav customizer's rows), which WordPress never
+ * checked and brikpanel_nav_resolve_submenu_rows() therefore re-checks.
+ *
+ * @since 3.2.37
+ *
+ * @param WP_User|int|null $user Optional user or user ID; defaults to current.
+ * @return bool
+ */
+function brikpanel_user_can_use_interface( $user = null ) {
+	// Per-user memo: this is consulted several times per admin request (the two
+	// footer filters, both menu_order filters and the footer renderer), and each
+	// miss costs a capability walk plus two filter passes.
+	static $cache = [];
+
+	if ( null === $user ) {
+		$user = wp_get_current_user();
+	} elseif ( is_numeric( $user ) ) {
+		$user = get_user_by( 'id', (int) $user );
+	}
+	if ( ! $user instanceof WP_User || ! $user->ID ) {
+		return false;
+	}
+
+	$uid = (int) $user->ID;
+	if ( isset( $cache[ $uid ] ) ) {
+		return $cache[ $uid ];
+	}
+
+	$can = brikpanel_user_is_administrator( $user );
+
+	if ( ! $can ) {
+		/**
+		 * Capabilities that qualify an account as BrikPanel back-office staff.
+		 *
+		 * Holding ANY one of them is enough. Filter this to widen or narrow who
+		 * gets the BrikPanel sidebar without touching the per-role access
+		 * control options.
+		 *
+		 * @since 3.2.37
+		 *
+		 * @param string[]         $caps The qualifying capabilities.
+		 * @param WP_User          $user The user being evaluated.
+		 */
+		$caps = (array) apply_filters(
+			'brikpanel_interface_capabilities',
+			array(
+				'manage_woocommerce',
+				'edit_others_shop_orders',
+				'view_woocommerce_reports',
+				'edit_products',
+				'edit_posts',
+			),
+			$user
+		);
+
+		foreach ( $caps as $cap ) {
+			if ( is_string( $cap ) && '' !== $cap && user_can( $user, $cap ) ) {
+				$can = true;
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Filter the final "may this user get the BrikPanel chrome?" decision.
+	 *
+	 * @since 3.2.37
+	 *
+	 * @param bool    $can  Whether the BrikPanel chrome applies to this user.
+	 * @param WP_User $user The user being evaluated.
+	 */
+	return $cache[ $uid ] = (bool) apply_filters( 'brikpanel_user_can_use_interface', $can, $user );
+}
+
+/**
+ * Whether a user may flip the BrikPanel on/off switch for their OWN account.
+ *
+ * True only when: personal mode is active, the user is a back-office account,
+ * and the store owner has not hard-locked that account to the native admin via
+ * the "disabled users / roles / administrators" rules (those win, so offering a
+ * personal switch there would be a lie). This is the gate the top-bar switch,
+ * the WordPress-toolbar node and the profile checkbox all share.
+ *
+ * @param WP_User|int|null $user Optional user or user ID; defaults to current.
+ * @return bool
+ */
+function brikpanel_can_use_personal_switch( $user = null ) {
+	if ( null === $user ) {
+		$user = wp_get_current_user();
+	} elseif ( is_numeric( $user ) ) {
+		$user = get_user_by( 'id', (int) $user );
+	}
+	if ( ! $user instanceof WP_User || ! $user->ID ) {
+		return false;
+	}
+	if ( ! brikpanel_access_personal_mode_active() ) {
+		return false;
+	}
+	if ( ! brikpanel_user_is_backoffice( $user ) ) {
+		return false;
+	}
+	if ( brikpanel_access_hard_disabled_for_user( $user ) ) {
+		return false;
+	}
+	return true;
+}
+
+// =============================================================================
+// PERSONAL MODE — SELF-SERVICE PROFILE CHECKBOX
+// =============================================================================
+//
+// A discoverable home for the per-user choice, on the user's own profile screen.
+// Rendered only on the user's OWN profile (`show_user_profile`) and only when
+// personal mode is on for an eligible account. It reads and writes the same user
+// meta the top-bar / toolbar switch flips, so the two controls stay in lock-step.
+
+/**
+ * Render the "Use the BrikPanel interface for my account" checkbox on the user's
+ * own profile page.
+ *
+ * @param WP_User $profileuser The profile being edited (the current user here).
+ */
+function brikpanel_access_render_personal_profile_field( $profileuser ) {
+	if ( ! $profileuser instanceof WP_User ) {
+		return;
+	}
+	if ( ! brikpanel_can_use_personal_switch( $profileuser ) ) {
+		return;
+	}
+
+	$on = ! brikpanel_access_is_disabled_for_user( $profileuser );
+	wp_nonce_field( 'brikpanel_personal_pref', 'brikpanel_personal_pref_nonce' );
+	?>
+	<h2><?php esc_html_e( 'BrikPanel interface', 'brikpanel' ); ?></h2>
+	<table class="form-table" role="presentation">
+		<tr>
+			<th scope="row"><?php esc_html_e( 'My interface', 'brikpanel' ); ?></th>
+			<td>
+				<label for="brikpanel_personal_enabled">
+					<input type="checkbox" name="brikpanel_personal_enabled" id="brikpanel_personal_enabled" value="1" <?php checked( $on ); ?> />
+					<?php esc_html_e( 'Use the BrikPanel interface for my account', 'brikpanel' ); ?>
+				</label>
+				<p class="description">
+					<?php esc_html_e( 'Turn this off to use the default WordPress and WooCommerce admin for your own account only. It does not change anything for other users, and you can turn it back on here or from the on/off switch in the toolbar at any time.', 'brikpanel' ); ?>
+				</p>
+			</td>
+		</tr>
+	</table>
+	<?php
+}
+add_action( 'show_user_profile', 'brikpanel_access_render_personal_profile_field' );
+
+/**
+ * Save the personal-mode checkbox from the user's own profile submission.
+ *
+ * @param int $user_id The user being saved.
+ */
+function brikpanel_access_save_personal_profile_field( $user_id ) {
+	if ( ! brikpanel_access_personal_mode_active() ) {
+		return;
+	}
+	// "Own account only": ignore an administrator editing someone else's profile.
+	if ( get_current_user_id() !== (int) $user_id ) {
+		return;
+	}
+	if ( ! isset( $_POST['brikpanel_personal_pref_nonce'] )
+		|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['brikpanel_personal_pref_nonce'] ) ), 'brikpanel_personal_pref' ) ) {
+		return;
+	}
+	$user = get_user_by( 'id', (int) $user_id );
+	if ( ! $user instanceof WP_User || ! brikpanel_can_use_personal_switch( $user ) ) {
+		return;
+	}
+	$enabled = isset( $_POST['brikpanel_personal_enabled'] );
+	update_user_meta( (int) $user_id, BRIKPANEL_ACCESS_USER_META_PERSONAL, $enabled ? 'yes' : 'no' );
+}
+add_action( 'personal_options_update', 'brikpanel_access_save_personal_profile_field' );
+
+// =============================================================================
+// ADMIN COLOR SCHEME ON THE PROFILE SCREEN
+// =============================================================================
+//
+// Field test D8: WordPress's color scheme only paints WordPress's own admin
+// menu, and a user who gets the BrikPanel sidebar never sees that menu. The
+// scheme's accent color still leaked into a few core buttons (blue by default,
+// red under Midnight); brikpanel-navigation.css now sets it back to BrikPanel's.
+// What remained was a picker that changed nothing. For such a user the profile
+// shows a short note instead, and the saved choice is kept for the day
+// BrikPanel is turned off for them.
+
+/**
+ * Whether WordPress's admin color scheme has no visible effect for a user: the
+ * master switch is on, the user gets the BrikPanel interface, and the sidebar
+ * is BrikPanel's (modern, or WordPress's menu re-skinned), not the untouched
+ * WordPress menu.
+ *
+ * Always false on multisite: the scheme is stored once for the whole network
+ * and still colors the network admin and every site without BrikPanel.
+ *
+ * @param WP_User $user The user whose profile is shown.
+ * @return bool
+ */
+function brikpanel_admin_scheme_is_inert( WP_User $user ) {
+	$native_menu = get_option( 'brikpanel_modern_navigation', 'yes' ) === 'no'
+		&& get_option( 'brikpanel_native_menu_styled', 'yes' ) === 'no';
+
+	$inert = ! is_multisite()
+		&& $user->ID
+		&& ! $native_menu
+		&& brikpanel_master_enabled()
+		&& brikpanel_user_can_use_interface( $user )
+		&& ! brikpanel_access_is_disabled_for_user( $user )
+		&& ! ( function_exists( 'brikpanel_is_desktop_mode' ) && brikpanel_is_desktop_mode() );
+
+	/**
+	 * Filters whether the admin color scheme picker is replaced by a note on
+	 * this user's profile.
+	 *
+	 * @param bool    $inert True when the scheme has no visible effect.
+	 * @param WP_User $user  The user whose profile is shown.
+	 */
+	return (bool) apply_filters( 'brikpanel_admin_scheme_is_inert', $inert, $user );
+}
+
+/**
+ * On the profile screens, route WordPress's color scheme picker through
+ * brikpanel_admin_scheme_picker(), which decides per shown user.
+ *
+ * @return void
+ */
+function brikpanel_admin_scheme_picker_swap() {
+	if ( false === has_action( 'admin_color_scheme_picker', 'admin_color_scheme_picker' ) ) {
+		return;
+	}
+	remove_action( 'admin_color_scheme_picker', 'admin_color_scheme_picker' );
+	add_action( 'admin_color_scheme_picker', 'brikpanel_admin_scheme_picker' );
+}
+add_action( 'load-profile.php', 'brikpanel_admin_scheme_picker_swap' );
+add_action( 'load-user-edit.php', 'brikpanel_admin_scheme_picker_swap' );
+
+/**
+ * WordPress's picker for a user the scheme matters to; for anyone else a note
+ * and the saved scheme in a hidden field. The field is required: when
+ * `admin_color` is missing from the submitted profile, WordPress saves
+ * "modern" over the user's choice (wp-admin/includes/user.php, edit_user()).
+ *
+ * @param int $user_id The user whose profile is shown.
+ * @return void
+ */
+function brikpanel_admin_scheme_picker( $user_id ) {
+	global $_wp_admin_css_colors;
+
+	$user = get_userdata( (int) $user_id );
+	if ( ! $user instanceof WP_User || ! brikpanel_admin_scheme_is_inert( $user ) ) {
+		if ( function_exists( 'admin_color_scheme_picker' ) ) {
+			admin_color_scheme_picker( $user_id );
+		}
+		return;
+	}
+
+	// Same fallback as WordPress's own picker, so saving the profile writes
+	// back exactly what the untouched picker would have sent.
+	$current = (string) get_user_option( 'admin_color', $user->ID );
+	if ( '' === $current || ! isset( $_wp_admin_css_colors[ $current ] ) ) {
+		$current = 'modern';
+	}
+	?>
+	<input type="hidden" name="admin_color" value="<?php echo esc_attr( $current ); ?>" />
+	<p class="description"><?php esc_html_e( 'BrikPanel uses its own look, so the color scheme has no effect here. The saved choice is kept and applies again if BrikPanel is turned off for this account.', 'brikpanel' ); ?></p>
+	<?php
+}
+
 // =============================================================================
 // SETTINGS-PAGE ADMIN LOCK
 // =============================================================================
@@ -295,9 +955,11 @@ function brikpanel_settings_admins_only_active() {
  *
  * Baseline is WooCommerce's own `manage_woocommerce` cap (so a user who could
  * never reach WC settings stays out regardless). When the admin lock is on the
- * user must additionally be an administrator: `manage_options`, which shop
- * managers do not hold. Super admins on multisite always pass because they
- * carry every capability.
+ * user must additionally be a real administrator. That test is role-based, not
+ * `manage_options`-based: stores commonly grant shop managers `manage_options`
+ * with a role editor, and gating on the capability would let those managers
+ * open the settings tab anyway. `brikpanel_user_is_administrator()` looks at the
+ * actual `administrator` role plus multisite super admins.
  *
  * @param WP_User|int|null $user Optional user or user ID; defaults to current.
  * @return bool
@@ -316,11 +978,25 @@ function brikpanel_user_can_open_settings( $user = null ) {
 		return false;
 	}
 
+	// On a multisite network the Super Admin can deny BrikPanel to a role, or
+	// lock its settings for a subsite. includes/brikpanel-network-access.php
+	// already removes the tab and bounces its URL in both cases, so asking here
+	// changes no access. It keeps every shortcut to the tab (the top bar user
+	// menu, the welcome tour, the Abandoned Carts button, the Suppliers menu, the
+	// Plugins screen link) from pointing at a page that only redirects. Both
+	// helpers answer true on a single site.
+	if ( function_exists( 'brikpanel_user_can_access' ) && ! brikpanel_user_can_access( (int) $user->ID ) ) {
+		return false;
+	}
+	if ( function_exists( 'brikpanel_user_can_manage_settings' ) && ! brikpanel_user_can_manage_settings( (int) $user->ID ) ) {
+		return false;
+	}
+
 	if ( ! brikpanel_settings_admins_only_active() ) {
 		return true;
 	}
 
-	return user_can( $user, 'manage_options' ) || is_super_admin( (int) $user->ID );
+	return brikpanel_user_is_administrator( $user );
 }
 
 /**
@@ -407,7 +1083,7 @@ function brikpanel_should_hide_screen_options() {
 		return true;
 	}
 	if ( get_option( BRIKPANEL_ACCESS_OPT_SCREEN_OPTIONS_NONADMIN, 'no' ) === 'yes'
-		&& ! current_user_can( 'manage_options' ) ) {
+		&& ! brikpanel_user_is_administrator() ) {
 		return true;
 	}
 	return false;
@@ -437,8 +1113,16 @@ add_filter( 'screen_options_show_screen', static function ( $show ) {
 foreach ( brikpanel_access_gated_options() as $brikpanel_access_opt ) {
 	add_filter(
 		'pre_option_' . $brikpanel_access_opt,
-		static function ( $pre ) {
-			return brikpanel_access_should_neutralize() ? 'no' : $pre;
+		static function ( $pre ) use ( $brikpanel_access_opt ) {
+			if ( ! brikpanel_access_should_neutralize() ) {
+				return $pre;
+			}
+			// A store that keeps one feature keeps that feature's own toggles
+			// (includes/brikpanel-one-feature.php).
+			if ( function_exists( 'brikpanel_one_feature_keeps_option' ) && brikpanel_one_feature_keeps_option( $brikpanel_access_opt ) ) {
+				return $pre;
+			}
+			return 'no';
 		},
 		10,
 		1
@@ -460,6 +1144,10 @@ unset( $brikpanel_access_opt );
  *
  * The Google Fonts handle for the appearance feature is matched separately
  * because its `src` points at fonts.googleapis.com, not the plugin folder.
+ *
+ * A part that must keep working with the interface off (the deactivation
+ * survey on the Plugins screen) names its handles through the
+ * `brikpanel_access_sweep_keep` filter, on that screen only.
  */
 function brikpanel_access_sweep_assets() {
 	if ( ! brikpanel_access_should_neutralize() ) {
@@ -467,6 +1155,13 @@ function brikpanel_access_sweep_assets() {
 	}
 
 	$base = defined( 'BRIKPANEL_URL' ) ? BRIKPANEL_URL : '';
+
+	/**
+	 * Handles the sweep leaves registered and enqueued on this request.
+	 *
+	 * @param string[] $keep Handles (a style and a script may share one).
+	 */
+	$keep = array_flip( (array) apply_filters( 'brikpanel_access_sweep_keep', [] ) );
 
 	foreach ( [ wp_styles(), wp_scripts() ] as $assets ) {
 		if ( ! $assets instanceof WP_Dependencies ) {
@@ -478,7 +1173,7 @@ function brikpanel_access_sweep_assets() {
 			$owned = ( $base !== '' && $src !== '' && strpos( $src, $base ) === 0 )
 				|| $handle === 'brikpanel-appearance-font'
 				|| strpos( (string) $handle, 'brikpanel' ) === 0;
-			if ( ! $owned ) {
+			if ( ! $owned || isset( $keep[ $handle ] ) ) {
 				continue;
 			}
 			if ( $is_styles ) {
@@ -541,9 +1236,12 @@ function brikpanel_access_hide_menu() {
 
 	global $menu, $submenu;
 
+	// The rows of the one feature a store keeps (includes/brikpanel-one-feature.php).
+	$keep = function_exists( 'brikpanel_one_feature_menu_keep' ) ? brikpanel_one_feature_menu_keep() : [];
+
 	if ( is_array( $menu ) ) {
 		foreach ( $menu as $i => $item ) {
-			if ( isset( $item[2] ) && strpos( (string) $item[2], 'brikpanel' ) === 0 ) {
+			if ( isset( $item[2] ) && strpos( (string) $item[2], 'brikpanel' ) === 0 && ! in_array( (string) $item[2], $keep, true ) ) {
 				unset( $menu[ $i ] );
 			}
 		}
@@ -551,12 +1249,12 @@ function brikpanel_access_hide_menu() {
 
 	if ( is_array( $submenu ) ) {
 		foreach ( $submenu as $parent => $items ) {
-			if ( strpos( (string) $parent, 'brikpanel' ) === 0 ) {
+			if ( strpos( (string) $parent, 'brikpanel' ) === 0 && ! in_array( (string) $parent, $keep, true ) ) {
 				unset( $submenu[ $parent ] );
 				continue;
 			}
 			foreach ( $items as $j => $sub ) {
-				if ( isset( $sub[2] ) && strpos( (string) $sub[2], 'brikpanel' ) === 0 ) {
+				if ( isset( $sub[2] ) && strpos( (string) $sub[2], 'brikpanel' ) === 0 && ! in_array( (string) $sub[2], $keep, true ) ) {
 					unset( $submenu[ $parent ][ $j ] );
 				}
 			}
@@ -671,7 +1369,7 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'name' => __( 'Access control', 'brikpanel' ),
 			'type' => 'title',
 			'id'   => 'brk_access_title',
-			'desc' => __( 'Choose who sees the BrikPanel interface. Anyone disabled below gets the default WordPress / WooCommerce admin — native menu, dashboard, product and order screens, no BrikPanel styling — while everyone else keeps BrikPanel. Ideal for agencies that want clients (shop managers) on BrikPanel while their own administrator account stays untouched. This only changes the interface; BrikPanel analytics, tracking and background jobs keep running for the store. You can always reach this page to change it back, even while disabled for yourself.', 'brikpanel' ),
+			'desc' => __( 'Choose who sees the BrikPanel interface. Anyone disabled below gets the default WordPress / WooCommerce admin (native menu, dashboard, product and order screens, no BrikPanel styling), while everyone else keeps BrikPanel. Ideal for agencies that want clients (shop managers) on BrikPanel while their own administrator account stays untouched. This only changes the interface; BrikPanel analytics, tracking and background jobs keep running for the store. You can always reach this page to change it back, even while disabled for yourself.', 'brikpanel' ),
 		],
 		[
 			'name'    => __( 'BrikPanel interface', 'brikpanel' ),
@@ -679,6 +1377,36 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'type'    => 'checkbox',
 			'desc'    => __( 'Master switch for the whole BrikPanel interface. Turn this off to instantly hand every back-office user the default WordPress / WooCommerce admin store-wide; turn it on to bring BrikPanel back. You can also flip this from the on/off switch in the BrikPanel top bar, or from the native WordPress admin bar while it is off. Only administrators see and change it. On by default.', 'brikpanel' ),
 			'default' => 'yes',
+		],
+		[
+			'name'     => __( 'Show the on/off switch to roles', 'brikpanel' ),
+			'id'       => BRIKPANEL_MASTER_SWITCH_ROLES,
+			'type'     => 'multiselect',
+			'class'    => 'wc-enhanced-select',
+			// What an empty box means, written inside it (field test D13).
+			'placeholder' => __( 'No roles selected: only administrators see it', 'brikpanel' ),
+			'desc'     => __( 'Choose which roles, besides administrators, can see and use the BrikPanel on/off (power) switch in the top bar. The switch turns BrikPanel off for the whole store, so administrators always keep it; everyone else only sees it if their role is selected here. Leave empty so only administrators can reach it. This hides the control from shop managers even if they were granted the "manage options" capability elsewhere.', 'brikpanel' ),
+			'desc_tip' => true,
+			'options'  => brikpanel_access_collect_roles(),
+			'default'  => [],
+		],
+		[
+			'name'    => __( 'Let each user choose (per-user control)', 'brikpanel' ),
+			'id'      => BRIKPANEL_ACCESS_OPT_PERSONAL_MODE,
+			'type'    => 'checkbox',
+			'desc'    => __( 'Let each user turn the BrikPanel interface on or off for their own account only, from the on/off switch in the top bar (or the WordPress toolbar) and from their profile page. One person\'s choice never affects anyone else. Use "Roles that start with BrikPanel off" below to decide what each role begins with. Off by default.', 'brikpanel' ),
+			'default' => 'no',
+		],
+		[
+			'name'     => __( 'Roles that start with BrikPanel off', 'brikpanel' ),
+			'id'       => BRIKPANEL_ACCESS_OPT_DEFAULT_OFF_ROLES,
+			'type'     => 'multiselect',
+			'class'    => 'wc-enhanced-select',
+			'placeholder' => __( 'No roles selected: everyone starts with BrikPanel on', 'brikpanel' ),
+			'desc'     => __( 'Only used when per-user control is on. Users with any of the selected roles start with BrikPanel switched off and can turn it on for their own account; everyone else starts with it on. For example select Administrator so administrators start on the native admin while shop managers keep BrikPanel, and each administrator can opt their own account back in. Leave empty to start everyone with BrikPanel on.', 'brikpanel' ),
+			'desc_tip' => true,
+			'options'  => brikpanel_access_collect_roles(),
+			'default'  => [],
 		],
 		[
 			'name'    => __( 'Restrict settings to administrators', 'brikpanel' ),
@@ -699,6 +1427,7 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'id'       => BRIKPANEL_ACCESS_OPT_ROLES,
 			'type'     => 'multiselect',
 			'class'    => 'wc-enhanced-select',
+			'placeholder' => __( 'No roles selected: no role is excluded', 'brikpanel' ),
 			'desc'     => __( 'Users with any of the selected roles get the default admin instead of BrikPanel. Leave empty to apply no role rule.', 'brikpanel' ),
 			'desc_tip' => true,
 			'options'  => brikpanel_access_collect_roles(),
@@ -709,6 +1438,7 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'id'       => BRIKPANEL_ACCESS_OPT_USERS,
 			'type'     => 'multiselect',
 			'class'    => 'wc-enhanced-select',
+			'placeholder' => __( 'No users selected: no user is excluded', 'brikpanel' ),
 			'desc'     => __( 'Hand-pick individual staff accounts that should always get the default admin, regardless of their role. Customers and subscribers are not listed.', 'brikpanel' ),
 			'desc_tip' => true,
 			'options'  => brikpanel_access_collect_staff_users(),
@@ -719,10 +1449,18 @@ add_filter( 'brikpanel_settings_fields', function ( $fields ) {
 			'id'       => BRIKPANEL_ACCESS_OPT_OVERVIEW_ROLES,
 			'type'     => 'multiselect',
 			'class'    => 'wc-enhanced-select',
+			'placeholder' => __( 'No roles selected: everyone sees it', 'brikpanel' ),
 			'desc'     => __( 'Users with any of the selected roles keep the BrikPanel orders list but no longer see the analytics summary above it (the last 30 days revenue and order counts). Ideal for multi-branch stores where branch staff process orders without seeing the whole store\'s totals. What you select is exactly what is hidden, so adding Administrator hides it from administrators too; you can always reopen this page to change it back. Leave empty to show it to everyone.', 'brikpanel' ),
 			'desc_tip' => true,
 			'options'  => brikpanel_access_collect_roles(),
 			'default'  => [],
+		],
+		[
+			'name'    => __( 'Ignore BrikPanel\'s access rules', 'brikpanel' ),
+			'id'      => BRIKPANEL_ACCESS_OPT_IGNORE_RULES,
+			'type'    => 'checkbox',
+			'desc'    => __( 'Turn this on when a role or access plugin such as Advanced Access Manager, User Role Editor or B2BKing already decides who sees what. BrikPanel then stops applying its own rules about who can see menu items, top bar controls, dashboard widgets and orders analytics. It also stops blocking pages hidden from the menu. Items switched off for everyone stay hidden, the other settings here still apply and your saved rules are kept. Off by default.', 'brikpanel' ),
+			'default' => 'no',
 		],
 		[
 			'type' => 'sectionend',

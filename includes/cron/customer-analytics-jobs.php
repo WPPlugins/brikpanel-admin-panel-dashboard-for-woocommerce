@@ -79,6 +79,17 @@ function brikpanel_recompute_customer_metrics_handler() {
 	$excl_hpos   = function_exists( 'brikpanel_excluded_customer_sql' ) ? brikpanel_excluded_customer_sql( 'o.customer_id' ) : '';
 	$excl_legacy = function_exists( 'brikpanel_excluded_customer_sql' ) ? brikpanel_excluded_customer_sql( 'IFNULL(cu_meta.meta_value+0, 0)' ) : '';
 
+	// Money in the store's base currency, the same rule as the Customers list
+	// and the dashboard: a foreign-currency order counts at its converted
+	// total. Summing raw totals mixed currencies on multi-currency stores and
+	// skewed every RFM money score built on them.
+	$fx_hpos   = brikpanel_base_total_sql( true, 'o.id', 'o.total_amount', 'bpcafx' );
+	$fx_legacy = brikpanel_base_total_sql( false, 'o.ID', 'CAST(tot_meta.meta_value AS DECIMAL(20,4))', 'bpcafx' );
+
+	// Orders WordPress's privacy eraser anonymised all carry one placeholder
+	// email; together they are not one customer (the Customers list skips them).
+	$erased = esc_sql( class_exists( 'Brikpanel_Customers_Engine' ) ? Brikpanel_Customers_Engine::ERASED_EMAIL : 'deleted@site.invalid' );
+
 	// Aggregation runs entirely inside MySQL via INSERT...SELECT...ON DUPLICATE
 	// KEY UPDATE. This avoids loading every customer row into PHP, which on a
 	// 100k+ customer store would peak hundreds of MB and OOM weak hosts.
@@ -96,13 +107,13 @@ function brikpanel_recompute_customer_metrics_handler() {
 				MIN(o.date_created_gmt) AS first_order_date,
 				MAX(o.date_created_gmt) AS last_order_date,
 				COUNT(*) AS order_count,
-				COALESCE(SUM(o.total_amount), 0) AS total_spent,
-				COALESCE(SUM(o.total_amount), 0) / NULLIF(COUNT(*), 0) AS aov,
+				COALESCE(SUM({$fx_hpos['expr']}), 0) AS total_spent,
+				COALESCE(SUM({$fx_hpos['expr']}), 0) / NULLIF(COUNT(*), 0) AS aov,
 				GREATEST(0, TIMESTAMPDIFF(DAY, MAX(o.date_created_gmt), UTC_TIMESTAMP())) AS recency_days
-			FROM {$wpdb->prefix}wc_orders o
+			FROM {$wpdb->prefix}wc_orders o{$fx_hpos['join']}
 			WHERE o.type = 'shop_order'
 			  AND o.status IN ({$status_in})
-			  AND (o.customer_id > 0 OR (o.billing_email IS NOT NULL AND o.billing_email <> ''))
+			  AND (o.customer_id > 0 OR (o.billing_email IS NOT NULL AND o.billing_email <> '' AND LOWER(o.billing_email) <> '{$erased}'))
 			  {$excl_hpos}
 			GROUP BY customer_key
 		";
@@ -119,17 +130,18 @@ function brikpanel_recompute_customer_metrics_handler() {
 				MIN(o.post_date_gmt) AS first_order_date,
 				MAX(o.post_date_gmt) AS last_order_date,
 				COUNT(*) AS order_count,
-				COALESCE(SUM(CAST(tot_meta.meta_value AS DECIMAL(20,4))), 0) AS total_spent,
-				COALESCE(SUM(CAST(tot_meta.meta_value AS DECIMAL(20,4))), 0) / NULLIF(COUNT(*), 0) AS aov,
+				COALESCE(SUM({$fx_legacy['expr']}), 0) AS total_spent,
+				COALESCE(SUM({$fx_legacy['expr']}), 0) / NULLIF(COUNT(*), 0) AS aov,
 				GREATEST(0, TIMESTAMPDIFF(DAY, MAX(o.post_date_gmt), UTC_TIMESTAMP())) AS recency_days
 			FROM {$wpdb->posts} o
-			LEFT JOIN {$wpdb->postmeta} cu_meta  ON cu_meta.post_id  = o.ID AND cu_meta.meta_key  = '_customer_user'
-			LEFT JOIN {$wpdb->postmeta} em_meta  ON em_meta.post_id  = o.ID AND em_meta.meta_key  = '_billing_email'
-			LEFT JOIN {$wpdb->postmeta} ph_meta  ON ph_meta.post_id  = o.ID AND ph_meta.meta_key  = '_billing_phone'
-			LEFT JOIN {$wpdb->postmeta} tot_meta ON tot_meta.post_id = o.ID AND tot_meta.meta_key = '_order_total'
+			LEFT JOIN {$wpdb->postmeta} cu_meta  ON cu_meta.post_id  = o.ID AND cu_meta.meta_key  = '_customer_user' AND " . brikpanel_sql_first_meta_guard( 'post', 'cu_meta' ) . "
+			LEFT JOIN {$wpdb->postmeta} em_meta  ON em_meta.post_id  = o.ID AND em_meta.meta_key  = '_billing_email' AND " . brikpanel_sql_first_meta_guard( 'post', 'em_meta' ) . "
+			LEFT JOIN {$wpdb->postmeta} ph_meta  ON ph_meta.post_id  = o.ID AND ph_meta.meta_key  = '_billing_phone' AND " . brikpanel_sql_first_meta_guard( 'post', 'ph_meta' ) . "
+			LEFT JOIN {$wpdb->postmeta} tot_meta ON tot_meta.post_id = o.ID AND tot_meta.meta_key = '_order_total' AND " . brikpanel_sql_first_meta_guard( 'post', 'tot_meta' ) . "
+			{$fx_legacy['join']}
 			WHERE o.post_type = 'shop_order'
 			  AND o.post_status IN ({$status_in})
-			  AND (cu_meta.meta_value+0 > 0 OR em_meta.meta_value <> '')
+			  AND (cu_meta.meta_value+0 > 0 OR (em_meta.meta_value <> '' AND LOWER(em_meta.meta_value) <> '{$erased}'))
 			  {$excl_legacy}
 			GROUP BY customer_key
 		";
@@ -181,6 +193,13 @@ function brikpanel_recompute_customer_metrics_handler() {
 	$duration = round( microtime( true ) - $start_ts, 3 );
 	$peak     = function_exists( 'memory_get_peak_usage' ) ? round( memory_get_peak_usage( true ) / 1024 / 1024, 1 ) : 0;
 
+	// Marks a finished run (the failures above throw before this line). On a
+	// store without customers the table stays empty either way, so the page
+	// header reads this to tell "ran, nobody yet" from "never ran"
+	// (Brikpanel_Customer_Analytics::compute_metrics_meta()). Internal, not
+	// autoloaded: only the Customer Analytics page reads it.
+	update_option( 'brikpanel_ca_last_run', time(), false );
+
 	// Invalidate the read-side caches so the Customer Analytics page and the
 	// Dashboard's LTV/RFM panels both reflect fresh metrics on the next render.
 	if ( method_exists( 'Brikpanel_Customer_Analytics', 'bust_cache' ) ) {
@@ -227,11 +246,12 @@ function brikpanel_ca_assign_rfm_scores() {
 	global $wpdb;
 	$tbl = $wpdb->prefix . 'brikpanel_customer_metrics';
 
-	// MySQL 8.0+ supports NTILE() and UPDATE … JOIN on a derived table.
-	// Stores running pre-8.0 won't get RFM until they upgrade — we degrade
-	// gracefully by zeroing scores rather than fataling.
-	$server_version = $wpdb->db_version();
-	if ( version_compare( $server_version, '8.0', '<' ) ) {
+	// NTILE() needs window functions: MySQL 8.0+ or MariaDB 10.2+ (see
+	// brikpanel_db_supports_window_functions(), which also reads MariaDB
+	// behind the "5.5.5-" prefix). Older servers get no RFM until they
+	// upgrade; we degrade gracefully by zeroing scores rather than fataling.
+	// ajax_rfm_summary() uses the same helper, so its message agrees.
+	if ( ! brikpanel_db_supports_window_functions() ) {
 		$wpdb->query( "UPDATE {$tbl} SET r_score=0, f_score=0, m_score=0, rfm_segment=NULL" ); // phpcs:ignore
 		return 0;
 	}
@@ -384,7 +404,16 @@ function brikpanel_recompute_cohort_retention_handler() {
 	$counted   = brikpanel_ca_counted_statuses();
 	$status_in = "'" . implode( "','", array_map( 'esc_sql', $counted ) ) . "'";
 	$months_back = 24;
-	$cutoff_date = gmdate( 'Y-m-01', strtotime( "-{$months_back} months" ) );
+	// Month-safe and store-local: gmdate('Y-m-01', strtotime('-24 months')) both
+	// used the UTC month and, run on the 31st, could skip a month outright.
+	$cutoff_date = brikpanel_store_month_start( $months_back );
+
+	// A customer's cohort is the month of their FIRST order as the merchant's
+	// calendar sees it. Resolving it with DATE_FORMAT(*_gmt) bucketed by the UTC
+	// month, so an order placed in the first hours of a month was credited to the
+	// previous cohort on every store east of UTC.
+	$month_hpos   = brikpanel_local_month_case_sql( 'o.date_created_gmt', $months_back );
+	$month_legacy = brikpanel_local_month_case_sql( 'o.post_date_gmt', $months_back );
 
 	$hpos = brikpanel_ca_is_hpos();
 
@@ -401,7 +430,7 @@ function brikpanel_recompute_cohort_retention_handler() {
 					WHEN o.customer_id > 0 THEN CONCAT('u:', o.customer_id)
 					ELSE CONCAT('e:', LOWER(o.billing_email))
 				END AS customer_key,
-				DATE_FORMAT(o.date_created_gmt, '%Y-%m-01') AS order_month
+				{$month_hpos} AS order_month
 			FROM {$wpdb->prefix}wc_orders o
 			WHERE o.type = 'shop_order'
 			  AND o.status IN ({$status_in})
@@ -415,10 +444,10 @@ function brikpanel_recompute_cohort_retention_handler() {
 					WHEN cu_meta.meta_value+0 > 0 THEN CONCAT('u:', cu_meta.meta_value)
 					ELSE CONCAT('e:', LOWER(IFNULL(em_meta.meta_value, '')))
 				END AS customer_key,
-				DATE_FORMAT(o.post_date_gmt, '%Y-%m-01') AS order_month
+				{$month_legacy} AS order_month
 			FROM {$wpdb->posts} o
-			LEFT JOIN {$wpdb->postmeta} cu_meta ON cu_meta.post_id = o.ID AND cu_meta.meta_key = '_customer_user'
-			LEFT JOIN {$wpdb->postmeta} em_meta ON em_meta.post_id = o.ID AND em_meta.meta_key = '_billing_email'
+			LEFT JOIN {$wpdb->postmeta} cu_meta ON cu_meta.post_id = o.ID AND cu_meta.meta_key = '_customer_user' AND " . brikpanel_sql_first_meta_guard( 'post', 'cu_meta' ) . "
+			LEFT JOIN {$wpdb->postmeta} em_meta ON em_meta.post_id = o.ID AND em_meta.meta_key = '_billing_email' AND " . brikpanel_sql_first_meta_guard( 'post', 'em_meta' ) . "
 			WHERE o.post_type = 'shop_order'
 			  AND o.post_status IN ({$status_in})
 			  AND (cu_meta.meta_value+0 > 0 OR em_meta.meta_value <> '')
@@ -505,19 +534,23 @@ add_action( 'brikpanel_cron_register', function () {
 	Brikpanel_Cron::register_handler(
 		'brikpanel_recompute_customer_metrics',
 		'brikpanel_recompute_customer_metrics_handler',
-		[
-			'label'       => __( 'Recompute Customer Metrics (LTV + RFM)', 'brikpanel' ),
-			'description' => __( 'Aggregates per-customer LTV totals from order history.', 'brikpanel' ),
-		]
+		static function () {
+			return [
+				'label'       => __( 'Recompute Customer Metrics (LTV + RFM)', 'brikpanel' ),
+				'description' => __( 'Aggregates per-customer LTV totals from order history.', 'brikpanel' ),
+			];
+		}
 	);
 
 	Brikpanel_Cron::register_handler(
 		'brikpanel_recompute_cohort_retention',
 		'brikpanel_recompute_cohort_retention_handler',
-		[
-			'label'       => __( 'Recompute Cohort Retention', 'brikpanel' ),
-			'description' => __( 'Builds the monthly cohort × period retention matrix.', 'brikpanel' ),
-		]
+		static function () {
+			return [
+				'label'       => __( 'Recompute Cohort Retention', 'brikpanel' ),
+				'description' => __( 'Builds the monthly cohort × period retention matrix.', 'brikpanel' ),
+			];
+		}
 	);
 
 	// Schedule the first runs for ~03:00 / 03:30 GMT tomorrow, daily after that.

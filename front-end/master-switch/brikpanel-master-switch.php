@@ -67,14 +67,64 @@ class Brikpanel_Master_Switch {
 	// =========================================================================
 
 	/**
-	 * Only administrators (manage_options) may see and flip the switch. Shop
-	 * managers, who hold manage_woocommerce but not manage_options, never see
-	 * the control even though the switch affects their interface too.
+	 * Who may see and flip the switch. Administrators (and multisite super
+	 * admins) always can; additional roles qualify only when the store owner
+	 * opts them in via the "Show the on/off switch to roles" setting. Gated by
+	 * role rather than the raw `manage_options` capability, so a shop manager
+	 * who was handed that cap by a role editor still does not see the control
+	 * unless their role is explicitly selected.
 	 *
 	 * @return bool
 	 */
 	public static function user_can_toggle() {
-		return current_user_can( 'manage_options' );
+		if ( function_exists( 'brikpanel_can_use_master_switch' ) ) {
+			return brikpanel_can_use_master_switch();
+		}
+		// Access-control layer not loaded yet (should not happen at runtime):
+		// fall back to the strict administrator check.
+		return current_user_can( 'manage_options' ) && in_array( 'administrator', (array) wp_get_current_user()->roles, true );
+	}
+
+	/**
+	 * Whether the store is in per-user ("personal") mode, in which the switch
+	 * governs the current user's OWN account instead of the whole store.
+	 *
+	 * @return bool
+	 */
+	public static function personal_active() {
+		return function_exists( 'brikpanel_access_personal_mode_active' )
+			&& brikpanel_access_personal_mode_active();
+	}
+
+	/**
+	 * Whether the current user may see and use the switch in the ACTIVE mode.
+	 *
+	 * In personal mode any eligible back-office user may flip their own account;
+	 * in the default store-wide mode only administrators (and roles opted in via
+	 * the settings) may flip the store.
+	 *
+	 * @return bool
+	 */
+	public static function can_use_switch() {
+		if ( self::personal_active() ) {
+			return function_exists( 'brikpanel_can_use_personal_switch' )
+				&& brikpanel_can_use_personal_switch();
+		}
+		return self::user_can_toggle();
+	}
+
+	/**
+	 * Whether BrikPanel is currently ON in the active mode: the store-wide master
+	 * option in the default mode, or this user's own effective state in personal
+	 * mode. Drives the switch position and the toolbar node's label.
+	 *
+	 * @return bool
+	 */
+	public static function switch_state_on() {
+		if ( self::personal_active() && function_exists( 'brikpanel_access_is_disabled_for_user' ) ) {
+			return ! brikpanel_access_is_disabled_for_user();
+		}
+		return brikpanel_master_enabled();
 	}
 
 	/**
@@ -90,7 +140,7 @@ class Brikpanel_Master_Switch {
 		if ( is_network_admin() || is_user_admin() ) {
 			return false;
 		}
-		return self::user_can_toggle();
+		return self::can_use_switch();
 	}
 
 	// =========================================================================
@@ -98,20 +148,33 @@ class Brikpanel_Master_Switch {
 	// =========================================================================
 
 	/**
-	 * Flip the master switch. Expects POST `enable` = '1' | '0'. Administrator
-	 * only, nonce protected.
+	 * Flip the switch. Expects POST `enable` = '1' | '0'. Nonce protected.
+	 *
+	 * In personal mode this saves the current user's OWN preference (user meta),
+	 * gated by brikpanel_can_use_personal_switch(); in the default store-wide
+	 * mode it flips the master option, gated by the administrator/role check. The
+	 * active mode is resolved server-side, so the stored value is authoritative
+	 * regardless of what the page thought it was doing.
 	 */
 	public function ajax_toggle() {
 		if ( ! check_ajax_referer( self::NONCE_ACTION, 'nonce', false ) ) {
 			wp_send_json_error( [ 'message' => __( 'Security check failed. Please reload and try again.', 'brikpanel' ) ], 400 );
 		}
+
+		$enable = isset( $_POST['enable'] ) && '1' === (string) wp_unslash( $_POST['enable'] );
+
+		if ( self::personal_active() ) {
+			if ( ! function_exists( 'brikpanel_can_use_personal_switch' ) || ! brikpanel_can_use_personal_switch() ) {
+				wp_send_json_error( [ 'message' => __( 'You do not have permission to change this.', 'brikpanel' ) ], 403 );
+			}
+			update_user_meta( get_current_user_id(), BRIKPANEL_ACCESS_USER_META_PERSONAL, $enable ? 'yes' : 'no' );
+			wp_send_json_success( [ 'enabled' => $enable ] );
+		}
+
 		if ( ! self::user_can_toggle() ) {
 			wp_send_json_error( [ 'message' => __( 'You do not have permission to change this.', 'brikpanel' ) ], 403 );
 		}
-
-		$enable = isset( $_POST['enable'] ) && '1' === (string) wp_unslash( $_POST['enable'] );
 		update_option( BRIKPANEL_MASTER_OPT, $enable ? 'yes' : 'no' );
-
 		wp_send_json_success( [ 'enabled' => $enable ] );
 	}
 
@@ -125,15 +188,24 @@ class Brikpanel_Master_Switch {
 	 * this switch is always shown in its "on" position and clicking it turns
 	 * BrikPanel off store-wide.
 	 *
-	 * Administrator only — a non-admin viewing the top bar (e.g. a shop manager)
-	 * never sees the control.
+	 * Visibility is gated by user_can_toggle(): administrators (and any role the
+	 * store owner opts in via the "Show the on/off switch to roles" setting).
+	 * Every other back-office user — a shop manager by default — never sees it.
 	 */
 	public function render_topbar_switch() {
-		if ( ! self::user_can_toggle() ) {
+		if ( ! self::can_use_switch() ) {
 			return;
 		}
 
-		$tooltip = __( 'BrikPanel is on for the whole store. Switch off to use the classic WordPress admin.', 'brikpanel' );
+		// A store that came for one feature goes back to it, not to everything
+		// off (includes/brikpanel-one-feature.php).
+		$one     = function_exists( 'brikpanel_one_feature_name' ) ? brikpanel_one_feature_name() : '';
+		$tooltip = self::personal_active()
+			? __( 'BrikPanel is on for your account. Switch off to use the classic WordPress admin for yourself only.', 'brikpanel' )
+			: ( '' !== $one
+				/* translators: %s: the one BrikPanel feature the store chose, e.g. "Abandoned cart recovery". */
+				? sprintf( __( 'BrikPanel is on for the whole store. Switch off to go back to just %s.', 'brikpanel' ), $one )
+				: __( 'BrikPanel is on for the whole store. Switch off to use the classic WordPress admin.', 'brikpanel' ) );
 		?>
 		<div class="brikpanel-topbar-masterswitch" title="<?php echo esc_attr( $tooltip ); ?>">
 			<svg class="brikpanel-topbar-masterswitch-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
@@ -169,18 +241,57 @@ class Brikpanel_Master_Switch {
 		if ( is_network_admin() || is_user_admin() ) {
 			return;
 		}
-		if ( ! self::user_can_toggle() ) {
+		if ( ! self::can_use_switch() ) {
 			return;
 		}
 		if ( ! $bar instanceof WP_Admin_Bar ) {
 			return;
 		}
 
-		$on    = brikpanel_master_enabled();
-		$label = $on ? __( 'BrikPanel on', 'brikpanel' ) : __( 'BrikPanel off', 'brikpanel' );
-		$hint  = $on
-			? __( 'Switch BrikPanel off and use the classic WordPress admin', 'brikpanel' )
-			: __( 'Switch the BrikPanel interface back on', 'brikpanel' );
+		$on        = self::switch_state_on();
+		$personal  = self::personal_active();
+
+		// One feature only (includes/brikpanel-one-feature.php): the one button
+		// back to the full panel, with a name that says so.
+		$one = ! $on && ! $personal && function_exists( 'brikpanel_one_feature_active' ) && brikpanel_one_feature_active()
+			? brikpanel_one_feature_name()
+			: '';
+		if ( '' !== $one ) {
+			// BrikPanel's mark. Paths only: WordPress's admin bar sets width and
+			// height to auto on every element inside it, which empties a <rect>.
+			$mark = '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" focusable="false">'
+				. '<path fill="#ffffff" d="M4 0.5h6a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1 -3.5 3.5h-6a3.5 3.5 0 0 1 -3.5 -3.5v-6a3.5 3.5 0 0 1 3.5 -3.5z"/>'
+				. '<path fill="#1e1e1e" d="M3.9 3h1.8a0.9 0.9 0 0 1 0.9 0.9v1.8a0.9 0.9 0 0 1 -0.9 0.9h-1.8a0.9 0.9 0 0 1 -0.9 -0.9v-1.8a0.9 0.9 0 0 1 0.9 -0.9zM8.3 7.4h1.8a0.9 0.9 0 0 1 0.9 0.9v1.8a0.9 0.9 0 0 1 -0.9 0.9h-1.8a0.9 0.9 0 0 1 -0.9 -0.9v-1.8a0.9 0.9 0 0 1 0.9 -0.9z"/>'
+				. '<path fill="#8a8a8a" d="M8.3 3h1.8a0.9 0.9 0 0 1 0.9 0.9v1.8a0.9 0.9 0 0 1 -0.9 0.9h-1.8a0.9 0.9 0 0 1 -0.9 -0.9v-1.8a0.9 0.9 0 0 1 0.9 -0.9zM3.9 7.4h1.8a0.9 0.9 0 0 1 0.9 0.9v1.8a0.9 0.9 0 0 1 -0.9 0.9h-1.8a0.9 0.9 0 0 1 -0.9 -0.9v-1.8a0.9 0.9 0 0 1 0.9 -0.9z"/>'
+				. '</svg>';
+			$bar->add_node( [
+				'id'    => 'brikpanel-master',
+				'title' => sprintf(
+					'<span class="ab-icon brikpanel-ab-icon brikpanel-ab-mark" aria-hidden="true">%1$s</span><span class="ab-label">%2$s</span>',
+					$mark, // Static markup.
+					esc_html__( 'Full panel', 'brikpanel' )
+				),
+				'href'  => '#',
+				'meta'  => [
+					'class'    => 'brikpanel-ab-masterswitch brikpanel-ab-full brikpanel-masterswitch-trigger',
+					/* translators: %s: the one BrikPanel feature the store uses, e.g. "Abandoned cart recovery". */
+					'title'    => sprintf( __( 'BrikPanel is on for %s only. Click to turn on the full BrikPanel admin for your store.', 'brikpanel' ), $one ),
+					'tabindex' => 0,
+				],
+			] );
+			return;
+		}
+
+		$label     = $on ? __( 'BrikPanel on', 'brikpanel' ) : __( 'BrikPanel off', 'brikpanel' );
+		if ( $personal ) {
+			$hint = $on
+				? __( 'Switch BrikPanel off for your account and use the classic WordPress admin', 'brikpanel' )
+				: __( 'Switch the BrikPanel interface back on for your account', 'brikpanel' );
+		} else {
+			$hint = $on
+				? __( 'Switch BrikPanel off and use the classic WordPress admin', 'brikpanel' )
+				: __( 'Switch the BrikPanel interface back on', 'brikpanel' );
+		}
 
 		// A power glyph (green when on, grey when off) carried in WP's own
 		// .ab-icon slot, so on phones — where WP shows admin-bar icons but hides
@@ -233,6 +344,11 @@ class Brikpanel_Master_Switch {
 			// Native (skinned) screen — it survives the switch, so reload in place.
 			return '';
 		}
+		// A screen of the one feature the store keeps survives it too
+		// (includes/brikpanel-one-feature.php).
+		if ( function_exists( 'brikpanel_one_feature_page_belongs' ) && ! self::personal_active() && brikpanel_one_feature_page_belongs( $page ) ) {
+			return '';
+		}
 
 		// The product editor maps onto a specific product when one is loaded.
 		if ( 'brikpanel-product-editor' === $page ) {
@@ -244,11 +360,19 @@ class Brikpanel_Master_Switch {
 		}
 
 		// Static slug -> native screen map. Anything not listed falls back to the
-		// stock dashboard below.
+		// stock dashboard below. WooCommerce's Customers report belongs to its
+		// Analytics app, which a store can switch off (WooCommerce Admin as a
+		// whole, or Analytics alone); then the WordPress customer list is the
+		// closest screen, the same fallback the top bar's bell uses.
+		$customers_screen = ( function_exists( 'brikpanel_wc_analytics_enabled' ) && brikpanel_wc_analytics_enabled() )
+			? 'admin.php?page=wc-admin&path=/customers'
+			: 'users.php?role=customer';
 		$map = array(
-			'brikpanel-products'          => 'edit.php?post_type=product',
-			'brikpanel-coupons'           => 'edit.php?post_type=shop_coupon',
-			'brikpanel-customer-analytics' => 'admin.php?page=wc-admin&path=/customers',
+			'brikpanel-products'  => 'edit.php?post_type=product',
+			'brikpanel-coupons'   => 'edit.php?post_type=shop_coupon',
+			'brikpanel-customers' => $customers_screen,
+			// The Orders explorer shows orders.
+			'brikpanel-segments'  => ( 'yes' === get_option( 'woocommerce_custom_orders_table_enabled' ) ) ? 'admin.php?page=wc-orders' : 'edit.php?post_type=shop_order',
 		);
 
 		/**
@@ -284,7 +408,7 @@ class Brikpanel_Master_Switch {
 			'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
 			'action'       => self::AJAX_ACTION,
 			'nonce'        => wp_create_nonce( self::NONCE_ACTION ),
-			'enabled'      => brikpanel_master_enabled(),
+			'enabled'      => self::switch_state_on(),
 			// Where to land after switching off. Empty on native (skinned)
 			// screens — those survive the switch, so the JS reloads in place. On
 			// a BrikPanel-only screen (page=brikpanel-*) the screen ceases to
@@ -303,7 +427,7 @@ class Brikpanel_Master_Switch {
    control that turns BrikPanel back on is always styled while the panel is off
    and the topbar CSS has been swept. */
 /* ---- In-top-bar switch (shown while BrikPanel is on) ---- */
-.brikpanel-topbar-masterswitch{display:inline-flex;align-items:center;gap:6px;padding:0 4px;height:32px;flex:0 0 auto;color:var(--bp-topbar-text-3,#8a8a8a);}
+.brikpanel-topbar-masterswitch{display:inline-flex;align-items:center;gap:6px;padding:0 4px;height:32px;flex:0 0 auto;color:var(--bp-topbar-placeholder,#8a8a8a);} /* contrast-ok: icon and switch only, no text. */
 .brikpanel-topbar-masterswitch-icon{flex:0 0 auto;}
 .brikpanel-masterswitch-toggle{position:relative;display:inline-block;width:40px;height:22px;flex:0 0 auto;border:0;padding:0;margin:0;border-radius:22px;background:#cccccc;cursor:pointer;transition:background .15s ease;-webkit-appearance:none;appearance:none;}
 .brikpanel-masterswitch-toggle.is-on{background:var(--bp-topbar-primary,#303030);}
@@ -331,6 +455,11 @@ class Brikpanel_Master_Switch {
 #wpadminbar .brikpanel-ab-icon.is-off{color:#a7aaad;}
 #wpadminbar .brikpanel-ab-icon svg{display:block;}
 #wpadminbar .brikpanel-ab-masterswitch.is-busy{opacity:.6;}
+/* One feature only: "Full panel" reads as the one button it is. */
+#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full>.ab-item{height:24px;margin:4px 6px 0;padding:0 10px 0 7px;border-radius:6px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);color:#ffffff;font-weight:600;line-height:24px;}
+#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full>.ab-item:hover,#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full>.ab-item:focus{background:rgba(255,255,255,.18);color:#ffffff;}
+#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full .brikpanel-ab-mark{margin:0;padding:0;}
+#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full .brikpanel-ab-mark svg{width:14px;height:14px;}
 /* On phones WP hides every left-hand admin-bar item except its own toggle, which
    would bury the one control that turns BrikPanel back on. Force our node to stay
    visible and tappable (46px touch target, like WP's mobile bar) and show just
@@ -341,7 +470,18 @@ class Brikpanel_Master_Switch {
 	#wpadminbar #wp-admin-bar-brikpanel-master>.ab-item{display:flex !important;align-items:center;height:46px;padding:0 14px;}
 	#wpadminbar #wp-admin-bar-brikpanel-master .ab-label{display:none !important;}
 	#wpadminbar #wp-admin-bar-brikpanel-master .brikpanel-ab-icon svg{width:22px;height:22px;}
+	/* "Full panel" keeps its words on a phone too: an icon alone would not say what it does.
+	   WordPress 7.1 turns every phone label into a 1px screen-reader box (absolute,
+	   clipped), so the box is opened again here, not only displayed. */
+	#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full>.ab-item{height:32px;margin:7px 6px 0;padding:0 12px 0 9px;line-height:32px;}
+	#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full .ab-label{display:inline !important;position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none;font-size:14px;white-space:nowrap;}
+	#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full .brikpanel-ab-mark svg{width:16px;height:16px;}
 }
+/* No room for the words on the bar's one row (a long language on a narrow
+   phone): the mark alone, like WordPress's other phone items. The script
+   below measures it. */
+#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full.is-icon-only .ab-label{display:none !important;}
+#wpadminbar #wp-admin-bar-brikpanel-master.brikpanel-ab-full.is-icon-only>.ab-item{padding:0 9px;}
 </style>
 <script id="brikpanel-masterswitch-js">
 (function(){
@@ -392,6 +532,34 @@ class Brikpanel_Master_Switch {
 		e.preventDefault();
 		toggle();
 	},false);
+
+	// "Full panel" keeps its words only while they fit on the bar's one row.
+	// "Komplettes Panel" on a 390px phone pushed the account item (or the node
+	// itself) to a second row: then the mark alone. Measured on block boxes,
+	// never on inline ones (Firefox gives an inline box's scrollWidth as its text).
+	function fitFull(){
+		var li=document.getElementById('wp-admin-bar-brikpanel-master');
+		var bar=document.getElementById('wpadminbar');
+		if(!li||!bar||!li.classList.contains('brikpanel-ab-full')){return;}
+		li.classList.remove('is-icon-only');
+		var top=bar.getBoundingClientRect().top;
+		var r=li.getBoundingClientRect();
+		var half=(r.height||32)/2;
+		var acct=document.getElementById('wp-admin-bar-top-secondary');
+		var a=acct?acct.getBoundingClientRect():null;
+		var wrapped=r.top-top>half||(a&&a.height>0&&a.top-top>half);
+		var overlap=a&&a.width>0&&r.left<a.right&&r.right>a.left&&r.top<a.bottom&&r.bottom>a.top;
+		if(wrapped||overlap){li.classList.add('is-icon-only');}
+	}
+	var fitQueued=false;
+	function queueFit(){
+		if(fitQueued){return;}
+		fitQueued=true;
+		window.requestAnimationFrame(function(){fitQueued=false;fitFull();});
+	}
+	fitFull();
+	window.addEventListener('resize',queueFit);
+	window.addEventListener('load',queueFit);
 })();
 </script>
 		<?php

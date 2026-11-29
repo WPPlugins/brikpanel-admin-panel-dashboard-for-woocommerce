@@ -47,13 +47,61 @@ function brikpanel_brand_logo_is_enabled() {
 }
 
 /**
+ * Tell Import / Export how to carry the appearance settings that the field
+ * walk cannot classify on its own.
+ *
+ * Two entries, two different reasons:
+ *
+ *   - The custom CSS card renders its own editor, so the walk only knows a
+ *     type it has no cleaner for. It used to fall through a generic branch
+ *     that ran sanitize_text_field() over the value, which strips newlines:
+ *     a stylesheet arrived on the target as one long line, every time.
+ *     brikpanel_appearance_sanitize_custom_css() is the cleaner the settings
+ *     screen itself uses, so an imported sheet is exactly as safe as a typed one.
+ *   - The external logo URL is portable (a CDN address, or a path such as
+ *     /wp-content/uploads/logo.png that works on every copy of the site) but
+ *     was only reaching the file through a hand-kept list. It goes through the
+ *     settings screen's own cleaner, so a value the screen would refuse is
+ *     skipped instead of being written as a broken address, and a full URL
+ *     that points at the exporting site is repointed at this one. Its
+ *     companion attachment id stays behind, classified `site` by the walk.
+ *
+ * @param array $map Registry so far.
+ * @return array
+ */
+add_filter( 'brikpanel_exportable_option_keys', 'brikpanel_appearance_register_export_keys' );
+function brikpanel_appearance_register_export_keys( $map ) {
+	$map['brikpanel_custom_css'] = [
+		'class'    => 'portable',
+		'group'    => 'appearance',
+		'sanitize' => 'brikpanel_appearance_sanitize_custom_css',
+		'default'  => '',
+	];
+	$map['brikpanel_brand_logo_url'] = [
+		'class'        => 'portable',
+		'group'        => 'appearance',
+		'type'         => 'url',
+		'sanitize'     => 'brikpanel_brand_logo_clean_url',
+		'default'      => '',
+		'rewrite_urls' => true,
+	];
+	return $map;
+}
+
+/**
  * Resolve the brand logo URL. Returns an empty string when no valid source is
  * configured, so callers can branch with a simple `if ( $url === '' )` instead
  * of probing the options themselves.
  *
  * Two sources are supported, in priority order:
- *   1. An explicit external URL (e.g. a logo hosted on a CDN). Stored as
- *      `brikpanel_brand_logo_url`. Wins when set so an admin can override a
+ *   1. An address typed into the settings field: a full URL (e.g. a logo hosted
+ *      on a CDN) or a path that starts with / (e.g. /wp-content/uploads/logo.png).
+ *      Stored as `brikpanel_brand_logo_url`, a path exactly as typed, so the
+ *      logo follows the site when it moves to another address (staging to
+ *      live). The browser resolves a path against the page it is on, which
+ *      suits the two places that draw the logo, the top bar and the login page;
+ *      anything that renders it outside the site, an email for example, has to
+ *      make it absolute first. Wins when set so an admin can override a
  *      previously picked media item without clearing it first.
  *   2. A WordPress media library attachment. Stored as `brikpanel_brand_logo_id`.
  */
@@ -68,6 +116,50 @@ function brikpanel_brand_logo_get_url() {
 	}
 	$url = wp_get_attachment_image_url( $id, 'full' );
 	return is_string( $url ) ? $url : '';
+}
+
+/**
+ * Clean an address for the brand logo field, typed on the settings screen or
+ * read from an imported settings file.
+ *
+ * Accepted: a full http(s) URL, a protocol-relative one (//cdn.example.com/…)
+ * and a path that starts with a single / (/wp-content/uploads/logo.png). A path
+ * is kept as typed, which is what lets one value work on the development,
+ * staging and live copies of a site. esc_url_raw() is restricted to http(s), so
+ * a javascript: or data: payload can never reach the top bar <img> or the login
+ * page CSS, and it drops the quotes and backslashes a value would need to break
+ * out of that CSS.
+ *
+ * Anything else ("logo.png", "wp-content/…", "{home_url}/logo.png") is refused
+ * rather than guessed at: esc_url_raw() alone would turn it into
+ * http://logo.png, a broken logo the merchant would only notice later.
+ *
+ * @param mixed $value Raw value.
+ * @return string|null '' to clear the field, the cleaned address, or null when
+ *                     the value is not an address the field accepts.
+ */
+function brikpanel_brand_logo_clean_url( $value ) {
+	if ( ! is_scalar( $value ) ) {
+		return null;
+	}
+	$raw = trim( (string) $value );
+	if ( $raw === '' ) {
+		return '';
+	}
+	$is_path = strpos( $raw, '/' ) === 0 && strpos( $raw, '//' ) !== 0;
+	if ( ! $is_path && ! preg_match( '#^(?:https?:)?//#i', $raw ) ) {
+		return null;
+	}
+	$clean = esc_url_raw( $raw, [ 'http', 'https' ] );
+	if ( ! is_string( $clean ) || $clean === '' ) {
+		return null;
+	}
+	// A path has to come out as a path: with its backslash stripped, "/\/x.test"
+	// would otherwise turn into an address on another host.
+	if ( $is_path && strpos( $clean, '//' ) === 0 ) {
+		return null;
+	}
+	return $clean;
 }
 
 /**
@@ -170,6 +262,21 @@ function brikpanel_appearance_shade( $hex, $factor ) {
 }
 
 /**
+ * The "r, g, b" triplet of a #RGB / #RRGGBB color, the form WordPress's
+ * `--wp-admin-theme-color--rgb` variables take.
+ *
+ * @param string $hex Validated hex color.
+ * @return string
+ */
+function brikpanel_appearance_rgb( $hex ) {
+	$hex = ltrim( $hex, '#' );
+	if ( strlen( $hex ) === 3 ) {
+		$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+	}
+	return hexdec( substr( $hex, 0, 2 ) ) . ', ' . hexdec( substr( $hex, 2, 2 ) ) . ', ' . hexdec( substr( $hex, 4, 2 ) );
+}
+
+/**
  * Sanitize an admin-supplied custom CSS blob before it is stored or printed.
  *
  * Custom CSS is a privileged input — only users with `manage_woocommerce` can
@@ -205,8 +312,14 @@ function brikpanel_appearance_get_custom_css() {
  * Build the runtime CSS that applies the chosen font + accent color across
  * BrikPanel surfaces. Returns an empty string when both settings are at
  * their default values, so we don't print a no-op `<style>` tag.
+ *
+ * @param string $context `admin` for wp-admin, `login` for the modern login
+ *                        page. Only the font selector list differs: wp-admin
+ *                        is full of foreign markup that must keep its own
+ *                        font, while the login page is ours end to end.
+ * @return string
  */
-function brikpanel_appearance_build_css() {
+function brikpanel_appearance_build_css( $context = 'admin' ) {
 	$font_key  = brikpanel_appearance_get_font_key();
 	$color     = brikpanel_appearance_get_primary_color();
 	$is_def_f  = ( $font_key === BRIKPANEL_APPEARANCE_DEFAULT_FONT );
@@ -232,7 +345,26 @@ function brikpanel_appearance_build_css() {
 			. '--bp-topbar-primary:' . $color . ';'
 			. '--bp-topbar-primary-hover:' . $hover . ';'
 			. '--brikpanel-primary:' . $color . ';'
+			. '--brikpanel-ui-primary:' . $color . ';'
+			. '--brikpanel-ui-primary-hover:' . $hover . ';'
+			. '--brikpanel-ui-focus:' . $color . ';'
 			. '}';
+
+		// WordPress's own accent (core buttons, focus rings), set to #303030
+		// by brikpanel-navigation.css with this same selector; this later
+		// rule hands it the custom color instead. Admin only: the login page
+		// has no such body class.
+		if ( 'admin' === $context ) {
+			$darker = brikpanel_appearance_shade( $color, 0.6 );
+			$css   .= 'body.wp-admin.brikpanel-chrome{'
+				. '--wp-admin-theme-color:' . $color . ';'
+				. '--wp-admin-theme-color--rgb:' . brikpanel_appearance_rgb( $color ) . ';'
+				. '--wp-admin-theme-color-darker-10:' . $hover . ';'
+				. '--wp-admin-theme-color-darker-10--rgb:' . brikpanel_appearance_rgb( $hover ) . ';'
+				. '--wp-admin-theme-color-darker-20:' . $darker . ';'
+				. '--wp-admin-theme-color-darker-20--rgb:' . brikpanel_appearance_rgb( $darker ) . ';'
+				. '}';
+		}
 
 		// The product editor scopes its variables to .brikpanel-pe rather
 		// than :root, so override that scope explicitly.
@@ -254,8 +386,7 @@ function brikpanel_appearance_build_css() {
 			. '.brikpanel-orders-add-btn,'
 			. '.brikpanel-segments-add-btn,'
 			. '.brikpanel-expenses-add-btn,'
-			. '.brikpanel-cron-action-btn,'
-			. '.brikpanel-welcome-cta'
+			. '.brikpanel-cron-action-btn'
 			. '{background-color:' . $color . ';}'
 			. '.brikpanel-topbar-search-submit:hover,'
 			. '.brikpanel-pe-btn-primary:hover,'
@@ -265,8 +396,7 @@ function brikpanel_appearance_build_css() {
 			. '.brikpanel-orders-add-btn:hover,'
 			. '.brikpanel-segments-add-btn:hover,'
 			. '.brikpanel-expenses-add-btn:hover,'
-			. '.brikpanel-cron-action-btn:hover,'
-			. '.brikpanel-welcome-cta:hover'
+			. '.brikpanel-cron-action-btn:hover'
 			. '{background-color:' . $hover . ';}';
 	}
 
@@ -286,11 +416,27 @@ function brikpanel_appearance_build_css() {
 		// overridden). Real BrikPanel wrappers like `.brikpanel-dashboard` and
 		// `.brikpanel-topbar-*` still match and receive the font; only the
 		// body/html sentinels are excluded.
-		$css .= '[class*="brikpanel-"]:not(body):not(html),'
+		//
+		// The login page needs its own selector: it carries no
+		// `brikpanel-`-prefixed wrapper, so the list above reaches only the
+		// footer credit and the toast. This used to be `.bp-login`, a class
+		// that exists nowhere in the plugin or in wp-login.php's markup, so
+		// the chosen font was downloaded on the login screen and then applied
+		// to nothing.
+		$selectors = '[class*="brikpanel-"]:not(body):not(html),'
 			. '[class*="brikpanel-"]:not(body):not(html) *,'
-			. '.brikpanel-pe,.brikpanel-pe *,'
-			. '.bp-login,.bp-login *'
-			. '{font-family:' . $stack . ' !important;}';
+			. '.brikpanel-pe,.brikpanel-pe *';
+
+		if ( 'login' === $context ) {
+			// Dashicons are excluded for the same reason the admin list
+			// excludes body/html: `font-family !important` on every
+			// descendant also overrides the icon font, and WordPress paints
+			// the show-password eye and the checkbox tick with dashicons —
+			// they render as tofu boxes the moment the rule reaches them.
+			$selectors .= ',body.login #login,body.login #login *:not([class*="dashicons"])';
+		}
+
+		$css .= $selectors . '{font-family:' . $stack . ' !important;}';
 	}
 
 	return $css;
@@ -316,7 +462,25 @@ function brikpanel_appearance_print_admin_styles() {
 	echo "<style id=\"brikpanel-appearance-overrides\">{$css}</style>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — values are sanitized in helpers above.
 }
 add_action( 'admin_head', 'brikpanel_appearance_print_admin_styles', 9999 );
-add_action( 'login_head', 'brikpanel_appearance_print_admin_styles', 9999 );
+
+/**
+ * Print the same runtime CSS on wp-login.php, with the login selector list.
+ *
+ * Gated on the modern login page being active: with it switched off the
+ * stock WordPress login screen is somebody else's design and BrikPanel has
+ * no business restyling it.
+ */
+function brikpanel_appearance_print_login_styles() {
+	if ( get_option( 'brikpanel_modern_login', 'yes' ) !== 'yes' ) {
+		return;
+	}
+	$css = brikpanel_appearance_build_css( 'login' );
+	if ( $css === '' ) {
+		return;
+	}
+	echo "<style id=\"brikpanel-appearance-overrides\">{$css}</style>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — values are sanitized in helpers above.
+}
+add_action( 'login_head', 'brikpanel_appearance_print_login_styles', 9999 );
 
 /**
  * Enqueue the chosen Google Font (if any). Skipped for the `system` default
@@ -407,6 +571,18 @@ function brikpanel_appearance_register_fields( $fields ) {
 			'css'      => 'width: 6.5rem;',
 		],
 		[
+			'name'     => __( 'Sidebar icon style', 'brikpanel' ),
+			'id'       => 'brikpanel_nav_icon_style',
+			'type'     => 'select',
+			'desc'     => __( 'Choose how the sidebar menu icons look. "Solid" uses the original filled icons (matching Shopify\'s admin). "Line" uses a thinner outline set for a lighter look.', 'brikpanel' ),
+			'desc_tip' => true,
+			'options'  => [
+				'solid' => __( 'Solid (filled, original)', 'brikpanel' ),
+				'line'  => __( 'Line (thin outline)', 'brikpanel' ),
+			],
+			'default'  => 'solid',
+		],
+		[
 			'name' => __( 'Custom brand logo', 'brikpanel' ),
 			'id'   => 'brikpanel_brand_logo_id',
 			'type' => 'brikpanel_brand_logo_picker',
@@ -416,7 +592,7 @@ function brikpanel_appearance_register_fields( $fields ) {
 			'name' => __( 'Custom CSS', 'brikpanel' ),
 			'id'   => 'brikpanel_custom_css',
 			'type' => 'brikpanel_custom_css',
-			'desc' => __( 'Add your own CSS to fine-tune the BrikPanel interface — change button colors, backgrounds, spacing, and more. Your rules load last, so they override the built-in styles. Tip: prefix your selectors with a BrikPanel class (for example .brikpanel-dashboard, .brikpanel-topbar, .brikpanel-pe) so the changes stay inside BrikPanel and leave the rest of the admin untouched.', 'brikpanel' ),
+			'desc' => __( 'Add your own CSS to fine-tune the BrikPanel interface: change button colors, backgrounds, spacing, and more. Your rules load last, so they override the built-in styles. Tip: prefix your selectors with a BrikPanel class (for example .brikpanel-dashboard, .brikpanel-topbar, .brikpanel-pe) so the changes stay inside BrikPanel and leave the rest of the admin untouched.', 'brikpanel' ),
 		],
 		[
 			'type' => 'sectionend',
@@ -502,17 +678,31 @@ function brikpanel_brand_logo_render_field( $field ) {
 					<?php endif; ?>
 				</div>
 				<div class="brikpanel-logo-picker__actions">
-					<button type="button" class="button brikpanel-logo-picker__select">
+					<button type="button" class="brikpanel-btn brikpanel-btn--secondary brikpanel-logo-picker__select">
 						<?php echo $has_logo ? esc_html__( 'Replace logo', 'brikpanel' ) : esc_html__( 'Select logo', 'brikpanel' ); ?>
 					</button>
-					<button type="button" class="button-link brikpanel-logo-picker__remove" <?php echo $has_logo ? '' : 'hidden'; ?>>
+					<button type="button" class="brikpanel-btn brikpanel-btn--danger-link brikpanel-logo-picker__remove" <?php echo $has_logo ? '' : 'hidden'; ?>>
 						<?php esc_html_e( 'Remove', 'brikpanel' ); ?>
 					</button>
 				</div>
 				<input type="hidden" name="<?php echo esc_attr( $id ); ?>" id="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $value ); ?>" />
 				<div class="brikpanel-logo-picker__url">
-					<label for="<?php echo esc_attr( $url_id ); ?>"><?php esc_html_e( 'Or load from an image URL (CDN)', 'brikpanel' ); ?></label>
-					<input type="url" inputmode="url" class="regular-text code" name="<?php echo esc_attr( $url_id ); ?>" id="<?php echo esc_attr( $url_id ); ?>" value="<?php echo esc_attr( $custom_url ); ?>" placeholder="https://cdn.mysite.com/logo.png" autocomplete="off" spellcheck="false" />
+					<label for="<?php echo esc_attr( $url_id ); ?>"><?php esc_html_e( 'Or load from an image URL or path', 'brikpanel' ); ?></label>
+					<?php
+					// type="text", not "url": the browser's URL check refuses a path
+					// such as /wp-content/uploads/logo.png and then blocks the whole
+					// settings form. brikpanel_brand_logo_clean_url() checks it on save.
+					?>
+					<input type="text" inputmode="url" dir="ltr" class="regular-text code" name="<?php echo esc_attr( $url_id ); ?>" id="<?php echo esc_attr( $url_id ); ?>" value="<?php echo esc_attr( $custom_url ); ?>" placeholder="https://cdn.mysite.com/logo.png" autocomplete="off" spellcheck="false" aria-describedby="<?php echo esc_attr( $url_id . '_hint' ); ?>" />
+					<div class="brikpanel-logo-picker__hint" id="<?php echo esc_attr( $url_id . '_hint' ); ?>">
+						<?php
+						printf(
+							/* translators: %s: an example path to an image on this site, /wp-content/uploads/logo.png */
+							esc_html__( 'Paste a full URL, or a path that starts with /, like %s. A path keeps working when you move the site to another address, for example from staging to live.', 'brikpanel' ),
+							'<code>/wp-content/uploads/logo.png</code>'
+						);
+						?>
+					</div>
 				</div>
 			</div>
 			<?php if ( $desc !== '' ) : ?>
@@ -555,27 +745,37 @@ add_action( 'woocommerce_update_options_brikpanel', function () {
 } );
 
 /**
- * Persist the external brand logo URL on settings submit. Sanitized with
- * esc_url_raw and restricted to http(s) (plus protocol-relative) so the option
- * can never carry a javascript: or data: payload into the topbar / login CSS.
- * An empty or invalid value clears the override and falls back to the media
- * library pick (if any).
+ * Persist the brand logo address on settings submit. What the field accepts is
+ * decided by brikpanel_brand_logo_clean_url(): a full http(s) URL, a
+ * protocol-relative one or a path that starts with /. An empty value clears
+ * the override and falls back to the media library pick (if any).
+ *
+ * A value the cleaner refuses keeps the logo that is already there and says
+ * why. It used to be saved as whatever esc_url_raw() guessed ("logo.png"
+ * became http://logo.png), a broken logo with no message. WooCommerce shows
+ * only the errors when there are any, so the message also says the rest of the
+ * section was saved.
+ *
+ * The woocommerce-settings nonce is checked by WC_Admin_Settings::save() before
+ * this action runs.
  */
-add_action( 'woocommerce_update_options_brikpanel', function () {
+function brikpanel_brand_logo_save_url() {
 	if ( ! current_user_can( 'manage_woocommerce' ) ) {
 		return;
 	}
 	if ( ! isset( $_POST['brikpanel_brand_logo_url'] ) ) {
 		return;
 	}
-	$raw = trim( (string) wp_unslash( $_POST['brikpanel_brand_logo_url'] ) );
-	if ( $raw === '' ) {
-		update_option( 'brikpanel_brand_logo_url', '' );
+	$clean = brikpanel_brand_logo_clean_url( wp_unslash( $_POST['brikpanel_brand_logo_url'] ) );
+	if ( $clean === null ) {
+		if ( class_exists( 'WC_Admin_Settings' ) ) {
+			WC_Admin_Settings::add_error( __( 'The logo address was not saved. Use a full URL that starts with https:// or a path that starts with /. Your other settings were saved.', 'brikpanel' ) );
+		}
 		return;
 	}
-	$clean = esc_url_raw( $raw, [ 'http', 'https' ] );
-	update_option( 'brikpanel_brand_logo_url', is_string( $clean ) ? $clean : '' );
-} );
+	update_option( 'brikpanel_brand_logo_url', $clean );
+}
+add_action( 'woocommerce_update_options_brikpanel', 'brikpanel_brand_logo_save_url' );
 
 /**
  * Load the media library on the BrikPanel WC settings tab plus the styles &
@@ -607,17 +807,17 @@ add_action( 'admin_enqueue_scripts', function () {
 			display:flex; align-items:center; justify-content:center; gap:0.5rem;
 			width:120px; height:80px; padding:0.5rem;
 			background:#fafafa; border:1px solid #e3e3e3; border-radius:0.5rem;
-			color:#8a8a8a; font-size:0.75rem; text-align:center; line-height:1.3;
+			color:#616161; font-size:0.75rem; text-align:center; line-height:1.3;
 		}
 		.brikpanel-logo-picker__preview.has-logo { padding:4px; background:#ffffff; }
 		.brikpanel-logo-picker__preview img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
 		.brikpanel-logo-picker__preview.is-empty { flex-direction:column; }
 		.brikpanel-logo-picker__actions { display:flex; align-items:center; gap:0.75rem; }
-		.brikpanel-logo-picker__remove { color:#d72c0d; text-decoration:none; font-size:0.8125rem; }
-		.brikpanel-logo-picker__remove:hover { color:#a02009; text-decoration:underline; }
 			.brikpanel-logo-picker__url { flex:1 1 100%; display:flex; flex-direction:column; gap:0.375rem; margin-top:0.25rem; }
 			.brikpanel-logo-picker__url label { font-size:0.8125rem; font-weight:600; color:#616161; }
 			.brikpanel-logo-picker__url input { max-width:420px; }
+			.brikpanel-logo-picker__hint { max-width:420px; font-size:0.75rem; line-height:1.55; color:#616161; }
+			.brikpanel-logo-picker__hint code { font-size:inherit; white-space:nowrap; }
 	';
 	wp_register_style( 'brikpanel-logo-picker', false, [], BRIKPANEL_VERSION );
 	wp_enqueue_style( 'brikpanel-logo-picker' );
@@ -750,10 +950,11 @@ function brikpanel_brand_logo_print_login_styles() {
 		. 'background-position:center !important;'
 		. 'background-size:contain !important;'
 		. 'border-radius:0 !important;'
-		. '}'
-		// Drop the "Welcome back" subtitle so the custom logo carries the
-		// brand identity without a redundant label underneath.
-		. '#login h1::after{display:none !important;}';
+		. '}';
+	// Whether a heading sits under the logo is decided in
+	// Brikpanel_Login::resolve_heading_text() — with the heading left on its
+	// default the logo still carries the brand identity alone, but an admin
+	// who picks the site name or their own wording now gets it.
 	echo '<style id="brikpanel-brand-logo-login">' . $css . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- URL escaped above.
 }
 add_action( 'login_head', 'brikpanel_brand_logo_print_login_styles', 10000 );
@@ -784,6 +985,23 @@ function brikpanel_brand_logo_print_admin_styles() {
 		. 'height:100%;'
 		. 'max-width:100%;'
 		. 'object-fit:contain;'
+		. '}'
+		// Tablets and small laptop windows: 160px of logo plus the store name
+		// pushes the left side past what is left over from the action cluster,
+		// which is flex-shrink:0 — so the overflow is clipped straight through
+		// the logo (and the store name is squeezed to zero width first).
+		// Measured with a 480x108 logo: 36px of the mark cut off at 784px, 18px
+		// at 800px. The 960px ceiling is where the cluster stops being the wide
+		// variant — between 783 and 960 it still carries the Create button and
+		// its text labels, which is exactly why that band is the tight one.
+		// Phones need no rule: the whole brand is hidden below 600px in
+		// brikpanel-topbar.css.
+		//
+		// This lives in the same inline block on purpose — it prints on
+		// admin_head 10000, i.e. after every enqueued stylesheet, so an override
+		// written in a .css file would lose the cascade at equal specificity.
+		. '@media (max-width:960px){'
+		. '.brikpanel-topbar-brand-mark.has-custom-logo{max-width:96px;height:28px;}'
 		. '}';
 	echo '<style id="brikpanel-brand-logo-admin">' . $css . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- no dynamic input.
 }

@@ -27,6 +27,64 @@ if (!defined('BRIKPANEL_PE_SECTION_ORDER_OPTION')) {
 }
 
 /**
+ * Tell Import / Export how to carry the product editor layout.
+ *
+ * Order and visibility are two halves of one choice and are registered
+ * together, the same pairing the dashboard sections needed.
+ *
+ * Section ids are NOT keys: a third-party metabox appears as `mb:<its id>`, so
+ * sanitize_key() would eat the colon and turn a plugin panel into a section
+ * nobody has ever heard of. sanitize_text_field() is the right cleaner here.
+ *
+ * @param array $map Registry so far.
+ * @return array
+ */
+add_filter('brikpanel_exportable_option_keys', 'brikpanel_pe_register_export_keys');
+function brikpanel_pe_register_export_keys($map) {
+    $map[BRIKPANEL_PE_SECTION_ORDER_OPTION] = [
+        'class'   => 'portable',
+        'group'   => 'products',
+        'type'    => 'json_string',
+        'default' => '',
+    ];
+    $map['brikpanel_pe_visible_sections'] = [
+        'class'    => 'portable',
+        'group'    => 'products',
+        'sanitize' => 'brikpanel_pe_sanitize_import_visible_sections',
+        'default'  => [],
+    ];
+    return $map;
+}
+
+/**
+ * Clean an imported list of visible product-editor sections.
+ *
+ * Ids belonging to plugins this site does not run are kept. The editor already
+ * ignores a section it cannot render, and dropping the entry would silently
+ * hide that panel again the day the plugin is installed on the target —
+ * which is precisely the workflow an agency template is for.
+ *
+ * @param mixed $value
+ * @return string[]
+ */
+function brikpanel_pe_sanitize_import_visible_sections($value) {
+    if (!is_array($value)) {
+        return [];
+    }
+    $out = [];
+    foreach ($value as $slug) {
+        if (!is_string($slug)) {
+            continue;
+        }
+        $slug = sanitize_text_field($slug);
+        if ('' !== $slug && !in_array($slug, $out, true)) {
+            $out[] = $slug;
+        }
+    }
+    return $out;
+}
+
+/**
  * Resolve the brand taxonomy registered on this install, if any.
  *
  * WooCommerce 9.6+ ships a native `product_brand` taxonomy; older sites may
@@ -60,14 +118,81 @@ function brikpanel_pe_brand_taxonomy() {
 }
 
 /**
+ * Canonical slug list for every section the simplified editor knows how to
+ * render, in factory-default display order.
+ *
+ * Most callers only need the slugs — validating a saved order, resolving
+ * visibility, running a backfill. Those run on ordinary admin requests
+ * (including every Heartbeat AJAX tick), so going through
+ * brikpanel_pe_section_options() just to call array_keys() on it would
+ * translate two dozen admin labels on requests that never display one. Worse,
+ * translation plugins that harvest gettext during AJAX (TranslatePress, WPML
+ * String Translation) then record those editor labels as site strings. Slugs
+ * are the cheap path; ask for options() only when you actually render labels.
+ *
+ * @return string[]
+ */
+function brikpanel_pe_section_slugs() {
+    $slugs = [
+        // `slug` leads even though it ships hidden (see
+        // brikpanel_pe_section_default_hidden). The order and the visibility are
+        // two separate questions: the section is off out of the box, but the
+        // moment someone switches it on it should land directly under the
+        // Product name card — the editor renders that card first and then these
+        // sections in order, so position 0 is exactly where WordPress puts the
+        // permalink, and where anyone editing a URL for SEO looks for it.
+        'slug',
+        'images',
+        'variations',
+        'pricing',
+        'cogs',
+        'inventory',
+        'gtin',
+        'tax',
+        'sold_individually',
+        'linked',
+        'advanced',
+        'category',
+        'brand',
+        'tags',
+        'short_desc',
+        'description',
+        'digital',
+        'weight',
+        'dimensions',
+        'shipping_class',
+        'seo',
+        'attributes',
+    ];
+
+    // Brand only exists as a section when a brand taxonomy is registered
+    // (WC 9.6+ native product_brand, or a third-party brand plugin). Mirrors
+    // the same drop in brikpanel_pe_section_options().
+    if (brikpanel_pe_brand_taxonomy() === '') {
+        $slugs = array_values(array_diff($slugs, ['brand']));
+    }
+
+    return $slugs;
+}
+
+/**
  * Canonical slug → label map for every section the simplified editor knows
- * how to render. The order of keys here is the factory-default display order.
+ * how to render.
+ *
+ * Membership and order both come from brikpanel_pe_section_slugs(); this
+ * function only attaches a label to each slug it yields. That way the two
+ * cannot drift apart, and conditional sections (brand) are decided in exactly
+ * one place rather than in two lists that have to be kept in step by hand.
+ *
+ * Only call this where labels are actually rendered — see
+ * brikpanel_pe_section_slugs() for why.
  *
  * @return array<string,string>
  */
 function brikpanel_pe_section_options() {
-    $options = [
+    $labels = [
         'images'      => __('Product images', 'brikpanel'),
+        'slug'        => __('Permalink (URL slug)', 'brikpanel'),
         'variations'  => __('Variations (sizes/colors)', 'brikpanel'),
         'pricing'     => __('Pricing', 'brikpanel'),
         'cogs'        => __('Cost of goods (COGS)', 'brikpanel'),
@@ -78,10 +203,6 @@ function brikpanel_pe_section_options() {
         'linked'      => __('Linked products (upsells & cross-sells)', 'brikpanel'),
         'advanced'    => __('Advanced (purchase note, reviews, menu order)', 'brikpanel'),
         'category'    => __('Category', 'brikpanel'),
-        // Brand only exists as a section when a brand taxonomy is registered
-        // (WC 9.6+ native product_brand, or a third-party brand plugin). On
-        // sites without one we omit the slug so it never becomes a dead toggle
-        // in the picker or a phantom entry in the saved order.
         'brand'       => __('Brand', 'brikpanel'),
         'tags'        => __('Tags', 'brikpanel'),
         'short_desc'  => __('Short description', 'brikpanel'),
@@ -94,10 +215,11 @@ function brikpanel_pe_section_options() {
         'attributes'  => __('Product attributes (specs)', 'brikpanel'),
     ];
 
-    // Drop the brand slug entirely on installs with no brand taxonomy so it
-    // never surfaces as an empty section or an un-toggleable picker row.
-    if (brikpanel_pe_brand_taxonomy() === '') {
-        unset($options['brand']);
+    $options = [];
+    foreach (brikpanel_pe_section_slugs() as $slug) {
+        if (isset($labels[$slug])) {
+            $options[$slug] = $labels[$slug];
+        }
     }
 
     return $options;
@@ -112,7 +234,7 @@ function brikpanel_pe_section_options() {
  * @return string[]
  */
 function brikpanel_pe_section_default_hidden() {
-    return ['gtin', 'tax', 'weight', 'dimensions', 'tags', 'shipping_class', 'sold_individually', 'linked', 'advanced'];
+    return ['slug', 'gtin', 'tax', 'weight', 'dimensions', 'tags', 'shipping_class', 'sold_individually', 'linked', 'advanced'];
 }
 
 /**
@@ -122,7 +244,7 @@ function brikpanel_pe_section_default_hidden() {
  */
 function brikpanel_pe_section_default_visible() {
     return array_values(array_diff(
-        array_keys(brikpanel_pe_section_options()),
+        brikpanel_pe_section_slugs(),
         brikpanel_pe_section_default_hidden()
     ));
 }
@@ -163,17 +285,20 @@ function brikpanel_pe_is_valid_section_slug($slug, array $known) {
  * @return string[]
  */
 function brikpanel_pe_get_section_order() {
-    $known  = array_keys(brikpanel_pe_section_options());
+    $known  = brikpanel_pe_section_slugs();
     $stored = get_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, '');
     $order  = [];
 
-    if (is_string($stored) && $stored !== '') {
-        $decoded = json_decode($stored, true);
-        if (is_array($decoded)) {
-            foreach ($decoded as $slug) {
-                if (brikpanel_pe_is_valid_section_slug($slug, $known) && !in_array($slug, $order, true)) {
-                    $order[] = $slug;
-                }
+    // Normally a JSON-encoded list, but a plain array can reach the option
+    // too (settings import, or a site whose value was written before the
+    // JSON encoding landed). Reading only the string form silently discarded
+    // the whole stored order — including `mb:` metabox slugs, which the
+    // rebuild below cannot recreate because they are not in $known.
+    $decoded = is_array($stored) ? $stored : (is_string($stored) && $stored !== '' ? json_decode($stored, true) : null);
+    if (is_array($decoded)) {
+        foreach ($decoded as $slug) {
+            if (brikpanel_pe_is_valid_section_slug($slug, $known) && !in_array($slug, $order, true)) {
+                $order[] = $slug;
             }
         }
     }
@@ -205,7 +330,7 @@ function brikpanel_pe_get_section_order() {
  * @return string[]
  */
 function brikpanel_pe_get_visible_sections_ordered() {
-    $known       = array_keys(brikpanel_pe_section_options());
+    $known       = brikpanel_pe_section_slugs();
     $visible_raw = get_option('brikpanel_pe_visible_sections');
     if (!is_array($visible_raw)) {
         $visible_raw = brikpanel_pe_section_default_visible();
@@ -291,8 +416,16 @@ function brikpanel_render_section_order_field($field) {
     // Default order/hidden sets drive the "Reset to default" button. Manual
     // metaboxes reset to hidden (clean native-only baseline); ACF groups reset
     // to visible so a reset keeps the auto-include default intact.
-    $default_order  = array_merge(array_keys(brikpanel_pe_section_options()), $metabox_slugs, $acf_slugs);
+    $default_order  = array_merge(brikpanel_pe_section_slugs(), $metabox_slugs, $acf_slugs);
     $default_hidden = array_merge(array_values(brikpanel_pe_section_default_hidden()), $metabox_slugs);
+
+    // Arrived from a product's "Hidden sections" button: offer the way back.
+    // Read-only (it only builds a link), and only for a product this person
+    // may edit.
+    $back_id = isset($_GET['bp_back']) ? absint(wp_unslash($_GET['bp_back'])) : 0;
+    if ($back_id && ('product' !== get_post_type($back_id) || !current_user_can('edit_post', $back_id))) {
+        $back_id = 0;
+    }
 
     $title    = !empty($field['name']) ? esc_html($field['name']) : '';
     $tooltip  = !empty($field['desc_tip']) && !empty($field['desc']) ? wc_help_tip($field['desc']) : '';
@@ -305,6 +438,12 @@ function brikpanel_render_section_order_field($field) {
         </th>
         <td class="forminp">
             <div class="brikpanel-section-order" id="brikpanel-section-order" data-default-order="<?php echo esc_attr(wp_json_encode($default_order)); ?>" data-default-hidden="<?php echo esc_attr(wp_json_encode($default_hidden)); ?>">
+                <?php if ($back_id) : ?>
+                    <a class="brikpanel-section-order-back" href="<?php echo esc_url(admin_url('admin.php?page=brikpanel-product-editor&product_id=' . $back_id)); ?>">
+                        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 5-5 5 5 5"/></svg>
+                        <?php esc_html_e('Back to the product', 'brikpanel'); ?>
+                    </a>
+                <?php endif; ?>
                 <?php if ($help !== '') : ?>
                     <p class="brikpanel-section-order-help"><?php echo esc_html($help); ?></p>
                 <?php endif; ?>
@@ -324,7 +463,7 @@ function brikpanel_render_section_order_field($field) {
                         ?>
                         <li class="brikpanel-section-order-row<?php echo $is_visible ? '' : ' is-hidden-section'; ?><?php echo $is_metabox ? ' is-metabox-section' : ''; ?>" data-slug="<?php echo esc_attr($slug); ?>">
                             <label class="brikpanel-section-order-toggle">
-                                <input type="checkbox" class="brikpanel-section-order-checkbox" name="brikpanel_pe_section_visibility[]" value="<?php echo esc_attr($slug); ?>" <?php checked($is_visible); ?>>
+                                <input type="checkbox" role="switch" class="brikpanel-section-order-checkbox" name="brikpanel_pe_section_visibility[]" value="<?php echo esc_attr($slug); ?>" <?php checked($is_visible); ?>>
                                 <span class="brikpanel-section-order-title"><?php echo esc_html($options[$slug]); ?><?php if ($is_metabox) : ?><span class="brikpanel-section-order-badge"><?php echo esc_html($badge_label); ?></span><?php endif; ?></span>
                             </label>
                             <div class="brikpanel-section-order-actions">
@@ -382,10 +521,11 @@ function brikpanel_render_section_order_field($field) {
             .brikpanel-section-order-row:hover {
                 background: #fafafa;
             }
+            /* Switched off: plain grey, not struck through. A struck-through
+               name read as "removed", not as "can be turned on". */
             .brikpanel-section-order-row.is-hidden-section .brikpanel-section-order-title {
-                color: #8a8a8a;
-                text-decoration: line-through;
-                text-decoration-color: #c8c8c8;
+                color: #616161;
+                font-weight: 500;
             }
             .brikpanel-section-order-toggle {
                 display: flex;
@@ -399,16 +539,83 @@ function brikpanel_render_section_order_field($field) {
                 color: #303030;
                 line-height: 1.4;
             }
-            .brikpanel-section-order-checkbox {
+            /* An on/off switch, drawn from the checkbox itself (still a real
+               checkbox, so the form posts exactly as before). Scoped by the
+               list's id: the settings card styles every checkbox with
+               `.bp-settings-card .form-table input[type="checkbox"]` and draws
+               its own tick in ::after, which used to sit on top of this list's
+               own tick (a doubled check mark). Animation-free on purpose:
+               WordPress gives admin checkboxes `transition: all`, which made
+               the old box shimmer on toggle. */
+            #brikpanel-section-order .brikpanel-section-order-checkbox {
+                -webkit-appearance: none;
+                appearance: none;
                 margin: 0 !important;
-                width: 14px;
-                height: 14px;
-                border-radius: 3px;
+                width: 32px;
+                min-width: 32px;
+                height: 18px;
+                padding: 0;
+                border: 0;
+                border-radius: 999px;
+                background: #cccccc;
+                box-shadow: none;
                 cursor: pointer;
                 flex-shrink: 0;
+                position: relative;
+                transition: none;
             }
-            .brikpanel-section-order-checkbox:focus {
-                box-shadow: 0 0 0 2px rgba(48, 48, 48, .15);
+            #brikpanel-section-order .brikpanel-section-order-checkbox::before {
+                content: "";
+                float: none;
+                position: absolute;
+                top: 2px;
+                inset-inline-start: 2px;
+                width: 14px;
+                height: 14px;
+                margin: 0;
+                border-radius: 50%;
+                background: #ffffff;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+                transition: none;
+            }
+            #brikpanel-section-order .brikpanel-section-order-checkbox::after {
+                content: none;
+                display: none;
+            }
+            #brikpanel-section-order .brikpanel-section-order-checkbox:checked {
+                background: #303030;
+            }
+            #brikpanel-section-order .brikpanel-section-order-checkbox:checked::before {
+                inset-inline-start: 16px;
+            }
+            #brikpanel-section-order .brikpanel-section-order-checkbox:focus {
+                outline: none;
+                box-shadow: none;
+            }
+            #brikpanel-section-order .brikpanel-section-order-checkbox:focus-visible {
+                box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #303030;
+            }
+            .brikpanel-section-order-back {
+                display: inline-flex;
+                align-items: center;
+                gap: .25rem;
+                margin: 0 0 .625rem;
+                color: #303030;
+                font-size: .8125rem;
+                font-weight: 550;
+                text-decoration: none;
+            }
+            .brikpanel-section-order-back:hover {
+                text-decoration: underline;
+            }
+            .brikpanel-section-order-back:focus-visible {
+                outline: 2px solid #303030;
+                outline-offset: 2px;
+                border-radius: .25rem;
+                box-shadow: none;
+            }
+            [dir="rtl"] .brikpanel-section-order-back svg {
+                transform: scaleX(-1);
             }
             .brikpanel-section-order-title {
                 overflow: hidden;
@@ -436,6 +643,8 @@ function brikpanel_render_section_order_field($field) {
                 gap: 2px;
                 flex-shrink: 0;
             }
+            /* The order arrows stay on every row but stay quiet: switching a
+               section on is what most people come here for. */
             .brikpanel-section-order-btn {
                 display: inline-flex;
                 align-items: center;
@@ -443,25 +652,24 @@ function brikpanel_render_section_order_field($field) {
                 width: 26px;
                 height: 26px;
                 padding: 0;
-                background: #ffffff;
+                background: transparent;
                 color: #616161;
-                border: 1px solid #e3e3e3;
+                border: 0;
                 border-radius: .375rem;
                 cursor: pointer;
-                transition: all .15s ease;
+                transition: background-color .15s ease, color .15s ease;
             }
             .brikpanel-section-order-btn:hover:not(:disabled) {
-                background: #f4f4f4;
+                background: #f1f1f1;
                 color: #303030;
-                border-color: #c8c8c8;
             }
             .brikpanel-section-order-btn:focus {
                 outline: none;
                 box-shadow: 0 0 0 2px rgba(48, 48, 48, .15);
             }
             .brikpanel-section-order-btn:disabled {
-                opacity: .35;
-                cursor: not-allowed;
+                opacity: .3;
+                cursor: default;
             }
             .brikpanel-section-order-footer {
                 display: flex;
@@ -593,7 +801,7 @@ add_action('woocommerce_update_options_brikpanel', function () {
     if (!isset($_POST['brikpanel_pe_section_order_json'])) {
         return;
     }
-    $known = array_keys(brikpanel_pe_section_options());
+    $known = brikpanel_pe_section_slugs();
 
     $raw     = wp_unslash($_POST['brikpanel_pe_section_order_json']);
     $decoded = json_decode($raw, true);
@@ -656,7 +864,7 @@ add_action('admin_init', function () {
         'cogs'  => 'pricing',
         'brand' => 'category',
     ];
-    $known = array_keys(brikpanel_pe_section_options());
+    $known = brikpanel_pe_section_slugs();
     foreach ($backfills as $slug => $anchor) {
         $flag = 'brikpanel_pe_section_backfilled_' . $slug;
         if (get_option($flag) === 'yes') {
@@ -674,21 +882,22 @@ add_action('admin_init', function () {
             update_option('brikpanel_pe_visible_sections', array_values($visible), false);
         }
         // Order: insert right after the anchor so the card stays where
-        // existing users expect to find it. JSON-encoded list of slugs.
+        // existing users expect to find it. Normally a JSON-encoded list of
+        // slugs, but an imported settings payload can leave a plain array.
         $order_raw = get_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, '');
-        if (is_string($order_raw) && $order_raw !== '') {
-            $decoded = json_decode($order_raw, true);
-            if (is_array($decoded) && !in_array($slug, $decoded, true)) {
-                $idx = array_search($anchor, $decoded, true);
-                if ($idx !== false) {
-                    array_splice($decoded, $idx + 1, 0, $slug);
-                } else {
-                    $decoded[] = $slug;
-                }
-                update_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, wp_json_encode(array_values($decoded)), false);
+        $decoded   = is_array($order_raw)
+            ? $order_raw
+            : (is_string($order_raw) && $order_raw !== '' ? json_decode($order_raw, true) : null);
+        if (is_array($decoded) && !in_array($slug, $decoded, true)) {
+            $idx = array_search($anchor, $decoded, true);
+            if ($idx !== false) {
+                array_splice($decoded, $idx + 1, 0, $slug);
+            } else {
+                $decoded[] = $slug;
             }
+            update_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, wp_json_encode(array_values($decoded)), false);
         }
-        update_option($flag, 'yes', false);
+        brikpanel_update_option($flag, 'yes');
     }
 });
 
@@ -717,11 +926,12 @@ add_action('admin_init', function () {
         return;
     }
 
+    // prime-ignore: unreachable once brikpanel_pe_metaboxes_merged is set, which is primed + autoloaded.
     $selected = get_option('brikpanel_pe_selected_metaboxes');
     // Nothing to migrate on a brand-new install (option never written). Flag it
     // done so freshly-detected metaboxes default to hidden, not auto-enabled.
     if ($selected === false) {
-        update_option('brikpanel_pe_metaboxes_merged', 'yes', false);
+        brikpanel_update_option('brikpanel_pe_metaboxes_merged', 'yes');
         return;
     }
     $selected = is_array($selected) ? $selected : [];
@@ -754,11 +964,11 @@ add_action('admin_init', function () {
         // where the boxes rendered before (below every native section).
         $order_raw = get_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, '');
         $order     = [];
-        if (is_string($order_raw) && $order_raw !== '') {
-            $decoded = json_decode($order_raw, true);
-            if (is_array($decoded)) {
-                $order = $decoded;
-            }
+        $decoded   = is_array($order_raw)
+            ? $order_raw
+            : (is_string($order_raw) && $order_raw !== '' ? json_decode($order_raw, true) : null);
+        if (is_array($decoded)) {
+            $order = $decoded;
         }
         if (empty($order)) {
             $order = brikpanel_pe_get_section_order();
@@ -771,5 +981,5 @@ add_action('admin_init', function () {
         update_option(BRIKPANEL_PE_SECTION_ORDER_OPTION, wp_json_encode(array_values($order)), false);
     }
 
-    update_option('brikpanel_pe_metaboxes_merged', 'yes', false);
+    brikpanel_update_option('brikpanel_pe_metaboxes_merged', 'yes');
 });
